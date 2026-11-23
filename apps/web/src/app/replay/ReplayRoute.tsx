@@ -6,13 +6,16 @@
 // Features may not import each other, so both are reached through `loadReplayParts` (X-12).
 import { ID_PATTERNS } from '@simtj/contracts';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ErrorMessage } from '../../shared/errors/ErrorMessage';
 import { useBusState } from '../../shared/events/use-bus';
 import { useT } from '../../shared/i18n/i18n';
+import { Icon } from '../../shared/icons/Icon';
 import { Banner } from '../../shared/ui';
+import { ReplayRunPicker } from '../runs/ReplayRunPicker';
 import { loadReplayParts } from '../features/registry';
 import type { ReplayParts } from '../features/replay-parts';
+import { livePath, runsPath } from '../paths';
 import { useLiveRunTarget, type LiveRunTargetState } from '../live/use-live-run-target';
 
 export type ReplayViewMode = '2d' | '3d';
@@ -105,7 +108,7 @@ function ResolvedLayout(props: LayoutProps & { readonly runId: string }): ReactE
 function ReplayLayout(
   props: LayoutProps & { readonly target: LiveRunTargetState | null; readonly reload: () => void },
 ): ReactElement {
-  const { parts, projectId, requested, onChange, target, reload } = props;
+  const { parts, projectId, runId, requested, onChange, target, reload } = props;
   const t = useT();
   const session = parts.useReplaySession();
   const succeeded = target?.kind === 'ready' && target.target.status === 'SUCCEEDED';
@@ -121,16 +124,19 @@ function ReplayLayout(
   const Layer = parts.Replay2DLayer;
   const View3D = parts.PlaybackView3D;
   let map: ReactElement;
-  if (mode === '2d' && target?.kind !== 'ready') {
+  if (target === null) {
+    // No run selected: list the project's running and succeeded runs instead of an empty scene.
+    map = <ReplayRunPicker projectId={projectId} />;
+  } else if (mode === '2d' && target.kind !== 'ready') {
     map =
-      target?.kind === 'error' ? (
+      target.kind === 'error' ? (
         <ErrorMessage error={target.error} onRetry={reload} />
       ) : (
         <p role="status" className="m-0 text-sm text-muted">
           {t('projects.liveLoadingRun')}
         </p>
       );
-  } else if (mode === '2d' && target?.kind === 'ready') {
+  } else if (mode === '2d' && target.kind === 'ready') {
     map = (
       <Net
         projectId={projectId}
@@ -157,6 +163,21 @@ function ReplayLayout(
           onChange={onChange}
         />
         {mode === '2d' ? <Disclosure /> : null}
+        <nav aria-label={t('projects.runsNavLabel')} className="flex flex-wrap items-center gap-4">
+          {runId === null ? null : (
+            <Link
+              to={livePath(projectId, runId)}
+              className="inline-flex items-center gap-1 text-sm"
+            >
+              <Icon name="activity" />
+              {t('projects.runsRunProgress')}
+            </Link>
+          )}
+          <Link to={runsPath(projectId)} className="inline-flex items-center gap-1 text-sm">
+            <Icon name="list" />
+            {t('projects.runsAllRuns')}
+          </Link>
+        </nav>
       </div>
       <div className="min-h-[240px] min-w-0 flex-1" data-testid="replay-map">
         {map}

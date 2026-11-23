@@ -28,6 +28,7 @@ import {
   liveRunPath,
   simulateErrorView,
 } from './simulate-rules';
+import { rememberStartedRun } from './run-chip-rules';
 
 type Flow =
   | { readonly kind: 'idle' }
@@ -42,7 +43,11 @@ interface Attempt {
   readonly key: string;
 }
 
-export function SimulateControl(): ReactElement | null {
+export interface SimulateControlProps {
+  /** Called with the new run id right after the server accepted the run. */
+  readonly onStarted?: (runId: string) => void;
+}
+export function SimulateControl(props: SimulateControlProps = {}): ReactElement | null {
   const t = useEditorT();
   const state = useEditorState();
   const dispatch = useDispatch();
@@ -97,6 +102,8 @@ export function SimulateControl(): ReactElement | null {
     if (result.ok) {
       attempt.current = null;
       setFlow({ kind: 'idle' });
+      rememberStartedRun(loaded.scenario.scenarioId, result.data.runId);
+      props.onStarted?.(result.data.runId);
       void navigate(liveRunPath(state.projectId, result.data.runId));
       return;
     }

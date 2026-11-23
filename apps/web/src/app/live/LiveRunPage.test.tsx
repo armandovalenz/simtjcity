@@ -269,6 +269,11 @@ describe('LiveRunPage', () => {
     expect(link.getAttribute('href')).toBe(`/projects/${PROJECT}/playback?runId=${RUN}`);
   });
 
+  it.each(['RUNNING', 'FAILED'])('links back to all runs while the run is %s', async (status) => {
+    show(status);
+    const link = await screen.findByRole('link', { name: 'All runs' });
+    expect(link.getAttribute('href')).toBe(`/projects/${PROJECT}/runs`);
+  });
   it('shows a loading state, then a clear error with a reference when the run cannot be read', async () => {
     show('RUNNING', { 'GET /runs/:runId': () => errorResponse('NOT_FOUND') });
     expect(screen.getByText('Loading the run…')).toBeTruthy();

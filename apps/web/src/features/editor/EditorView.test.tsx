@@ -47,6 +47,9 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
     const view = await open();
     // The zone reads (19.1) follow the network load and never hold up the overlay.
     await screen.findByText('Places zones-test0001');
+    await waitFor(() => {
+      expect(view.api.calls.some((c) => c.id === 'runs.list')).toBe(true);
+    });
     const network = [
       'areas.get',
       'network.artifact',
@@ -64,7 +67,10 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
       'zoneSets.get',
       'zoneSets.list',
     ];
-    expect(view.api.calls.map((c) => c.id).sort()).toEqual([...network, ...zones].sort());
+    expect(view.api.calls.map((c) => c.id).sort()).toEqual(
+      // The top bar's latest-run chip also reads the scenario's runs.
+      [...network, ...zones, 'runs.list'].sort(),
+    );
     // The network artifacts come first; the overlay does not wait for the zone reads.
     const firstZoneRead = view.api.calls.findIndex((c) => zones.includes(c.id));
     expect(

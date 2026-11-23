@@ -20,6 +20,7 @@ import { LoggerProvider } from '../../../shared/logging/use-logger';
 import { installSessionReader } from '../../../shared/session/active-session';
 import { createSessionStore, type SessionWriter } from '../../../shared/session/session-store';
 import { EditorView } from '../EditorView';
+import { forgetStartedRuns } from '../run/run-chip-rules';
 import EditorEntry from '../index';
 import { parseEditorRoute } from '../session/route-params';
 import { EditorStoreProvider } from '../session/store';
@@ -313,6 +314,7 @@ export function polyfillDialog(): void {
 }
 
 export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): EditorRender {
+  forgetStartedRuns();
   if (o.polyfillDialog ?? true) polyfillDialog();
   const scene: Scenery = {
     patchSet: emptyPatchSet(),

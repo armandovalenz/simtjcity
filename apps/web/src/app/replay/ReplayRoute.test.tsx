@@ -10,7 +10,7 @@ import esMX from '../../shared/i18n/es-MX.json';
 import { installEventBus } from '../../shared/events/use-bus';
 import { installSessionReader } from '../../shared/session/active-session';
 import type { ReplayParts, ViewModeSwitchProps } from '../features/replay-parts';
-import { createRouter, projectFixture, renderScreen } from '../testing';
+import { createRouter, page, projectFixture, renderScreen } from '../testing';
 import { ReplayRoute, parseViewMode } from './ReplayRoute';
 
 const mocks = vi.hoisted(() => ({
@@ -114,6 +114,18 @@ function show(query: string, status = 'SUCCEEDED') {
       'GET /projects/:projectId': () => jsonResponse(200, projectFixture(PROJECT, 'Zona')),
       'GET /runs/:runId': () => jsonResponse(200, run(status)),
       'GET /projects/:projectId/scenarios/:scenarioId': () => jsonResponse(200, scenario),
+      'GET /projects/:projectId/scenarios': () => page([scenario]),
+      'GET /scenarios/:scenarioId/runs': () =>
+        page([
+          { ...run('SUCCEEDED'), runId: 'run-a-done', createdAt: '2026-10-30T20:00:00Z' },
+          { ...run('RUNNING'), runId: 'run-b-live', createdAt: '2026-10-30T21:00:00Z' },
+          {
+            ...run('FAILED'),
+            runId: 'run-c-bad',
+            createdAt: '2026-10-30T22:00:00Z',
+            failure: { category: 'SUMO_ERROR', code: 'INTERNAL_ERROR', message: 'SUMO stopped.' },
+          },
+        ]),
     }),
   });
 }
@@ -187,13 +199,39 @@ describe('ReplayRoute', () => {
     });
   });
 
-  it('keeps 3D with the switch disabled when there is no run', async () => {
+  it('lists running and succeeded runs, not an empty scene, when there is no run', async () => {
     show('?view=2d');
-    expect(await screen.findByTestId('view-3d')).toBeTruthy();
+    const picker = await screen.findByTestId('replay-run-picker');
     expect(lastSwitch()).toMatchObject({ mode: '3d', disabledReason: 'notSucceeded' });
+    expect(screen.queryByTestId('view-3d')).toBeNull();
     expect(screen.queryByTestId('map')).toBeNull();
+    const rows = await within(picker).findAllByTestId('run-row');
+    // The failed run of the fixture is not offered; running and succeeded ones are.
+    expect(rows.map((r) => r.getAttribute('data-status'))).toEqual(['RUNNING', 'SUCCEEDED']);
+    expect(
+      within(rows[0] as HTMLElement)
+        .getByRole('link', { name: /Watch live/ })
+        .getAttribute('href'),
+    ).toBe(`/projects/${PROJECT}/runs/run-b-live/live`);
+    expect(
+      within(rows[1] as HTMLElement)
+        .getByRole('link', { name: /Replay 3D/ })
+        .getAttribute('href'),
+    ).toBe(`/projects/${PROJECT}/playback?runId=run-a-done&view=3d`);
+    expect(within(picker).getByRole('link', { name: 'View all runs' }).getAttribute('href')).toBe(
+      `/projects/${PROJECT}/runs`,
+    );
   });
-
+  it('links a loaded run back to its progress screen and to all runs', async () => {
+    show(`?runId=${RUN}`);
+    await screen.findByTestId('view-3d');
+    expect(screen.getByRole('link', { name: 'Run progress' }).getAttribute('href')).toBe(
+      `/projects/${PROJECT}/runs/${RUN}/live`,
+    );
+    expect(screen.getByRole('link', { name: 'All runs' }).getAttribute('href')).toBe(
+      `/projects/${PROJECT}/runs`,
+    );
+  });
   it('writes ?view= on a switch and keeps the same session mounted', async () => {
     const screenUnderTest = show(`?runId=${RUN}`);
     await screen.findByTestId('view-3d');

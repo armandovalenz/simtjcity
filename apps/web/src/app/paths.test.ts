@@ -2,7 +2,7 @@
 import { matchRoutes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ROUTE_PERMISSION_TABLE, PRIMARY_TABS } from './guard/route-permissions';
-import { ADMIN_USERS_PATH, HOME_PATH, livePath, projectPath, tabPath } from './paths';
+import { ADMIN_USERS_PATH, HOME_PATH, livePath, projectPath, runsPath, tabPath } from './paths';
 import { createAppRoutes } from './routes';
 const routes = createAppRoutes({ fallbackMode: 'off', onSignOut: () => undefined });
 function declared(path: string): boolean {
@@ -21,6 +21,10 @@ describe('shell link helpers match declared routes', () => {
   });
   it('live run', () => {
     expect(declared(livePath('prj-1', 'run-1'))).toBe(true);
+  });
+  it('runs list', () => {
+    expect(declared(runsPath('prj-1'))).toBe(true);
+    expect(runsPath('a b')).toBe('/projects/a%20b/runs');
   });
   it('every entry of the route permission table resolves with sample params', () => {
     for (const entry of Object.values(ROUTE_PERMISSION_TABLE)) {

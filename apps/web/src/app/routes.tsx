@@ -24,6 +24,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectOverview } from './projects/ProjectOverview';
 import { ProjectPicker } from './projects/ProjectPicker';
 import { ReplayRoute } from './replay/ReplayRoute';
+import { ProjectRunsPage } from './runs/ProjectRunsPage';
 
 export interface AppRoutesProps {
   readonly fallbackMode: LabelBarProps['fallbackMode'];
@@ -136,6 +137,16 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
           </ProjectScope>,
           ROUTE_PERMISSION_TABLE.live.permission,
           FULL_HEIGHT_FEATURES.has('live'),
+        )}
+      />
+      <Route
+        path={ROUTE_PERMISSION_TABLE.runs.path}
+        element={guarded(
+          'runs',
+          <ProjectScope>
+            <ProjectRunsPage />
+          </ProjectScope>,
+          ROUTE_PERMISSION_TABLE.runs.permission,
         )}
       />
       {featureRoute('comparison', 'comparison')}

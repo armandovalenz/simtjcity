@@ -2,7 +2,6 @@
 // with breadcrumb and actions, KPI cards, scenarios and study areas, recent runs. Every number is
 // a count of what the API returned. A list that cannot be read shows an error state, not a zero.
 // "Delete project" exists only for a Role that holds `project.delete`.
-import type { ContractOf } from '@simtj/contracts';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatDateTime, formatNumber } from '../../shared/i18n/format';
@@ -10,25 +9,12 @@ import { useLocale, useT, type MessageKey } from '../../shared/i18n/i18n';
 import { Breadcrumb, Button, KpiCard, Panel, StatusPill, buttonClass, cx } from '../../shared/ui';
 import { useCan } from '../../shared/session/permission-check';
 import { useProject } from '../guard/project-context';
-import { livePath, tabPath } from '../paths';
+import { tabPath } from '../paths';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
-import {
-  OVERVIEW_RUN_SCENARIO_CAP,
-  OVERVIEW_RUNS_PER_SCENARIO,
-  useOverviewData,
-  type Loaded,
-} from './use-overview-data';
+import { ProjectRunsList } from '../runs/ProjectRunsList';
+import { useProjectRuns } from '../runs/use-project-runs';
+import { useOverviewData, type Loaded } from './use-overview-data';
 
-type Run = ContractOf<'Run'>;
-const RECENT_RUNS_SHOWN = OVERVIEW_RUNS_PER_SCENARIO;
-const ACTIVE: ReadonlySet<Run['status']> = new Set([
-  'CREATED',
-  'VALIDATING',
-  'QUEUED',
-  'PREPARING',
-  'RUNNING',
-  'FINALIZING',
-]);
 const TH = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted';
 const TD = 'px-3 py-2 align-top';
 const MONO = 'font-mono text-xs break-all';
@@ -38,9 +24,9 @@ export function ProjectOverview(): ReactElement {
   const [locale] = useLocale();
   const project = useProject();
   const canDelete = useCan('project.delete');
-  const canReplay = useCan('run.replay');
   const [dialogOpen, setDialogOpen] = useState(false);
   const data = useOverviewData(project.projectId);
+  const runs = useProjectRuns(project.projectId);
   const reasonId = useId();
   const count = (n: number, more: boolean): string =>
     `${formatNumber(locale, n)}${more ? '+' : ''}`;
@@ -50,14 +36,16 @@ export function ProjectOverview(): ReactElement {
       : list.kind === 'loading'
         ? '…'
         : t('projects.kpiUnavailable');
+  const runsKpi =
+    runs.state.kind === 'ready'
+      ? count(runs.state.runs.length, runs.state.more)
+      : runs.state.kind === 'loading'
+        ? '…'
+        : t('projects.kpiUnavailable');
   const readyAreas =
     data.areas.kind === 'ready'
       ? data.areas.items.filter((a) => a.status === 'READY').length
       : null;
-  const scenarioName = (id: string): string =>
-    (data.scenarios.kind === 'ready'
-      ? data.scenarios.items.find((s) => s.scenarioId === id)?.name
-      : undefined) ?? id;
   const more = (shown: number): string => t('projects.listMore', { count: String(shown) });
   const planPath = tabPath('plan', project.projectId);
   const date = (iso: string): string => formatDateTime(locale, iso);
@@ -101,11 +89,7 @@ export function ProjectOverview(): ReactElement {
             }
           />
           <KpiCard label={t('projects.kpiScenarios')} value={kpi(data.scenarios)} />
-          <KpiCard
-            label={t('projects.kpiRuns')}
-            value={kpi(data.runs)}
-            note={t('projects.kpiRunsNote', { count: String(OVERVIEW_RUN_SCENARIO_CAP) })}
-          />
+          <KpiCard label={t('projects.kpiRuns')} value={runsKpi} />
         </dl>
       </section>
 
@@ -184,73 +168,13 @@ export function ProjectOverview(): ReactElement {
         </ListPanel>
       </div>
 
-      <ListPanel
+      <ProjectRunsList
         className="mb-6"
+        projectId={project.projectId}
+        runs={runs}
+        variant="overview"
         heading={t('projects.runsHeading')}
-        list={data.runs}
-        emptyText={t('projects.runsEmpty')}
-        moreText={() => t('projects.kpiRunsNote', { count: String(OVERVIEW_RUN_SCENARIO_CAP) })}
-      >
-        {(items) => (
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line">
-                <th scope="col" className={TH}>
-                  {t('projects.colId')}
-                </th>
-                <th scope="col" className={TH}>
-                  {t('projects.colScenario')}
-                </th>
-                <th scope="col" className={TH}>
-                  {t('projects.colVersion')}
-                </th>
-                <th scope="col" className={TH}>
-                  {t('projects.colStatus')}
-                </th>
-                <th scope="col" className={TH}>
-                  {t('projects.colCreated')}
-                </th>
-                <th scope="col" className={TH}>
-                  {t('projects.colActions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.slice(0, RECENT_RUNS_SHOWN).map((r) => (
-                <tr key={r.runId} className="border-b border-line last:border-b-0">
-                  <th scope="row" className={cx(TD, 'text-left font-normal', MONO)}>
-                    {r.runId}
-                  </th>
-                  <td className={TD}>{scenarioName(r.scenarioId)}</td>
-                  <td className={cx(TD, MONO)}>{r.scenarioVersionId}</td>
-                  <td className={TD}>
-                    <StatusPill tone={r.status === 'FAILED' ? 'danger' : 'neutral'}>
-                      {t(`projects.runStatus.${r.status}` as MessageKey)}
-                    </StatusPill>
-                  </td>
-                  <td className={TD}>{date(r.createdAt)}</td>
-                  <td className={TD}>
-                    {canReplay && (ACTIVE.has(r.status) || r.status === 'SUCCEEDED') ? (
-                      <Link
-                        to={
-                          ACTIVE.has(r.status)
-                            ? livePath(project.projectId, r.runId)
-                            : tabPath('simulate', project.projectId)
-                        }
-                        className={buttonClass('secondary', 'no-underline')}
-                      >
-                        {t(ACTIVE.has(r.status) ? 'projects.openLive' : 'projects.openReplay')}
-                        <span className="sr-only"> {r.runId}</span>
-                      </Link>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </ListPanel>
-
+      />
       {canDelete ? (
         <Panel className="max-w-xl" aria-labelledby="manage-heading">
           <h2 id="manage-heading" className="mt-0 text-base">

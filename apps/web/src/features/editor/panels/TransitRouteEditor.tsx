@@ -15,6 +15,7 @@ import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
 
 const INLINE_STOPS = 3;
+const CATALOG_ROUTE_PREFIX = 'catalog-route-';
 export function parseHeadway(text: string): number | null {
   if (!/^\d+$/.test(text.trim())) return null;
   const value = Number(text.trim());
@@ -52,7 +53,9 @@ export function TransitRouteEditor(): ReactElement | null {
   if (state.preview !== null) return null;
 
   const draft = state.routeDraft;
-  const routes = [...eff.transitRoutes.values()];
+  const routes = [...eff.transitRoutes.values()].sort((a, b) =>
+    (a.name ?? a.routeId).localeCompare(b.name ?? b.routeId, 'es', { numeric: true }),
+  );
   const selectedRoute = actions.active;
   const isDraft = actions.isDraft;
   const busy = state.save.kind === 'inFlight';
@@ -165,6 +168,11 @@ export function TransitRouteEditor(): ReactElement | null {
           </option>
         ))}
       </select>
+      {selectedRoute?.routeId.startsWith(CATALOG_ROUTE_PREFIX) === true ? (
+        <p className={MUTED_TEXT} data-testid="catalog-route-disclosure">
+          {te('editor.v2.transit.catalogRoute')}
+        </p>
+      ) : null}
       {selectedRoute === null ? null : (
         <div className="flex flex-col gap-3">
           {isDraft ? <p className={MUTED_TEXT}>{t('editor.transit.draftNote')}</p> : null}

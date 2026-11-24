@@ -370,6 +370,7 @@
   "editor.v2.transit.noStopOnEdge": "This road segment has no bus stop.",
   "editor.v2.transit.autoRoute": "Started a new route.",
   "editor.v2.transit.stopAdded": "Added stop {stop}.",
+  "editor.v2.transit.catalogRoute": "Reference route from Ruta 664 (no published license, possibly out of date). Synthetic stops every 500 m; assumed frequency.",
   "editor.v2.transit.stopsOnRoute": "{count} stops on this route",
   "editor.v2.hint.directions": "Click a road segment to change its direction.",
   "editor.v2.hint.signals": "Click a signalized intersection to change its timing.",

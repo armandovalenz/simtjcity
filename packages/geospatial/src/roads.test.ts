@@ -152,6 +152,56 @@ describe('RoadsFeatureCollectionSchema (GP-25)', () => {
   });
 });
 
+describe('RoadsFeatureCollectionSchema schema versions and catalog routes (DC-48)', () => {
+  const catalogRoute = (routeId: string): Record<string, unknown> => ({
+    routeId,
+    name: 'Operator · Ruta',
+    stopIds: ['cstop-r1-000', 'cstop-r1-001'],
+    headwayMinutes: 15,
+  });
+
+  it.each(['1.0.0', '1.0.7', '1.1.0', '1.1.4'])('reads schemaVersion %s', (schemaVersion) => {
+    expect(RoadsFeatureCollectionSchema.safeParse({ ...valid(), schemaVersion }).success).toBe(
+      true,
+    );
+  });
+
+  it.each(['1.2.0', '2.0.0', '1.1.01', '1.1', '1.1.0\n'])('rejects schemaVersion %s', (v) => {
+    expect(RoadsFeatureCollectionSchema.safeParse({ ...valid(), schemaVersion: v }).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts catalog base routes next to OSM ones, sorted by routeId', () => {
+    const doc = valid();
+    doc['schemaVersion'] = '1.1.0';
+    doc['transitRoutes'] = [
+      catalogRoute('catalog-route-kml-1LMUYlEwYEH1aoW3flb0jpUIh-IM-0-0'),
+      catalogRoute('catalog-route-kml-1LMUYlEwYEH1aoW3flb0jpUIh-IM-0-3-p2'),
+      { ...catalogRoute('osm-route-1001') },
+    ];
+    expect(RoadsFeatureCollectionSchema.safeParse(doc).success).toBe(true);
+  });
+
+  it.each([
+    'catalog-route-',
+    'catalog-route--a',
+    'catalog-route-a b',
+    `catalog-route-${'a'.repeat(65)}`,
+    'catalog-routes-a',
+    'osm-route-',
+    'osm-route-1a',
+  ])('rejects the route id %j', (routeId) => {
+    expect(BaseTransitRouteSchema.safeParse(catalogRoute(routeId)).success).toBe(false);
+  });
+
+  it('accepts the longest catalog route id: 64 characters after the prefix', () => {
+    expect(
+      BaseTransitRouteSchema.safeParse(catalogRoute(`catalog-route-${'a'.repeat(64)}`)).success,
+    ).toBe(true);
+  });
+});
+
 describe('roads JSON Schema (check:schema)', () => {
   it('is draft 2020-12, LF only, sorted, and equals the committed file', () => {
     const text = renderRoadsSchema();

@@ -16,7 +16,7 @@
           "x-simtj-bound": "MAX_NAME_LENGTH"
         },
         "routeId": {
-          "pattern": "^osm-route-[0-9]+$",
+          "pattern": "^(osm-route-[0-9]{1,18}|catalog-route-[A-Za-z0-9][A-Za-z0-9_-]{0,63})$",
           "type": "string"
         },
         "stopIds": {
@@ -357,7 +357,7 @@
     },
     "schemaVersion": {
       "maxLength": 32,
-      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
     },
@@ -378,7 +378,7 @@
             "x-simtj-bound": "MAX_NAME_LENGTH"
           },
           "routeId": {
-            "pattern": "^osm-route-[0-9]+$",
+            "pattern": "^(osm-route-[0-9]{1,18}|catalog-route-[A-Za-z0-9][A-Za-z0-9_-]{0,63})$",
             "type": "string"
           },
           "stopIds": {

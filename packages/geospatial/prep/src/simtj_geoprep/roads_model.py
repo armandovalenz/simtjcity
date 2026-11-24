@@ -33,7 +33,13 @@ NonEmptyId = Annotated[
     str, Field(min_length=1, max_length=MAX_SUMO_ID_LENGTH, pattern=SUMO_ID_PATTERN)
 ]
 NETWORK_REVISION_PATTERN = r"^net-[a-z0-9][a-z0-9-]{0,47}$"
-SCHEMA_VERSION_PATTERN = r"^1\.0\.(0|[1-9][0-9]*)$"
+# Reader of 1.0.x and 1.1.x. 1.1.0 (DC-48) adds catalog base routes (``catalog-route-<id>``).
+SCHEMA_VERSION_PATTERN = r"^1\.(0|1)\.(0|[1-9][0-9]*)$"
+# Mirrors ``BASE_ROUTE_ID_PATTERN`` of ``@simtj/contracts``: an OSM relation route or a catalog
+# route (``CATALOG_BASE_ROUTE_ID_PATTERN``), the latter from roads schema 1.1.0.
+BASE_TRANSIT_ROUTE_ID_PATTERN = (
+    r"^(osm-route-[0-9]{1,18}|catalog-route-[A-Za-z0-9][A-Za-z0-9_-]{0,63})$"
+)
 
 
 class _Strict(BaseModel):
@@ -130,7 +136,7 @@ RoadsFeature = EdgeFeature | JunctionFeature | StopFeature
 
 
 class BaseTransitRoute(_Strict):
-    route_id: Annotated[str, Field(pattern=r"^osm-route-[0-9]+$")]
+    route_id: Annotated[str, Field(pattern=BASE_TRANSIT_ROUTE_ID_PATTERN)]
     name: Annotated[str, Field(min_length=1, max_length=MAX_NAME_LENGTH)] | None = None
     stop_ids: Annotated[list[NonEmptyId], Field(min_length=2, max_length=MAX_STOPS_PER_ROUTE)]
     headway_minutes: Annotated[int, Field(ge=1, le=MAX_HEADWAY_MINUTES, strict=True)]

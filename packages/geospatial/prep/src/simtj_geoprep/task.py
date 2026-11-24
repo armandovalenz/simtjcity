@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import json
 import math
 import os
 import re
@@ -26,12 +27,20 @@ import osmium
 from shapely.geometry import LineString
 from shapely.geometry import box as shapely_box
 from simtj_contracts import (
+    MAX_INDEX_TRANSIT_ROUTES,
+    MAX_INDEX_TRANSIT_STOPS,
     network_boundary_key,
     network_manifest_key,
+    transit_catalog_original_routes_key,
+    transit_stop_catalog_manifest_key,
+    transit_stop_catalog_stops_key,
 )
 
 from . import status
 from .artifacts import (
+    CATALOG_SCHEMA_VERSION,
+    SCHEMA_VERSION,
+    PtStop,
     artifact_keys,
     build_feature_index,
     build_id_mapping,
@@ -45,6 +54,12 @@ from .artifacts import (
     sha256_checksum,
 )
 from .boundary import BoxExtent, buffer_box, verify_boundary
+from .catalog_injection import (
+    InjectionParams,
+    InjectionResult,
+    inject_catalog_routes,
+    parse_original_routes,
+)
 from .errors import GeoValidationError, PrepFailure
 from .extract import extract_osm
 from .logging import log
@@ -68,6 +83,7 @@ from .sidewalks import build_sidewalks
 from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
 from .topology import GateFailure, run_gates
 from .transit import OsmRouteRelation, derive_transit_routes
+from .transit_catalog.stop_catalog import read_stop_catalog
 
 DEFAULT_FIXTURE_DIR = "/opt/simtj/fixtures/zona-rio/"
 DEADLINE_MARGIN_SECONDS = 30
@@ -284,6 +300,92 @@ def _read_limits(params: ParamsPort, prefix: str) -> tuple[int, int]:
     return one("maxNetworkEdges", DEFAULT_MAX_NETWORK_EDGES), one(
         "maxPreparationSeconds", DEFAULT_MAX_PREPARATION_SECONDS
     )
+
+
+TRANSIT_CATALOG_VERSION_ENV = "TRANSIT_CATALOG_VERSION"
+TRANSIT_STOP_CATALOG_VERSION_ENV = "TRANSIT_STOP_CATALOG_VERSION"
+
+
+def _read_catalog_object(blob: BlobPort, key: str) -> bytes:
+    try:
+        data = blob.get(key)
+    except Exception as error:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "a transit catalog object cannot be read") from error
+    if data is None:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "a transit catalog object is missing")
+    return data
+
+
+def _inject_transit_catalog(
+    run: _Run,
+    blob: BlobPort,
+    settings: ConversionSettings,
+    net: Any,
+    projection: Projection,
+    extent: BoxExtent,
+    osm_stops: Sequence[PtStop],
+    osm_routes: Sequence[Any],
+) -> tuple[InjectionResult, int]:
+    """Read the catalog objects (citywide, read-only) and inject their routes (DC-48).
+
+    A catalog that was asked for but cannot be read or does not validate fails the preparation:
+    a revision silently without the routes it was configured to have is worse than a failed one.
+    Returns the result and the stop spacing recorded in the stop catalog manifest.
+    """
+    catalog_version = settings.transit_catalog_version
+    stop_version = settings.transit_stop_catalog_version
+    assert catalog_version is not None and stop_version is not None
+    original_bytes = _read_catalog_object(
+        blob, transit_catalog_original_routes_key(catalog_version=catalog_version)
+    )
+    stop_catalog = read_stop_catalog(
+        _read_catalog_object(
+            blob, transit_stop_catalog_manifest_key(stop_catalog_version=stop_version)
+        ),
+        _read_catalog_object(
+            blob, transit_stop_catalog_stops_key(stop_catalog_version=stop_version)
+        ),
+        expected_version=stop_version,
+        expected_route_catalog_version=catalog_version,
+    )
+    try:
+        document = json.loads(original_bytes)
+        if document.get("catalogVersion") != catalog_version:
+            raise ValueError("catalogVersion differs")
+        originals = parse_original_routes(document)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "the original routes file is invalid") from error
+    unknown = sorted(set(stop_catalog.stops_by_route) - set(originals))
+    if unknown:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "the stop catalog names routes the catalog lacks")
+    result = inject_catalog_routes(
+        net,
+        projection,
+        extent,
+        originals,
+        stop_catalog,
+        InjectionParams(default_headway_minutes=settings.default_headway_minutes),
+    )
+    total_stops = len(osm_stops) + len(result.stops)
+    total_routes = len(osm_routes) + len(result.routes)
+    if total_stops > MAX_INDEX_TRANSIT_STOPS or total_routes > MAX_INDEX_TRANSIT_ROUTES:
+        raise PrepFailure(
+            NETWORK_TOO_LARGE,
+            "transit catalog injection exceeds the stop or route limit",
+            ({"reason": "TRANSIT_COUNT", "ids": [], "count": max(total_stops, total_routes)},),
+        )
+    s = result.stats
+    run.log(
+        "info",
+        "transit catalog injected",
+        count=len(result.routes),
+        metrics=(
+            f"stops={len(result.stops)} routesCrossing={s.routes_crossing} "
+            f"pieces={s.pieces_kept} excluded={len(result.excluded)} "
+            f"unroutablePairs={s.pairs_unroutable} directionFallbacks={s.direction_fallbacks}"
+        ),
+    )
+    return result, stop_catalog.spacing_meters
 
 
 MAX_LOGGED_GATE_IDS = 20
@@ -560,6 +662,20 @@ def _prepare(
                 settings.default_headway_minutes,
             )
         routes = derivation.routes if derivation else ()
+        # DC-48: catalog routes become base routes. Absent catalog = nothing below runs, and the
+        # documents keep schema 1.0.0 and their exact bytes.
+        injection: InjectionResult | None = None
+        stop_spacing: int | None = None
+        schema_version = SCHEMA_VERSION
+        if settings.uses_transit_catalog:
+            with run.step("transit-catalog"):
+                injection, stop_spacing = _inject_transit_catalog(
+                    run, ports.blob, settings, net, projection, buffered, stops, routes
+                )
+            stops = tuple(sorted([*stops, *injection.stops], key=lambda s: s.stop_id))
+            routes = tuple(sorted([*routes, *injection.routes], key=lambda r: r.route_id))
+            schema_version = CATALOG_SCHEMA_VERSION
+            id_mapping = build_id_mapping(net, revision_id, stops, schema_version=schema_version)
         geometry = build_network_geometry(
             paths.net_file,
             net,
@@ -579,11 +695,17 @@ def _prepare(
                 stops=stops,
                 transit_routes=routes,
                 gap_bound_meters=settings.road_gap_bound_meters,
+                schema_version=schema_version,
             ),
             "conversionSettings": settings.to_document(
                 netconvert_version=version,
-                transit_route_headway_sources=derivation.headway_sources if derivation else (),
+                transit_route_headway_sources=(
+                    *(derivation.headway_sources if derivation else ()),
+                    *(injection.headway_sources if injection else ()),
+                ),
                 excluded_transit_routes=derivation.excluded if derivation else (),
+                excluded_catalog_routes=injection.excluded if injection else (),
+                stop_spacing_meters=stop_spacing,
             ),
             "idMapping": id_mapping,
             "networkIdIndex": build_network_id_index(net, revision_id, stops, routes),
@@ -697,6 +819,26 @@ def main(
         ports = PrepPorts(blob, db, params)
     fixture_dir = Path(env.get("SIMTJ_FIXTURE_DIR", DEFAULT_FIXTURE_DIR))
     prefix = env.get(LIMITS_PREFIX_ENV)
+    # DC-48: both unset (or blank) = no catalog routes. Both set = inject them. One alone is a
+    # configuration error, not a silent downgrade.
+    catalog_versions = {
+        name: value
+        for name, key in (
+            ("transit_catalog_version", TRANSIT_CATALOG_VERSION_ENV),
+            ("transit_stop_catalog_version", TRANSIT_STOP_CATALOG_VERSION_ENV),
+        )
+        if (value := (env.get(key) or "").strip())
+    }
+    try:
+        settings = ConversionSettings(**catalog_versions)  # no catalog: ConversionSettings()
+    except ValueError:
+        log(
+            level="error",
+            message="transit catalog configuration is invalid",
+            correlationId=job_fields["CORRELATION_ID"],
+            errorCode=PREPARATION_TASK_FAILED,
+        )
+        return EXIT_FAILED
 
     def run(directory: Path) -> int:
         job = PrepJob(
@@ -708,7 +850,7 @@ def main(
             work_dir=directory,
         )
         outcome = prepare_network(
-            job, ports, ConversionSettings(), clock or SystemClock(), limits_prefix=prefix
+            job, ports, settings, clock or SystemClock(), limits_prefix=prefix
         )
         return outcome.exit_code
 

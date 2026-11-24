@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import Any
 
+from simtj_contracts import (
+    TRANSIT_CATALOG_VERSION_PATTERN,
+    TRANSIT_STOP_CATALOG_VERSION_PATTERN,
+)
 from simtj_contracts.validation import parse_contract
 
 from .errors import PrepFailure
+
+# ConversionSettings, IdMapping and roads.geojson schema version of a preparation with a transit
+# catalog (DC-48). Without one every document stays at 1.0.0.
+CATALOG_SCHEMA_VERSION = "1.1.0"
 
 EPSG_32611_PROJ = "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs"
 
@@ -114,8 +123,27 @@ class ConversionSettings:
     max_dead_end_share: float | None = 0.15
     min_name_coverage: float | None = 0.5
     max_service_edge_share: float | None = 0.1
+    # --- DC-48 transit catalog. Both None (the default) = no catalog routes, and every output is
+    # byte-identical to a preparation without these fields. Both set = inject the catalog's
+    # routes as base transit routes; one without the other is rejected.
+    transit_catalog_version: str | None = None
+    transit_stop_catalog_version: str | None = None
+
+    @property
+    def uses_transit_catalog(self) -> bool:
+        return self.transit_catalog_version is not None
 
     def __post_init__(self) -> None:
+        if (self.transit_catalog_version is None) != (self.transit_stop_catalog_version is None):
+            raise ValueError("transit catalog and stop catalog versions are set together")
+        if self.transit_catalog_version is not None and not re.fullmatch(
+            TRANSIT_CATALOG_VERSION_PATTERN, self.transit_catalog_version
+        ):
+            raise ValueError("transit_catalog_version is not a transit catalog version")
+        if self.transit_stop_catalog_version is not None and not re.fullmatch(
+            TRANSIT_STOP_CATALOG_VERSION_PATTERN, self.transit_stop_catalog_version
+        ):
+            raise ValueError("transit_stop_catalog_version is not a stop catalog version")
         for name in ("max_dead_end_share", "min_name_coverage", "max_service_edge_share"):
             value = getattr(self, name)
             if value is not None and not 0.0 <= value <= 1.0:
@@ -146,12 +174,18 @@ class ConversionSettings:
         netconvert_version: str,
         transit_route_headway_sources: tuple[tuple[str, str], ...] = (),
         excluded_transit_routes: tuple[tuple[int, str], ...] = (),
+        excluded_catalog_routes: tuple[tuple[str, str], ...] = (),
+        stop_spacing_meters: int | None = None,
     ) -> dict[str, Any]:
         """Return the ``ConversionSettings`` document shape (camelCase wire names).
 
         ``netconvert_version`` comes from ``netconvert --version`` and is never assumed.
         Headway sources and exclusions are sorted for deterministic bytes.
         """
+        if self.uses_transit_catalog:
+            if stop_spacing_meters is None:
+                raise ValueError("stop_spacing_meters is required with a transit catalog")
+            schema_version = CATALOG_SCHEMA_VERSION  # 1.1.0 (DC-48)
         document: dict[str, Any] = {
             "schemaVersion": schema_version,
             "settingsVersion": self.settings_version,
@@ -172,6 +206,15 @@ class ConversionSettings:
                 {"osmRelationId": i, "reason": r} for i, r in sorted(excluded_transit_routes)
             ],
         }
+        if self.uses_transit_catalog:
+            document["excludedCatalogRoutes"] = [
+                {"catalogRouteId": i, "reason": r} for i, r in sorted(excluded_catalog_routes)
+            ]
+            document["transitCatalog"] = {
+                "catalogVersion": self.transit_catalog_version,
+                "stopCatalogVersion": self.transit_stop_catalog_version,
+                "spacingMeters": stop_spacing_meters,
+            }
         gates = {
             key: value
             for key, value in (

@@ -133,7 +133,9 @@ def test_sumo_id_charset_applies_to_every_id_field() -> None:
     [
         ("1.0.0", True),
         ("1.0.12", True),
-        ("1.1.0", False),
+        ("1.1.0", True),
+        ("1.1.7", True),
+        ("1.2.0", False),
         ("2.0.0", False),
         ("1.0.01", False),
         ("1.0", False),

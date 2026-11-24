@@ -129,3 +129,64 @@ Following `docs/DATA_MODEL.md` key style, a catalog is citywide and not project 
 `transit/catalogs/{catalogVersion}/{routes.json,sources.json,manifest.json}` and an application is
 project data: `projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/transit/{catalogVersion}/{transit.add.xml,transit.rou.xml,transit-manifest.json}`.
 Both need a contracts change and a license decision before they leave a local machine.
+
+## Base routes from the catalog (DC-48)
+Two more offline steps let a network revision carry the catalog's routes as BASE transit routes, so
+the editor lists them and the runner simulates them. Both read the drawn lines (the original
+hand-drawn coordinates), not the OSM-matched ones. Outputs stay under `.local/` (gitignored); the
+license of the drawn map is `NOT_CLEARED`.
+```bash
+# 1. original/routes.geojson under the EXISTING catalog version (see below), 7-decimal coordinates
+uv run python -m simtj_geoprep.transit_catalog.run original \
+  --catalog packages/geospatial/.local/transit-catalog/transit-catalog-<hex> \
+  --input-dir packages/geospatial/.local/transit-import
+# 2. an immutable stop catalog: SYNTHETIC stops every --spacing-meters along each original line
+uv run python -m simtj_geoprep.transit_catalog.stop_catalog build \
+  --catalog packages/geospatial/.local/transit-catalog/transit-catalog-<hex> \
+  [--spacing-meters 500] [--out-root packages/geospatial/.local/transit-stop-catalogs]
+```
+`original/` sits beside `display/` and, like it, is not covered by the catalog version hash
+(`routes.json`, `sources.json`, `terminals.json`): it is derived from the drawn source the version
+was built from, so adding it does not create a new catalog version. Its checksum is in
+`original/checksums.json`; existing files are never overwritten. It adds an `orientation` property
+(`as_drawn` or `reversed`, from `routes.json`): a `reversed` route is driven from the line end to
+the line start.
+
+Stops (EPSG:32611, measured along the line): first at 0 m, then every spacing, last at the line end
+(both `terminal`). A last regular stop closer than spacing / 2 to the end is dropped and the end
+becomes the last stop. The version is `transit-stops-<12 hex>`, a content hash, so equal input gives
+equal bytes. `manifest.json` carries the route catalog version, checksums, the source attribution and
+the license status; `createdAt` is the routes file's `retrievedAt` (reproducible), not the run time.
+
+### Injection during network preparation
+The Fargate prep task reads two optional variables. Both unset (or blank) leaves every output
+byte-identical to a preparation without them; both set injects the routes; one alone fails the task.
+
+| Variable | Value |
+|---|---|
+| `TRANSIT_CATALOG_VERSION` | `transit-catalog-<12 hex>` |
+| `TRANSIT_STOP_CATALOG_VERSION` | `transit-stops-<12 hex>` |
+
+Objects read (citywide, read-only), by the Key_Builder:
+`transit/catalogs/<catalogVersion>/original/routes.geojson`,
+`transit/stop-catalogs/<stopCatalogVersion>/manifest.json` and `.../stops.geojson`.
+A missing or invalid object fails the preparation (`SOURCE_UNAVAILABLE`, `STOP_CATALOG_INVALID`),
+never a silent revision without the routes. `roads.geojson`, `id-mapping.json` and
+`conversion-settings.json` are then written at schema 1.1.0.
+
+Per route (`catalog_injection.py`): keep the stops inside the buffered study area; snap each to the
+nearest bus lane within 40 m, preferring lanes that point where the drawn line points (within 60
+degrees); a left-out stop splits the route; stops closer than one stop length on one edge are one
+stop; every consecutive pair is checked with the runner's own bus routing (`bus_graph.py`, tested
+against `simtj_runner`), and an unroutable pair splits the piece; pieces under 2 stops are dropped.
+Pieces are `catalog-route-<catalogRouteId>` (plus `-p<n>` when a route has several), named
+`<operator> · <route name>` (plus ` · tramo <n>`), with the default headway (`CATALOG_DEFAULT`).
+Routes dropped entirely are listed in `excludedCatalogRoutes` with their reason.
+
+Local run on the Zona Río fixture (real netconvert, output goes to a directory of your choice, never
+the committed reference):
+```bash
+uv run python -m simtj_geoprep.cli build-fixture /tmp/zr-with-catalog --fixture-dir fixtures/zona-rio \
+  --transit-catalog-dir packages/geospatial/.local/transit-catalog/transit-catalog-<hex> \
+  --transit-stop-catalog-dir packages/geospatial/.local/transit-stop-catalogs/transit-stops-<hex>
+```

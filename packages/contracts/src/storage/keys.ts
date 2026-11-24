@@ -13,7 +13,10 @@
 // The template table contains no `latest`, date or other mutable segment (22.7);
 // a test over the table enforces that.
 
-import { TRANSIT_CATALOG_VERSION_PATTERN } from '../constants/transit-catalog.js';
+import {
+  TRANSIT_CATALOG_VERSION_PATTERN,
+  TRANSIT_STOP_CATALOG_VERSION_PATTERN,
+} from '../constants/transit-catalog.js';
 import { ID_PATTERNS, type IdPrefix } from '../primitives/ids.js';
 
 /** Thrown when a Key_Builder argument fails its pattern or the shared character rules (22.4). */
@@ -80,6 +83,16 @@ function assertCatalogVersion(argument: string, value: string): void {
   }
 }
 
+// A transit stop catalog version: `transit-stops-` + 12 lowercase hex digits (DC-48).
+function assertStopCatalogVersion(argument: string, value: string): void {
+  if (
+    typeof value !== 'string' ||
+    hasForbiddenChars(value) ||
+    !TRANSIT_STOP_CATALOG_VERSION_PATTERN.test(value)
+  ) {
+    throw new KeyBuilderError(argument);
+  }
+}
 // A run input object name: `^[a-z0-9][a-z0-9._-]{0,127}$`, and no `..` (design
 // "Key_Builder"). The character rules forbid `..`, whitespace, control characters
 // and `/`, so a traversal or a nested path cannot slip through.
@@ -170,6 +183,10 @@ export interface ZoneSetArgs extends ProjectArgs {
 export interface TransitCatalogArgs {
   catalogVersion: string;
 }
+/** Citywide transit stop catalog keys are not project-scoped (DC-48). */
+export interface TransitStopCatalogArgs {
+  stopCatalogVersion: string;
+}
 export interface ComparisonArgs extends ProjectArgs {
   comparisonId: string;
 }
@@ -188,6 +205,7 @@ type TemplateSegment =
   | { readonly param: string; readonly kind: 'id'; readonly prefix: IdPrefix }
   | { readonly param: string; readonly kind: 'scenarioVersionId' }
   | { readonly param: string; readonly kind: 'catalogVersion' }
+  | { readonly param: string; readonly kind: 'stopCatalogVersion' }
   | { readonly param: string; readonly kind: 'name' }
   | { readonly param: string; readonly kind: 'outputName' }
   | { readonly param: string; readonly kind: 'chunkIndex' };
@@ -239,13 +257,29 @@ export type S3KeyKind =
   | 'comparisonResult'
   | 'transitCatalogManifest'
   | 'transitCatalogRoutesDisplay'
-  | 'transitCatalogTerminalsDisplay';
+  | 'transitCatalogTerminalsDisplay'
+  | 'transitCatalogOriginalRoutes'
+  | 'transitStopCatalogManifest'
+  | 'transitStopCatalogStops';
 
 /** The S3 key kinds of the citywide transit catalog (not project-scoped). */
 export type TransitCatalogKeyKind = Extract<
   S3KeyKind,
-  'transitCatalogManifest' | 'transitCatalogRoutesDisplay' | 'transitCatalogTerminalsDisplay'
+  | 'transitCatalogManifest'
+  | 'transitCatalogRoutesDisplay'
+  | 'transitCatalogTerminalsDisplay'
+  | 'transitCatalogOriginalRoutes'
 >;
+/** The S3 key kinds of the citywide transit stop catalog (DC-48). */
+export type TransitStopCatalogKeyKind = Extract<
+  S3KeyKind,
+  'transitStopCatalogManifest' | 'transitStopCatalogStops'
+>;
+const TRANSIT_STOP_CATALOG_PREFIX: readonly TemplateSegment[] = [
+  lit('transit/stop-catalogs/'),
+  { param: 'stopCatalogVersion', kind: 'stopCatalogVersion' },
+  lit('/'),
+];
 
 const TRANSIT_CATALOG_PREFIX: readonly TemplateSegment[] = [
   lit('transit/catalogs/'),
@@ -366,6 +400,9 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   transitCatalogManifest: [...TRANSIT_CATALOG_PREFIX, lit('manifest.json')],
   transitCatalogRoutesDisplay: [...TRANSIT_CATALOG_PREFIX, lit('display/routes.geojson')],
   transitCatalogTerminalsDisplay: [...TRANSIT_CATALOG_PREFIX, lit('display/terminals.geojson')],
+  transitCatalogOriginalRoutes: [...TRANSIT_CATALOG_PREFIX, lit('original/routes.geojson')],
+  transitStopCatalogManifest: [...TRANSIT_STOP_CATALOG_PREFIX, lit('manifest.json')],
+  transitStopCatalogStops: [...TRANSIT_STOP_CATALOG_PREFIX, lit('stops.geojson')],
 });
 
 /**
@@ -399,6 +436,10 @@ function buildFromTemplate(template: readonly TemplateSegment[], args: object): 
         break;
       case 'catalogVersion':
         assertCatalogVersion(segment.param, value as string);
+        key += value as string;
+        break;
+      case 'stopCatalogVersion':
+        assertStopCatalogVersion(segment.param, value as string);
         key += value as string;
         break;
       case 'name':
@@ -534,6 +575,30 @@ export function transitCatalogRoutesDisplayKey(args: TransitCatalogArgs): string
 export function transitCatalogTerminalsDisplayKey(args: TransitCatalogArgs): string {
   return buildKey('transitCatalogTerminalsDisplay', args);
 }
+/** `transit/catalogs/{catalogVersion}/original/routes.geojson` (DC-48). */
+export function transitCatalogOriginalRoutesKey(args: TransitCatalogArgs): string {
+  return buildKey('transitCatalogOriginalRoutes', args);
+}
+/** `transit/stop-catalogs/{stopCatalogVersion}/manifest.json` (DC-48). */
+export function transitStopCatalogManifestKey(args: TransitStopCatalogArgs): string {
+  return buildKey('transitStopCatalogManifest', args);
+}
+/** `transit/stop-catalogs/{stopCatalogVersion}/stops.geojson` (DC-48). */
+export function transitStopCatalogStopsKey(args: TransitStopCatalogArgs): string {
+  return buildKey('transitStopCatalogStops', args);
+}
+/** Kind-driven builder: `transitStopCatalogKey('transitStopCatalogStops', { stopCatalogVersion })` (DC-48). */
+export function transitStopCatalogKey(
+  kind: TransitStopCatalogKeyKind,
+  args: TransitStopCatalogArgs,
+): string {
+  if (!(kind in TRANSIT_STOP_CATALOG_KINDS)) throw new KeyBuilderError('kind');
+  return buildKey(kind, args);
+}
+const TRANSIT_STOP_CATALOG_KINDS: Readonly<Record<TransitStopCatalogKeyKind, true>> = {
+  transitStopCatalogManifest: true,
+  transitStopCatalogStops: true,
+};
 /** Kind-driven builder: `transitCatalogKey('transitCatalogManifest', { catalogVersion })` (DC-47). */
 export function transitCatalogKey(kind: TransitCatalogKeyKind, args: TransitCatalogArgs): string {
   if (!(kind in TRANSIT_CATALOG_KINDS)) throw new KeyBuilderError('kind');
@@ -543,6 +608,7 @@ const TRANSIT_CATALOG_KINDS: Readonly<Record<TransitCatalogKeyKind, true>> = {
   transitCatalogManifest: true,
   transitCatalogRoutesDisplay: true,
   transitCatalogTerminalsDisplay: true,
+  transitCatalogOriginalRoutes: true,
 };
 
 // --- DynamoDB key values (Requirement 26, DC-19) ----------------------------
@@ -649,6 +715,8 @@ function isValidCapturedParam(
       );
     case 'catalogVersion':
       return !hasForbiddenChars(value) && TRANSIT_CATALOG_VERSION_PATTERN.test(value);
+    case 'stopCatalogVersion':
+      return !hasForbiddenChars(value) && TRANSIT_STOP_CATALOG_VERSION_PATTERN.test(value);
     case 'name':
       return !hasForbiddenChars(value) && RUN_INPUT_NAME_PATTERN.test(value);
     case 'outputName':

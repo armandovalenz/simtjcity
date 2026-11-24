@@ -1,0 +1,41 @@
+{
+  "recipeVersion": 1,
+  "contract": "TransitStopCatalogStops",
+  "seed": {
+    "type": "FeatureCollection",
+    "schemaVersion": "1.0.1",
+    "stopCatalogVersion": "transit-stops-0123456789ab",
+    "dataLabel": "SYNTHETIC_STOPS",
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            -117,
+            32.4
+          ]
+        },
+        "properties": {
+          "stopId": "cstop-r1-000",
+          "routeId": "r1",
+          "sequence": 0,
+          "distanceAlongMeters": 0,
+          "terminal": true
+        }
+      }
+    ]
+  },
+  "pointer": "/features",
+  "bound": {
+    "constant": "MAX_STOP_CATALOG_STOPS",
+    "keyword": "maxItems",
+    "value": 20000
+  },
+  "growth": {
+    "rule": "repeat-last-item",
+    "params": {}
+  },
+  "targetSize": 20001,
+  "sha256": "53e33c2298fd84f312a0278c7439f3c17404407946d35d74ccaea7158cf2e151"
+}

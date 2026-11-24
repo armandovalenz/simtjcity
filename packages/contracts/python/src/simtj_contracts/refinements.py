@@ -2172,3 +2172,27 @@ def check_sidewalks_feature(
         elif is_present and name not in optional:
             issues.append(RefinementIssue(path=path, field_code="INVARIANT_VIOLATED"))
     return issues
+
+
+_EMPTY_OSM_REFS_RULE_MINOR = 1
+_ONE_X_VERSION = re.compile(r"^1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+
+
+def check_id_mapping_stops(
+    *, schema_version: str, stops: Sequence[tuple[int, bool]]
+) -> list[RefinementIssue]:
+    """In an ``IdMapping`` at 1.1.0 or later, a stop with no OSM reference needs a ``catalogRef``.
+
+    The Python twin of the TS ``checkIdMappingStops`` (DC-48). ``stops`` holds, per stop, the
+    pair ``(osm_ref_count, has_catalog_ref)``. A 1.0.x document is exempt: 1.0.x writers emitted
+    ``osmRefs: []`` for a stop whose id is not an OSM id. One ``REQUIRED`` per
+    offending stop, at ``transitStops/{k}/catalogRef``.
+    """
+    match = _ONE_X_VERSION.match(schema_version)
+    if match is None or int(match.group(1)) < _EMPTY_OSM_REFS_RULE_MINOR:
+        return []
+    return [
+        RefinementIssue(path=("transitStops", index, "catalogRef"), field_code="REQUIRED")
+        for index, (ref_count, has_catalog_ref) in enumerate(stops)
+        if ref_count == 0 and not has_catalog_ref
+    ]

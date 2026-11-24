@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "dataLabel": {
+      "const": "SYNTHETIC_STOPS",
+      "type": "string"
+    },
+    "features": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "additionalProperties": false,
+            "properties": {
+              "coordinates": {
+                "items": false,
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maximum": 180,
+                    "minimum": -180,
+                    "type": "number",
+                    "x-simtj-bound": "MAX_LONGITUDE"
+                  },
+                  {
+                    "maximum": 90,
+                    "minimum": -90,
+                    "type": "number",
+                    "x-simtj-bound": "MAX_LATITUDE"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": {
+                "const": "Point",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "type": "object"
+          },
+          "properties": {
+            "additionalProperties": false,
+            "properties": {
+              "distanceAlongMeters": {
+                "maximum": 200000,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_CATALOG_LINE_METERS"
+              },
+              "routeId": {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_CATALOG_ROUTE_ID_LENGTH"
+              },
+              "sequence": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "stopId": {
+                "maxLength": 77,
+                "minLength": 1,
+                "pattern": "^cstop-[A-Za-z0-9][A-Za-z0-9_-]{0,63}-[0-9]{3,6}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_STOP_CATALOG_STOP_ID_LENGTH"
+              },
+              "terminal": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "stopId",
+              "routeId",
+              "sequence",
+              "distanceAlongMeters",
+              "terminal"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "const": "Feature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ],
+        "type": "object"
+      },
+      "maxItems": 20000,
+      "type": "array",
+      "x-simtj-bound": "MAX_STOP_CATALOG_STOPS"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "stopCatalogVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^transit-stops-[0-9a-f]{12}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "type": {
+      "const": "FeatureCollection",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "schemaVersion",
+    "stopCatalogVersion",
+    "dataLabel",
+    "features"
+  ],
+  "type": "object"
+}

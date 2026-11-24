@@ -520,6 +520,27 @@ class ComparisonSummary(ContractModel):
     ]
 
 
+class ExcludedCatalogRoute(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    catalog_route_id: Annotated[
+        str,
+        Field(
+            alias="catalogRouteId",
+            max_length=64,
+            min_length=1,
+            pattern="^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+        ),
+    ]
+    reason: Literal[
+        "CATALOG_ROUTE_UNROUTABLE",
+        "CATALOG_ROUTE_TOO_FEW_STOPS",
+        "CATALOG_ROUTE_TOO_MANY_STOPS",
+        "CATALOG_STOP_UNSNAPPABLE",
+    ]
+
+
 class ExcludedTransitRoute(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -576,6 +597,31 @@ class QualityGates(ContractModel):
     ] = MISSING
 
 
+class TransitCatalog(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    catalog_version: Annotated[
+        str,
+        Field(
+            alias="catalogVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^transit-catalog-[0-9a-f]{12}$",
+        ),
+    ]
+    spacing_meters: Annotated[int, Field(alias="spacingMeters", ge=100, le=2000)]
+    stop_catalog_version: Annotated[
+        str,
+        Field(
+            alias="stopCatalogVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^transit-stops-[0-9a-f]{12}$",
+        ),
+    ]
+
+
 class TransitRouteHeadwaySource(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -586,10 +632,10 @@ class TransitRouteHeadwaySource(ContractModel):
             alias="routeId",
             max_length=128,
             min_length=1,
-            pattern="^osm-route-[0-9]{1,18}$",
+            pattern="^(osm-route-[0-9]{1,18}|catalog-route-[A-Za-z0-9][A-Za-z0-9_-]{0,63})$",
         ),
     ]
-    source: Literal["OSM_INTERVAL", "DEFAULT"]
+    source: Literal["OSM_INTERVAL", "DEFAULT", "CATALOG_DEFAULT"]
 
 
 class ConversionSettings(ContractModel):
@@ -598,6 +644,10 @@ class ConversionSettings(ContractModel):
     )
     buffer_meters: Annotated[int, Field(alias="bufferMeters", ge=0, le=5000)]
     default_headway_minutes: Annotated[int, Field(alias="defaultHeadwayMinutes", ge=1, le=120)]
+    excluded_catalog_routes: Annotated[
+        list[ExcludedCatalogRoute] | MISSING,
+        Field(alias="excludedCatalogRoutes", max_length=1000),
+    ] = MISSING
     excluded_transit_routes: Annotated[
         list[ExcludedTransitRoute],
         Field(alias="excludedTransitRoutes", max_length=1000),
@@ -618,7 +668,11 @@ class ConversionSettings(ContractModel):
     quality_gates: Annotated[QualityGates | MISSING, Field(alias="qualityGates")] = MISSING
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
     settings_version: Annotated[
         str,
@@ -629,6 +683,7 @@ class ConversionSettings(ContractModel):
             pattern="^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
         ),
     ]
+    transit_catalog: Annotated[TransitCatalog | MISSING, Field(alias="transitCatalog")] = MISSING
     transit_route_headway_sources: Annotated[
         list[TransitRouteHeadwaySource],
         Field(alias="transitRouteHeadwaySources", max_length=1000),
@@ -2982,6 +3037,30 @@ class Junctions2(ContractModel):
     reason: Literal["JOINED_CLUSTER", "EDGE_SPLIT", "RAMP_GUESS", "TLS_JOIN", "OTHER_NETCONVERT"]
 
 
+class CatalogRef(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    stop_catalog_version: Annotated[
+        str,
+        Field(
+            alias="stopCatalogVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^transit-stops-[0-9a-f]{12}$",
+        ),
+    ]
+    stop_id: Annotated[
+        str,
+        Field(
+            alias="stopId",
+            max_length=77,
+            min_length=1,
+            pattern="^cstop-[A-Za-z0-9][A-Za-z0-9_-]{0,63}-[0-9]{3,6}$",
+        ),
+    ]
+
+
 class OsmRef(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2994,6 +3073,7 @@ class TransitStop(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    catalog_ref: Annotated[CatalogRef | MISSING, Field(alias="catalogRef")] = MISSING
     osm_refs: Annotated[list[OsmRef], Field(alias="osmRefs", max_length=1000)]
     stop_id: Annotated[
         str,
@@ -3018,7 +3098,11 @@ class IdMapping(ContractModel):
     ]
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
     transit_stops: Annotated[list[TransitStop], Field(alias="transitStops", max_length=5000)]
 
@@ -6174,6 +6258,154 @@ class TrajectoryChunk(ContractModel):
     vehicles: Annotated[list[Vehicle2], Field(max_length=20000)]
 
 
+class Counts2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    routes: Annotated[int, Field(ge=0, le=1000)]
+    stops: Annotated[int, Field(ge=0, le=20000)]
+
+
+class File(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bytes: Annotated[int, Field(ge=0, le=5497558138880)]
+    checksum: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+
+
+class License(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    drawn_routes: Annotated[str, Field(alias="drawnRoutes", max_length=500, min_length=1)]
+    osm_derived: Annotated[str, Field(alias="osmDerived", max_length=500, min_length=1)]
+    redistribution: Annotated[str, Field(max_length=120, min_length=1)]
+
+
+class Source1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    attribution: Annotated[str, Field(max_length=500, min_length=1)]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+
+
+class TransitStopCatalogManifest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    counts: Counts2
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    data_label: Annotated[Literal["SYNTHETIC_STOPS"], Field(alias="dataLabel")]
+    files: Annotated[list[File], Field(max_length=32)]
+    license: License
+    method: Literal["ALONG_ORIGINAL_LINE"]
+    route_catalog_version: Annotated[
+        str,
+        Field(
+            alias="routeCatalogVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^transit-catalog-[0-9a-f]{12}$",
+        ),
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    source: Source1
+    spacing_meters: Annotated[int, Field(alias="spacingMeters", ge=100, le=2000)]
+    stop_catalog_version: Annotated[
+        str,
+        Field(
+            alias="stopCatalogVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^transit-stops-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+type Coordinate12 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate13 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+class Geometry3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: tuple[Coordinate12, Coordinate13]
+    type: Literal["Point"]
+
+
+class Properties2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    distance_along_meters: Annotated[float, Field(alias="distanceAlongMeters", ge=0.0, le=200000.0)]
+    route_id: Annotated[
+        str,
+        Field(
+            alias="routeId",
+            max_length=64,
+            min_length=1,
+            pattern="^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+        ),
+    ]
+    sequence: Annotated[int, Field(ge=0, le=9007199254740991)]
+    stop_id: Annotated[
+        str,
+        Field(
+            alias="stopId",
+            max_length=77,
+            min_length=1,
+            pattern="^cstop-[A-Za-z0-9][A-Za-z0-9_-]{0,63}-[0-9]{3,6}$",
+        ),
+    ]
+    terminal: bool
+
+
+class Feature2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    geometry: Geometry3
+    properties: Properties2
+    type: Literal["Feature"]
+
+
+class TransitStopCatalogStops(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    data_label: Annotated[Literal["SYNTHETIC_STOPS"], Field(alias="dataLabel")]
+    features: Annotated[list[Feature2], Field(max_length=20000)]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    stop_catalog_version: Annotated[
+        str,
+        Field(
+            alias="stopCatalogVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^transit-stops-[0-9a-f]{12}$",
+        ),
+    ]
+    type: Literal["FeatureCollection"]
+
+
 type UnroutableTripId1 = Annotated[
     str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
 ]
@@ -6193,26 +6425,26 @@ class UnroutableTrips(ContractModel):
     ]
 
 
-type Coordinate12ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate14ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate12ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate14ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate12Item = Annotated[
-    tuple[Coordinate12ItemItem, Coordinate12ItemItem1],
+type Coordinate14Item = Annotated[
+    tuple[Coordinate14ItemItem, Coordinate14ItemItem1],
     Field(max_length=2, min_length=2),
 ]
 
 
-type Coordinate12 = Annotated[list[Coordinate12Item], Field(max_length=1000)]
+type Coordinate14 = Annotated[list[Coordinate14Item], Field(max_length=1000)]
 
 
-class Geometry3(ContractModel):
+class Geometry4(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate12], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate14], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -6222,7 +6454,7 @@ type SinkEdgeId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[
 type SourceEdgeId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
 
 
-class Properties2(ContractModel):
+class Properties3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -6241,35 +6473,35 @@ class Zone(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    geometry: Geometry3
-    properties: Properties2
+    geometry: Geometry4
+    properties: Properties3
     type: Literal["Feature"]
 
 
-type Coordinate13ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate15ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate13ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate15ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate13Item = Annotated[
-    tuple[Coordinate13ItemItem, Coordinate13ItemItem1],
+type Coordinate15Item = Annotated[
+    tuple[Coordinate15ItemItem, Coordinate15ItemItem1],
     Field(max_length=2, min_length=2),
 ]
 
 
-type Coordinate13 = Annotated[list[Coordinate13Item], Field(max_length=1000)]
+type Coordinate15 = Annotated[list[Coordinate15Item], Field(max_length=1000)]
 
 
-class Geometry4(ContractModel):
+class Geometry5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate13], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate15], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
-class Properties3(ContractModel):
+class Properties4(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -6286,35 +6518,35 @@ class ZoneInput(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    geometry: Geometry4
-    properties: Properties3
+    geometry: Geometry5
+    properties: Properties4
     type: Literal["Feature"]
 
 
-type Coordinate14ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate16ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate14ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate16ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate14Item = Annotated[
-    tuple[Coordinate14ItemItem, Coordinate14ItemItem1],
+type Coordinate16Item = Annotated[
+    tuple[Coordinate16ItemItem, Coordinate16ItemItem1],
     Field(max_length=2, min_length=2),
 ]
 
 
-type Coordinate14 = Annotated[list[Coordinate14Item], Field(max_length=1000)]
+type Coordinate16 = Annotated[list[Coordinate16Item], Field(max_length=1000)]
 
 
-class Geometry5(ContractModel):
+class Geometry6(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate14], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate16], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
-class Properties4(ContractModel):
+class Properties5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -6329,12 +6561,12 @@ class Properties4(ContractModel):
     ]
 
 
-class Feature2(ContractModel):
+class Feature3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    geometry: Geometry5
-    properties: Properties4
+    geometry: Geometry6
+    properties: Properties5
     type: Literal["Feature"]
 
 
@@ -6342,7 +6574,7 @@ class ZoneSet(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    features: Annotated[list[Feature2], Field(max_length=40)]
+    features: Annotated[list[Feature3], Field(max_length=40)]
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]

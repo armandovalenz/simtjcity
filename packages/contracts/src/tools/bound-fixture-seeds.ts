@@ -2469,6 +2469,51 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // DC-48. schemaVersion ends in a non-zero digit so padding keeps the reader pattern matching.
+    TransitStopCatalogManifest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          stopCatalogVersion: 'transit-stops-0123456789ab',
+          routeCatalogVersion: 'transit-catalog-0123456789ab',
+          spacingMeters: 500,
+          method: 'ALONG_ORIGINAL_LINE',
+          counts: { routes: 1, stops: 3 },
+          files: [{ name: 'stops.geojson', checksum: `sha256:${'0'.repeat(64)}`, bytes: 10 }],
+          dataLabel: 'SYNTHETIC_STOPS',
+          source: { name: 'Ruta 664', attribution: 'Ruta 664 drawn map' },
+          license: {
+            drawnRoutes: 'publisher statement',
+            osmDerived: 'ODbL',
+            redistribution: 'NOT_CLEARED',
+          },
+          createdAt: ADDED_AT,
+        },
+      },
+    ],
+    TransitStopCatalogStops: [
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.1',
+          stopCatalogVersion: 'transit-stops-0123456789ab',
+          dataLabel: 'SYNTHETIC_STOPS',
+          features: [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [-117.0, 32.4] },
+              properties: {
+                stopId: 'cstop-r1-000',
+                routeId: 'r1',
+                sequence: 0,
+                distanceAlongMeters: 0,
+                terminal: true,
+              },
+            },
+          ],
+        },
+      },
+    ],
     // One seed per feature shape, so every bounded field of every union member is reached.
     SidewalksFeatureCollection: [
       {
@@ -2558,7 +2603,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
     ConversionSettings: [
       {
         document: {
-          schemaVersion: '1.0.1',
+          schemaVersion: '1.1.1',
           settingsVersion: '1.0.0',
           projection: '+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs',
           bufferMeters: 300,
@@ -2572,6 +2617,12 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           defaultHeadwayMinutes: 15,
           transitRouteHeadwaySources: [{ routeId: 'osm-route-1', source: 'DEFAULT' }],
           excludedTransitRoutes: [{ osmRelationId: 2, reason: 'TOO_FEW_MAPPED_STOPS' }],
+          excludedCatalogRoutes: [{ catalogRouteId: 'r1', reason: 'CATALOG_ROUTE_UNROUTABLE' }],
+          transitCatalog: {
+            catalogVersion: 'transit-catalog-0123456789ab',
+            stopCatalogVersion: 'transit-stops-0123456789ab',
+            spacingMeters: 500,
+          },
           qualityGates: {
             maxVehicleComponents: 1,
             maxDeadEndShare: 0.15,
@@ -2592,7 +2643,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
     IdMapping: [
       {
         document: {
-          schemaVersion: '1.0.1',
+          schemaVersion: '1.1.1',
           networkRevisionId: 'net-001',
           edges: [
             { edgeId: 'e1', provenance: 'INHERITED', osmWayIds: [10] },
@@ -2607,7 +2658,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
               osmNodeIds: [20],
             },
           ],
-          transitStops: [{ stopId: 's1', osmRefs: [{ type: 'node', id: 30 }] }],
+          transitStops: [
+            {
+              stopId: 's1',
+              osmRefs: [{ type: 'node', id: 30 }],
+              catalogRef: {
+                stopCatalogVersion: 'transit-stops-0123456789ab',
+                stopId: 'cstop-r1-000',
+              },
+            },
+          ],
         },
       },
     ],

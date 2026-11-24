@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "routes": {
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_STOP_CATALOG_ROUTES"
+        },
+        "stops": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_STOP_CATALOG_STOPS"
+        }
+      },
+      "required": [
+        "routes",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "createdAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "dataLabel": {
+      "const": "SYNTHETIC_STOPS",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "maximum": 5497558138880,
+            "minimum": 0,
+            "type": "integer",
+            "x-simtj-bound": "MAX_ARTIFACT_BYTES"
+          },
+          "checksum": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_NAME_LENGTH"
+          }
+        },
+        "required": [
+          "name",
+          "checksum",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "maxItems": 32,
+      "type": "array",
+      "x-simtj-bound": "MAX_ARTIFACTS"
+    },
+    "license": {
+      "additionalProperties": false,
+      "properties": {
+        "drawnRoutes": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+        },
+        "osmDerived": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+        },
+        "redistribution": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_NAME_LENGTH"
+        }
+      },
+      "required": [
+        "drawnRoutes",
+        "osmDerived",
+        "redistribution"
+      ],
+      "type": "object"
+    },
+    "method": {
+      "enum": [
+        "ALONG_ORIGINAL_LINE"
+      ],
+      "type": "string"
+    },
+    "routeCatalogVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^transit-catalog-[0-9a-f]{12}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "attribution": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_NAME_LENGTH"
+        }
+      },
+      "required": [
+        "name",
+        "attribution"
+      ],
+      "type": "object"
+    },
+    "spacingMeters": {
+      "maximum": 2000,
+      "minimum": 100,
+      "type": "integer",
+      "x-simtj-bound": "MAX_STOP_SPACING_METERS"
+    },
+    "stopCatalogVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^transit-stops-[0-9a-f]{12}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "stopCatalogVersion",
+    "routeCatalogVersion",
+    "spacingMeters",
+    "method",
+    "counts",
+    "files",
+    "dataLabel",
+    "source",
+    "license",
+    "createdAt"
+  ],
+  "type": "object"
+}

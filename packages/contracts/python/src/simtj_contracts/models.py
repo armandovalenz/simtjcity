@@ -191,7 +191,26 @@ PresignedArtifact = _gen.PresignedArtifact
 PageQuery = _gen.PageQuery
 ZoneSetQuery = _gen.ZoneSetQuery
 ConversionSettings = _gen.ConversionSettings
-IdMapping = _gen.IdMapping
+TransitStopCatalogManifest = _gen.TransitStopCatalogManifest
+TransitStopCatalogStops = _gen.TransitStopCatalogStops
+
+
+class IdMapping(_gen.IdMapping):
+    """``IdMapping`` with the empty-``osmRefs`` rule (DC-48).
+
+    From schemaVersion 1.1.0, a transit stop with no OSM reference must carry a ``catalogRef``.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_id_mapping_stops(
+            schema_version=self.schema_version,
+            stops=[(len(stop.osm_refs), _present(stop.catalog_ref)) for stop in self.transit_stops],
+        )
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
 FeatureIndex = _gen.FeatureIndex
 
 
@@ -1821,6 +1840,8 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "ZoneSetQuery": ZoneSetQuery,
         "ConversionSettings": ConversionSettings,
         "IdMapping": IdMapping,
+        "TransitStopCatalogManifest": TransitStopCatalogManifest,
+        "TransitStopCatalogStops": TransitStopCatalogStops,
         "FeatureIndex": FeatureIndex,
         "ProjectPage": ProjectPage,
         "AllowlistUserPage": AllowlistUserPage,
@@ -1930,6 +1951,8 @@ __all__: Sequence[str] = (
     "ZoneSetQuery",
     "ConversionSettings",
     "IdMapping",
+    "TransitStopCatalogManifest",
+    "TransitStopCatalogStops",
     "FeatureIndex",
     "ProjectPage",
     "AllowlistUserPage",

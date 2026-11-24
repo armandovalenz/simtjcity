@@ -413,6 +413,20 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
       'SIMTJ_CONFIG_INVALID: transitCatalogVersion',
     );
   });
+  it('transitStopCatalogVersion — malformed value', () => {
+    expectError(
+      'dev',
+      { transitStopCatalogVersion: 'transit-stops-XYZ' },
+      'SIMTJ_CONFIG_INVALID: transitStopCatalogVersion',
+    );
+  });
+  it('transitStopCatalogVersion — set without transitCatalogVersion', () => {
+    expectError(
+      'demo',
+      { transitStopCatalogVersion: 'transit-stops-bfc0fedfb205' },
+      'SIMTJ_CONFIG_INVALID: transitStopCatalogVersion',
+    );
+  });
   it('githubRepo — malformed slug', () => {
     expectError('dev', { githubRepo: 'not-a-slug' }, 'SIMTJ_CONFIG_INVALID: githubRepo');
   });

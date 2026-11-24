@@ -71,6 +71,9 @@ const AREA_KINDS: Record<
     | 'evaluationReport'
     | 'transitCatalogDisplay'
     | 'transitCatalogManifest'
+    | 'transitCatalogOriginalRoutes'
+    | 'transitStopCatalogManifest'
+    | 'transitStopCatalogStops'
   >,
   readonly S3KeyKind[]
 > = {
@@ -101,6 +104,9 @@ const TRANSIT_KINDS: readonly S3KeyKind[] = [
   'transitCatalogManifest',
   'transitCatalogRoutesDisplay',
   'transitCatalogTerminalsDisplay',
+  'transitCatalogOriginalRoutes',
+  'transitStopCatalogManifest',
+  'transitStopCatalogStops',
 ];
 describe('toIamPattern', () => {
   it('replaces each placeholder with a single *', () => {
@@ -220,5 +226,16 @@ describe('S3_PATTERNS transit catalog (DC-47)', () => {
   it('transitCatalogManifest equals toIamPattern of the manifest template', () => {
     expect(S3_PATTERNS.transitCatalogManifest).toBe(IAM.transitCatalogManifest);
     expect(S3_PATTERNS.transitCatalogManifest).toBe('transit/catalogs/*/manifest.json');
+  });
+});
+
+describe('S3_PATTERNS transit catalog network-prep reads (IR-044)', () => {
+  it.each([
+    ['transitCatalogOriginalRoutes', 'transit/catalogs/*/original/routes.geojson'],
+    ['transitStopCatalogManifest', 'transit/stop-catalogs/*/manifest.json'],
+    ['transitStopCatalogStops', 'transit/stop-catalogs/*/stops.geojson'],
+  ] as const)('%s equals toIamPattern of its template', (kind, pattern) => {
+    expect(S3_PATTERNS[kind]).toBe(IAM[kind]);
+    expect(S3_PATTERNS[kind]).toBe(pattern);
   });
 });

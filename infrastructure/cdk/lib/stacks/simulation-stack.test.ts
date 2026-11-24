@@ -358,9 +358,27 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
         ]),
       );
       expect(sumoEnv['SIMTJ_ENV']).toBe(lowerWord(env));
+      // IR-044: both catalog versions on network-prep in dev only; never on sumo or demand-build.
       expect(envOf(container(`simtj-${lowerWord(env)}-network-prep`))).toEqual(
-        ['ARTIFACT_BUCKET', 'LIMITS_PARAMETER_PREFIX', 'PROJECTS_TABLE'].sort(),
+        [
+          'ARTIFACT_BUCKET',
+          'LIMITS_PARAMETER_PREFIX',
+          'PROJECTS_TABLE',
+          ...(env === 'dev' ? ['TRANSIT_CATALOG_VERSION', 'TRANSIT_STOP_CATALOG_VERSION'] : []),
+        ].sort(),
       );
+      if (env === 'dev') {
+        const prepVars = Object.fromEntries(
+          (
+            container(`simtj-${lowerWord(env)}-network-prep`)['Environment'] as Array<{
+              Name: string;
+              Value: unknown;
+            }>
+          ).map((e) => [e.Name, e.Value]),
+        );
+        expect(prepVars['TRANSIT_CATALOG_VERSION']).toBe('transit-catalog-ac6d0fd7286b');
+        expect(prepVars['TRANSIT_STOP_CATALOG_VERSION']).toBe('transit-stops-bfc0fedfb205');
+      }
       const prepPrefix = (
         container(`simtj-${lowerWord(env)}-network-prep`)['Environment'] as Array<{
           Name: string;

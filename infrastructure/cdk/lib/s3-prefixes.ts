@@ -65,6 +65,10 @@ export const S3_PATTERNS = {
   // only; the publisher is offline, so no role is granted any write.
   transitCatalogDisplay: 'transit/catalogs/*/display/*',
   transitCatalogManifest: 'transit/catalogs/*/manifest.json',
+  // Network prep reads the original routes and the stop catalog (IR-044); still no writer.
+  transitCatalogOriginalRoutes: 'transit/catalogs/*/original/routes.geojson',
+  transitStopCatalogManifest: 'transit/stop-catalogs/*/manifest.json',
+  transitStopCatalogStops: 'transit/stop-catalogs/*/stops.geojson',
   // Whole-project pattern; only the Project_Delete_Worker may delete on it (22.4, 22.6).
   project: 'projects/*',
   // Self_Cleanup patterns (3.16): each equals `toIamPattern` of its single Key_Builder template.

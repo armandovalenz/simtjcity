@@ -133,6 +133,13 @@ MAX_LANE_LENGTH_METERS = 100000
 MAX_SUMO_VCLASSES = 33
 MAX_TLS_LINK_INDEX = 1023
 MAX_TLS_LINK_COUNT = 1024
+MIN_STOP_SPACING_METERS = 100
+MAX_STOP_SPACING_METERS = 2000
+MAX_STOP_CATALOG_ROUTES = 1000
+MAX_STOP_CATALOG_STOPS = 20000
+MAX_STOP_CATALOG_STOP_ID_LENGTH = 77
+MAX_CATALOG_ROUTE_ID_LENGTH = 64
+MAX_CATALOG_LINE_METERS = 200000
 MAX_SIGNAL_STATE_KEYS = 100
 MAX_SIGNALS_PER_CHUNK = 2000
 MAX_SIGNAL_CHANGES_PER_CHUNK = 20000
@@ -921,6 +928,10 @@ PRECOMPUTED = "PRECOMPUTED"
 SYNTHETIC_DEMAND_LIMITATION = "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
 SERVICE_REGION_BBOX_WGS84 = (-117.13, 32.27, -116.55, 32.58)
 TRANSIT_CATALOG_VERSION_PATTERN = "^transit-catalog-[0-9a-f]{12}$"
+TRANSIT_STOP_CATALOG_VERSION_PATTERN = "^transit-stops-[0-9a-f]{12}$"
+CATALOG_ROUTE_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+CATALOG_STOP_ID_PATTERN = "^cstop-[A-Za-z0-9][A-Za-z0-9_-]{0,63}-[0-9]{3,6}$"
+CATALOG_BASE_ROUTE_ID_PATTERN = "^catalog-route-[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
 CURRENT_SCHEMA_VERSION = MappingProxyType(
     {
         "Project": "1.0.0",
@@ -948,8 +959,8 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "DemandBuild": "1.0.0",
         "ProjectDeletionRecord": "1.0.0",
         "ZoneSetPointer": "1.0.0",
-        "ConversionSettings": "1.0.0",
-        "IdMapping": "1.0.0",
+        "ConversionSettings": "1.1.0",
+        "IdMapping": "1.1.0",
         "FeatureIndex": "1.0.0",
         "RunInputManifest": "1.0.0",
         "CandidateIdMap": "1.0.0",
@@ -960,6 +971,8 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "NetworkGeometry": "1.0.0",
         "DefaultDemandInputs": "1.0.0",
         "SignalStateChunk": "1.0.0",
+        "TransitStopCatalogManifest": "1.0.0",
+        "TransitStopCatalogStops": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

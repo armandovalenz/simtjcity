@@ -370,6 +370,7 @@
   "editor.v2.transit.noStopOnEdge": "Este tramo no tiene paradas de autobús.",
   "editor.v2.transit.autoRoute": "Se inició una ruta nueva.",
   "editor.v2.transit.stopAdded": "Se agregó la parada {stop}.",
+  "editor.v2.transit.catalogRoute": "Ruta de referencia de Ruta 664 (sin licencia publicada, posiblemente desactualizada). Paradas sintéticas cada 500 m; frecuencia supuesta.",
   "editor.v2.transit.stopsOnRoute": "{count} paradas en esta ruta",
   "editor.v2.hint.directions": "Haz clic en un tramo para cambiar su sentido.",
   "editor.v2.hint.signals": "Haz clic en una intersección con semáforo para cambiar sus tiempos.",

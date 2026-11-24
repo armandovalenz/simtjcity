@@ -212,6 +212,18 @@ export const MAX_SUMO_VCLASSES = 33;
 export const MAX_TLS_LINK_INDEX = 1_023;
 // Links of one traffic light: link indices run 0..MAX_TLS_LINK_INDEX, so the count is one more (DC-44).
 export const MAX_TLS_LINK_COUNT = MAX_TLS_LINK_INDEX + 1;
+// Transit stop catalog (DC-48). One stop every MIN..MAX_STOP_SPACING_METERS along each original
+// catalog route line; the catalog has 85 routes today. The stop count cap leaves headroom for
+// 1,000 routes at the widest-used spacing (a 20 km line at 500 m is 40 stops).
+export const MIN_STOP_SPACING_METERS = 100;
+export const MAX_STOP_SPACING_METERS = 2_000;
+export const MAX_STOP_CATALOG_ROUTES = 1_000;
+export const MAX_STOP_CATALOG_STOPS = 20_000;
+// `cstop-` (6) + a catalog route id (<= 64) + `-` (1) + a sequence (<= 6 digits).
+export const MAX_STOP_CATALOG_STOP_ID_LENGTH = 6 + 64 + 1 + 6; // 77
+export const MAX_CATALOG_ROUTE_ID_LENGTH = 64;
+// Longest drawn catalog route line: 200 km, far beyond any urban route.
+export const MAX_CATALOG_LINE_METERS = 200_000;
 // WGS84 axis ranges of a GeoJSON position (2.1, 2.2). Named so that the
 // position schema carries no inline numeric bound (20.2).
 export const MIN_LONGITUDE = -180;
@@ -366,6 +378,13 @@ export const BOUNDS = Object.freeze({
   MAX_SUMO_VCLASSES,
   MAX_TLS_LINK_INDEX,
   MAX_TLS_LINK_COUNT,
+  MIN_STOP_SPACING_METERS,
+  MAX_STOP_SPACING_METERS,
+  MAX_STOP_CATALOG_ROUTES,
+  MAX_STOP_CATALOG_STOPS,
+  MAX_STOP_CATALOG_STOP_ID_LENGTH,
+  MAX_CATALOG_ROUTE_ID_LENGTH,
+  MAX_CATALOG_LINE_METERS,
   MAX_SIGNAL_STATE_KEYS,
   MAX_SIGNALS_PER_CHUNK,
   MAX_SIGNAL_CHANGES_PER_CHUNK,

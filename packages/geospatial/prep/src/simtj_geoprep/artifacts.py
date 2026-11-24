@@ -49,6 +49,9 @@ from .transit import BaseTransitRoute
 
 MANIFEST_INVALID = "MANIFEST_INVALID"
 SCHEMA_VERSION = "1.0.0"
+# Written only when a transit catalog was injected (DC-48); without one every document keeps 1.0.0
+# and its bytes do not change.
+CATALOG_SCHEMA_VERSION = "1.1.0"
 MANIFEST_SCHEMA_VERSION = "1.1.0"  # 1.1.0 adds the optional ``sidewalks`` role (DC-46)
 CELL_SIZE_METERS = 50  # largest lookup tolerance (design, Feature_Index)
 COORDINATE_DECIMALS = 7  # about 1 cm
@@ -200,6 +203,9 @@ class PtStop:
     edge_id: str
     start_pos: float
     end_pos: float
+    # DC-48: set on a stop that comes from the transit stop catalog (its ``stop_id`` is then the
+    # catalog stop id). ``start_pos == end_pos`` is the snapped lane offset.
+    stop_catalog_version: str | None = None
 
 
 def read_pt_stops(stops_file: Path | None, edge_ids: Iterable[str]) -> tuple[PtStop, ...]:
@@ -241,8 +247,31 @@ def _stop_position(net: Any, stop: PtStop, projection: Projection) -> Position:
 # ---------------------------------------------------------------------------
 # Builders
 # ---------------------------------------------------------------------------
+def _stop_mapping(stop: PtStop) -> dict[str, Any]:
+    if stop.stop_catalog_version is not None:
+        # DC-48: a catalog stop has no OSM origin; its origin is the stop catalog entry.
+        return {
+            "stopId": stop.stop_id,
+            "osmRefs": [],
+            "catalogRef": {
+                "stopCatalogVersion": stop.stop_catalog_version,
+                "stopId": stop.stop_id,
+            },
+        }
+    return {
+        "stopId": stop.stop_id,
+        "osmRefs": (
+            [{"type": "node", "id": int(stop.stop_id)}] if _DIGITS.match(stop.stop_id) else []
+        ),
+    }
+
+
 def build_id_mapping(
-    net: Any, network_revision_id: str, stops: Sequence[PtStop] = ()
+    net: Any,
+    network_revision_id: str,
+    stops: Sequence[PtStop] = (),
+    *,
+    schema_version: str = SCHEMA_VERSION,
 ) -> dict[str, Any]:
     """``IdMapping`` document: INHERITED / GENERATED provenance for edges and junctions and
     ``transitStops`` from ``--ptstop-output``.
@@ -250,20 +279,15 @@ def build_id_mapping(
     Assumption: netconvert names a stop after the OSM element it came from and does not record
     whether that is a node or a way; a numeric stop ID is recorded as a ``node`` reference.
     """
+    if schema_version == SCHEMA_VERSION and any(s.stop_catalog_version for s in stops):
+        # A reader built for 1.0.x rejects ``catalogRef`` (DC-48): never write it at 1.0.0.
+        raise PrepFailure(MANIFEST_INVALID, "catalog stops need IdMapping schema 1.1.0")
     document = {
-        "schemaVersion": SCHEMA_VERSION,
+        "schemaVersion": schema_version,
         "networkRevisionId": network_revision_id,
         "edges": [_edge_mapping(e) for e in _normal_edges(net)],
         "junctions": [_junction_mapping(n) for n in _real_junctions(net)],
-        "transitStops": [
-            {
-                "stopId": s.stop_id,
-                "osmRefs": (
-                    [{"type": "node", "id": int(s.stop_id)}] if _DIGITS.match(s.stop_id) else []
-                ),
-            }
-            for s in sorted(stops, key=lambda s: s.stop_id)
-        ],
+        "transitStops": [_stop_mapping(s) for s in sorted(stops, key=lambda s: s.stop_id)],
     }
     _validate_contract("IdMapping", document)
     return document
@@ -375,6 +399,7 @@ def build_roads(
     stops: Sequence[PtStop] = (),
     transit_routes: Sequence[BaseTransitRoute] = (),
     gap_bound_meters: float | None = None,
+    schema_version: str = SCHEMA_VERSION,
 ) -> dict[str, Any]:
     """``roads.geojson``: WGS84 ``[lon, lat]`` features through ``Projection``.
     With ``gap_bound_meters`` each edge polyline is extended to its junction centres
@@ -440,7 +465,7 @@ def build_roads(
         )
     document: dict[str, Any] = {
         "type": "FeatureCollection",
-        "schemaVersion": SCHEMA_VERSION,
+        "schemaVersion": schema_version,
         "networkRevisionId": network_revision_id,
         "transitRoutes": [
             {

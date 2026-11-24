@@ -184,7 +184,7 @@
     },
     "schemaVersion": {
       "maxLength": 32,
-      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
     },
@@ -192,6 +192,30 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "catalogRef": {
+            "additionalProperties": false,
+            "properties": {
+              "stopCatalogVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^transit-stops-[0-9a-f]{12}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+              },
+              "stopId": {
+                "maxLength": 77,
+                "minLength": 1,
+                "pattern": "^cstop-[A-Za-z0-9][A-Za-z0-9_-]{0,63}-[0-9]{3,6}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_STOP_CATALOG_STOP_ID_LENGTH"
+              }
+            },
+            "required": [
+              "stopCatalogVersion",
+              "stopId"
+            ],
+            "type": "object"
+          },
           "osmRefs": {
             "items": {
               "additionalProperties": false,

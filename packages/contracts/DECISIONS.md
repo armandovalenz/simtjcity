@@ -1559,3 +1559,60 @@ routes" map layer. No `schemaVersion` moves and no existing key changes.
 - **Parity corpus not regenerated.** The committed `keys.jsonl.gz` is unchanged, so the
   Python parity test does not cover the new builders. Property 59 to 61 (TS and Python) cover them
   instead. Adding them to the corpus is a follow-up.
+
+### DC-48 — Transit stop catalog: original route lines, synthetic stops, catalog provenance
+Additive. Lets the 85 Ruta 664 catalog routes (DC-47) become real BASE transit routes of a
+network revision, built from their original drawn coordinates, with stops held in a separate
+catalog. `geo-agent` injects them into `roads.geojson` during study-area preparation; this
+decision fixes only the shared shapes.
+
+- **Keys.** `transit/catalogs/{catalogVersion}/original/routes.geojson`
+  (`transitCatalogOriginalRoutes`), `transit/stop-catalogs/{stopCatalogVersion}/manifest.json`
+  (`transitStopCatalogManifest`) and `.../stops.geojson` (`transitStopCatalogStops`). Builders
+  `transitCatalogOriginalRoutesKey`, `transitStopCatalogManifestKey`,
+  `transitStopCatalogStopsKey`, kind-driven `transitStopCatalogKey`; Python
+  `transit_catalog_original_routes_key`, `transit_stop_catalog_manifest_key`,
+  `transit_stop_catalog_stops_key`. All derive from `KEY_TEMPLATES`, so `parseKey` inverts
+  them. The stop catalog has its own prefix (`transit/stop-catalogs/`) and its own version
+  segment kind, so a stop catalog key never parses as a route catalog key.
+- **Version id.** `TRANSIT_STOP_CATALOG_VERSION_PATTERN` = `^transit-stops-[0-9a-f]{12}$`, a
+  content-hash prefix like DC-47. No `latest`, no date.
+- **Separate catalog.** The route catalog says where a route is drawn. The stop catalog says
+  where this tool put stops (every `spacingMeters`, 100 to 2000, along the original line).
+  The source has no stop list, so every stop is an assumption: `dataLabel: SYNTHETIC_STOPS`
+  (product.md rule 1). The stop catalog manifest carries `routeCatalogVersion`, so a stop
+  catalog is always traceable to the exact route catalog, plus the source attribution and the
+  license status (`drawnRoutes`, `osmDerived`, `redistribution`) of the third-party drawn map.
+- **`TransitStopCatalogStops`.** Point features, WGS84 `[longitude, latitude]`. `stopId` is
+  `cstop-<routeKey>-<nnn>` (`CATALOG_STOP_ID_PATTERN`; letters, digits, `_`, `-`, so it is SUMO
+  id safe). Not enforced by the contract: that `stopId` embeds its own `routeId` and
+  `sequence`, that `distanceAlongMeters` rises with `sequence`, that exactly the first and last
+  stop of a route are `terminal`, and that manifest `counts` equal the features. The producer
+  and reader check those.
+- **`ConversionSettings` 1.1.0.** Optional `transitCatalog { catalogVersion, stopCatalogVersion,
+  spacingMeters }`. Headway source `CATALOG_DEFAULT` (the catalog has no headway, so
+  `defaultHeadwayMinutes` applies; an assumption like `DEFAULT`). A base `routeId` may be
+  `catalog-route-<catalogRouteId>` as well as `osm-route-<relationId>`
+  (`BASE_ROUTE_ID_PATTERN`). Catalog routes dropped at preparation go in a new optional list
+  `excludedCatalogRoutes [{ catalogRouteId, reason }]` with reasons `CATALOG_ROUTE_UNROUTABLE`,
+  `CATALOG_ROUTE_TOO_FEW_STOPS`, `CATALOG_ROUTE_TOO_MANY_STOPS`, `CATALOG_STOP_UNSNAPPABLE`.
+  A separate list rather than widening `excludedTransitRoutes`, because that list is keyed by a
+  numeric `osmRelationId` and its reason enum is OSM-specific; widening either would change
+  the type of an existing field. The `routeId` patterns accepted in `transitRouteHeadwaySources`
+  widen (a MINOR change).
+- **`IdMapping` 1.1.0.** A transit stop may carry `catalogRef { stopCatalogVersion, stopId }`.
+  Rule (RF, `checkIdMappingStops` / `check_id_mapping_stops`): at schemaVersion 1.1.0 or later a
+  stop with empty `osmRefs` must have a `catalogRef`, reported as `REQUIRED` at
+  `/transitStops/{k}/catalogRef`. 1.0.x documents are exempt: 1.0.x writers emitted
+  `osmRefs: []` for stops whose id is not an OSM id, and tightening that would make stored
+  documents unreadable. A stop with a `catalogRef` may have empty or non-empty `osmRefs`.
+- **Compatibility.** Both bumps are MINOR. A reader built before this change rejects the new
+  enum member and the new fields (`UNDECLARED_PROPERTY`, `INVALID_ENUM`), so producers must not
+  write them until consumers are rebuilt against this contract. No existing key, field or
+  checksum changed. All 1.0.0 `ConversionSettings` and `IdMapping` fixtures still parse.
+- **Bounds.** `MIN_STOP_SPACING_METERS` 100, `MAX_STOP_SPACING_METERS` 2000,
+  `MAX_STOP_CATALOG_ROUTES` 1000, `MAX_STOP_CATALOG_STOPS` 20000,
+  `MAX_STOP_CATALOG_STOP_ID_LENGTH` 77, `MAX_CATALOG_ROUTE_ID_LENGTH` 64,
+  `MAX_CATALOG_LINE_METERS` 200000.
+- **Properties.** 62 and 63 (keys), 64 (stop catalog documents), 65 (`IdMapping` rule), in TS
+  and Python.

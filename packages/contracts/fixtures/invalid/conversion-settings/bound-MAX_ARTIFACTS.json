@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.1",
+  "schemaVersion": "1.1.1",
   "settingsVersion": "1.0.0",
   "projection": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs",
   "bufferMeters": 300,
@@ -64,6 +64,17 @@
       "reason": "TOO_FEW_MAPPED_STOPS"
     }
   ],
+  "excludedCatalogRoutes": [
+    {
+      "catalogRouteId": "r1",
+      "reason": "CATALOG_ROUTE_UNROUTABLE"
+    }
+  ],
+  "transitCatalog": {
+    "catalogVersion": "transit-catalog-0123456789ab",
+    "stopCatalogVersion": "transit-stops-0123456789ab",
+    "spacingMeters": 500
+  },
   "qualityGates": {
     "maxVehicleComponents": 1,
     "maxDeadEndShare": 0.15,

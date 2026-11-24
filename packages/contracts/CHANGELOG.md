@@ -325,7 +325,28 @@ MINOR or MAJOR change to a published version.
   `MAX_SIDEWALK_OFFSET_METERS`, `MAX_OSM_TAG_VALUE_LENGTH`; key builder `networkSidewalksKey`
   (`network_sidewalks_key` in Python); arbitrary `sidewalksFeatureCollectionArbitrary`.
 
+### Transit stop catalog (DC-48)
+- **TransitStopCatalogManifest** — `manifest.json` of one citywide stop catalog: the version
+  (`transit-stops-<12 hex>`), the route catalog it was cut from, `spacingMeters` (100 to 2000),
+  `method` `ALONG_ORIGINAL_LINE`, counts, a checksum per file, `dataLabel` `SYNTHETIC_STOPS`, and
+  the source attribution and license status of the drawn map.
+- **TransitStopCatalogStops** — `stops.geojson`: Point features with `stopId`
+  (`cstop-<routeKey>-<nnn>`), `routeId`, `sequence`, `distanceAlongMeters` and `terminal`.
+- Constants `MIN_STOP_SPACING_METERS`, `MAX_STOP_SPACING_METERS`, `MAX_STOP_CATALOG_ROUTES`,
+  `MAX_STOP_CATALOG_STOPS`, `MAX_STOP_CATALOG_STOP_ID_LENGTH`, `MAX_CATALOG_ROUTE_ID_LENGTH`,
+  `MAX_CATALOG_LINE_METERS`; patterns `TRANSIT_STOP_CATALOG_VERSION_PATTERN`,
+  `CATALOG_ROUTE_ID_PATTERN`, `CATALOG_STOP_ID_PATTERN`, `CATALOG_BASE_ROUTE_ID_PATTERN`; keys
+  `transitCatalogOriginalRoutesKey`, `transitStopCatalogManifestKey`, `transitStopCatalogStopsKey`.
 ## 1.1.0
+- **ConversionSettings** — optional `transitCatalog` provenance (`catalogVersion`,
+  `stopCatalogVersion`, `spacingMeters`), optional `excludedCatalogRoutes` (`catalogRouteId` and
+  one of four `CATALOG_*` reasons), headway source `CATALOG_DEFAULT`, and a base `routeId` may be
+  `catalog-route-<catalogRouteId>` (DC-48). MINOR: 1.0.x documents still parse. A reader built
+  before this change rejects the new enum member and the new fields, so producers must not write
+  them until consumers are rebuilt.
+- **IdMapping** — a transit stop may carry `catalogRef` (`stopCatalogVersion`, `stopId`). From
+  1.1.0 a stop with empty `osmRefs` must have a `catalogRef` (`REQUIRED` at
+  `/transitStops/{k}/catalogRef`); 1.0.x documents are exempt, so existing ones still parse (DC-48).
 - **NetworkRevisionManifest** — new optional artifact role `sidewalks` (the
   `sidewalks.geojson` of the revision, DC-46). MINOR: 1.0.x manifests, which never list the
   role, still parse, and a manifest without it means the revision has no sidewalk data. A

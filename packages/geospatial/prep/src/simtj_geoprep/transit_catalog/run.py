@@ -57,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
     t.add_argument("--out-root", type=Path, default=DEFAULT_ROOT)
     t.add_argument("--radius-m", type=float, default=DEFAULT_RADIUS_M)
     t.add_argument("--cross-operator-radius-m", type=float, default=DEFAULT_CROSS_OPERATOR_RADIUS_M)
+    o = sub.add_parser(
+        "original",
+        help="write original/routes.geojson (hand-drawn coordinates) under an existing catalog",
+    )
+    o.add_argument("--catalog", type=Path, required=True)
+    o.add_argument("--input-dir", type=Path, default=DEFAULT_IMPORT_DIR)
     a = sub.add_parser("apply", help="apply a catalog version to a network revision")
     a.add_argument("--catalog", type=Path, required=True)
     a.add_argument("--network-dir", type=Path, default=DEFAULT_NETWORK_DIR)
@@ -117,6 +123,23 @@ def _associate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _original(args: argparse.Namespace) -> int:
+    from simtj_geoprep.transit_catalog.original import write_original
+    from simtj_geoprep.transit_display import DisplayError
+
+    try:
+        info = write_original(args.catalog, args.input_dir)
+    except DisplayError as error:
+        print(f"invalid input: {error}", file=sys.stderr)
+        return 2
+    state = "created" if info["created"] else "exists (identical)"
+    print(
+        f"{state} {args.catalog}/original/routes.geojson routes={info['routes']} "
+        f"bytes={info['bytes']} {info['checksum']}"
+    )
+    return 0
+
+
 def _apply(args: argparse.Namespace) -> int:
     catalog = load_catalog(args.catalog)
     n: Path = args.network_dir
@@ -158,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "build":
             return _build(args)
+        if args.command == "original":
+            return _original(args)
         return _associate(args) if args.command == "associate" else _apply(args)
     except PrepFailure as error:
         print(f"{error.code}: {error}", file=sys.stderr)

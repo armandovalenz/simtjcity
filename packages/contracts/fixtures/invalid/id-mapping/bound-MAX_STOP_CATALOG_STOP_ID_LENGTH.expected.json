@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/transitStops/0/catalogRef/stopId"
+  ],
+  "fieldCodes": {
+    "/transitStops/0/catalogRef/stopId": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

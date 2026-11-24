@@ -2584,6 +2584,30 @@ const generatedReasonArbitrary = fc.constantFrom(
   'OTHER_NETCONVERT',
 );
 
+const hex12Arbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom(...'0123456789abcdef'.split('')), { minLength: 12, maxLength: 12 })
+  .map((chars) => chars.join(''));
+/** `transit-stops-<12 hex>` (DC-48). */
+export const stopCatalogVersionArbitrary: fc.Arbitrary<string> = hex12Arbitrary.map(
+  (h) => `transit-stops-${h}`,
+);
+/** `transit-catalog-<12 hex>` (DC-47). */
+export const routeCatalogVersionArbitrary: fc.Arbitrary<string> = hex12Arbitrary.map(
+  (h) => `transit-catalog-${h}`,
+);
+/** A catalog route id (DC-48): letters, digits, `_` and `-`. */
+export const catalogRouteIdArbitrary: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'.split('')),
+    fc.array(fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789_-'.split('')), {
+      maxLength: 12,
+    }),
+  )
+  .map(([first, rest]) => `${first}${rest.join('')}`);
+/** `cstop-<routeKey>-<nnn>` (DC-48). */
+export const catalogStopIdArbitrary: fc.Arbitrary<string> = fc
+  .tuple(catalogRouteIdArbitrary, fc.integer({ min: 0, max: 999 }))
+  .map(([route, n]) => `cstop-${route}-${String(n).padStart(3, '0')}`);
 /** `ConversionSettings` documents. */
 export const conversionSettingsArbitrary = fc
   .tuple(
@@ -2615,11 +2639,37 @@ export const conversionSettingsArbitrary = fc
     ),
     conversionSettingsBaseArbitrary(),
   )
-  .map(([qualityGates, extractRules, base]) => ({
-    ...base,
-    ...(qualityGates === undefined ? {} : { qualityGates }),
-    ...(extractRules === undefined ? {} : { extractRules }),
-  }));
+  .chain(([qualityGates, extractRules, base]) =>
+    fc
+      .record(
+        {
+          transitCatalog: fc.record({
+            catalogVersion: routeCatalogVersionArbitrary,
+            stopCatalogVersion: stopCatalogVersionArbitrary,
+            spacingMeters: fc.integer({ min: 100, max: 2_000 }),
+          }),
+          excludedCatalogRoutes: fc.array(
+            fc.record({
+              catalogRouteId: catalogRouteIdArbitrary,
+              reason: fc.constantFrom(
+                'CATALOG_ROUTE_UNROUTABLE' as const,
+                'CATALOG_ROUTE_TOO_FEW_STOPS' as const,
+                'CATALOG_ROUTE_TOO_MANY_STOPS' as const,
+                'CATALOG_STOP_UNSNAPPABLE' as const,
+              ),
+            }),
+            { maxLength: MAX_CORPUS_ARRAY },
+          ),
+        },
+        { requiredKeys: [] },
+      )
+      .map((catalog) => ({
+        ...base,
+        ...(qualityGates === undefined ? {} : { qualityGates }),
+        ...(extractRules === undefined ? {} : { extractRules }),
+        ...catalog,
+      })),
+  );
 function conversionSettingsBaseArbitrary() {
   return fc.record({
     schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ConversionSettings),
@@ -2696,13 +2746,27 @@ export const idMappingArbitrary = fc.record({
     { maxLength: MAX_CORPUS_ARRAY },
   ),
   transitStops: fc.array(
-    fc.record({
-      stopId: sumoIdArbitrary,
-      osmRefs: fc.array(
-        fc.record({ type: fc.constantFrom('node' as const, 'way' as const), id: osmIdArbitrary }),
-        { maxLength: MAX_CORPUS_ARRAY },
-      ),
-    }),
+    fc.oneof(
+      fc.record({
+        stopId: sumoIdArbitrary,
+        osmRefs: fc.array(
+          fc.record({ type: fc.constantFrom('node' as const, 'way' as const), id: osmIdArbitrary }),
+          { minLength: 1, maxLength: MAX_CORPUS_ARRAY },
+        ),
+      }),
+      // DC-48: a catalog stop has a `catalogRef`, and then `osmRefs` may be empty.
+      fc.record({
+        stopId: sumoIdArbitrary,
+        osmRefs: fc.array(
+          fc.record({ type: fc.constantFrom('node' as const, 'way' as const), id: osmIdArbitrary }),
+          { maxLength: MAX_CORPUS_ARRAY },
+        ),
+        catalogRef: fc.record({
+          stopCatalogVersion: stopCatalogVersionArbitrary,
+          stopId: catalogStopIdArbitrary,
+        }),
+      }),
+    ),
     { maxLength: MAX_CORPUS_ARRAY },
   ),
 });
@@ -3076,3 +3140,59 @@ export const signalStateChunkArbitrary = fc
         })),
       })),
   );
+
+/** `TransitStopCatalogManifest` documents (DC-48). Counts are not contract rules, so they are free. */
+export const transitStopCatalogManifestArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.TransitStopCatalogManifest),
+  stopCatalogVersion: stopCatalogVersionArbitrary,
+  routeCatalogVersion: routeCatalogVersionArbitrary,
+  spacingMeters: fc.integer({ min: 100, max: 2_000 }),
+  method: fc.constant('ALONG_ORIGINAL_LINE' as const),
+  counts: fc.record({
+    routes: fc.integer({ min: 0, max: 1_000 }),
+    stops: fc.integer({ min: 0, max: 20_000 }),
+  }),
+  files: fc.array(
+    fc.record({
+      name: fc.constantFrom('stops.geojson', 'original/routes.geojson'),
+      checksum: sha256ChecksumArbitrary,
+      bytes: fc.integer({ min: 0, max: 1_000_000 }),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  dataLabel: fc.constant('SYNTHETIC_STOPS' as const),
+  source: fc.record({
+    name: fc.constantFrom('Ruta 664', 'x'),
+    attribution: fc.constantFrom('Ruta 664 drawn map', 'x'),
+  }),
+  license: fc.record({
+    drawnRoutes: fc.constantFrom('publisher statement', 'x'),
+    osmDerived: fc.constantFrom('ODbL', 'x'),
+    redistribution: fc.constantFrom('NOT_CLEARED', 'CLEARED'),
+  }),
+  createdAt: utcTimestampArbitrary,
+});
+/** `TransitStopCatalogStops` documents (DC-48). */
+export const transitStopCatalogStopsArbitrary = fc.record({
+  type: fc.constant('FeatureCollection' as const),
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.TransitStopCatalogStops),
+  stopCatalogVersion: stopCatalogVersionArbitrary,
+  dataLabel: fc.constant('SYNTHETIC_STOPS' as const),
+  features: fc.array(
+    fc.record({
+      type: fc.constant('Feature' as const),
+      geometry: fc.record({
+        type: fc.constant('Point' as const),
+        coordinates: indexPositionArbitrary,
+      }),
+      properties: fc.record({
+        stopId: catalogStopIdArbitrary,
+        routeId: catalogRouteIdArbitrary,
+        sequence: fc.integer({ min: 0, max: 999 }),
+        distanceAlongMeters: fc.integer({ min: 0, max: 100_000 }),
+        terminal: fc.boolean(),
+      }),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+});

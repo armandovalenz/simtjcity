@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.0.1",
+  "stopCatalogVersion": "transit-stops-0123456789ab",
+  "routeCatalogVersion": "transit-catalog-0123456789ab",
+  "spacingMeters": 500,
+  "method": "ALONG_ORIGINAL_LINE",
+  "counts": {
+    "routes": 1,
+    "stops": 3
+  },
+  "files": [
+    {
+      "name": "stops.geojsonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 10
+    }
+  ],
+  "dataLabel": "SYNTHETIC_STOPS",
+  "source": {
+    "name": "Ruta 664",
+    "attribution": "Ruta 664 drawn map"
+  },
+  "license": {
+    "drawnRoutes": "publisher statement",
+    "osmDerived": "ODbL",
+    "redistribution": "NOT_CLEARED"
+  },
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

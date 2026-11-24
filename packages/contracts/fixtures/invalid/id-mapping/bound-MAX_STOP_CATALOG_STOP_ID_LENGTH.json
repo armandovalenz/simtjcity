@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.1.1",
+  "networkRevisionId": "net-001",
+  "edges": [
+    {
+      "edgeId": "e1",
+      "provenance": "INHERITED",
+      "osmWayIds": [
+        10
+      ]
+    },
+    {
+      "edgeId": "e1#1",
+      "provenance": "GENERATED",
+      "reason": "EDGE_SPLIT",
+      "osmWayIds": [
+        10
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "junctionId": "j1",
+      "provenance": "INHERITED",
+      "osmNodeIds": [
+        20
+      ]
+    },
+    {
+      "junctionId": "cluster_1",
+      "provenance": "GENERATED",
+      "reason": "JOINED_CLUSTER",
+      "osmNodeIds": [
+        20
+      ]
+    }
+  ],
+  "transitStops": [
+    {
+      "stopId": "s1",
+      "osmRefs": [
+        {
+          "type": "node",
+          "id": 30
+        }
+      ],
+      "catalogRef": {
+        "stopCatalogVersion": "transit-stops-0123456789ab",
+        "stopId": "cstop-r1-000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  ]
+}

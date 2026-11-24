@@ -61,6 +61,9 @@ import {
   transitCatalogManifestKey,
   transitCatalogRoutesDisplayKey,
   transitCatalogTerminalsDisplayKey,
+  transitCatalogOriginalRoutesKey,
+  transitStopCatalogManifestKey,
+  transitStopCatalogStopsKey,
 } from '@simtj/contracts';
 import {
   areaIdArbitrary,
@@ -477,11 +480,18 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   transitCatalogManifest: { readers: ['artifact-access'], writers: [] },
   transitCatalogRoutesDisplay: { readers: ['artifact-access'], writers: [] },
   transitCatalogTerminalsDisplay: { readers: ['artifact-access'], writers: [] },
+  // IR-044: read by network prep only (catalog route injection); published offline.
+  transitCatalogOriginalRoutes: { readers: ['network-prep-task'], writers: [] },
+  transitStopCatalogManifest: { readers: ['network-prep-task'], writers: [] },
+  transitStopCatalogStops: { readers: ['network-prep-task'], writers: [] },
 };
 const TRANSIT_KINDS = new Set<S3KeyKind>([
   'transitCatalogManifest',
   'transitCatalogRoutesDisplay',
   'transitCatalogTerminalsDisplay',
+  'transitCatalogOriginalRoutes',
+  'transitStopCatalogManifest',
+  'transitStopCatalogStops',
 ]);
 
 /** The expected delete-owner set for a key kind (Property 12 delete rule). */
@@ -535,6 +545,9 @@ const runOutputNameArb = runInputNameArb.filter(
 const catalogArgsArb = fc.record({
   catalogVersion: fc.stringMatching(/^[0-9a-f]{12}$/).map((hex) => `transit-catalog-${hex}`),
 });
+const stopCatalogArgsArb = fc.record({
+  stopCatalogVersion: fc.stringMatching(/^[0-9a-f]{12}$/).map((hex) => `transit-stops-${hex}`),
+});
 const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkBoundary: networkArgsArb.map(networkBoundaryKey),
   networkSourceOsm: networkArgsArb.map(networkSourceOsmKey),
@@ -586,6 +599,9 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   transitCatalogManifest: catalogArgsArb.map(transitCatalogManifestKey),
   transitCatalogRoutesDisplay: catalogArgsArb.map(transitCatalogRoutesDisplayKey),
   transitCatalogTerminalsDisplay: catalogArgsArb.map(transitCatalogTerminalsDisplayKey),
+  transitCatalogOriginalRoutes: catalogArgsArb.map(transitCatalogOriginalRoutesKey),
+  transitStopCatalogManifest: stopCatalogArgsArb.map(transitStopCatalogManifestKey),
+  transitStopCatalogStops: stopCatalogArgsArb.map(transitStopCatalogStopsKey),
 };
 
 /**

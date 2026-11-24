@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.1.0",
+  "networkRevisionId": "net-osm001",
+  "edges": [
+    {
+      "edgeId": "-12345#2",
+      "provenance": "INHERITED",
+      "osmWayIds": [
+        12345
+      ]
+    },
+    {
+      "edgeId": "12345#1",
+      "provenance": "GENERATED",
+      "reason": "EDGE_SPLIT",
+      "osmWayIds": [
+        12345
+      ]
+    },
+    {
+      "edgeId": "ramp_1",
+      "provenance": "GENERATED",
+      "reason": "RAMP_GUESS",
+      "osmWayIds": []
+    }
+  ],
+  "junctions": [
+    {
+      "junctionId": "j_centro",
+      "provenance": "INHERITED",
+      "osmNodeIds": [
+        777
+      ]
+    },
+    {
+      "junctionId": "cluster_1_2",
+      "provenance": "GENERATED",
+      "reason": "JOINED_CLUSTER",
+      "osmNodeIds": [
+        777,
+        778
+      ]
+    }
+  ],
+  "transitStops": [
+    {
+      "stopId": "cstop-r664-001-000",
+      "osmRefs": [],
+      "catalogRef": {
+        "stopCatalogVersion": "transit-stops-0123456789ab",
+        "stopId": "cstop-r664-001-000"
+      }
+    },
+    {
+      "stopId": "cstop-r664-001-001",
+      "osmRefs": [
+        {
+          "type": "node",
+          "id": 42
+        }
+      ],
+      "catalogRef": {
+        "stopCatalogVersion": "transit-stops-0123456789ab",
+        "stopId": "cstop-r664-001-001"
+      }
+    }
+  ]
+}

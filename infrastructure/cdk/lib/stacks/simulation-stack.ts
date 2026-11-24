@@ -315,6 +315,14 @@ export class SimulationStack extends SimtjStack {
           PROJECTS_TABLE: props.projectsTable.tableName,
           // IR-009: simtj_geoprep reads maxNetworkEdges and maxPreparationSeconds under this prefix.
           LIMITS_PARAMETER_PREFIX: this.limitsPrefix(),
+          // IR-044: both or neither (config rejects exactly one); the task exits 2 on one alone.
+          ...(config.transitCatalogVersion !== undefined &&
+          config.transitStopCatalogVersion !== undefined
+            ? {
+                TRANSIT_CATALOG_VERSION: config.transitCatalogVersion,
+                TRANSIT_STOP_CATALOG_VERSION: config.transitStopCatalogVersion,
+              }
+            : {}),
         },
       }),
       demandBuild: this.buildJob('demand-build', arnContext, config, {

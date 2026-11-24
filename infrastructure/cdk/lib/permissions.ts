@@ -1680,6 +1680,19 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'network-prep-task',
+    actions: [S3A.get],
+    resources: [
+      s3('transitCatalogOriginalRoutes'),
+      s3('transitStopCatalogManifest'),
+      s3('transitStopCatalogStops'),
+    ],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-044',
+    reason:
+      'Read the citywide transit catalog original routes and the stop catalog to inject catalog routes as base transit routes at network prep.',
+  },
+  {
+    component: 'network-prep-task',
     actions: ['ssm:GetParameter'],
     resources: [limits(['maxNetworkEdges', 'maxPreparationSeconds'])],
     requestingSpec: 'geospatial-persistence',

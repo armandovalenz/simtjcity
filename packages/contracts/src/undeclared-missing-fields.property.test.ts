@@ -116,6 +116,8 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
   sidewalksFeatureCollectionArbitrary,
+  transitStopCatalogManifestArbitrary,
+  transitStopCatalogStopsArbitrary,
   networkGeometryArbitrary,
   signalStateChunkArbitrary,
   defaultDemandArbitrary,
@@ -277,6 +279,9 @@ const CONTRACT_ARBITRARIES: Record<ContractName, fc.Arbitrary<unknown>> = {
   SignalStateChunk: signalStateChunkArbitrary,
   // sidewalk-geometry proposal C-1 (DC-46), appended last.
   SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
+  // DC-48, appended last.
+  TransitStopCatalogManifest: transitStopCatalogManifestArbitrary,
+  TransitStopCatalogStops: transitStopCatalogStopsArbitrary,
 };
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

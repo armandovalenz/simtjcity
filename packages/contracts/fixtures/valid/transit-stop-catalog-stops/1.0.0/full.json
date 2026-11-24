@@ -1,0 +1,59 @@
+{
+  "type": "FeatureCollection",
+  "schemaVersion": "1.0.0",
+  "stopCatalogVersion": "transit-stops-0123456789ab",
+  "dataLabel": "SYNTHETIC_STOPS",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -117.03,
+          32.528
+        ]
+      },
+      "properties": {
+        "stopId": "cstop-r664-001-000",
+        "routeId": "r664-001",
+        "sequence": 0,
+        "distanceAlongMeters": 0,
+        "terminal": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -117.0255,
+          32.528
+        ]
+      },
+      "properties": {
+        "stopId": "cstop-r664-001-001",
+        "routeId": "r664-001",
+        "sequence": 1,
+        "distanceAlongMeters": 500,
+        "terminal": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -117.0227,
+          32.528
+        ]
+      },
+      "properties": {
+        "stopId": "cstop-r664-001-002",
+        "routeId": "r664-001",
+        "sequence": 2,
+        "distanceAlongMeters": 812,
+        "terminal": true
+      }
+    }
+  ]
+}

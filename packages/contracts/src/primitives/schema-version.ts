@@ -44,6 +44,8 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'NetworkGeometry',
   'DefaultDemandInputs',
   'SignalStateChunk',
+  'TransitStopCatalogManifest',
+  'TransitStopCatalogStops',
 ] as const;
 
 export type DocumentContractName = (typeof DOCUMENT_CONTRACT_NAMES)[number];
@@ -58,9 +60,12 @@ const INITIAL_SCHEMA_VERSION: SemVer = '1.0.0';
 /**
  * Contracts whose current version is above 1.0.0, with the reason in `CHANGELOG.md`.
  * `NetworkRevisionManifest` 1.1.0 adds the optional `sidewalks` artifact role (DC-46).
+ * `ConversionSettings` and `IdMapping` 1.1.0 add the transit stop catalog provenance (DC-48).
  */
 const SCHEMA_VERSION_OVERRIDES: Readonly<Partial<Record<DocumentContractName, SemVer>>> = Object.freeze({
   NetworkRevisionManifest: '1.1.0',
+  ConversionSettings: '1.1.0',
+  IdMapping: '1.1.0',
 });
 /** Current reader version per document contract; every contract starts at 1.0.0 (18.1, 18.2). */
 export const CURRENT_SCHEMA_VERSION: Readonly<Record<DocumentContractName, SemVer>> = Object.freeze(

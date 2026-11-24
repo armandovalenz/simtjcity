@@ -16,9 +16,16 @@ import json
 import os
 import tempfile
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from simtj_contracts import (
+    transit_catalog_original_routes_key,
+    transit_stop_catalog_manifest_key,
+    transit_stop_catalog_stops_key,
+)
 
 from . import status
 from .boundary import box_from_polygon, buffer_box, canonical_box_bytes
@@ -127,8 +134,39 @@ class _FixedClock:
         return self._moment
 
 
-def build_fixture(outdir: Path, fixture_dir: Path) -> int:
-    """Build the reference network from ``fixture_dir`` into ``outdir``. Returns the exit code."""
+def _load_local_catalog(
+    blob: _MemoryBlob, settings: ConversionSettings, catalog_dir: Path, stop_catalog_dir: Path
+) -> ConversionSettings:
+    """Put a local route catalog and stop catalog at their S3 keys in the in-memory blob and
+    return the settings that name them. The directory names are the versions."""
+    catalog_version, stop_version = catalog_dir.name, stop_catalog_dir.name
+    blob.objects[transit_catalog_original_routes_key(catalog_version=catalog_version)] = (
+        catalog_dir / "original" / "routes.geojson"
+    ).read_bytes()
+    blob.objects[transit_stop_catalog_manifest_key(stop_catalog_version=stop_version)] = (
+        stop_catalog_dir / "manifest.json"
+    ).read_bytes()
+    blob.objects[transit_stop_catalog_stops_key(stop_catalog_version=stop_version)] = (
+        stop_catalog_dir / "stops.geojson"
+    ).read_bytes()
+    return replace(
+        settings,
+        transit_catalog_version=catalog_version,
+        transit_stop_catalog_version=stop_version,
+    )
+
+
+def build_fixture(
+    outdir: Path,
+    fixture_dir: Path,
+    transit_catalog_dir: Path | None = None,
+    transit_stop_catalog_dir: Path | None = None,
+) -> int:
+    """Build the reference network from ``fixture_dir`` into ``outdir``. Returns the exit code.
+
+    With both catalog directories (local copies of a transit catalog version and a stop catalog
+    version, DC-48) the catalog routes are injected as base routes. Without them the output is
+    the committed reference, byte for byte."""
     outdir = Path(outdir)
     boundary_path = fixture_dir / BOUNDARY_FILE
     if not boundary_path.is_file():
@@ -150,6 +188,18 @@ def build_fixture(outdir: Path, fixture_dir: Path) -> int:
     )
     blob, db = _MemoryBlob(), _MemoryDb()
     blob.objects[input_key] = canonical_box_bytes(box)
+    settings = FIXTURE_SETTINGS
+    if (transit_catalog_dir is None) != (transit_stop_catalog_dir is None):
+        print("error: pass both --transit-catalog-dir and --transit-stop-catalog-dir")
+        return EXIT_USAGE
+    if transit_catalog_dir is not None and transit_stop_catalog_dir is not None:
+        try:
+            settings = _load_local_catalog(
+                blob, settings, transit_catalog_dir, transit_stop_catalog_dir
+            )
+        except (OSError, ValueError) as error:
+            print(f"error: transit catalog is not usable: {error}")
+            return EXIT_USAGE
     db.items[status.study_area_key(FIXTURE_PROJECT_ID, FIXTURE_AREA_ID)] = {
         "status": "PENDING",
         "boundaryS3Key": input_key,
@@ -169,7 +219,7 @@ def build_fixture(outdir: Path, fixture_dir: Path) -> int:
         outcome = prepare_network(
             job,
             PrepPorts(blob, db, _NoParams()),
-            FIXTURE_SETTINGS,
+            settings,
             clock,
             local=True,
         )
@@ -181,8 +231,8 @@ def build_fixture(outdir: Path, fixture_dir: Path) -> int:
     prefix = input_key.removesuffix(BOUNDARY_FILE)
     for key, data in sorted(blob.objects.items()):
         name = key.removeprefix(prefix)
-        if key == input_key or name == "source.osm.xml":
-            continue  # both stay in the fixture directory
+        if not key.startswith(prefix) or key == input_key or name == "source.osm.xml":
+            continue  # catalog inputs and the two fixture-directory files are not output
         if name == "network.net.xml":
             name, data = "network.net.xml.gz", gzip.compress(data, mtime=0)
         (outdir / name).write_bytes(data)
@@ -250,11 +300,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="directory with boundary.geojson, source.osm.xml.gz, ATTRIBUTION.md, SHA256SUMS "
         "(default: $SIMTJ_FIXTURE_DIR or the image path)",
     )
+    build.add_argument(
+        "--transit-catalog-dir",
+        type=Path,
+        default=None,
+        help="local transit catalog version directory (has original/routes.geojson); "
+        "with --transit-stop-catalog-dir its routes are injected as base routes (DC-48)",
+    )
+    build.add_argument(
+        "--transit-stop-catalog-dir",
+        type=Path,
+        default=None,
+        help="local transit stop catalog version directory (manifest.json, stops.geojson)",
+    )
     args = parser.parse_args(argv)
     if args.command == "extract-fixture-source":
         return extract_fixture_source(args.osm, args.outdir, args.fixture_dir or args.outdir)
     fixture_dir = args.fixture_dir or Path(os.environ.get("SIMTJ_FIXTURE_DIR", DEFAULT_FIXTURE_DIR))
-    return build_fixture(args.outdir, fixture_dir)
+    return build_fixture(
+        args.outdir, fixture_dir, args.transit_catalog_dir, args.transit_stop_catalog_dir
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

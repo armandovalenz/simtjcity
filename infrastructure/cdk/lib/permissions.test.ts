@@ -280,3 +280,17 @@ describe('IR-043 transit catalog grant', () => {
     ]);
   });
 });
+describe('IR-044 network prep transit catalog grant', () => {
+  const entries = PERMISSIONS.filter((e) => e.requestId === 'IR-044');
+  it('gives network-prep-task s3:GetObject only, on the three catalog keys', () => {
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    expect(entry?.component).toBe('network-prep-task');
+    expect(entry?.actions).toEqual(['s3:GetObject']);
+    expect(entry?.resources).toEqual([
+      { kind: 's3', bucket: 'artifact', pattern: 'transitCatalogOriginalRoutes' },
+      { kind: 's3', bucket: 'artifact', pattern: 'transitStopCatalogManifest' },
+      { kind: 's3', bucket: 'artifact', pattern: 'transitStopCatalogStops' },
+    ]);
+  });
+});

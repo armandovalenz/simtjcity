@@ -23,7 +23,8 @@
         "githubRepo": "armandovalenz/simtjcity",
         "githubOwnerId": 60020693,
         "githubRepoId": 1440599644,
-        "transitCatalogVersion": "transit-catalog-ac6d0fd7286b"
+        "transitCatalogVersion": "transit-catalog-ac6d0fd7286b",
+        "transitStopCatalogVersion": "transit-stops-bfc0fedfb205"
       },
       "demo": {
         "webDomainName": "simtjcity.forkork.com",

@@ -1,0 +1,74 @@
+{
+  "requestId": "req-001",
+  "projectId": "prj-demo",
+  "comparisonId": "cmp-001",
+  "goal": "reduce_travel_time",
+  "locale": "en-US",
+  "status": "SUCCEEDED",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z",
+  "startedAt": "2026-10-30T20:00:00Z",
+  "finishedAt": "2026-10-30T20:00:00Z",
+  "report": {
+    "schemaVersion": "1.0.0",
+    "reportId": "rep-001",
+    "projectId": "prj-demo",
+    "comparisonId": "cmp-001",
+    "comparisonKind": "STREET_CHANGE",
+    "baselineRunId": "run-001",
+    "comparisonRunIds": [
+      "run-002"
+    ],
+    "comparable": true,
+    "findings": [
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-002",
+        "baseline": 210,
+        "candidate": 195,
+        "delta": -15,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-001",
+          "run-002"
+        ],
+        "outcome": "IMPROVED"
+      }
+    ],
+    "numericDeltasSource": "computed-tool",
+    "narrative": "The candidate lowers mean travel time on the main axis in this simulated, synthetic-demand run.",
+    "limitations": [
+      "Single seed: the result may not hold for other seeds.",
+      "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
+    ],
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "createdAt": "2026-10-30T20:00:00Z",
+    "numericDeltasRef": "cmp-001",
+    "goal": "reduce_travel_time",
+    "locale": "en-US",
+    "scenarioVersionIds": [
+      {
+        "runId": "run-001",
+        "scenarioVersionId": "v000001"
+      },
+      {
+        "runId": "run-002",
+        "scenarioVersionId": "v000002"
+      }
+    ],
+    "comparabilityNotes": [],
+    "caveats": [
+      "Demand is synthetic, so the change is a simulated effect only."
+    ],
+    "recommendation": "Consider repeating the comparison with more seeds before relying on meanTravelTimeSeconds.",
+    "modelId": "example-model",
+    "promptVersion": "prompt-1",
+    "toolSetVersion": "tools-1"
+  },
+  "usage": {
+    "attempts": 1,
+    "inputTokens": 1200,
+    "outputTokens": 340,
+    "agentLatencyMs": 5400
+  }
+}

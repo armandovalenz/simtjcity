@@ -20,6 +20,7 @@ from simtj_contracts._generated.constants import (
     ASSUMPTIONS_VERSION_PATTERN,
     ID_PATTERNS,
     TRANSIT_CATALOG_VERSION_PATTERN,
+    TRANSIT_STOP_CATALOG_VERSION_PATTERN,
 )
 
 _ID_PATTERNS: dict[str, re.Pattern[str]] = {
@@ -27,6 +28,7 @@ _ID_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 _TRANSIT_CATALOG_VERSION_RE = re.compile(TRANSIT_CATALOG_VERSION_PATTERN)
+_TRANSIT_STOP_CATALOG_VERSION_RE = re.compile(TRANSIT_STOP_CATALOG_VERSION_PATTERN)
 # `v` followed by exactly 6 digits, never `v000000` (19.2, RF-27).
 _SCENARIO_VERSION_ID_PATTERN = re.compile(r"^v[0-9]{6}$")
 _FIRST_VERSION_ID_FLOOR = "v000000"
@@ -82,6 +84,16 @@ def _assert_catalog_version(argument: str, value: object) -> str:
         not isinstance(value, str)
         or _has_forbidden_chars(value)
         or _TRANSIT_CATALOG_VERSION_RE.match(value) is None
+    ):
+        raise KeyBuilderError(argument)
+    return value
+
+
+def _assert_stop_catalog_version(argument: str, value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or _has_forbidden_chars(value)
+        or _TRANSIT_STOP_CATALOG_VERSION_RE.match(value) is None
     ):
         raise KeyBuilderError(argument)
     return value
@@ -340,6 +352,24 @@ def transit_catalog_routes_display_key(*, catalog_version: str) -> str:
 
 def transit_catalog_terminals_display_key(*, catalog_version: str) -> str:
     return _transit_catalog_key(catalog_version, "display/terminals.geojson")
+
+
+def transit_catalog_original_routes_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "original/routes.geojson")
+
+
+# --- Transit stop catalog keys: citywide, not project-scoped (DC-48) ----------
+def _transit_stop_catalog_key(stop_catalog_version: str, leaf: str) -> str:
+    sv = _assert_stop_catalog_version("stopCatalogVersion", stop_catalog_version)
+    return f"transit/stop-catalogs/{sv}/{leaf}"
+
+
+def transit_stop_catalog_manifest_key(*, stop_catalog_version: str) -> str:
+    return _transit_stop_catalog_key(stop_catalog_version, "manifest.json")
+
+
+def transit_stop_catalog_stops_key(*, stop_catalog_version: str) -> str:
+    return _transit_stop_catalog_key(stop_catalog_version, "stops.geojson")
 
 
 # --- DynamoDB key values (Requirement 26, DC-19) ----------------------------

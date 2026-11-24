@@ -110,7 +110,12 @@ describe('Feature: data-contracts (transit catalog keys)', () => {
     for (const [kind, template] of Object.entries(KEY_TEMPLATES)) {
       const first = template[0];
       const head = first !== undefined && 'literal' in first ? first.literal : '';
-      expect(head).toBe(kind.startsWith('transitCatalog') ? 'transit/catalogs/' : 'projects/');
+      const expectedHead = kind.startsWith('transitCatalog')
+        ? 'transit/catalogs/'
+        : kind.startsWith('transitStopCatalog')
+          ? 'transit/stop-catalogs/'
+          : 'projects/';
+      expect(head).toBe(expectedHead);
     }
   });
 });

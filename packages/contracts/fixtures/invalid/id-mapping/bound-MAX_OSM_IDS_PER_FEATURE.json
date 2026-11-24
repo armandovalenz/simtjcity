@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.1",
+  "schemaVersion": "1.1.1",
   "networkRevisionId": "net-001",
   "edges": [
     {
@@ -1043,7 +1043,11 @@
           "type": "node",
           "id": 30
         }
-      ]
+      ],
+      "catalogRef": {
+        "stopCatalogVersion": "transit-stops-0123456789ab",
+        "stopId": "cstop-r1-000"
+      }
     }
   ]
 }

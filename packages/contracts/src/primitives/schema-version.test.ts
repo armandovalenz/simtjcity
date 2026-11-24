@@ -11,8 +11,13 @@ describe('schemaVersion', () => {
   it('starts every document contract at 1.0.0, except the ones a CHANGELOG entry raised', () => {
     expect(Object.keys(CURRENT_SCHEMA_VERSION)).toEqual([...DOCUMENT_CONTRACT_NAMES]);
     const raised = Object.entries(CURRENT_SCHEMA_VERSION).filter(([, v]) => v !== '1.0.0');
-    // NetworkRevisionManifest 1.1.0 adds the optional `sidewalks` artifact role (DC-46).
-    expect(raised).toEqual([['NetworkRevisionManifest', '1.1.0']]);
+    // NetworkRevisionManifest 1.1.0 adds the optional `sidewalks` artifact role (DC-46);
+    // ConversionSettings and IdMapping 1.1.0 add the transit stop catalog provenance (DC-48).
+    expect(raised).toEqual([
+      ['NetworkRevisionManifest', '1.1.0'],
+      ['ConversionSettings', '1.1.0'],
+      ['IdMapping', '1.1.0'],
+    ]);
   });
   it('NetworkRevisionManifest reads 1.0.x and 1.1.x and rejects 1.2.0', () => {
     const field = schemaVersionField('NetworkRevisionManifest');

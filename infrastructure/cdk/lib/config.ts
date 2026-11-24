@@ -17,6 +17,7 @@ import {
   EMAIL_PATTERN,
   MAX_RUN_DURATION_SECONDS,
   TRANSIT_CATALOG_VERSION_PATTERN,
+  TRANSIT_STOP_CATALOG_VERSION_PATTERN,
 } from '@simtj/contracts';
 
 import type { LimitName } from './limits.js';
@@ -177,6 +178,11 @@ export interface InfraConfig {
   readonly githubRepoId: number | undefined;
   /** Published citywide transit catalog version (DC-47); undefined until one is published. */
   readonly transitCatalogVersion: string | undefined;
+  /**
+   * Published citywide transit stop catalog version (DC-48). Network prep injects catalog routes only
+   * when this AND `transitCatalogVersion` are set; synth rejects exactly one of the two.
+   */
+  readonly transitStopCatalogVersion: string | undefined;
   readonly iotLoggingOwner: EnvName | 'none';
 }
 
@@ -240,6 +246,7 @@ export const CONTEXT_KEYS = [
   'githubOwnerId',
   'githubRepoId',
   'transitCatalogVersion',
+  'transitStopCatalogVersion',
   'iotLoggingOwner',
 ] as const;
 
@@ -574,6 +581,20 @@ export function loadConfig(
     }
     transitCatalogVersion = value;
   }
+  // transitStopCatalogVersion: optional; malformed fails synth. Network prep exits 2 when only one
+  // of the two catalog versions is set, so a lone value fails synth instead of failing every run.
+  const transitStopCatalogVersionRaw = get('transitStopCatalogVersion');
+  let transitStopCatalogVersion: string | undefined;
+  if (transitStopCatalogVersionRaw !== undefined) {
+    const value = asString(transitStopCatalogVersionRaw, 'transitStopCatalogVersion');
+    if (!TRANSIT_STOP_CATALOG_VERSION_PATTERN.test(value)) {
+      throw new ConfigError('INVALID', 'transitStopCatalogVersion');
+    }
+    transitStopCatalogVersion = value;
+  }
+  if ((transitCatalogVersion === undefined) !== (transitStopCatalogVersion === undefined)) {
+    throw new ConfigError('INVALID', 'transitStopCatalogVersion');
+  }
   // iotLoggingOwner.
   const iotLoggingOwnerRaw = get('iotLoggingOwner') ?? 'demo';
   if (
@@ -646,6 +667,7 @@ export function loadConfig(
     githubOwnerId,
     githubRepoId,
     transitCatalogVersion,
+    transitStopCatalogVersion,
     iotLoggingOwner,
   };
 

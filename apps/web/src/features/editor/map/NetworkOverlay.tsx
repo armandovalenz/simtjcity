@@ -15,6 +15,8 @@ import { useDispatch, useEditorState, useRegisterMapControls } from '../session/
 import { setCursor } from './cursor-store';
 import { desiredFeatureState } from './feature-state';
 import { JUNCTION_HIT_METERS, clickToEvent, hitToleranceMeters, nearestEdge } from './interactions';
+import { boundsOfRouteLines } from '../helper/route-highlight';
+import { useRouteHighlight } from '../helper/route-highlight-store';
 import { SRC } from './layer-ids';
 import { useAuxLanesVisible } from './lane-visibility';
 import { LaneTooltip } from './LaneTooltip';
@@ -71,6 +73,8 @@ export function NetworkOverlay(): ReactElement | null {
   };
   const notSignalizedRef = useRef('');
   notSignalizedRef.current = te('editor.v2.hint.notSignalized');
+  const helperRoutes = useRouteHighlight();
+  const routeLines = useRef<ReturnType<typeof routeSourceData>['features']>([]);
   const area = state.area;
   const projectId = state.projectId;
   const aiSuggested = t('editor.overlay.aiSuggested');
@@ -137,9 +141,11 @@ export function NetworkOverlay(): ReactElement | null {
       shown,
       preview === null ? new Set<string>() : preview.candidateOpIds,
     );
+    const routes = routeSourceData(area.roads, eff);
+    routeLines.current = routes.features;
     overlay.setData({
       [SRC.changes]: changes,
-      [SRC.routes]: routeSourceData(area.roads, eff),
+      [SRC.routes]: routes,
       [SRC.preview]: {
         ...changes,
         features: changes.features.filter((f) => f.properties.label === 'proposal'),
@@ -151,7 +157,14 @@ export function NetworkOverlay(): ReactElement | null {
     const overlay = controller.current;
     if (overlay === null || area === null) return;
     overlay.setFeatureState(
-      desiredFeatureState(area.context, state.selection, state.highlight, geometryIndex, hovered),
+      desiredFeatureState(
+        area.context,
+        state.selection,
+        state.highlight,
+        geometryIndex,
+        hovered,
+        helperRoutes.routeIds,
+      ),
     );
     if (clickAt.current !== null) {
       logger.log(
@@ -159,7 +172,14 @@ export function NetworkOverlay(): ReactElement | null {
       );
       clickAt.current = null;
     }
-  }, [port, area, geometryIndex, state.selection, state.highlight, hovered]);
+  }, [port, area, geometryIndex, state.selection, state.highlight, hovered, helperRoutes.routeIds]);
+  // Bring the highlighted routes into view once per accepted request (view only, no state change).
+  useEffect(() => {
+    if (port === null || helperRoutes.routeIds.length === 0) return;
+    const bounds = boundsOfRouteLines(routeLines.current, new Set(helperRoutes.routeIds));
+    if (bounds !== null) port.fitBounds(bounds, { padding: 64, maxZoom: 17 });
+    // Keyed on the request, not on the IDs: a second request for the same routes re-fits.
+  }, [port, helperRoutes.requestId]);
 
   // Clicks and camera movement.
   useEffect(() => {

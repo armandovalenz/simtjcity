@@ -22,8 +22,8 @@
 // same inputs — is exactly the right monotonicity property and needs no
 // weakening for the conditional cell.
 //
-// The domain is finite and small (3 ordered higher/lower role pairs × 22
-// Permissions × 2 isProjectMember × 2 isRunCreator = 264 cases), so the property
+// The domain is finite and small (6 ordered higher/lower role pairs × 23
+// Permissions × 2 isProjectMember × 2 isRunCreator = 552 cases), so the property
 // is checked exhaustively over every combination rather than sampled.
 
 import fc from 'fast-check';
@@ -42,11 +42,11 @@ describe('Feature: data-contracts', () => {
     // Guard the finite domain so the enumeration cannot silently shrink:
     // 4 roles ranked 4/3/2/1 give exactly 3 + 2 + 1 = 6 ordered pairs.
     expect(RANKED_ROLE_PAIRS).toHaveLength(6);
-    expect(PERMISSIONS).toHaveLength(22);
+    expect(PERMISSIONS).toHaveLength(23);
 
     const booleans = [false, true] as const;
 
-    // A direct exhaustive loop asserts every one of the 264 cases in the finite
+    // A direct exhaustive loop asserts every one of the 552 cases in the finite
     // domain, so coverage is complete and does not depend on how the fast-check
     // generator samples it.
     for (const [hi, lo] of RANKED_ROLE_PAIRS) {

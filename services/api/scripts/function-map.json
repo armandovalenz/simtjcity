@@ -15,5 +15,6 @@
   "network-prep-failure",
   "demand-build-failure",
   "project-delete-api",
-  "project-delete-worker"
+  "project-delete-worker",
+  "helper"
 ]

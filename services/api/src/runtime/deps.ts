@@ -225,3 +225,31 @@ export function createDefaultDemandComponentDeps(
 ): Deps {
   return createDemandInputComponentDeps(env);
 }
+
+/**
+ * `helper` component: `PROJECTS_TABLE`, `SIMULATIONS_TABLE`, `PROJECT_ITEMS_INDEX_NAME` (project
+ * access and the idempotency record), plus `PLANNING_RUNTIME_ARN` and the optional
+ * `HELPER_AGENT_TIMEOUT_MS`, read when the first request builds the agent client.
+ */
+export function createHelperComponentDeps(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Deps {
+  const clock = SYSTEM_CLOCK;
+  return {
+    db: new AwsDb({
+      client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+      projectsTable: requireEnv(env, 'PROJECTS_TABLE'),
+      simulationsTable: requireEnv(env, 'SIMULATIONS_TABLE'),
+      projectItemsIndexName: requireEnv(env, 'PROJECT_ITEMS_INDEX_NAME'),
+      clock,
+    }),
+    clock,
+    ids: new UlidIds(clock, () => randomBytes(4).readUInt32BE(0) / 4294967296),
+    logger: createLogger(),
+    blob: unavailable('blob') as Blob,
+    cognito: unavailable('cognito') as Deps['cognito'],
+    jobs: unavailable('jobs') as Jobs,
+    invoker: unavailable('invoker') as Invoker,
+    params: unavailable('params') as Params,
+  };
+}

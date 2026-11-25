@@ -1,6 +1,6 @@
 // AI Helper routes (DC-49). The planning agent is a FAKE (`FakeHelperAgent`); no test
 // reaches AgentCore, so none of this is evidence of a live agent run.
-import type { HelperChatRequest } from '@simtj/contracts';
+import { ERROR_CODES, ERROR_CODE_TABLE, type HelperChatRequest } from '@simtj/contracts';
 import {
   helperChatRequestArbitrary,
   helperChatResponseArbitrary,
@@ -661,4 +661,116 @@ describe('authorization by role (helper.use, DC-50)', () => {
       expect(agent.calls).toHaveLength(0);
     },
   );
+});
+
+describe('agent ErrorEnvelope replies', () => {
+  const AGENT_MESSAGE = 'agent-secret-message-zq9';
+  const FIELD_MESSAGE = 'agent-field-detail-zq9';
+  const envelope = (code: string, retryable: boolean, extra: Record<string, unknown> = {}) => ({
+    code,
+    message: AGENT_MESSAGE,
+    correlationId: '11111111-1111-4111-8111-111111111111',
+    retryable,
+    ...extra,
+  });
+  const EXPECTED: ReadonlyArray<readonly [string, boolean, number, string, boolean]> = [
+    ['UNAUTHENTICATED', false, 401, 'UNAUTHENTICATED', false],
+    ['FORBIDDEN', false, 403, 'FORBIDDEN', false],
+    ['NOT_FOUND', false, 404, 'NOT_FOUND', false],
+    ['IDEMPOTENCY_CONFLICT', false, 409, 'IDEMPOTENCY_CONFLICT', false],
+    ['RATE_LIMITED', true, 429, 'RATE_LIMITED', true],
+    ['THROTTLED', true, 429, 'RATE_LIMITED', true],
+    ['SERVICE_UNAVAILABLE', true, 503, 'SERVICE_UNAVAILABLE', true],
+    ['VALIDATION_ERROR', false, 500, 'INTERNAL_ERROR', false],
+    ['VERSION_CONFLICT', false, 500, 'INTERNAL_ERROR', false],
+    ['INTERNAL_ERROR', false, 500, 'INTERNAL_ERROR', false],
+  ];
+
+  async function callWith(reply: unknown) {
+    const { h, agent, chat } = setup();
+    await seed(h);
+    agent.reply = () => reply;
+    const before = CAPTURED_LOG_LINES.length;
+    const res = await chat(
+      asA({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
+      h.deps,
+    );
+    return { res, lines: CAPTURED_LOG_LINES.slice(before).join('\n') };
+  }
+
+  it.each(EXPECTED)(
+    'maps agent %s to our own error body',
+    async (code, retryable, status, own, ownRetryable) => {
+      const { res, lines } = await callWith(
+        envelope(code, retryable, {
+          fieldErrors: [{ path: '/message', code: 'INVARIANT_VIOLATED', message: FIELD_MESSAGE }],
+        }),
+      );
+      expect(res.statusCode).toBe(status);
+      const body = json(res);
+      expect(body['code']).toBe(own);
+      expect(body['retryable']).toBe(ownRetryable);
+      expect(body['fieldErrors']).toBeUndefined();
+      expect(JSON.stringify(body)).not.toContain(AGENT_MESSAGE);
+      expect(JSON.stringify(body)).not.toContain(FIELD_MESSAGE);
+      expect(body['correlationId']).not.toBe('11111111-1111-4111-8111-111111111111');
+      expect(lines).toContain('helper_agent.failed');
+      expect(lines).toContain('"failureCategory":"AGENT_ERROR"');
+      expect(lines).toContain(`"agentErrorCode":"${code}"`);
+      expect(lines).not.toContain(AGENT_MESSAGE);
+      expect(lines).not.toContain(FIELD_MESSAGE);
+      expect(lines).not.toContain(TOKEN);
+    },
+  );
+
+  it('an unknown agent code is an invalid reply: 500 INTERNAL_ERROR, code not logged', async () => {
+    const { res, lines } = await callWith(envelope('SOMETHING_NEW', false));
+    expect(res.statusCode).toBe(500);
+    expect(json(res)['code']).toBe('INTERNAL_ERROR');
+    expect(lines).toContain('VALIDATION_INTERNAL');
+    expect(lines).not.toContain('agentErrorCode');
+    expect(lines).not.toContain('SOMETHING_NEW');
+  });
+
+  it('an envelope with extra fields is rejected as an invalid reply', async () => {
+    const { res, lines } = await callWith(envelope('NOT_FOUND', false, { stack: 'at x' }));
+    expect(res.statusCode).toBe(500);
+    expect(json(res)['code']).toBe('INTERNAL_ERROR');
+    expect(lines).toContain('VALIDATION_INTERNAL');
+    expect(lines).not.toContain('agentErrorCode');
+  });
+
+  it('an envelope with a retryable flag that contradicts the code table is an invalid reply', async () => {
+    const { res, lines } = await callWith(envelope('NOT_FOUND', true));
+    expect(res.statusCode).toBe(500);
+    expect(lines).toContain('VALIDATION_INTERNAL');
+  });
+
+  it('memory routes recognize an envelope too', async () => {
+    const { h, agent, list } = setup();
+    await seed(h);
+    agent.reply = () => envelope('FORBIDDEN', false);
+    const res = await list(
+      asA({ headers: { authorization: `Bearer ${TOKEN}` }, path: { projectId: P1 }, query: {} }),
+      h.deps,
+    );
+    expect(res.statusCode).toBe(403);
+  });
+
+  // Property 49: every contract error code the agent returns maps to a status from the
+  // mapping table, 500 otherwise, and the agent's message never reaches body or log.
+  // Validates: Requirements 6.2, 6.3
+  it('Property 49: any agent error code gives the mapped status and never leaks the message', async () => {
+    const table = new Map(EXPECTED.map((e) => [e[0], e[2]]));
+    await fc.assert(
+      fc.asyncProperty(fc.constantFrom(...ERROR_CODES, 'THROTTLED' as const), async (code) => {
+        const retryable = code === 'THROTTLED' ? true : ERROR_CODE_TABLE[code].retryable;
+        const { res, lines } = await callWith(envelope(code, retryable));
+        expect(res.statusCode).toBe(table.get(code) ?? 500);
+        expect(res.body ?? '').not.toContain(AGENT_MESSAGE);
+        expect(lines).not.toContain(AGENT_MESSAGE);
+        expect(lines).toContain(`"agentErrorCode":"${code}"`);
+      }),
+    );
+  });
 });

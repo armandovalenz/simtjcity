@@ -13,13 +13,18 @@ export const HELPER_AGENT_FAILURES = [
   'TIMEOUT',
   'UNAVAILABLE',
   'INVALID_RESPONSE',
+  'AGENT_ERROR',
 ] as const;
 export type HelperAgentFailure = (typeof HELPER_AGENT_FAILURES)[number];
 
 /** Thrown by a `HelperAgent`. It carries a kind only: never the runtime's message or body. */
 export class HelperAgentError extends Error {
   override readonly name = 'HelperAgentError';
-  constructor(readonly kind: HelperAgentFailure) {
+  /** Set only for `AGENT_ERROR`: an allowlisted code string, never the agent's message. */
+  constructor(
+    readonly kind: HelperAgentFailure,
+    readonly agentErrorCode?: string,
+  ) {
     super(kind);
   }
 }

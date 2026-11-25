@@ -52,6 +52,8 @@ export interface LogFields {
    */
   readonly failureCategory?: string;
   readonly errorName?: string;
+  /** helper_agent.failed only: the planning agent's own error code, from an allowlist. */
+  readonly agentErrorCode?: string;
   readonly awsService?: string;
   readonly awsOperation?: string;
   readonly httpStatusCode?: number;

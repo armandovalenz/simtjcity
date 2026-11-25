@@ -481,9 +481,7 @@ describe('POST /projects/{projectId}/ai/helper/memory/clear', () => {
   });
 });
 
-describe('properties (100 runs each)', () => {
-  const opts = { numRuns: 100 };
-
+describe('properties', () => {
   it('Property: for all valid chat requests the agent gets the JWT caller and the exact body; session ids are 33..100 chars', async () => {
     await fc.assert(
       fc.asyncProperty(helperChatRequestArbitrary, async (generated) => {
@@ -504,7 +502,6 @@ describe('properties (100 runs each)', () => {
         expect(sid).toMatch(/^[A-Za-z0-9-]+$/);
         expect(sid).toBe(chatRuntimeSessionId(P1, body.sessionId, USER_A_SUB));
       }),
-      opts,
     );
   });
 
@@ -516,7 +513,6 @@ describe('properties (100 runs each)', () => {
         expect(chatRuntimeSessionId(P1, s, a)).not.toBe(chatRuntimeSessionId(P2, s, a));
         expect(chatRuntimeSessionId(P1, s, a)).not.toBe(memoryRuntimeSessionId(P1, a));
       }),
-      opts,
     );
   });
 
@@ -552,7 +548,6 @@ describe('properties (100 runs each)', () => {
         );
         expect(bad.statusCode).toBe(500);
       }),
-      opts,
     );
   });
 
@@ -601,7 +596,6 @@ describe('properties (100 runs each)', () => {
           expect(wrong.statusCode).toBe(500);
         },
       ),
-      opts,
     );
   });
 });

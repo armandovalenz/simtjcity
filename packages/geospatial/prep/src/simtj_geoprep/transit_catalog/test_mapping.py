@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from simtj_geoprep.transit_catalog.catalog import CatalogChain, CatalogRoute, CatalogWay
@@ -164,7 +164,6 @@ def test_property_1_emitted_edge_sequences_are_connected_in_the_net(world) -> No
     """Property 1 (transit catalog): every emitted piece is connected in the SUMO net.
     Validates: Goal 2 (contiguous, routable pieces). Checked against sumolib directly."""
 
-    @settings(max_examples=100, deadline=None)
     @given(routes(), params_st)
     def check(route, params) -> None:
         vclass = "bus" if route.mode == "bus" else "taxi"
@@ -185,7 +184,6 @@ def test_property_2_mapping_preserves_route_order(world) -> None:
     """Property 2: source indices of own edges never decrease along a piece or across pieces.
     Validates: Goal 2 (mapping preserves order)."""
 
-    @settings(max_examples=100, deadline=None)
     @given(routes(), params_st)
     def check(route, params) -> None:
         vclass = "bus" if route.mode == "bus" else "taxi"
@@ -201,7 +199,6 @@ def test_property_3_kept_plus_dropped_accounts_for_the_clipped_length(world) -> 
     The expected value is computed independently from the way index, not from the pieces.
     Validates: Goal 2 (dropped + kept accounts for clipped length)."""
 
-    @settings(max_examples=100, deadline=None)
     @given(routes(), params_st)
     def check(route, params) -> None:
         vclass = "bus" if route.mode == "bus" else "taxi"
@@ -232,7 +229,6 @@ def test_property_4_bridges_respect_the_limit_and_are_reported(world) -> None:
     """Property 4: every bridge is within the limit, its via edges are in the piece, and a piece
     with extra edges has a bridge to explain them. Validates: Goal 2 (bridges reported)."""
 
-    @settings(max_examples=100, deadline=None)
     @given(routes(), params_st)
     def check(route, params) -> None:
         vclass = "bus" if route.mode == "bus" else "taxi"
@@ -252,7 +248,6 @@ def test_property_5_mapping_is_deterministic(world) -> None:
     """Property 5: the same route, network and parameters give the same result.
     Validates: Goal 2 (reproducible output)."""
 
-    @settings(max_examples=100, deadline=None)
     @given(routes(), params_st)
     def check(route, params) -> None:
         vclass = "bus" if route.mode == "bus" else "taxi"

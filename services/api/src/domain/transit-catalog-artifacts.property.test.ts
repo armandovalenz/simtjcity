@@ -20,7 +20,6 @@ describe('transit catalog role to key mapping', () => {
         expect(r).toEqual({ ok: true, key: expected });
         if (r.ok) expect(r.key.startsWith(`transit/catalogs/${v}/display/`)).toBe(true);
       }),
-      { numRuns: 100 },
     );
   });
 
@@ -38,7 +37,6 @@ describe('transit catalog role to key mapping', () => {
           });
         },
       ),
-      { numRuns: 100 },
     );
   });
 
@@ -56,7 +54,6 @@ describe('transit catalog role to key mapping', () => {
           });
         },
       ),
-      { numRuns: 100 },
     );
   });
 });

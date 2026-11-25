@@ -21,7 +21,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from simtj_geoprep.transit_catalog.catalog import Catalog
@@ -285,12 +285,6 @@ def scenarios(draw):
     return make_catalog(routes, terms, associations), params
 
 
-PROPERTY = settings(
-    max_examples=100, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
-)
-
-
-@PROPERTY
 @given(scenarios())
 def test_property_s1_same_inputs_and_seed_are_byte_identical(net_files, scenario) -> None:
     """Property S1. Validates: determinism (tech.md reproducibility)."""
@@ -300,7 +294,6 @@ def test_property_s1_same_inputs_and_seed_are_byte_identical(net_files, scenario
     assert (a.add_xml, a.rou_xml, a.manifest_bytes) == (b.add_xml, b.rou_xml, b.manifest_bytes)
 
 
-@PROPERTY
 @given(scenarios(), st.integers(0, 2**31))
 def test_property_s2_other_seed_never_moves_base_stops(net_files, scenario, other) -> None:
     """Property S2. Validates: base stops are seed independent."""
@@ -313,7 +306,6 @@ def test_property_s2_other_seed_never_moves_base_stops(net_files, scenario, othe
     assert base(a) == base(b)
 
 
-@PROPERTY
 @given(scenarios())
 def test_property_s3_every_vehicle_visits_all_base_stops_in_order(net_files, scenario) -> None:
     """Property S3. Validates: always stop at the map stations."""
@@ -330,7 +322,6 @@ def test_property_s3_every_vehicle_visits_all_base_stops_in_order(net_files, sce
         assert visited == base_by_flow[attrib["route"]]  # same set, same (route) order
 
 
-@PROPERTY
 @given(scenarios())
 def test_property_s4_stops_on_route_edges_with_permitted_lanes(net_files, scenario) -> None:
     """Property S4. Validates: stop order matches route edge order; lane allows the vClass."""
@@ -354,7 +345,6 @@ def test_property_s4_stops_on_route_edges_with_permitted_lanes(net_files, scenar
             assert duration >= 1
 
 
-@PROPERTY
 @given(scenarios())
 def test_property_s5_candidate_spacing_constraints_hold(net_files, scenario) -> None:
     """Property S5. Validates: spacing, junction margin and distance from base stops."""

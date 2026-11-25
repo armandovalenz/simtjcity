@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from simtj_geoprep.errors import PrepFailure
@@ -182,7 +182,6 @@ def test_cli_associate_writes_a_new_version_and_leaves_the_parent_untouched(tmp_
     assert caught.value.code == "CATALOG_CHECKSUM_MISMATCH"
 
 
-@settings(max_examples=100, deadline=None)
 @given(
     st.lists(
         st.tuples(st.floats(-117.022, -117.008), st.floats(LAT - 0.003, LAT + 0.003)),

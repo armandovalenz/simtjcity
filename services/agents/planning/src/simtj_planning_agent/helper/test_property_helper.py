@@ -113,7 +113,7 @@ def test_property_h2_memory_never_crosses_actors(
     clear: dict[str, Any] = {
         "projectId": PROJECT_ID,
         "scope": scope,
-        "idempotencyKey": "idem-0123456789abcdef",
+        "idempotencyKey": "idem-helper-property-clear",
     }
     if scope == "SELECTED":
         clear["recordIds"] = list(owner)[:50] or ["rec-none"]

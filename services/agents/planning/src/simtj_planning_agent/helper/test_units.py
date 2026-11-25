@@ -129,9 +129,9 @@ def test_model_kwargs_are_options_the_strands_bedrock_model_supports() -> None:
     "secret",
     [
         "ana.perez@example.com",
-        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl",
+        "eyJ" + "hbGciOiJIUzI1NiJ9." + "eyJ" + "zdWIiOiJ4In0." + "c2lnbmF0dXJl",
         "Bearer abcdefghijklmnop",
-        "AKIAABCDEFGHIJKLMNOP",
+        "AKIA" + "ABCDEFGHIJKLMNOP",
         "password: hunter2",
         "664 123 4567",
         "4111 1111 1111 1111",

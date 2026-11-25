@@ -106,7 +106,7 @@ def test_list_sanitizes_text_on_the_way_out() -> None:
 def test_clear_all_deletes_only_the_callers_records() -> None:
     records = _seed()
     request = HelperMemoryClearRequest.model_validate(
-        {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": "idem-0123456789abcdef"}
+        {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": "idem-helper-clear-all"}
     )
     assert clear_memory(records, request, ACTOR_A, CORRELATION_ID).deleted_count == 3
     assert set(records.records) == {"rec-b-sem", "rec-p-sem"}
@@ -119,7 +119,7 @@ def test_clear_selected_never_deletes_another_actors_record() -> None:
             "projectId": PROJECT_ID,
             "scope": "SELECTED",
             "recordIds": ["rec-a-sem", "rec-b-sem", "rec-p-sem", "rec-missing"],
-            "idempotencyKey": "idem-0123456789abcdef",
+            "idempotencyKey": "idem-helper-clear-selected-own",
         }
     )
     assert clear_memory(records, request, ACTOR_A, CORRELATION_ID).deleted_count == 1
@@ -130,7 +130,7 @@ def test_clear_scope_selected_without_ids_is_rejected_by_the_contract() -> None:
     api = helper_api()
     deps, _ = make_deps(api, [])
     result = run_memory_clear(
-        {"projectId": PROJECT_ID, "scope": "SELECTED", "idempotencyKey": "idem-0123456789abcdef"},
+        {"projectId": PROJECT_ID, "scope": "SELECTED", "idempotencyKey": "idem-helper-clear-sel"},
         make_token(SUB_A),
         CORRELATION_ID,
         deps,
@@ -144,7 +144,7 @@ def test_memory_ops_authenticate_the_caller_first() -> None:
     outsider = make_token(SUB_B)  # not a member of the project
     listed = run_memory_list({"projectId": PROJECT_ID}, outsider, CORRELATION_ID, deps)
     cleared = run_memory_clear(
-        {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": "idem-0123456789abcdef"},
+        {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": "idem-helper-clear-all-twice"},
         outsider,
         CORRELATION_ID,
         deps,
@@ -160,7 +160,7 @@ def test_memory_list_and_clear_through_the_entry_functions() -> None:
     listed = run_memory_list({"projectId": PROJECT_ID}, token, CORRELATION_ID, deps)
     assert listed.status == 200 and len(listed.body["records"]) == 3
     cleared = run_memory_clear(
-        {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": "idem-0123456789abcdef"},
+        {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": "idem-helper-clear-all-empty"},
         token,
         CORRELATION_ID,
         deps,

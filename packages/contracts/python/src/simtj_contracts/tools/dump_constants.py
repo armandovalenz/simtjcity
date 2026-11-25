@@ -102,6 +102,14 @@ _CONSTANT_NAMES: Final[tuple[str, ...]] = (
     "INSUFFICIENT_RUN_REASONS",
     "EVALUATION_SUGGESTED_ACTIONS",
     "EXPECTED_DIRECTIONS",
+    # AI Helper (DC-35).
+    "HELPER_DISCLOSURE",
+    "HELPER_ACTIVE_TOOLS",
+    "HELPER_UI_ACTION_TYPES",
+    "HELPER_CITATION_SOURCES",
+    "HELPER_CITATION_TYPES",
+    "HELPER_MEMORY_KINDS",
+    "HELPER_MEMORY_CLEAR_SCOPES",
     # Project deletion status set (the key prefixes and separators are dumped below from the
     # package exports, because they live in ``keys.py`` / ``operation_target.py``, not in the
     # generated constants module).

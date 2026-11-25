@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/contextOnly"
+  ],
+  "fieldCodes": {
+    "/contextOnly": "INVALID_ENUM"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

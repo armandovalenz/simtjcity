@@ -1,0 +1,14 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-0123456789abcdef",
+  "message": "What is a junction?",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [
+      "j-12"
+    ],
+    "selectedTransitRouteIds": []
+  }
+}

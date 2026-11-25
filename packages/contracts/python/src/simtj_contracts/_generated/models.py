@@ -2481,6 +2481,314 @@ class FixtureBoundaryResponse(ContractModel):
     max_study_area_km2: Annotated[float, Field(alias="maxStudyAreaKm2", gt=0.0, le=10.0)]
 
 
+type SelectedEdgeId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+type SelectedJunctionId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+type SelectedTransitRouteId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+class HelperChatContext(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    active_tool: Annotated[
+        Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
+        Field(alias="activeTool"),
+    ] = MISSING
+    selected_edge_ids: Annotated[
+        list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
+    ]
+    selected_junction_ids: Annotated[
+        list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
+    ]
+    selected_transit_route_ids: Annotated[
+        list[SelectedTransitRouteId],
+        Field(alias="selectedTransitRouteIds", max_length=50),
+    ]
+
+
+class Context(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    active_tool: Annotated[
+        Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
+        Field(alias="activeTool"),
+    ] = MISSING
+    selected_edge_ids: Annotated[
+        list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
+    ]
+    selected_junction_ids: Annotated[
+        list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
+    ]
+    selected_transit_route_ids: Annotated[
+        list[SelectedTransitRouteId],
+        Field(alias="selectedTransitRouteIds", max_length=50),
+    ]
+
+
+class HelperChatRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[
+        str | MISSING, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    context: Context
+    idempotency_key: Annotated[
+        str,
+        Field(
+            alias="idempotencyKey",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    locale: Literal["es-MX", "en-US"]
+    message: Annotated[str, Field(max_length=2000, min_length=1)]
+    network_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[
+        str | MISSING, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")
+    ] = MISSING
+    session_id: Annotated[
+        str,
+        Field(
+            alias="sessionId",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+
+
+class HelperEdgeCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    source: Literal["NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG"]
+    type: Literal["edge"]
+
+
+class HelperJunctionCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    source: Literal["NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG"]
+    type: Literal["junction"]
+
+
+class HelperTransitRouteCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    source: Literal["NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG"]
+    type: Literal["transitRoute"]
+
+
+type RouteId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+class HelperHighlightTransitRoutesAction(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    route_ids: Annotated[list[RouteId], Field(alias="routeIds", max_length=50, min_length=1)]
+    type: Literal["highlightTransitRoutes"]
+
+
+type UiActions = Annotated[HelperHighlightTransitRoutesAction, Field(discriminator="type")]
+
+
+class HelperChatResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    citations: Annotated[
+        list[
+            Annotated[
+                HelperEdgeCitation | HelperJunctionCitation | HelperTransitRouteCitation,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20),
+    ]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    disclosure: Literal["AI"]
+    reply: Annotated[str, Field(max_length=8000, min_length=1)]
+    session_id: Annotated[
+        str,
+        Field(
+            alias="sessionId",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    ui_actions: Annotated[list[UiActions], Field(alias="uiActions", max_length=5)]
+    usage: Usage | MISSING = MISSING
+
+
+type RecordId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[A-Za-z0-9_-]{1,128}$")
+]
+
+
+class HelperMemoryClearRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    idempotency_key: Annotated[
+        str,
+        Field(
+            alias="idempotencyKey",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    record_ids: Annotated[
+        list[RecordId] | MISSING, Field(alias="recordIds", max_length=50, min_length=1)
+    ] = MISSING
+    scope: Literal["ALL", "SELECTED"]
+
+
+class HelperMemoryClearResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    deleted_count: Annotated[int, Field(alias="deletedCount", ge=0, le=9007199254740991)]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class HelperMemoryListRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cursor: Annotated[str | MISSING, Field(max_length=2048)] = MISSING
+    kind: Literal["summary", "semantic", "preference"] | MISSING = MISSING
+    limit: Annotated[int | MISSING, Field(ge=1, le=50)] = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class Record(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    kind: Literal["summary", "semantic", "preference"]
+    memory_id: Annotated[
+        str,
+        Field(
+            alias="memoryId",
+            max_length=128,
+            min_length=1,
+            pattern="^[A-Za-z0-9_-]{1,128}$",
+        ),
+    ]
+    text: Annotated[str, Field(max_length=1000, min_length=1)]
+
+
+class HelperMemoryListResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    context_only: Annotated[Literal[True], Field(alias="contextOnly")]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    disclosure: Literal["AI"]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    records: Annotated[list[Record], Field(max_length=50)]
+
+
+class HelperMemoryRecord(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    kind: Literal["summary", "semantic", "preference"]
+    memory_id: Annotated[
+        str,
+        Field(
+            alias="memoryId",
+            max_length=128,
+            min_length=1,
+            pattern="^[A-Za-z0-9_-]{1,128}$",
+        ),
+    ]
+    text: Annotated[str, Field(max_length=1000, min_length=1)]
+
+
 type OsmWayId = Annotated[int, Field(ge=0, le=9007199254740991)]
 
 

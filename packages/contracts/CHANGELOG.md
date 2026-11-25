@@ -208,3 +208,20 @@ MINOR or MAJOR change to a published version.
   `MAX_RISKS`, `GOAL_METRIC`, `EVALUATION_REQUEST_STATUSES`, `PLANNING_REQUEST_STATUSES`,
   `INSUFFICIENT_RUN_REASONS`, `EVALUATION_SUGGESTED_ACTIONS`, `EXPECTED_DIRECTIONS`.
   Arbitraries for the new contracts in `@simtj/contracts/testing`.
+
+### AI Helper chat and memory (DC-35)
+- **HelperChatRequest** (request), **HelperChatResponse** (view) — one chat turn with the
+  planning product agent's Helper extension, read-only in slice 1. The reply carries
+  `citations`, a closed `uiActions` union (`highlightTransitRoutes`) and `disclosure: "AI"`.
+  **HelperChatContext** (embedded) — the editor selection and active tool.
+- **HelperMemoryRecord** (embedded), **HelperMemoryListRequest** (request),
+  **HelperMemoryListResponse** (view), **HelperMemoryClearRequest** (request),
+  **HelperMemoryClearResponse** (view) — list and clear the caller's long-term memory in one
+  project. Memory is `contextOnly: true`.
+- Constants `MAX_HELPER_MESSAGE_LENGTH`, `MIN_HELPER_SESSION_ID_LENGTH`,
+  `MAX_HELPER_SESSION_ID_LENGTH`, `MAX_HELPER_ID_LIST`, `MAX_HELPER_CITATIONS`,
+  `MAX_HELPER_UI_ACTIONS`, `MAX_HELPER_MEMORY_TEXT_LENGTH`, `MAX_HELPER_MEMORY_ID_LENGTH`,
+  `MAX_HELPER_MEMORY_PAGE`, `HELPER_DISCLOSURE`, `HELPER_ACTIVE_TOOLS`,
+  `HELPER_UI_ACTION_TYPES`, `HELPER_CITATION_SOURCES`, `HELPER_CITATION_TYPES`,
+  `HELPER_MEMORY_KINDS`, `HELPER_MEMORY_CLEAR_SCOPES`. Arbitraries in
+  `@simtj/contracts/testing`. Additive: no existing contract changes, no `schemaVersion` moves.

@@ -1,0 +1,288 @@
+// AI Helper contracts (DC-35): the chat extension of the existing planning product
+// agent. It is not a third agent and it adds no service.
+//
+// Slice 1 is read-only. The Helper explains SUMO terms and the current 2D map setup,
+// and asks the editor to highlight public transit routes. It changes nothing: a reply
+// carries no patch set, no operation and no scenario version. Later slices (signal
+// synchronization proposals, demand zone criteria updates) add `uiActions` members and
+// request fields in MINOR changes; they still go through the planning approval gates.
+//
+// - `POST /projects/{projectId}/ai/helper/chat`: `HelperChatRequest` -> `HelperChatResponse`.
+// - `GET  /projects/{projectId}/ai/helper/memory`: `HelperMemoryListRequest` ->
+//   `HelperMemoryListResponse`.
+// - `POST /projects/{projectId}/ai/helper/memory/clear`: `HelperMemoryClearRequest` ->
+//   `HelperMemoryClearResponse`.
+//
+// None of them carries `schemaVersion` (DC-9): all are request or response views.
+// `correlationId` is assigned by the server, so a request that sets it is rejected as an
+// undeclared property, as for the other AI requests. A request that changes state (a chat
+// turn can write memory, a clear deletes it) carries an `idempotencyKey`.
+//
+// Truthfulness:
+// - `disclosure` is the literal `'AI'` on every chat reply and memory listing.
+// - A citation cites network or patch-set data, or the transit catalog. Memory is not a
+//   citation source, and a memory record has no numeric field: memory is context for the
+//   conversation and never a source of metrics.
+// - `uiActions` is a discriminated union. An unknown `type` is rejected, so a client never
+//   runs an action it does not understand.
+// - No Contract here has a field for a user name, email or other personal data. The memory
+//   `text` is free text the Helper wrote, bounded; the caller is derived from the
+//   authenticated identity, never from the body.
+//
+// Refinements:
+// - `HelperChatRequest`: a selected edge or junction names a network revision, so
+//   `networkRevisionId` is present whenever `selectedEdgeIds` or `selectedJunctionIds` is
+//   not empty (an edge ID is meaningless without its revision). `INVARIANT_VIOLATED` at
+//   `/networkRevisionId`.
+// - `HelperMemoryClearRequest`: `recordIds` is present exactly when `scope` is `SELECTED`.
+//   `INVARIANT_VIOLATED` at `/recordIds`.
+import { z } from 'zod';
+import { CursorSchema } from '../access/member-view.js';
+import { MAX_HELPER_MEMORY_ID_LENGTH } from '../constants/bounds.js';
+import {
+  HELPER_ACTIVE_TOOLS,
+  HELPER_CITATION_SOURCES,
+  HELPER_DISCLOSURE,
+  HELPER_MEMORY_CLEAR_SCOPES,
+  HELPER_MEMORY_KINDS,
+} from '../constants/helper-chat.js';
+import { boundedArray, boundedInt, boundedSafeInt, boundedString } from '../primitives/bounded.js';
+import {
+  ID_SCHEMAS,
+  IDEMPOTENCY_KEY_PATTERN,
+  IdempotencyKeySchema,
+  SumoIdSchema,
+  UuidSchema,
+  VersionIdSchema,
+} from '../primitives/ids.js';
+import { addRefinementIssue } from '../primitives/refinement.js';
+import { UtcTimestampSchema } from '../primitives/time.js';
+import { AiUsageSchema } from './ai-requests.js';
+import { PlanningLocaleSchema } from './planning.js';
+
+// ---------------------------------------------------------------------------
+// Shared pieces
+// ---------------------------------------------------------------------------
+
+/** `sessionId`: client-generated, 16 to 128 characters of `[A-Za-z0-9_-]`. */
+export const HELPER_SESSION_ID_PATTERN = IDEMPOTENCY_KEY_PATTERN;
+export const HelperSessionIdSchema = boundedString('MAX_HELPER_SESSION_ID_LENGTH', {
+  min: 'MIN_HELPER_SESSION_ID_LENGTH',
+  pattern: HELPER_SESSION_ID_PATTERN,
+});
+export type HelperSessionId = z.infer<typeof HelperSessionIdSchema>;
+
+export const HelperActiveToolSchema = z.enum(HELPER_ACTIVE_TOOLS);
+export const HelperMemoryKindSchema = z.enum(HELPER_MEMORY_KINDS);
+export const HelperMemoryClearScopeSchema = z.enum(HELPER_MEMORY_CLEAR_SCOPES);
+export const HelperCitationSourceSchema = z.enum(HELPER_CITATION_SOURCES);
+
+/** The opaque ID of one memory record: 1 to 128 characters of `[A-Za-z0-9_-]`. */
+export const HELPER_MEMORY_ID_PATTERN = new RegExp(
+  `^[A-Za-z0-9_-]{1,${String(MAX_HELPER_MEMORY_ID_LENGTH)}}$`,
+);
+export const HelperMemoryIdSchema = boundedString('MAX_HELPER_MEMORY_ID_LENGTH', {
+  min: 1,
+  pattern: HELPER_MEMORY_ID_PATTERN,
+});
+
+// ---------------------------------------------------------------------------
+// Chat request
+// ---------------------------------------------------------------------------
+
+/**
+ * What the user has selected in the 2D editor when the message is sent. Edge, junction
+ * and transit route IDs are SUMO IDs of the stated network revision; each list has at
+ * most MAX_HELPER_ID_LIST entries. Strict.
+ */
+export const HelperChatContextSchema = z.strictObject({
+  selectedEdgeIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
+  selectedJunctionIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
+  selectedTransitRouteIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
+  activeTool: HelperActiveToolSchema.optional(),
+});
+export type HelperChatContext = z.infer<typeof HelperChatContextSchema>;
+
+/**
+ * `HelperChatRequest`: one user turn. `projectId` is the only required scope; the
+ * study area, scenario version and network revision say which map setup the user is
+ * looking at, when there is one. `message` is 1 to MAX_HELPER_MESSAGE_LENGTH
+ * characters. `locale` is required and has no default. `idempotencyKey` makes a retried
+ * turn a no-op for memory writes. The caller comes from the authenticated identity, and
+ * `correlationId` from the server, so the strict object rejects both.
+ */
+export const HelperChatRequestSchema = z
+  .strictObject({
+    projectId: ID_SCHEMAS.prj,
+    areaId: ID_SCHEMAS.area.optional(),
+    scenarioVersionId: VersionIdSchema.optional(),
+    networkRevisionId: ID_SCHEMAS.net.optional(),
+    sessionId: HelperSessionIdSchema,
+    idempotencyKey: IdempotencyKeySchema,
+    message: boundedString('MAX_HELPER_MESSAGE_LENGTH', { min: 1 }),
+    locale: PlanningLocaleSchema,
+    context: HelperChatContextSchema,
+  })
+  .superRefine((value, ctx) => {
+    const selectsNetworkFeature =
+      value.context.selectedEdgeIds.length > 0 || value.context.selectedJunctionIds.length > 0;
+    if (selectsNetworkFeature && value.networkRevisionId === undefined) {
+      addRefinementIssue(
+        ctx,
+        ['networkRevisionId'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'A selected edge or junction needs the network revision it belongs to.',
+      );
+    }
+  });
+export type HelperChatRequest = z.infer<typeof HelperChatRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// Chat response
+// ---------------------------------------------------------------------------
+
+const citationBase = {
+  networkRevisionId: ID_SCHEMAS.net,
+  source: HelperCitationSourceSchema,
+};
+
+/**
+ * One reference to the data a reply used, in the network revision it was read from.
+ * Discriminated on `type`: an `edge` carries `edgeId`, a `junction` `junctionId` and a
+ * `transitRoute` `routeId`. `source` says where the fact was read: the network revision,
+ * a patch set, or the transit catalog. Memory is not a source.
+ */
+export const HelperCitationSchema = z.discriminatedUnion('type', [
+  z
+    .strictObject({
+      type: z.literal('edge'),
+      edgeId: SumoIdSchema,
+      ...citationBase,
+    })
+    .meta({ title: 'HelperEdgeCitation' }),
+  z
+    .strictObject({
+      type: z.literal('junction'),
+      junctionId: SumoIdSchema,
+      ...citationBase,
+    })
+    .meta({ title: 'HelperJunctionCitation' }),
+  z
+    .strictObject({
+      type: z.literal('transitRoute'),
+      routeId: SumoIdSchema,
+      ...citationBase,
+    })
+    .meta({ title: 'HelperTransitRouteCitation' }),
+]);
+export type HelperCitation = z.infer<typeof HelperCitationSchema>;
+
+/**
+ * A UI action the editor runs after the reply. Slice 1 has one: `highlightTransitRoutes`
+ * with 1 to MAX_HELPER_ID_LIST route IDs. It only changes what the editor draws; it
+ * never edits the scenario. An unknown `type` is rejected.
+ */
+export const HelperUiActionSchema = z.discriminatedUnion('type', [
+  z
+    .strictObject({
+      type: z.literal('highlightTransitRoutes'),
+      routeIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST', 1),
+    })
+    .meta({ title: 'HelperHighlightTransitRoutesAction' }),
+]);
+export type HelperUiAction = z.infer<typeof HelperUiActionSchema>;
+
+/**
+ * `HelperChatResponse`: the reply text (1 to MAX_NARRATIVE_LENGTH characters), what it
+ * cites, the UI actions to run and the AI disclosure. `sessionId` echoes the request.
+ * `usage` is optional metadata, as on the other AI views.
+ */
+export const HelperChatResponseSchema = z.strictObject({
+  sessionId: HelperSessionIdSchema,
+  reply: boundedString('MAX_NARRATIVE_LENGTH', { min: 1 }),
+  citations: boundedArray(HelperCitationSchema, 'MAX_HELPER_CITATIONS'),
+  uiActions: boundedArray(HelperUiActionSchema, 'MAX_HELPER_UI_ACTIONS'),
+  disclosure: z.literal(HELPER_DISCLOSURE),
+  correlationId: UuidSchema,
+  usage: AiUsageSchema.optional(),
+});
+export type HelperChatResponse = z.infer<typeof HelperChatResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Memory
+// ---------------------------------------------------------------------------
+
+/**
+ * One long-term memory record of the caller in a project: an opaque ID, its kind, the
+ * text and when it was written. Text only. There is no numeric field and no metric, so
+ * memory cannot carry a number a reply could cite. Strict.
+ */
+export const HelperMemoryRecordSchema = z.strictObject({
+  memoryId: HelperMemoryIdSchema,
+  kind: HelperMemoryKindSchema,
+  text: boundedString('MAX_HELPER_MEMORY_TEXT_LENGTH', { min: 1 }),
+  createdAt: UtcTimestampSchema,
+});
+export type HelperMemoryRecord = z.infer<typeof HelperMemoryRecordSchema>;
+
+/**
+ * `HelperMemoryListRequest`: list the caller's records in `projectId`, newest first,
+ * optionally one `kind`, a page of 1 to MAX_HELPER_MEMORY_PAGE. Records of other users
+ * are never listed: the caller is the authenticated identity.
+ */
+export const HelperMemoryListRequestSchema = z.strictObject({
+  projectId: ID_SCHEMAS.prj,
+  kind: HelperMemoryKindSchema.optional(),
+  limit: boundedInt(1, 'MAX_HELPER_MEMORY_PAGE').optional(),
+  cursor: CursorSchema.optional(),
+});
+export type HelperMemoryListRequest = z.infer<typeof HelperMemoryListRequestSchema>;
+
+/**
+ * `HelperMemoryListResponse`: one page of records. `contextOnly` is the literal `true`:
+ * memory is context for the conversation and never a source of numeric metrics.
+ * `nextCursor` is null on the last page.
+ */
+export const HelperMemoryListResponseSchema = z.strictObject({
+  projectId: ID_SCHEMAS.prj,
+  records: boundedArray(HelperMemoryRecordSchema, 'MAX_HELPER_MEMORY_PAGE'),
+  nextCursor: CursorSchema.nullable(),
+  contextOnly: z.literal(true),
+  disclosure: z.literal(HELPER_DISCLOSURE),
+  correlationId: UuidSchema,
+});
+export type HelperMemoryListResponse = z.infer<typeof HelperMemoryListResponseSchema>;
+
+/**
+ * `HelperMemoryClearRequest`: delete the caller's records in `projectId`. `scope` is
+ * explicit: `ALL` removes every record, `SELECTED` removes the 1 to MAX_HELPER_MEMORY_PAGE
+ * `recordIds` named. `recordIds` is present exactly when `scope` is `SELECTED`, so an
+ * empty or missing list never means "everything". The deletion is a write, so it carries
+ * an `idempotencyKey`.
+ */
+export const HelperMemoryClearRequestSchema = z
+  .strictObject({
+    projectId: ID_SCHEMAS.prj,
+    scope: HelperMemoryClearScopeSchema,
+    recordIds: boundedArray(HelperMemoryIdSchema, 'MAX_HELPER_MEMORY_PAGE', 1).optional(),
+    idempotencyKey: IdempotencyKeySchema,
+  })
+  .superRefine((value, ctx) => {
+    if ((value.recordIds !== undefined) !== (value.scope === 'SELECTED')) {
+      addRefinementIssue(
+        ctx,
+        ['recordIds'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'Record IDs are present exactly when the scope is SELECTED.',
+      );
+    }
+  });
+export type HelperMemoryClearRequest = z.infer<typeof HelperMemoryClearRequestSchema>;
+
+/** `HelperMemoryClearResponse`: how many records were removed. */
+export const HelperMemoryClearResponseSchema = z.strictObject({
+  projectId: ID_SCHEMAS.prj,
+  deletedCount: boundedSafeInt(0),
+  correlationId: UuidSchema,
+});
+export type HelperMemoryClearResponse = z.infer<typeof HelperMemoryClearResponseSchema>;

@@ -515,6 +515,35 @@
     "reduce_travel_time": "meanTravelTimeSeconds",
     "reduce_waiting_time": "meanWaitingTimeSeconds"
   },
+  "HELPER_ACTIVE_TOOLS": [
+    "SELECT",
+    "DIRECTION",
+    "SIGNAL",
+    "TRANSIT"
+  ],
+  "HELPER_CITATION_SOURCES": [
+    "NETWORK_REVISION",
+    "PATCH_SET",
+    "TRANSIT_CATALOG"
+  ],
+  "HELPER_CITATION_TYPES": [
+    "edge",
+    "junction",
+    "transitRoute"
+  ],
+  "HELPER_DISCLOSURE": "AI",
+  "HELPER_MEMORY_CLEAR_SCOPES": [
+    "ALL",
+    "SELECTED"
+  ],
+  "HELPER_MEMORY_KINDS": [
+    "summary",
+    "semantic",
+    "preference"
+  ],
+  "HELPER_UI_ACTION_TYPES": [
+    "highlightTransitRoutes"
+  ],
   "ID_PATTERNS": {
     "area": "^area-[a-z0-9][a-z0-9-]{0,47}$",
     "cmp": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
@@ -580,6 +609,14 @@
   "MAX_GRID_AXIS_CELLS": 2000,
   "MAX_HEADING_DEGREES": 360,
   "MAX_HEADWAY_MINUTES": 120,
+  "MAX_HELPER_CITATIONS": 20,
+  "MAX_HELPER_ID_LIST": 50,
+  "MAX_HELPER_MEMORY_ID_LENGTH": 128,
+  "MAX_HELPER_MEMORY_PAGE": 50,
+  "MAX_HELPER_MEMORY_TEXT_LENGTH": 1000,
+  "MAX_HELPER_MESSAGE_LENGTH": 2000,
+  "MAX_HELPER_SESSION_ID_LENGTH": 128,
+  "MAX_HELPER_UI_ACTIONS": 5,
   "MAX_IDEMPOTENCY_KEY_LENGTH": 128,
   "MAX_ID_SUFFIX_LENGTH": 48,
   "MAX_INDEX_EDGES": 50000,
@@ -655,6 +692,7 @@
     "throughputVehicles": "vehicles",
     "totalDelaySeconds": "seconds"
   },
+  "MIN_HELPER_SESSION_ID_LENGTH": 16,
   "MIN_IDEMPOTENCY_KEY_LENGTH": 16,
   "MIN_LATITUDE": -90,
   "MIN_LONGITUDE": -180,

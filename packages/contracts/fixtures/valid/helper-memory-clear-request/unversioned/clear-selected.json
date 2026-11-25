@@ -1,0 +1,9 @@
+{
+  "projectId": "prj-demo",
+  "scope": "SELECTED",
+  "recordIds": [
+    "mem-0001",
+    "mem-0002"
+  ],
+  "idempotencyKey": "idem-0123456789abcdef"
+}

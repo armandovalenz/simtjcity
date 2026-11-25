@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "areaId": {
+      "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "context": {
+      "additionalProperties": false,
+      "properties": {
+        "activeTool": {
+          "enum": [
+            "SELECT",
+            "DIRECTION",
+            "SIGNAL",
+            "TRANSIT"
+          ],
+          "type": "string"
+        },
+        "selectedEdgeIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
+        "selectedJunctionIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
+        "selectedTransitRouteIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        }
+      },
+      "required": [
+        "selectedEdgeIds",
+        "selectedJunctionIds",
+        "selectedTransitRouteIds"
+      ],
+      "type": "object"
+    },
+    "idempotencyKey": {
+      "maxLength": 128,
+      "minLength": 16,
+      "pattern": "^[A-Za-z0-9_-]{16,128}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_IDEMPOTENCY_KEY_LENGTH"
+    },
+    "locale": {
+      "enum": [
+        "es-MX",
+        "en-US"
+      ],
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_HELPER_MESSAGE_LENGTH"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "scenarioVersionId": {
+      "pattern": "^v[0-9]{6}$",
+      "type": "string"
+    },
+    "sessionId": {
+      "maxLength": 128,
+      "minLength": 16,
+      "pattern": "^[A-Za-z0-9_-]{16,128}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_HELPER_SESSION_ID_LENGTH"
+    }
+  },
+  "required": [
+    "projectId",
+    "sessionId",
+    "idempotencyKey",
+    "message",
+    "locale",
+    "context"
+  ],
+  "type": "object"
+}

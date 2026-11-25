@@ -2459,4 +2459,122 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // --- DC-35: AI Helper chat and memory ---------------------------------------
+    // Every seed sets its optional fields and holds at least one item per array, so the
+    // generator reaches each bound.
+    HelperChatContext: [
+      {
+        document: {
+          selectedEdgeIds: ['e1'],
+          selectedJunctionIds: ['j1'],
+          selectedTransitRouteIds: ['bus-01'],
+          activeTool: 'TRANSIT',
+        },
+        arrayItem: (pointer, index) => `${pointer.slice(1, 10)}-${String(index)}`,
+      },
+    ],
+    HelperChatRequest: [
+      {
+        document: {
+          projectId: 'prj-001',
+          areaId: 'area-001',
+          scenarioVersionId: 'v000001',
+          networkRevisionId: 'net-001',
+          sessionId: 'session-0123456789abcdef',
+          idempotencyKey: 'idem-0123456789abcdef',
+          message: 'What does a junction mean in SUMO?',
+          locale: 'en-US',
+          context: {
+            selectedEdgeIds: ['e1'],
+            selectedJunctionIds: ['j1'],
+            selectedTransitRouteIds: ['bus-01'],
+            activeTool: 'SELECT',
+          },
+        },
+        arrayItem: (pointer, index) => `${pointer.split('/').at(-1) ?? 'x'}-${String(index)}`,
+      },
+    ],
+    HelperChatResponse: [
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'A junction is where edges meet.',
+          citations: [
+            {
+              type: 'junction',
+              junctionId: 'j1',
+              networkRevisionId: 'net-001',
+              source: 'NETWORK_REVISION',
+            },
+          ],
+          uiActions: [{ type: 'highlightTransitRoutes', routeIds: ['bus-01'] }],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+          usage: AI_USAGE_DOCUMENT,
+        },
+        arrayItem: (pointer, index, template) =>
+          pointer === '/uiActions/0/routeIds' ? `bus-${String(index)}` : template,
+      },
+    ],
+    HelperMemoryRecord: [
+      {
+        document: {
+          memoryId: 'mem-001',
+          kind: 'preference',
+          text: 'Prefers answers in Spanish.',
+          createdAt: ADDED_AT,
+        },
+      },
+    ],
+    HelperMemoryListRequest: [
+      {
+        document: {
+          projectId: 'prj-001',
+          kind: 'summary',
+          limit: 10,
+          cursor: 'cursor-0',
+        },
+      },
+    ],
+    HelperMemoryListResponse: [
+      {
+        document: {
+          projectId: 'prj-001',
+          records: [
+            {
+              memoryId: 'mem-001',
+              kind: 'semantic',
+              text: 'The user studies Avenida Revolucion.',
+              createdAt: ADDED_AT,
+            },
+          ],
+          nextCursor: 'cursor-1',
+          contextOnly: true,
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+        },
+        arrayItem: (_pointer, index) => ({
+          memoryId: `mem-${String(index)}`,
+          kind: 'summary',
+          text: 'A summary.',
+          createdAt: ADDED_AT,
+        }),
+      },
+    ],
+    HelperMemoryClearRequest: [
+      {
+        document: {
+          projectId: 'prj-001',
+          scope: 'SELECTED',
+          recordIds: ['mem-001'],
+          idempotencyKey: 'idem-0123456789abcdef',
+        },
+        arrayItem: (_pointer, index) => `mem-${String(index)}`,
+      },
+    ],
+    HelperMemoryClearResponse: [
+      {
+        document: { projectId: 'prj-001', deletedCount: 1, correlationId: CORRELATION_ID },
+      },
+    ],
   });

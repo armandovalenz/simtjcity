@@ -1724,3 +1724,28 @@ def check_edge_metrics(edge_ids: Sequence[str]) -> list[RefinementIssue]:
         else:
             seen.add(edge_id)
     return issues
+
+
+# --- AI Helper chat and memory (DC-35) ----------------------------------------
+def check_helper_chat_request(
+    has_selected_network_feature: bool, has_network_revision_id: bool
+) -> list[RefinementIssue]:
+    """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``.
+    The Python twin of the TS ``HelperChatRequestSchema`` ``.superRefine``. An edge or
+    junction ID is meaningless without its network revision, so a non-empty
+    ``selectedEdgeIds`` or ``selectedJunctionIds`` without one is one ``INVARIANT_VIOLATED``
+    at ``/networkRevisionId``.
+    """
+    if has_selected_network_feature and not has_network_revision_id:
+        return [RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
+def check_helper_memory_clear_request(scope: str, has_record_ids: bool) -> list[RefinementIssue]:
+    """``HelperMemoryClearRequest``: ``recordIds`` exactly when ``scope`` is ``SELECTED``.
+    The Python twin of the TS ``HelperMemoryClearRequestSchema`` ``.superRefine``: one
+    ``INVARIANT_VIOLATED`` at ``/recordIds``.
+    """
+    if has_record_ids != (scope == "SELECTED"):
+        return [RefinementIssue(path=("recordIds",), field_code="INVARIANT_VIOLATED")]
+    return []

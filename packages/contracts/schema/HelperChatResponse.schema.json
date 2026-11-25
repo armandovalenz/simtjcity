@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "citations": {
+      "items": {
+        "discriminator": {
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "edge",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "edgeId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperEdgeCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "junctionId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "junction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "junctionId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperJunctionCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "routeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "transitRoute",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "routeId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperTransitRouteCitation",
+            "type": "object"
+          }
+        ]
+      },
+      "maxItems": 20,
+      "type": "array",
+      "x-simtj-bound": "MAX_HELPER_CITATIONS"
+    },
+    "correlationId": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "disclosure": {
+      "const": "AI",
+      "type": "string"
+    },
+    "reply": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_NARRATIVE_LENGTH"
+    },
+    "sessionId": {
+      "maxLength": 128,
+      "minLength": 16,
+      "pattern": "^[A-Za-z0-9_-]{16,128}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_HELPER_SESSION_ID_LENGTH"
+    },
+    "uiActions": {
+      "items": {
+        "discriminator": {
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "routeIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[!-.0-~]{1,128}$",
+                  "type": "string",
+                  "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "type": "array",
+                "x-simtj-bound": "MAX_HELPER_ID_LIST"
+              },
+              "type": {
+                "const": "highlightTransitRoutes",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "routeIds"
+            ],
+            "title": "HelperHighlightTransitRoutesAction",
+            "type": "object"
+          }
+        ]
+      },
+      "maxItems": 5,
+      "type": "array",
+      "x-simtj-bound": "MAX_HELPER_UI_ACTIONS"
+    },
+    "usage": {
+      "additionalProperties": false,
+      "properties": {
+        "agentLatencyMs": {
+          "maximum": 3600000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AGENT_LATENCY_MS"
+        },
+        "attempts": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AI_ATTEMPTS"
+        },
+        "inputTokens": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AI_TOKENS"
+        },
+        "outputTokens": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AI_TOKENS"
+        }
+      },
+      "required": [
+        "attempts",
+        "inputTokens",
+        "outputTokens",
+        "agentLatencyMs"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "sessionId",
+    "reply",
+    "citations",
+    "uiActions",
+    "disclosure",
+    "correlationId"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cursor": {
+      "maxLength": 2048,
+      "type": "string",
+      "x-simtj-bound": "MAX_CURSOR_LENGTH"
+    },
+    "kind": {
+      "enum": [
+        "summary",
+        "semantic",
+        "preference"
+      ],
+      "type": "string"
+    },
+    "limit": {
+      "maximum": 50,
+      "minimum": 1,
+      "type": "integer",
+      "x-simtj-bound": "MAX_HELPER_MEMORY_PAGE"
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "projectId"
+  ],
+  "type": "object"
+}

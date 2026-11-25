@@ -78,6 +78,18 @@ export const MAX_RISKS = 10; // planning candidate risks
 // scenario-version lineage walk of the comparison service.
 export const MAX_COMPARISON_LIST_PAGE = 50;
 export const MAX_LINEAGE_DEPTH = 50;
+// AI Helper chat (DC-35): the chat extension of the planning product agent. All †.
+export const MAX_HELPER_MESSAGE_LENGTH = 2_000;
+export const MIN_HELPER_SESSION_ID_LENGTH = 16;
+export const MAX_HELPER_SESSION_ID_LENGTH = 128;
+// Selected edges, junctions and transit routes of the chat context, the routes of one
+// highlight action and the records one clear request names.
+export const MAX_HELPER_ID_LIST = 50;
+export const MAX_HELPER_CITATIONS = 20;
+export const MAX_HELPER_UI_ACTIONS = 5;
+export const MAX_HELPER_MEMORY_TEXT_LENGTH = 1_000;
+export const MAX_HELPER_MEMORY_ID_LENGTH = 128;
+export const MAX_HELPER_MEMORY_PAGE = 50;
 // scenario-comparison CR-04 / DC-31: the largest |deltaPercent| a delta carries. A
 // larger (or non-finite) percentage is not representable and is declared with
 // `deltaPercentReason: "OUT_OF_RANGE"` and `deltaPercent: null`, never clamped.
@@ -245,6 +257,15 @@ export const BOUNDS = Object.freeze({
   MAX_RISKS,
   MAX_COMPARISON_LIST_PAGE,
   MAX_LINEAGE_DEPTH,
+  MAX_HELPER_MESSAGE_LENGTH,
+  MIN_HELPER_SESSION_ID_LENGTH,
+  MAX_HELPER_SESSION_ID_LENGTH,
+  MAX_HELPER_ID_LIST,
+  MAX_HELPER_CITATIONS,
+  MAX_HELPER_UI_ACTIONS,
+  MAX_HELPER_MEMORY_TEXT_LENGTH,
+  MAX_HELPER_MEMORY_ID_LENGTH,
+  MAX_HELPER_MEMORY_PAGE,
   MAX_DELTA_PERCENT,
   MAX_OCCUPANCY_PERCENT,
   PROJECT_DELETION_RECORD_RETENTION_SECONDS,

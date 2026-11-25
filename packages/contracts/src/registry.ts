@@ -101,6 +101,16 @@ import {
   PlanningRequestViewSchema,
 } from './ai/ai-requests.js';
 import {
+  HelperChatContextSchema,
+  HelperChatRequestSchema,
+  HelperChatResponseSchema,
+  HelperMemoryClearRequestSchema,
+  HelperMemoryClearResponseSchema,
+  HelperMemoryListRequestSchema,
+  HelperMemoryListResponseSchema,
+  HelperMemoryRecordSchema,
+} from './ai/helper-chat.js';
+import {
   ApproveCandidateRequestSchema,
   CreateMembershipRequestSchema,
   CreateScenarioRequestSchema,
@@ -568,6 +578,47 @@ export const CONTRACTS = Object.freeze({
   }),
   PlanningRequestView: Object.freeze({
     schema: PlanningRequestViewSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  // AI Helper chat and memory (DC-35), appended last.
+  HelperChatContext: Object.freeze({
+    schema: HelperChatContextSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperChatRequest: Object.freeze({
+    schema: HelperChatRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  HelperChatResponse: Object.freeze({
+    schema: HelperChatResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  HelperMemoryRecord: Object.freeze({
+    schema: HelperMemoryRecordSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperMemoryListRequest: Object.freeze({
+    schema: HelperMemoryListRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  HelperMemoryListResponse: Object.freeze({
+    schema: HelperMemoryListResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  HelperMemoryClearRequest: Object.freeze({
+    schema: HelperMemoryClearRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  HelperMemoryClearResponse: Object.freeze({
+    schema: HelperMemoryClearResponseSchema,
     kind: 'view',
     currentVersion: null,
   }),

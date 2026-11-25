@@ -18,9 +18,22 @@ Request IR-045, decision ADR-015.
 ## CDK context
 
 `helperBedrockModelArns` is required per environment (Agents_Stack refuses to synth without it).
-For the Helper model `us.anthropic.claude-haiku-5-5` it lists the inference-profile ARN in the
+For the Helper model (see "Temporary Haiku 4.5 fallback (dev)") it lists the inference-profile ARN in the
 deployment account and the foundation-model ARNs in `us-east-1`, `us-east-2` and `us-west-2`.
 Keep it separate from `bedrockModelArns`, which stays the planner and evaluation grant.
+
+## Temporary Haiku 4.5 fallback (dev)
+`dev` `helperBedrockModelArns` currently points at Claude Haiku 4.5, so `HELPER_MODEL_ID` is
+`us.anthropic.claude-haiku-4-5-20251001-v1:0`. Why: Claude Haiku 5.5 is account-gated. Invocation
+fails with AccessDeniedException "not available for this account", although the Marketplace
+agreement shows AVAILABLE. Haiku 4.5 is invocable in this account. `demo` is unchanged.
+
+Switch back to Haiku 5.5 once the account gate is lifted:
+1. In `infrastructure/cdk/cdk.json`, restore the `dev` `helperBedrockModelArns` to the `haiku-5-5`
+   ARNs: `inference-profile/us.anthropic.claude-haiku-5-5` in account `925307898120` (us-west-2),
+   and `foundation-model/anthropic.claude-haiku-5-5` in us-east-1, us-east-2 and us-west-2.
+2. Restore the expectation in the dev Helper model test in `lib/stacks/agents-stack.test.ts`.
+3. Redeploy `SimTJ-Dev-Agents` only, after human review of the `cdk diff`.
 
 ## Before the first deploy
 
@@ -28,7 +41,7 @@ Keep it separate from `bedrockModelArns`, which stays the planner and evaluation
    `services/api/scripts/function-map.json`; `requireBuiltCode` fails the deploy without it.
 2. Build and push a planning image that contains the Helper code, then pass its digest as
    `planningImageDigest`. A `cdk diff` without the digest shows `@UNSET`.
-3. Confirm Bedrock model access for Haiku 5.5 in the account and the Memory quota in `us-west-2`.
+3. Confirm Bedrock model access for the Helper model in the account and the Memory quota in `us-west-2`.
 4. Run `cdk synth` and `cdk diff` for `SimTJ-<Env>-Agents` and `SimTJ-<Env>-Api`, and have a human
    review the IAM statements listed in `infrastructure/cdk/IAM_AUDIT.md` (AI Helper).
 

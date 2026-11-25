@@ -7,7 +7,7 @@ import math
 import pathlib
 import sys
 
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -68,7 +68,6 @@ def test_crossing_check_sign():
     assert lo > 0 and hi > 0  # left ankle always stays on the left
 
 
-@settings(max_examples=100)
 @given(
     speed=st.floats(min_value=0.3, max_value=1.6), lateral=st.floats(min_value=0.0, max_value=0.06)
 )
@@ -82,7 +81,6 @@ def test_property_drift_matches_injected_lateral_drift(speed, lateral):
     assert abs(m["ball_drift_cm"] - lateral * 100 * 7.5 / 16) < 0.011  # rounding to 0.01 cm
 
 
-@settings(max_examples=100)
 @given(speed=st.floats(min_value=0.3, max_value=1.6))
 def test_property_lock_corrections_remove_drift(speed):
     """Property 2: applying lock_corrections to a walk with lateral drift leaves

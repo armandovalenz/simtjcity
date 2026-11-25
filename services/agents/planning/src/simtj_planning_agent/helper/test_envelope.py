@@ -16,7 +16,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 from simtj_contracts import parse_contract
 
-from simtj_planning_agent.helper.chat import IdempotencyCache
+from simtj_planning_agent.helper import entrypoint
+from simtj_planning_agent.helper.chat import HelperResult, IdempotencyCache
 from simtj_planning_agent.helper.entrypoint import (
     CORRELATION_HEADER,
     OPERATIONS,
@@ -44,7 +45,8 @@ from simtj_planning_agent.testing.scripted_model import text_turn
 from simtj_planning_agent.tools.simtj_client import TOKEN_HEADER
 
 MAX_REPLY_BYTES = 262_144
-REQUEST_ID = "req-0123456789abcdef"
+# A realistic API Gateway HTTP API request id (base64 alphabet, trailing "=").
+REQUEST_ID = "HYyJJjMWvHcESUA="
 
 
 def api_payload(operation: str, request: dict[str, Any], sub: str = SUB_A, **over: Any) -> dict:
@@ -264,3 +266,72 @@ def test_property_correlation_is_echoed_on_every_outcome(op: str, cid: str) -> N
     payload = wire(api_payload(op, request, correlationId=cid))
     body = invoke_helper(payload, context(make_token(SUB_A)), deps, None)
     assert body["correlationId"] == cid
+
+
+_BASE64_ID = st.from_regex(r"[A-Za-z0-9+/=]{1,128}", fullmatch=True)
+
+
+@given(request_id=_BASE64_ID)
+def test_property_base64_alphabet_request_ids_pass_envelope_validation(request_id: str) -> None:
+    """Property: any 1-128 char base64-alphabet requestId passes the envelope check.
+    Validates: helper envelope contract (API Gateway request ids are accepted).
+    """
+    deps, _ = make_deps(helper_api(members=()), [])
+    payload = wire(api_payload("helper.memory.list", {"projectId": PROJECT_ID}))
+    payload["requestId"] = request_id
+    result = handle_helper_invocation(payload, make_token(SUB_A), deps)
+    assert result.body.get("code") != "VALIDATION_ERROR"
+
+
+def test_api_gateway_request_id_regression() -> None:
+    """Regression: "HYyJJjMWvHcESUA=" was rejected with VALIDATION_ERROR on dev."""
+    deps, _ = make_deps(helper_api(), [])
+    payload = wire(api_payload("helper.memory.list", {"projectId": PROJECT_ID}))
+    payload["requestId"] = "HYyJJjMWvHcESUA="
+    result = handle_helper_invocation(payload, make_token(SUB_A), deps)
+    assert result.body.get("code") != "VALIDATION_ERROR"
+    for bad in ("", "x" * 129, "has space", "a\nb", "a;b"):
+        payload["requestId"] = bad
+        assert handle_helper_invocation(payload, make_token(SUB_A), deps).status == 400
+
+
+def test_the_real_failing_dev_request_passes_envelope_validation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The exact request that failed on dev, in an API-shaped envelope (Cognito UUID sub)."""
+    request = {
+        "projectId": "prj-01m864vk8759tdznerd17vxw9z",
+        "areaId": "area-01m88tt3j9xccs445zqffne1xq",
+        "networkRevisionId": "net-01m88tt3m3qktvr2eb9agv4qcq",
+        "sessionId": "session-helper-dev-regression",
+        "idempotencyKey": "idem-helper-dev-regression",
+        "message": "hi",
+        "locale": "es-MX",
+        "context": {
+            "selectedEdgeIds": [],
+            "selectedJunctionIds": [],
+            "selectedTransitRouteIds": [],
+            "activeTool": "SELECT",
+        },
+    }
+    sub = "5a2f6c1e-90b4-4d7a-8e3c-1f0a9b7d2c64"
+    correlation = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    assert parse_contract("HelperChatRequest", request).ok
+    reached: list[Any] = []
+
+    def fake_chat(req: Any, token: str, cid: str, deps: Any, cache: Any) -> HelperResult:
+        reached.append((req, cid))
+        return HelperResult(200, {"ok": True})
+
+    monkeypatch.setattr(entrypoint, "run_helper_chat", fake_chat)
+    payload = {
+        "operation": "helper.chat",
+        "requestId": "HYyJJjMWvHcESUA=",
+        "correlationId": correlation,
+        "projectId": request["projectId"],
+        "caller": {"sub": sub},
+        "request": request,
+    }
+    deps, _ = make_deps(helper_api(), [])
+    result = handle_helper_invocation(wire(payload), make_token(sub), deps)
+    assert result.status == 200 and reached == [(request, correlation)]

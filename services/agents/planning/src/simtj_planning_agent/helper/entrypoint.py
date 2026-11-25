@@ -45,7 +45,8 @@ ENVELOPE_KEYS: Final = frozenset(
 CORRELATION_HEADER: Final = "X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Correlation-Id"
 _UUID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _PROJECT_ID: Final = re.compile(r"prj-[a-z0-9][a-z0-9-]{0,47}")
-_REQUEST_ID: Final = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+# The API sends the API Gateway request id (base64 alphabet, e.g. "HYyJJjMWvHcESUA=").
+_REQUEST_ID: Final = re.compile(r"[A-Za-z0-9._:=+/-]{1,128}")
 
 
 def is_helper_invocation(payload: Any) -> bool:

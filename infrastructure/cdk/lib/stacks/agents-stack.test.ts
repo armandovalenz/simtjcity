@@ -696,14 +696,16 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
       expect(evaluation.some((s) => actionsOf(s).includes('bedrock:ApplyGuardrail'))).toBe(false);
     },
   );
-  it('defaults the dev Helper model to us.anthropic.claude-haiku-5-5 on exact ARNs', () => {
+  it('defaults the dev Helper model to us.anthropic.claude-haiku-4-5-20251001-v1:0 on exact ARNs', () => {
     const cfg = configFor('dev');
-    expect(cfg.bedrock.helperInferenceProfileId).toBe('us.anthropic.claude-haiku-5-5');
+    expect(cfg.bedrock.helperInferenceProfileId).toBe(
+      'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    );
     expect(cfg.bedrock.helperModelArns).toEqual([
-      'arn:aws:bedrock:us-west-2:925307898120:inference-profile/us.anthropic.claude-haiku-5-5',
-      'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5',
-      'arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5',
-      'arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5',
+      'arn:aws:bedrock:us-west-2:925307898120:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0',
+      'arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0',
+      'arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0',
     ]);
   });
   it.each(ENVS)(

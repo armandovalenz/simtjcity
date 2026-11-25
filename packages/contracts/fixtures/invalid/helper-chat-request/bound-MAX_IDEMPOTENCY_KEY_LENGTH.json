@@ -1,0 +1,22 @@
+{
+  "projectId": "prj-001",
+  "areaId": "area-001",
+  "scenarioVersionId": "v000001",
+  "networkRevisionId": "net-001",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-0123456789abcdefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "message": "What does a junction mean in SUMO?",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [
+      "e1"
+    ],
+    "selectedJunctionIds": [
+      "j1"
+    ],
+    "selectedTransitRouteIds": [
+      "bus-01"
+    ],
+    "activeTool": "SELECT"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "projectId": "prj-demo",
+  "scope": "ALL",
+  "idempotencyKey": "idem-0123456789abcdef"
+}

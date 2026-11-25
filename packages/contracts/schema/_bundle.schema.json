@@ -6362,6 +6362,625 @@
       ],
       "type": "object"
     },
+    "HelperChatContext": {
+      "additionalProperties": false,
+      "properties": {
+        "activeTool": {
+          "enum": [
+            "SELECT",
+            "DIRECTION",
+            "SIGNAL",
+            "TRANSIT"
+          ],
+          "type": "string"
+        },
+        "selectedEdgeIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
+        "selectedJunctionIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
+        "selectedTransitRouteIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        }
+      },
+      "required": [
+        "selectedEdgeIds",
+        "selectedJunctionIds",
+        "selectedTransitRouteIds"
+      ],
+      "type": "object"
+    },
+    "HelperChatRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "areaId": {
+          "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": false,
+          "properties": {
+            "activeTool": {
+              "enum": [
+                "SELECT",
+                "DIRECTION",
+                "SIGNAL",
+                "TRANSIT"
+              ],
+              "type": "string"
+            },
+            "selectedEdgeIds": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "maxItems": 50,
+              "type": "array",
+              "x-simtj-bound": "MAX_HELPER_ID_LIST"
+            },
+            "selectedJunctionIds": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "maxItems": 50,
+              "type": "array",
+              "x-simtj-bound": "MAX_HELPER_ID_LIST"
+            },
+            "selectedTransitRouteIds": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "maxItems": 50,
+              "type": "array",
+              "x-simtj-bound": "MAX_HELPER_ID_LIST"
+            }
+          },
+          "required": [
+            "selectedEdgeIds",
+            "selectedJunctionIds",
+            "selectedTransitRouteIds"
+          ],
+          "type": "object"
+        },
+        "idempotencyKey": {
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[A-Za-z0-9_-]{16,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_IDEMPOTENCY_KEY_LENGTH"
+        },
+        "locale": {
+          "enum": [
+            "es-MX",
+            "en-US"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_HELPER_MESSAGE_LENGTH"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "scenarioVersionId": {
+          "pattern": "^v[0-9]{6}$",
+          "type": "string"
+        },
+        "sessionId": {
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[A-Za-z0-9_-]{16,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_HELPER_SESSION_ID_LENGTH"
+        }
+      },
+      "required": [
+        "projectId",
+        "sessionId",
+        "idempotencyKey",
+        "message",
+        "locale",
+        "context"
+      ],
+      "type": "object"
+    },
+    "HelperChatResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "edge",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "edgeId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperEdgeCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "junctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "junction",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "junctionId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperJunctionCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "transitRoute",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "routeId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperTransitRouteCitation",
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_CITATIONS"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "disclosure": {
+          "const": "AI",
+          "type": "string"
+        },
+        "reply": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_NARRATIVE_LENGTH"
+        },
+        "sessionId": {
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[A-Za-z0-9_-]{16,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_HELPER_SESSION_ID_LENGTH"
+        },
+        "uiActions": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "routeIds": {
+                    "items": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_HELPER_ID_LIST"
+                  },
+                  "type": {
+                    "const": "highlightTransitRoutes",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "routeIds"
+                ],
+                "title": "HelperHighlightTransitRoutesAction",
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 5,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_UI_ACTIONS"
+        },
+        "usage": {
+          "additionalProperties": false,
+          "properties": {
+            "agentLatencyMs": {
+              "maximum": 3600000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AGENT_LATENCY_MS"
+            },
+            "attempts": {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AI_ATTEMPTS"
+            },
+            "inputTokens": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AI_TOKENS"
+            },
+            "outputTokens": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AI_TOKENS"
+            }
+          },
+          "required": [
+            "attempts",
+            "inputTokens",
+            "outputTokens",
+            "agentLatencyMs"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "sessionId",
+        "reply",
+        "citations",
+        "uiActions",
+        "disclosure",
+        "correlationId"
+      ],
+      "type": "object"
+    },
+    "HelperMemoryClearRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[A-Za-z0-9_-]{16,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_IDEMPOTENCY_KEY_LENGTH"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "recordIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_HELPER_MEMORY_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_MEMORY_PAGE"
+        },
+        "scope": {
+          "enum": [
+            "ALL",
+            "SELECTED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "scope",
+        "idempotencyKey"
+      ],
+      "type": "object"
+    },
+    "HelperMemoryClearResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "deletedCount": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "deletedCount",
+        "correlationId"
+      ],
+      "type": "object"
+    },
+    "HelperMemoryListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "maxLength": 2048,
+          "type": "string",
+          "x-simtj-bound": "MAX_CURSOR_LENGTH"
+        },
+        "kind": {
+          "enum": [
+            "summary",
+            "semantic",
+            "preference"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_HELPER_MEMORY_PAGE"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "type": "object"
+    },
+    "HelperMemoryListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "contextOnly": {
+          "const": true,
+          "type": "boolean"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "disclosure": {
+          "const": "AI",
+          "type": "string"
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+              "x-simtj-bound": "MAX_CURSOR_LENGTH"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "records": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "summary",
+                  "semantic",
+                  "preference"
+                ],
+                "type": "string"
+              },
+              "memoryId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_HELPER_MEMORY_ID_LENGTH"
+              },
+              "text": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_HELPER_MEMORY_TEXT_LENGTH"
+              }
+            },
+            "required": [
+              "memoryId",
+              "kind",
+              "text",
+              "createdAt"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_MEMORY_PAGE"
+        }
+      },
+      "required": [
+        "projectId",
+        "records",
+        "nextCursor",
+        "contextOnly",
+        "disclosure",
+        "correlationId"
+      ],
+      "type": "object"
+    },
+    "HelperMemoryRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "summary",
+            "semantic",
+            "preference"
+          ],
+          "type": "string"
+        },
+        "memoryId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_HELPER_MEMORY_ID_LENGTH"
+        },
+        "text": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_HELPER_MEMORY_TEXT_LENGTH"
+        }
+      },
+      "required": [
+        "memoryId",
+        "kind",
+        "text",
+        "createdAt"
+      ],
+      "type": "object"
+    },
     "IdMapping": {
       "additionalProperties": false,
       "properties": {

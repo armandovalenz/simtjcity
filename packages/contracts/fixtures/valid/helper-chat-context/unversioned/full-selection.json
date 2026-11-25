@@ -1,0 +1,12 @@
+{
+  "selectedEdgeIds": [
+    "edge-105"
+  ],
+  "selectedJunctionIds": [
+    "j-12"
+  ],
+  "selectedTransitRouteIds": [
+    "bus-01"
+  ],
+  "activeTool": "SIGNAL"
+}

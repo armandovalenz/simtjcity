@@ -1,0 +1,12 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-0123456789abcdef",
+  "message": "",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": []
+  }
+}

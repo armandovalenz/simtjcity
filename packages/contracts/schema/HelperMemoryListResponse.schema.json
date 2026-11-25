@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "contextOnly": {
+      "const": true,
+      "type": "boolean"
+    },
+    "correlationId": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "disclosure": {
+      "const": "AI",
+      "type": "string"
+    },
+    "nextCursor": {
+      "anyOf": [
+        {
+          "maxLength": 2048,
+          "type": "string",
+          "x-simtj-bound": "MAX_CURSOR_LENGTH"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "summary",
+              "semantic",
+              "preference"
+            ],
+            "type": "string"
+          },
+          "memoryId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_HELPER_MEMORY_ID_LENGTH"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_HELPER_MEMORY_TEXT_LENGTH"
+          }
+        },
+        "required": [
+          "memoryId",
+          "kind",
+          "text",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-simtj-bound": "MAX_HELPER_MEMORY_PAGE"
+    }
+  },
+  "required": [
+    "projectId",
+    "records",
+    "nextCursor",
+    "contextOnly",
+    "disclosure",
+    "correlationId"
+  ],
+  "type": "object"
+}

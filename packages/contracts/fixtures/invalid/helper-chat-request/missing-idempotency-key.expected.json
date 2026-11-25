@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/idempotencyKey"
+  ],
+  "fieldCodes": {
+    "/idempotencyKey": "REQUIRED"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/citations/0/networkRevisionId"
+  ],
+  "fieldCodes": {
+    "/citations/0/networkRevisionId": "REQUIRED"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

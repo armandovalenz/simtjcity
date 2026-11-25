@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/uiActions/0/routeIds"
+  ],
+  "fieldCodes": {
+    "/uiActions/0/routeIds": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

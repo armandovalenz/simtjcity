@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "activeTool": {
+      "enum": [
+        "SELECT",
+        "DIRECTION",
+        "SIGNAL",
+        "TRANSIT"
+      ],
+      "type": "string"
+    },
+    "selectedEdgeIds": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[!-.0-~]{1,128}$",
+        "type": "string",
+        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-simtj-bound": "MAX_HELPER_ID_LIST"
+    },
+    "selectedJunctionIds": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[!-.0-~]{1,128}$",
+        "type": "string",
+        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-simtj-bound": "MAX_HELPER_ID_LIST"
+    },
+    "selectedTransitRouteIds": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[!-.0-~]{1,128}$",
+        "type": "string",
+        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-simtj-bound": "MAX_HELPER_ID_LIST"
+    }
+  },
+  "required": [
+    "selectedEdgeIds",
+    "selectedJunctionIds",
+    "selectedTransitRouteIds"
+  ],
+  "type": "object"
+}

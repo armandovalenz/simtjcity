@@ -1,0 +1,557 @@
+// DC-49: the AI Helper chat and memory contracts. Example tests per rule (happy path,
+// invalid input with the documented field code, a fixture boundary), and six properties.
+// The Helper has no numbered spec yet, so its properties are numbered H1 to H6:
+//
+//   Property H1: every generated Helper document parses and survives a JSON round trip.
+//   Property H2: a request that selects an edge or a junction parses with a network
+//     revision and is rejected at /networkRevisionId without one; a transit-route-only
+//     selection never needs one.
+//   Property H3: a clear request parses exactly when `recordIds` follows `scope`.
+//   Property H4: a UI action whose `type` is not a known type is rejected at
+//     /uiActions/{k}/type, whatever else it carries.
+//   Property H5: memory is never evidence: a citation from any source outside
+//     HELPER_CITATION_SOURCES is rejected, and a memory record or reply with an extra
+//     key (a metric, an email) is rejected as an undeclared property.
+//   Property H6: a message parses exactly when it has 1 to MAX_HELPER_MESSAGE_LENGTH
+//     characters, and every bounded list rejects one item over its bound.
+//
+// Validates: DC-49 (AI Helper chat and memory contracts)
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  CONTRACTS,
+  HELPER_CITATION_SOURCES,
+  HELPER_UI_ACTION_TYPES,
+  MAX_HELPER_CITATIONS,
+  MAX_HELPER_ID_LIST,
+  MAX_HELPER_MEMORY_PAGE,
+  MAX_HELPER_MESSAGE_LENGTH,
+  MAX_HELPER_UI_ACTIONS,
+  parseContract,
+  type ContractName,
+} from '../index.js';
+import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
+import {
+  helperChatContextArbitrary,
+  helperChatRequestArbitrary,
+  helperChatResponseArbitrary,
+  helperMemoryClearRequestArbitrary,
+  helperMemoryClearResponseArbitrary,
+  helperMemoryListRequestArbitrary,
+  helperMemoryListResponseArbitrary,
+  helperMemoryRecordArbitrary,
+} from '../testing/index.js';
+
+const HELPER_CONTRACTS = [
+  'HelperChatContext',
+  'HelperChatRequest',
+  'HelperChatResponse',
+  'HelperMemoryRecord',
+  'HelperMemoryListRequest',
+  'HelperMemoryListResponse',
+  'HelperMemoryClearRequest',
+  'HelperMemoryClearResponse',
+] as const satisfies readonly ContractName[];
+
+const ARBITRARIES: Record<(typeof HELPER_CONTRACTS)[number], fc.Arbitrary<unknown>> = {
+  HelperChatContext: helperChatContextArbitrary,
+  HelperChatRequest: helperChatRequestArbitrary,
+  HelperChatResponse: helperChatResponseArbitrary,
+  HelperMemoryRecord: helperMemoryRecordArbitrary,
+  HelperMemoryListRequest: helperMemoryListRequestArbitrary,
+  HelperMemoryListResponse: helperMemoryListResponseArbitrary,
+  HelperMemoryClearRequest: helperMemoryClearRequestArbitrary,
+  HelperMemoryClearResponse: helperMemoryClearResponseArbitrary,
+};
+
+function fieldPairs(name: ContractName, doc: unknown): [string, string][] {
+  const result = parseContract(name, doc);
+  if (result.ok) return [];
+  return result.issues.fieldErrors.map((fe): [string, string] => [fe.path, fe.code]);
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** A copy of `value` without `key`. */
+function omit(value: object, key: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(clone(value)).filter(([name]) => name !== key));
+}
+
+const SESSION_ID = 'session-0123456789abcdef';
+const IDEMPOTENCY_KEY = 'idem-0123456789abcdef';
+const CORRELATION_ID = '11111111-2222-3333-4444-555555555555';
+const EMPTY_CONTEXT = {
+  selectedEdgeIds: [],
+  selectedJunctionIds: [],
+  selectedTransitRouteIds: [],
+};
+const REQUEST = {
+  projectId: 'prj-demo',
+  sessionId: SESSION_ID,
+  idempotencyKey: IDEMPOTENCY_KEY,
+  message: 'What is a junction?',
+  locale: 'en-US',
+  context: EMPTY_CONTEXT,
+};
+const RESPONSE = {
+  sessionId: SESSION_ID,
+  reply: 'A junction is where edges meet.',
+  citations: [
+    {
+      type: 'junction',
+      junctionId: 'j-12',
+      networkRevisionId: 'net-osm001',
+      source: 'NETWORK_REVISION',
+    },
+  ],
+  uiActions: [{ type: 'highlightTransitRoutes', routeIds: ['bus-01'] }],
+  disclosure: 'AI',
+  correlationId: CORRELATION_ID,
+};
+
+describe('registration (DC-49)', () => {
+  it.each(HELPER_CONTRACTS)('%s is a registered unversioned contract', (name) => {
+    expect(CONTRACTS[name].currentVersion).toBeNull();
+    expect(['request', 'view', 'embedded']).toContain(CONTRACTS[name].kind);
+  });
+
+  it('classifies requests, views and embedded shapes', () => {
+    expect(CONTRACTS.HelperChatRequest.kind).toBe('request');
+    expect(CONTRACTS.HelperChatResponse.kind).toBe('view');
+    expect(CONTRACTS.HelperMemoryListRequest.kind).toBe('request');
+    expect(CONTRACTS.HelperMemoryClearRequest.kind).toBe('request');
+    expect(CONTRACTS.HelperMemoryRecord.kind).toBe('embedded');
+  });
+
+  it('slice 1 has exactly one UI action type', () => {
+    expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes']);
+  });
+
+  it('memory is not a citation source', () => {
+    expect(HELPER_CITATION_SOURCES).not.toContain('MEMORY');
+    expect(HELPER_CITATION_SOURCES.map((s) => s.toLowerCase())).not.toContain('memory');
+  });
+});
+
+describe('HelperChatRequest', () => {
+  it('accepts a request with only the required scope', () => {
+    expect(fieldPairs('HelperChatRequest', REQUEST)).toEqual([]);
+  });
+
+  it('accepts a full request with a selection and an active tool', () => {
+    const doc = {
+      ...REQUEST,
+      areaId: 'area-demo',
+      scenarioVersionId: 'v000002',
+      networkRevisionId: 'net-osm001',
+      locale: 'es-MX',
+      context: {
+        selectedEdgeIds: ['edge-105'],
+        selectedJunctionIds: ['j-12'],
+        selectedTransitRouteIds: ['bus-01'],
+        activeTool: 'TRANSIT',
+      },
+    };
+    expect(fieldPairs('HelperChatRequest', doc)).toEqual([]);
+  });
+
+  it.each([
+    ['an empty message', { ...REQUEST, message: '' }, '/message', 'TOO_SHORT'],
+    ['an unknown locale', { ...REQUEST, locale: 'fr-FR' }, '/locale', 'INVALID_ENUM'],
+    ['a short session ID', { ...REQUEST, sessionId: 'short' }, '/sessionId', 'TOO_SHORT'],
+    [
+      'an unknown active tool',
+      { ...REQUEST, context: { ...EMPTY_CONTEXT, activeTool: 'DRAW' } },
+      '/context/activeTool',
+      'INVALID_ENUM',
+    ],
+    [
+      'a server-set correlationId',
+      { ...REQUEST, correlationId: CORRELATION_ID },
+      '/correlationId',
+      'UNDECLARED_PROPERTY',
+    ],
+    [
+      'a caller identity in the body',
+      { ...REQUEST, userId: CORRELATION_ID },
+      '/userId',
+      'UNDECLARED_PROPERTY',
+    ],
+  ])('rejects %s', (_label, doc, path, code) => {
+    expect(fieldPairs('HelperChatRequest', doc)).toContainEqual([path, code]);
+  });
+
+  it('rejects a missing idempotencyKey as REQUIRED', () => {
+    expect(fieldPairs('HelperChatRequest', omit(REQUEST, 'idempotencyKey'))).toEqual([
+      ['/idempotencyKey', 'REQUIRED'],
+    ]);
+  });
+
+  it('rejects a selected edge without a network revision as INVARIANT_VIOLATED', () => {
+    const doc = { ...REQUEST, context: { ...EMPTY_CONTEXT, selectedEdgeIds: ['edge-105'] } };
+    expect(fieldPairs('HelperChatRequest', doc)).toEqual([
+      ['/networkRevisionId', 'INVARIANT_VIOLATED'],
+    ]);
+  });
+
+  it('accepts a transit route selection without a network revision', () => {
+    const doc = {
+      ...REQUEST,
+      context: { ...EMPTY_CONTEXT, selectedTransitRouteIds: ['bus-01'] },
+    };
+    expect(fieldPairs('HelperChatRequest', doc)).toEqual([]);
+  });
+});
+
+describe('HelperChatResponse', () => {
+  it('accepts a reply with a citation and a highlight action', () => {
+    expect(fieldPairs('HelperChatResponse', RESPONSE)).toEqual([]);
+  });
+
+  it('accepts a reply with no citations and no actions', () => {
+    expect(fieldPairs('HelperChatResponse', { ...RESPONSE, citations: [], uiActions: [] })).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    [
+      'an unknown UI action type',
+      { ...RESPONSE, uiActions: [{ type: 'applyPatchSet', routeIds: ['bus-01'] }] },
+      '/uiActions/0/type',
+      'INVALID_ENUM',
+    ],
+    [
+      'a highlight action with no routes',
+      { ...RESPONSE, uiActions: [{ type: 'highlightTransitRoutes', routeIds: [] }] },
+      '/uiActions/0/routeIds',
+      'TOO_FEW_ITEMS',
+    ],
+    [
+      'a disclosure other than AI',
+      { ...RESPONSE, disclosure: 'HUMAN' },
+      '/disclosure',
+      'INVALID_ENUM',
+    ],
+    [
+      'a citation from memory',
+      {
+        ...RESPONSE,
+        citations: [
+          { type: 'edge', edgeId: 'e1', networkRevisionId: 'net-osm001', source: 'MEMORY' },
+        ],
+      },
+      '/citations/0/source',
+      'INVALID_ENUM',
+    ],
+    [
+      'a citation without its network revision',
+      {
+        ...RESPONSE,
+        citations: [{ type: 'edge', edgeId: 'e1', source: 'NETWORK_REVISION' }],
+      },
+      '/citations/0/networkRevisionId',
+      'REQUIRED',
+    ],
+    [
+      'a metric on the reply',
+      { ...RESPONSE, meanTravelTimeSeconds: 210 },
+      '/meanTravelTimeSeconds',
+      'UNDECLARED_PROPERTY',
+    ],
+  ])('rejects %s', (_label, doc, path, code) => {
+    expect(fieldPairs('HelperChatResponse', doc)).toContainEqual([path, code]);
+  });
+});
+
+describe('HelperMemory', () => {
+  const RECORD = {
+    memoryId: 'mem-0001',
+    kind: 'summary',
+    text: 'The user is studying Avenida Revolucion.',
+    createdAt: '2026-11-12T18:30:00Z',
+  };
+
+  it('accepts a record of each kind', () => {
+    for (const kind of ['summary', 'semantic', 'preference']) {
+      expect(fieldPairs('HelperMemoryRecord', { ...RECORD, kind })).toEqual([]);
+    }
+  });
+
+  it('rejects an unknown kind, a metric and an email on a record', () => {
+    expect(fieldPairs('HelperMemoryRecord', { ...RECORD, kind: 'episodic' })).toEqual([
+      ['/kind', 'INVALID_ENUM'],
+    ]);
+    expect(fieldPairs('HelperMemoryRecord', { ...RECORD, throughputVehicles: 5 })).toEqual([
+      ['/throughputVehicles', 'UNDECLARED_PROPERTY'],
+    ]);
+    expect(fieldPairs('HelperMemoryRecord', { ...RECORD, email: 'a@example.com' })).toEqual([
+      ['/email', 'UNDECLARED_PROPERTY'],
+    ]);
+  });
+
+  it('lists with only a projectId and rejects a caller in the body', () => {
+    expect(fieldPairs('HelperMemoryListRequest', { projectId: 'prj-demo' })).toEqual([]);
+    expect(
+      fieldPairs('HelperMemoryListRequest', { projectId: 'prj-demo', userSub: CORRELATION_ID }),
+    ).toEqual([['/userSub', 'UNDECLARED_PROPERTY']]);
+  });
+
+  it('rejects a listing that does not state it is context only', () => {
+    const doc = {
+      projectId: 'prj-demo',
+      records: [],
+      nextCursor: null,
+      contextOnly: false,
+      disclosure: 'AI',
+      correlationId: CORRELATION_ID,
+    };
+    expect(fieldPairs('HelperMemoryListResponse', doc)).toEqual([['/contextOnly', 'INVALID_ENUM']]);
+  });
+
+  it('clears all, or the named records, never both or neither', () => {
+    const base = { projectId: 'prj-demo', idempotencyKey: IDEMPOTENCY_KEY };
+    expect(fieldPairs('HelperMemoryClearRequest', { ...base, scope: 'ALL' })).toEqual([]);
+    expect(
+      fieldPairs('HelperMemoryClearRequest', { ...base, scope: 'SELECTED', recordIds: ['m1'] }),
+    ).toEqual([]);
+    expect(fieldPairs('HelperMemoryClearRequest', { ...base, scope: 'SELECTED' })).toEqual([
+      ['/recordIds', 'INVARIANT_VIOLATED'],
+    ]);
+    expect(
+      fieldPairs('HelperMemoryClearRequest', { ...base, scope: 'ALL', recordIds: ['m1'] }),
+    ).toEqual([['/recordIds', 'INVARIANT_VIOLATED']]);
+    expect(
+      fieldPairs('HelperMemoryClearRequest', { ...base, scope: 'SELECTED', recordIds: [] }),
+    ).toEqual([['/recordIds', 'TOO_FEW_ITEMS']]);
+  });
+
+  it('requires an idempotencyKey on a clear request', () => {
+    expect(fieldPairs('HelperMemoryClearRequest', { projectId: 'prj-demo', scope: 'ALL' })).toEqual(
+      [['/idempotencyKey', 'REQUIRED']],
+    );
+  });
+
+  it('rejects a negative deletedCount', () => {
+    expect(
+      fieldPairs('HelperMemoryClearResponse', {
+        projectId: 'prj-demo',
+        deletedCount: -1,
+        correlationId: CORRELATION_ID,
+      }),
+    ).toEqual([['/deletedCount', 'OUT_OF_RANGE']]);
+  });
+});
+
+describe('Helper fixtures (fixture-based boundary)', () => {
+  const kebab = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+
+  it.each(HELPER_CONTRACTS)(
+    '%s has valid fixtures that parse and invalid ones that fail',
+    (name) => {
+      const validDir = join(CONTRACT_FIXTURES_DIR, 'valid', kebab(name), 'unversioned');
+      const valid = readdirSync(validDir).filter((f) => f.endsWith('.json'));
+      expect(valid.length).toBeGreaterThan(0);
+      for (const file of valid) {
+        const doc = JSON.parse(readFileSync(join(validDir, file), 'utf8')) as unknown;
+        expect(fieldPairs(name, doc), file).toEqual([]);
+      }
+      const invalidDir = join(CONTRACT_FIXTURES_DIR, 'invalid', kebab(name));
+      const invalid = readdirSync(invalidDir).filter(
+        (f) => f.endsWith('.json') && !f.endsWith('.expected.json'),
+      );
+      expect(invalid.length).toBeGreaterThan(0);
+      for (const file of invalid) {
+        const doc = JSON.parse(readFileSync(join(invalidDir, file), 'utf8')) as unknown;
+        expect(fieldPairs(name, doc), file).not.toEqual([]);
+      }
+    },
+  );
+});
+
+describe('Helper properties', () => {
+  it('Property H1: generated Helper documents parse and round-trip through JSON', () => {
+    // Validates: DC-49
+    for (const name of HELPER_CONTRACTS) {
+      fc.assert(
+        fc.property(ARBITRARIES[name], (doc) => {
+          const first = parseContract(name, doc);
+          expect(first.ok).toBe(true);
+          const again = parseContract(name, JSON.parse(JSON.stringify(doc)) as unknown);
+          expect(again).toEqual(first);
+        }),
+        { numRuns: 100 },
+      );
+    }
+  });
+
+  it('Property H2: a selected edge or junction needs a network revision', () => {
+    // Validates: DC-49 (IDs are scoped to a network revision)
+    fc.assert(
+      fc.property(helperChatRequestArbitrary, (request) => {
+        const needsRevision =
+          request.context.selectedEdgeIds.length > 0 ||
+          request.context.selectedJunctionIds.length > 0;
+        const pairs = fieldPairs('HelperChatRequest', omit(request, 'networkRevisionId'));
+        if (needsRevision) {
+          expect(pairs).toEqual([['/networkRevisionId', 'INVARIANT_VIOLATED']]);
+        } else {
+          expect(pairs).toEqual([]);
+        }
+        expect(fieldPairs('HelperChatRequest', request)).toEqual([]);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it('Property H3: recordIds follow scope on a clear request', () => {
+    // Validates: DC-49
+    fc.assert(
+      fc.property(helperMemoryClearRequestArbitrary, (request) => {
+        expect(fieldPairs('HelperMemoryClearRequest', request)).toEqual([]);
+        const flipped =
+          request.scope === 'ALL' ? { ...request, scope: 'SELECTED' } : omit(request, 'recordIds');
+        expect(fieldPairs('HelperMemoryClearRequest', flipped)).toEqual([
+          ['/recordIds', 'INVARIANT_VIOLATED'],
+        ]);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it('Property H4: an unknown UI action type is rejected', () => {
+    // Validates: DC-49 (reject unknown uiAction types)
+    const unknownType = fc
+      .string({ minLength: 0, maxLength: 24 })
+      .filter((t) => !(HELPER_UI_ACTION_TYPES as readonly string[]).includes(t));
+    fc.assert(
+      fc.property(
+        helperChatResponseArbitrary,
+        unknownType,
+        fc.array(fc.string({ maxLength: 8 }), { maxLength: 3 }),
+        (response, type, routeIds) => {
+          const doc = clone(response);
+          doc.uiActions = [{ type, routeIds } as never];
+          const pairs = fieldPairs('HelperChatResponse', doc);
+          expect(pairs.map(([path]) => path)).toContain('/uiActions/0/type');
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('Property H5: memory is never evidence and carries no extra keys', () => {
+    // Validates: DC-49 (memory is context only, never a source of numeric metrics)
+    const otherSource = fc
+      .string({ maxLength: 16 })
+      .filter((s) => !(HELPER_CITATION_SOURCES as readonly string[]).includes(s));
+    fc.assert(
+      fc.property(
+        helperChatResponseArbitrary,
+        otherSource,
+        fc.constantFrom('meanTravelTimeSeconds', 'throughputVehicles', 'email', 'userSub'),
+        fc.integer(),
+        helperMemoryRecordArbitrary,
+        (response, source, extraKey, extraValue, record) => {
+          const cited = clone(response);
+          cited.citations = [
+            { type: 'edge', edgeId: 'e1', networkRevisionId: 'net-1', source } as never,
+          ];
+          expect(fieldPairs('HelperChatResponse', cited)).toContainEqual([
+            '/citations/0/source',
+            'INVALID_ENUM',
+          ]);
+          expect(fieldPairs('HelperChatResponse', { ...response, [extraKey]: extraValue })).toEqual(
+            [[`/${extraKey}`, 'UNDECLARED_PROPERTY']],
+          );
+          expect(fieldPairs('HelperMemoryRecord', { ...record, [extraKey]: extraValue })).toEqual([
+            [`/${extraKey}`, 'UNDECLARED_PROPERTY'],
+          ]);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('Property H6: message length and list bounds are exact', () => {
+    // Validates: DC-49 (bound every payload)
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: MAX_HELPER_MESSAGE_LENGTH + 5 }), (length) => {
+        const pairs = fieldPairs('HelperChatRequest', { ...REQUEST, message: 'a'.repeat(length) });
+        if (length >= 1 && length <= MAX_HELPER_MESSAGE_LENGTH) expect(pairs).toEqual([]);
+        else expect(pairs.map(([path]) => path)).toEqual(['/message']);
+      }),
+      { numRuns: 100 },
+    );
+    const ids = (count: number): string[] =>
+      Array.from({ length: count }, (_, i) => `e${String(i)}`);
+    for (const key of ['selectedEdgeIds', 'selectedJunctionIds', 'selectedTransitRouteIds']) {
+      const at = fieldPairs('HelperChatRequest', {
+        ...REQUEST,
+        networkRevisionId: 'net-osm001',
+        context: { ...EMPTY_CONTEXT, [key]: ids(MAX_HELPER_ID_LIST) },
+      });
+      const over = fieldPairs('HelperChatRequest', {
+        ...REQUEST,
+        networkRevisionId: 'net-osm001',
+        context: { ...EMPTY_CONTEXT, [key]: ids(MAX_HELPER_ID_LIST + 1) },
+      });
+      expect(at, key).toEqual([]);
+      expect(over, key).toEqual([[`/context/${key}`, 'TOO_MANY_ITEMS']]);
+    }
+    const citation = RESPONSE.citations[0];
+    const action = RESPONSE.uiActions[0];
+    const record = {
+      memoryId: 'mem-1',
+      kind: 'summary',
+      text: 'x',
+      createdAt: '2026-11-12T18:30:00Z',
+    };
+    const cases: [ContractName, unknown, string, number][] = [
+      [
+        'HelperChatResponse',
+        {
+          ...RESPONSE,
+          citations: Array.from({ length: MAX_HELPER_CITATIONS + 1 }, () => citation),
+        },
+        '/citations',
+        MAX_HELPER_CITATIONS,
+      ],
+      [
+        'HelperChatResponse',
+        { ...RESPONSE, uiActions: Array.from({ length: MAX_HELPER_UI_ACTIONS + 1 }, () => action) },
+        '/uiActions',
+        MAX_HELPER_UI_ACTIONS,
+      ],
+      [
+        'HelperChatResponse',
+        {
+          ...RESPONSE,
+          uiActions: [{ type: 'highlightTransitRoutes', routeIds: ids(MAX_HELPER_ID_LIST + 1) }],
+        },
+        '/uiActions/0/routeIds',
+        MAX_HELPER_ID_LIST,
+      ],
+      [
+        'HelperMemoryListResponse',
+        {
+          projectId: 'prj-demo',
+          records: Array.from({ length: MAX_HELPER_MEMORY_PAGE + 1 }, () => record),
+          nextCursor: null,
+          contextOnly: true,
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+        },
+        '/records',
+        MAX_HELPER_MEMORY_PAGE,
+      ],
+    ];
+    for (const [name, doc, path] of cases) {
+      expect(fieldPairs(name, doc), path).toEqual([[path, 'TOO_MANY_ITEMS']]);
+    }
+  });
+});

@@ -132,6 +132,16 @@ import {
 } from './testing/run-arbitraries.js';
 
 import {
+  helperChatContextArbitrary,
+  helperChatRequestArbitrary,
+  helperChatResponseArbitrary,
+  helperMemoryRecordArbitrary,
+  helperMemoryListRequestArbitrary,
+  helperMemoryListResponseArbitrary,
+  helperMemoryClearRequestArbitrary,
+  helperMemoryClearResponseArbitrary,
+} from './testing/helper-arbitraries.js';
+import {
   createEvaluationRequestArbitrary,
   evaluationReportWithExtrasArbitrary,
   evaluationRequestAcceptedArbitrary,
@@ -282,7 +292,16 @@ const CONTRACT_ARBITRARIES: Record<ContractName, fc.Arbitrary<unknown>> = {
   // DC-48, appended last.
   TransitStopCatalogManifest: transitStopCatalogManifestArbitrary,
   TransitStopCatalogStops: transitStopCatalogStopsArbitrary,
-};
+  // AI Helper chat and memory (DC-49), appended last.
+  HelperChatContext: helperChatContextArbitrary,
+  HelperChatRequest: helperChatRequestArbitrary,
+  HelperChatResponse: helperChatResponseArbitrary,
+  HelperMemoryRecord: helperMemoryRecordArbitrary,
+  HelperMemoryListRequest: helperMemoryListRequestArbitrary,
+  HelperMemoryListResponse: helperMemoryListResponseArbitrary,
+  HelperMemoryClearRequest: helperMemoryClearRequestArbitrary,
+  HelperMemoryClearResponse: helperMemoryClearResponseArbitrary,
+} as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */
 function escapeToken(token: string): string {

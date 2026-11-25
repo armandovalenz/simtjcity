@@ -93,6 +93,16 @@ import {
   zoneSetPageArbitrary,
   zoneSetWithManifestArbitrary,
 } from '../testing/ai-arbitraries.js';
+import {
+  helperChatContextArbitrary,
+  helperChatRequestArbitrary,
+  helperChatResponseArbitrary,
+  helperMemoryRecordArbitrary,
+  helperMemoryListRequestArbitrary,
+  helperMemoryListResponseArbitrary,
+  helperMemoryClearRequestArbitrary,
+  helperMemoryClearResponseArbitrary,
+} from '../testing/helper-arbitraries.js';
 import { parseContract, type ContractName } from '../validate.js';
 import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
 import { RECIPE_SUFFIX, recipeDocument } from './growth-rules.js';
@@ -900,6 +910,15 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   // DC-48, appended last.
   TransitStopCatalogManifest: transitStopCatalogManifestArbitrary,
   TransitStopCatalogStops: transitStopCatalogStopsArbitrary,
+  // AI Helper chat and memory (DC-49), appended last.
+  HelperChatContext: helperChatContextArbitrary,
+  HelperChatRequest: helperChatRequestArbitrary,
+  HelperChatResponse: helperChatResponseArbitrary,
+  HelperMemoryRecord: helperMemoryRecordArbitrary,
+  HelperMemoryListRequest: helperMemoryListRequestArbitrary,
+  HelperMemoryListResponse: helperMemoryListResponseArbitrary,
+  HelperMemoryClearRequest: helperMemoryClearRequestArbitrary,
+  HelperMemoryClearResponse: helperMemoryClearResponseArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

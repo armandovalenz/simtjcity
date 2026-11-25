@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/selectedLaneIds"
+  ],
+  "fieldCodes": {
+    "/selectedLaneIds": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

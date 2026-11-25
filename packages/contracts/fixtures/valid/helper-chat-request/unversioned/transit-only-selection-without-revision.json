@@ -1,0 +1,15 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-0123456789abcdef",
+  "message": "Highlight route bus-01",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [
+      "bus-01"
+    ],
+    "activeTool": "SELECT"
+  }
+}

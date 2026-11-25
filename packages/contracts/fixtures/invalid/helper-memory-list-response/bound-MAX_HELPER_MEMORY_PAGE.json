@@ -1,0 +1,315 @@
+{
+  "projectId": "prj-001",
+  "records": [
+    {
+      "memoryId": "mem-001",
+      "kind": "semantic",
+      "text": "The user studies Avenida Revolucion.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-1",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-2",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-3",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-4",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-5",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-6",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-7",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-8",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-9",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-10",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-11",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-12",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-13",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-14",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-15",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-16",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-17",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-18",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-19",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-20",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-21",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-22",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-23",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-24",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-25",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-26",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-27",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-28",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-29",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-30",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-31",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-32",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-33",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-34",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-35",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-36",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-37",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-38",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-39",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-40",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-41",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-42",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-43",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-44",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-45",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-46",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-47",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-48",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-49",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "memoryId": "mem-50",
+      "kind": "summary",
+      "text": "A summary.",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    }
+  ],
+  "nextCursor": "cursor-1",
+  "contextOnly": true,
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b"
+}

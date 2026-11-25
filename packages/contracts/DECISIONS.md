@@ -1616,3 +1616,87 @@ decision fixes only the shared shapes.
   `MAX_CATALOG_LINE_METERS` 200000.
 - **Properties.** 62 and 63 (keys), 64 (stop catalog documents), 65 (`IdMapping` rule), in TS
   and Python.
+### DC-49 — AI Helper chat and memory contracts (ai-planning-agent extension)
+The AI Helper is a chat extension of the **existing** planning product agent: no third agent,
+no new service, no new ADR. Slice 1 is read-only (explain SUMO terms and the current 2D map
+setup, highlight public transit routes in the editor). Signal synchronization proposals and
+demand zone criteria updates are later slices. Everything here is additive: eight new
+contracts and sixteen new constants, no existing contract changes, no `schemaVersion` moves.
+(Numbered DC-49: DC-35 to DC-48 were taken on main while this branch was open.)
+
+- **Contracts.** `HelperChatRequest` (request), `HelperChatResponse` (view),
+  `HelperChatContext` (embedded), `HelperMemoryRecord` (embedded),
+  `HelperMemoryListRequest` (request), `HelperMemoryListResponse` (view),
+  `HelperMemoryClearRequest` (request), `HelperMemoryClearResponse` (view). Source:
+  `src/ai/helper-chat.ts` and `src/constants/helper-chat.ts`. None carries `schemaVersion`
+  (DC-9). Intended routes: `POST /projects/{projectId}/ai/helper/chat`,
+  `GET …/ai/helper/memory`, `POST …/ai/helper/memory/clear`; the routes belong to
+  `geo-agent` / `planning-agent`, the contracts do not fix them.
+- **Request scope.** `projectId` is required; `areaId`, `scenarioVersionId` and
+  `networkRevisionId` are optional, because a user can ask a SUMO question with no map open.
+  `sessionId` is client-generated, 16 to 128 characters of `[A-Za-z0-9_-]` (the
+  idempotency-key pattern, its own constants). `message` is 1 to `MAX_HELPER_MESSAGE_LENGTH`
+  (2,000). `locale` reuses `PlanningLocale` (`en-US`, `es-MX`), required, no default.
+- **Idempotency and correlation (tech.md).** A chat turn can write memory and a clear deletes
+  it, so both requests carry a required `idempotencyKey`. `correlationId` is server-assigned,
+  as on every other AI request: a request that sets it is `UNDECLARED_PROPERTY`. The response
+  carries it. The caller is the authenticated identity: `userId` or `userSub` in a body is
+  rejected, so memory cannot be read or cleared for another user by naming them.
+- **Selection and network revision (RF new).** A selected edge or junction is meaningless
+  without its network revision (tech.md: stable IDs are scoped to a network revision), so
+  `networkRevisionId` is required whenever `selectedEdgeIds` or `selectedJunctionIds` is not
+  empty, `INVARIANT_VIOLATED` at `/networkRevisionId`. A transit-route-only selection does not
+  need one. Python twin: `check_helper_chat_request`.
+- **Bounds (all †).** Each context list, and the routes of one highlight action, hold at most
+  `MAX_HELPER_ID_LIST` = 50. `citations` ≤ `MAX_HELPER_CITATIONS` = 20, `uiActions` ≤
+  `MAX_HELPER_UI_ACTIONS` = 5, `reply` ≤ `MAX_NARRATIVE_LENGTH` (8,000, reused), memory `text`
+  ≤ `MAX_HELPER_MEMORY_TEXT_LENGTH` = 1,000, memory ID ≤ `MAX_HELPER_MEMORY_ID_LENGTH` = 128,
+  a memory page ≤ `MAX_HELPER_MEMORY_PAGE` = 50. `activeTool` is a closed set
+  (`SELECT`, `DIRECTION`, `SIGNAL`, `TRANSIT`). **Assumption:** the editor has no tool
+  vocabulary today; these four follow its three edit kinds plus selection. `activeTool` is
+  optional and widening the set is MINOR.
+- **`uiActions` is a discriminated union on `type`, closed.** Slice 1 has
+  `highlightTransitRoutes { routeIds: 1..MAX_HELPER_ID_LIST }`. An unknown `type` is
+  `INVALID_ENUM` at `/uiActions/{k}/type` in both languages, so a client never runs an action
+  it does not understand. A UI action only changes what the editor draws; it carries no
+  operation and no patch set. Later slices add members (MINOR) and any change to a scenario
+  still goes through the planning approval and mechanical validation gates.
+- **Citations.** A discriminated union on `type`: `edge { edgeId }`, `junction { junctionId }`,
+  `transitRoute { routeId }`, each with a required `networkRevisionId` and a `source` of
+  `NETWORK_REVISION`, `PATCH_SET` or `TRANSIT_CATALOG`. **Memory is not a source**, so a
+  reply cannot cite a remembered fact as map or network evidence. IDs are `SumoId`
+  (`routeId` as on the transit operations). The inline members are titled
+  (`HelperEdgeCitation`, …) so the Pydantic classes have readable names.
+- **Memory is context, never a metric.** `HelperMemoryRecord` is `{ memoryId, kind, text,
+  createdAt }`, strict, with `kind` one of `summary`, `semantic`, `preference`. It has no
+  numeric field and no user field, and a metric or an email key is `UNDECLARED_PROPERTY`.
+  The list response carries `contextOnly: true` (a literal) and `disclosure: "AI"`.
+  `memoryId` is an opaque string, not a `mem-` ID: the memory store assigns it, and a new ID
+  prefix would need parity work with no reader that needs it. `text` is free text the Helper
+  wrote, bounded; the contract cannot detect personal data inside it, so the memory writer
+  must not store raw user messages or PII (ai-agents.md: logs and prompts are not kept).
+- **Clear is explicit.** `scope` is `ALL` or `SELECTED`; `recordIds` (1..50) is present
+  exactly when `scope` is `SELECTED`, `INVARIANT_VIOLATED` at `/recordIds` otherwise, so a
+  missing or empty list never means "everything". Python twin:
+  `check_helper_memory_clear_request`. `HelperMemoryClearResponse.deletedCount` is a safe
+  integer ≥ 0.
+- **Reply shape.** `HelperChatResponse` is `{ sessionId, reply, citations, uiActions,
+  disclosure: "AI", correlationId, usage? }`. `usage` reuses `AiUsage`. It has no metric or
+  patch-set field: the Helper explains, it does not estimate (ai-agents.md: never invent a
+  number).
+- **Fixtures.** `fixtures/valid/helper-*/unversioned/` and `fixtures/invalid/helper-*/`,
+  walked by both languages. Hand-written invalid fixtures are tagged criterion `20.3` because
+  the Helper has no requirements document yet; retag when `ai-planning-agent` adds one.
+  **Known parity gap, unchanged:** a missing required enum or literal is `INVALID_ENUM` in
+  TypeScript and `REQUIRED` in Python (DC-33), so there is no fixture for a missing
+  `scope`, `disclosure` or `contextOnly`.
+- **Tests.** `src/ai/helper-chat.test.ts` (examples, fixture boundary, Properties H1 to H6)
+  and `python/src/simtj_contracts/test_helper_chat.py` (examples, Properties H2 and H3).
+  The properties are numbered H1 to H6 until the Helper has a spec with `Property N` numbers.
+- **Follow-ups (owned elsewhere, not done here).** `planning-agent`: implement the chat tool
+  surface (read-only network, patch-set and transit-catalog tools; memory behind the caller's
+  identity) and validate model output against `HelperChatResponse`. `geo-agent` /
+  `infra-agent`: routes, authorization (a new permission row in the access matrix, which is
+  a separate contracts PR) and AgentCore Memory wiring. `map-editor-agent`: consume
+  `highlightTransitRoutes`. The access matrix has no `ai:helper` permission yet; this PR
+  does not add one.

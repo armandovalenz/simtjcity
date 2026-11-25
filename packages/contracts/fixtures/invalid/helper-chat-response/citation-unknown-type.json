@@ -1,0 +1,29 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "Route bus-01 serves both selected edges. I highlighted it on the map.",
+  "citations": [
+    {
+      "type": "lane",
+      "laneId": "l-1",
+      "networkRevisionId": "net-osm001",
+      "source": "NETWORK_REVISION"
+    }
+  ],
+  "uiActions": [
+    {
+      "type": "highlightTransitRoutes",
+      "routeIds": [
+        "bus-01",
+        "bus-02"
+      ]
+    }
+  ],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "usage": {
+    "attempts": 1,
+    "inputTokens": 1200,
+    "outputTokens": 240,
+    "agentLatencyMs": 3100
+  }
+}

@@ -1539,6 +1539,51 @@ PlanningRequestAccepted = _gen.PlanningRequestAccepted
 ScenarioPage = _gen.ScenarioPage
 
 
+# ---------------------------------------------------------------------------
+# AI Helper chat and memory (DC-49)
+# ---------------------------------------------------------------------------
+class HelperChatRequest(_gen.HelperChatRequest):
+    """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``,
+    reported at ``/networkRevisionId``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_helper_chat_request(
+                has_selected_network_feature=bool(
+                    self.context.selected_edge_ids or self.context.selected_junction_ids
+                ),
+                has_network_revision_id=_present(self.network_revision_id),
+            ),
+        )
+        return self
+
+
+class HelperMemoryClearRequest(_gen.HelperMemoryClearRequest):
+    """``HelperMemoryClearRequest``: ``recordIds`` is present exactly when ``scope`` is
+    ``SELECTED``, reported at ``/recordIds``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_helper_memory_clear_request(
+                scope=self.scope, has_record_ids=_present(self.record_ids)
+            ),
+        )
+        return self
+
+
+# No refinements: re-exported unchanged.
+HelperChatContext = _gen.HelperChatContext
+HelperChatResponse = _gen.HelperChatResponse
+HelperMemoryRecord = _gen.HelperMemoryRecord
+HelperMemoryListRequest = _gen.HelperMemoryListRequest
+HelperMemoryListResponse = _gen.HelperMemoryListResponse
+HelperMemoryClearResponse = _gen.HelperMemoryClearResponse
+
+
 def _failure_issues(failure: Any, prefix: tuple[str | int, ...]) -> list[RefinementIssue]:
     """RF-15 for an embedded ``failure`` envelope: ``retryable`` follows the code table."""
     return refinements.check_retryable(failure.code, failure.retryable, (*prefix, "retryable"))
@@ -1872,6 +1917,14 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DefaultDemand": DefaultDemand,
         "SignalStateChunk": SignalStateChunk,
         "SidewalksFeatureCollection": SidewalksFeatureCollection,
+        "HelperChatContext": HelperChatContext,
+        "HelperChatRequest": HelperChatRequest,
+        "HelperChatResponse": HelperChatResponse,
+        "HelperMemoryRecord": HelperMemoryRecord,
+        "HelperMemoryListRequest": HelperMemoryListRequest,
+        "HelperMemoryListResponse": HelperMemoryListResponse,
+        "HelperMemoryClearRequest": HelperMemoryClearRequest,
+        "HelperMemoryClearResponse": HelperMemoryClearResponse,
     }
 )
 __all__: Sequence[str] = (
@@ -1968,6 +2021,14 @@ __all__: Sequence[str] = (
     "ZoneSetPage",
     "ZoneSetWithManifest",
     "DemandRevisionPage",
+    "HelperChatContext",
+    "HelperChatRequest",
+    "HelperChatResponse",
+    "HelperMemoryRecord",
+    "HelperMemoryListRequest",
+    "HelperMemoryListResponse",
+    "HelperMemoryClearRequest",
+    "HelperMemoryClearResponse",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",

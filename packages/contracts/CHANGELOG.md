@@ -351,3 +351,20 @@ MINOR or MAJOR change to a published version.
   `sidewalks.geojson` of the revision, DC-46). MINOR: 1.0.x manifests, which never list the
   role, still parse, and a manifest without it means the revision has no sidewalk data. A
   reader must not treat that as an error. The other nine roles (including `networkGeometry`, DC-41) are unchanged.
+
+### AI Helper chat and memory (DC-49)
+- **HelperChatRequest** (request), **HelperChatResponse** (view) — one chat turn with the
+  planning product agent's Helper extension, read-only in slice 1. The reply carries
+  `citations`, a closed `uiActions` union (`highlightTransitRoutes`) and `disclosure: "AI"`.
+  **HelperChatContext** (embedded) — the editor selection and active tool.
+- **HelperMemoryRecord** (embedded), **HelperMemoryListRequest** (request),
+  **HelperMemoryListResponse** (view), **HelperMemoryClearRequest** (request),
+  **HelperMemoryClearResponse** (view) — list and clear the caller's long-term memory in one
+  project. Memory is `contextOnly: true`.
+- Constants `MAX_HELPER_MESSAGE_LENGTH`, `MIN_HELPER_SESSION_ID_LENGTH`,
+  `MAX_HELPER_SESSION_ID_LENGTH`, `MAX_HELPER_ID_LIST`, `MAX_HELPER_CITATIONS`,
+  `MAX_HELPER_UI_ACTIONS`, `MAX_HELPER_MEMORY_TEXT_LENGTH`, `MAX_HELPER_MEMORY_ID_LENGTH`,
+  `MAX_HELPER_MEMORY_PAGE`, `HELPER_DISCLOSURE`, `HELPER_ACTIVE_TOOLS`,
+  `HELPER_UI_ACTION_TYPES`, `HELPER_CITATION_SOURCES`, `HELPER_CITATION_TYPES`,
+  `HELPER_MEMORY_KINDS`, `HELPER_MEMORY_CLEAR_SCOPES`. Arbitraries in
+  `@simtj/contracts/testing`. Additive: no existing contract changes, no `schemaVersion` moves.

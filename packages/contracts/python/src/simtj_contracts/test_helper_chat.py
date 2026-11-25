@@ -1,0 +1,201 @@
+"""DC-49: the AI Helper chat and memory contracts (Python side).
+Mirrors ``src/ai/helper-chat.test.ts``: the refinements, the closed UI action union, the
+disclosure literals, and two properties over the refinement twins. The ``valid/`` and
+``invalid/`` fixtures of every Helper contract are walked by ``test_fixtures.py``; this file
+adds the rules those fixtures do not enumerate.
+"""
+
+from typing import Any
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from simtj_contracts import (
+    HELPER_ACTIVE_TOOLS,
+    HELPER_CITATION_SOURCES,
+    HELPER_DISCLOSURE,
+    HELPER_MEMORY_CLEAR_SCOPES,
+    HELPER_MEMORY_KINDS,
+    HELPER_UI_ACTION_TYPES,
+)
+from simtj_contracts.validation import parse_contract
+
+SESSION_ID = "session-0123456789abcdef"
+IDEMPOTENCY_KEY = "idem-0123456789abcdef"
+CORRELATION_ID = "11111111-2222-3333-4444-555555555555"
+EMPTY_CONTEXT: dict[str, Any] = {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [],
+}
+REQUEST: dict[str, Any] = {
+    "projectId": "prj-demo",
+    "sessionId": SESSION_ID,
+    "idempotencyKey": IDEMPOTENCY_KEY,
+    "message": "What is a junction?",
+    "locale": "en-US",
+    "context": EMPTY_CONTEXT,
+}
+RESPONSE: dict[str, Any] = {
+    "sessionId": SESSION_ID,
+    "reply": "A junction is where edges meet.",
+    "citations": [
+        {
+            "type": "junction",
+            "junctionId": "j-12",
+            "networkRevisionId": "net-osm001",
+            "source": "NETWORK_REVISION",
+        }
+    ],
+    "uiActions": [{"type": "highlightTransitRoutes", "routeIds": ["bus-01"]}],
+    "disclosure": "AI",
+    "correlationId": CORRELATION_ID,
+}
+
+
+def _pairs(contract: str, doc: object) -> set[tuple[str, str]]:
+    result = parse_contract(contract, doc)
+    if result.ok:
+        return set()
+    assert result.issues is not None
+    return {(fe.path, fe.code) for fe in result.issues.field_errors}
+
+
+def test_constants_match_the_contract_vocabulary() -> None:
+    assert HELPER_DISCLOSURE == "AI"
+    assert tuple(HELPER_UI_ACTION_TYPES) == ("highlightTransitRoutes",)
+    assert tuple(HELPER_MEMORY_KINDS) == ("summary", "semantic", "preference")
+    assert tuple(HELPER_MEMORY_CLEAR_SCOPES) == ("ALL", "SELECTED")
+    assert tuple(HELPER_ACTIVE_TOOLS) == ("SELECT", "DIRECTION", "SIGNAL", "TRANSIT")
+    assert "MEMORY" not in HELPER_CITATION_SOURCES
+
+
+def test_valid_request_and_response_parse() -> None:
+    assert _pairs("HelperChatRequest", REQUEST) == set()
+    assert _pairs("HelperChatResponse", RESPONSE) == set()
+
+
+def test_unknown_ui_action_type_is_rejected() -> None:
+    doc = {**RESPONSE, "uiActions": [{"type": "applyPatchSet", "routeIds": ["bus-01"]}]}
+    assert ("/uiActions/0/type", "INVALID_ENUM") in _pairs("HelperChatResponse", doc)
+
+
+def test_citation_from_memory_is_rejected() -> None:
+    citation = {**RESPONSE["citations"][0], "source": "MEMORY"}
+    doc = {**RESPONSE, "citations": [citation]}
+    assert ("/citations/0/source", "INVALID_ENUM") in _pairs("HelperChatResponse", doc)
+
+
+def test_disclosure_must_be_ai() -> None:
+    doc = {**RESPONSE, "disclosure": "HUMAN"}
+    assert ("/disclosure", "INVALID_ENUM") in _pairs("HelperChatResponse", doc)
+
+
+def test_selected_edge_without_network_revision_is_an_invariant_violation() -> None:
+    doc = {**REQUEST, "context": {**EMPTY_CONTEXT, "selectedEdgeIds": ["edge-105"]}}
+    assert _pairs("HelperChatRequest", doc) == {("/networkRevisionId", "INVARIANT_VIOLATED")}
+    with_revision = {**doc, "networkRevisionId": "net-osm001"}
+    assert _pairs("HelperChatRequest", with_revision) == set()
+
+
+def test_transit_route_selection_alone_needs_no_network_revision() -> None:
+    doc = {**REQUEST, "context": {**EMPTY_CONTEXT, "selectedTransitRouteIds": ["bus-01"]}}
+    assert _pairs("HelperChatRequest", doc) == set()
+
+
+def test_memory_record_rejects_metric_and_identity_fields() -> None:
+    record = {
+        "memoryId": "mem-1",
+        "kind": "summary",
+        "text": "x",
+        "createdAt": "2026-11-12T18:30:00Z",
+    }
+    assert _pairs("HelperMemoryRecord", record) == set()
+    assert _pairs("HelperMemoryRecord", {**record, "meanTravelTimeSeconds": 1}) == {
+        ("/meanTravelTimeSeconds", "UNDECLARED_PROPERTY")
+    }
+    assert _pairs("HelperMemoryRecord", {**record, "email": "a@example.com"}) == {
+        ("/email", "UNDECLARED_PROPERTY")
+    }
+
+
+def test_memory_listing_is_context_only() -> None:
+    doc = {
+        "projectId": "prj-demo",
+        "records": [],
+        "nextCursor": None,
+        "contextOnly": False,
+        "disclosure": "AI",
+        "correlationId": CORRELATION_ID,
+    }
+    assert ("/contextOnly", "INVALID_ENUM") in _pairs("HelperMemoryListResponse", doc)
+
+
+@pytest.mark.parametrize(
+    ("scope", "record_ids", "expected"),
+    [
+        ("ALL", None, set()),
+        ("SELECTED", ["mem-1"], set()),
+        ("SELECTED", None, {("/recordIds", "INVARIANT_VIOLATED")}),
+        ("ALL", ["mem-1"], {("/recordIds", "INVARIANT_VIOLATED")}),
+        ("SELECTED", [], {("/recordIds", "TOO_FEW_ITEMS")}),
+    ],
+)
+def test_clear_request_record_ids_follow_scope(
+    scope: str, record_ids: list[str] | None, expected: set[tuple[str, str]]
+) -> None:
+    doc: dict[str, Any] = {
+        "projectId": "prj-demo",
+        "scope": scope,
+        "idempotencyKey": IDEMPOTENCY_KEY,
+    }
+    if record_ids is not None:
+        doc["recordIds"] = record_ids
+    assert _pairs("HelperMemoryClearRequest", doc) == expected
+
+
+@given(
+    edges=st.lists(st.sampled_from(["e1", "-e2", "e3#1"]), max_size=3),
+    junctions=st.lists(st.sampled_from(["j1", ":c_0"]), max_size=2),
+    with_revision=st.booleans(),
+)
+def test_property_h2_network_feature_selection_needs_a_revision(
+    edges: list[str], junctions: list[str], with_revision: bool
+) -> None:
+    """Property H2 (Validates: DC-49): selecting an edge or junction needs a network revision."""
+    doc: dict[str, Any] = {
+        **REQUEST,
+        "context": {
+            **EMPTY_CONTEXT,
+            "selectedEdgeIds": edges,
+            "selectedJunctionIds": junctions,
+        },
+    }
+    if with_revision:
+        doc["networkRevisionId"] = "net-osm001"
+    needs = bool(edges or junctions)
+    expected = (
+        {("/networkRevisionId", "INVARIANT_VIOLATED")} if needs and not with_revision else set()
+    )
+    assert _pairs("HelperChatRequest", doc) == expected
+
+
+@given(
+    scope=st.sampled_from(["ALL", "SELECTED"]),
+    record_ids=st.one_of(
+        st.none(), st.lists(st.sampled_from(["m1", "m2", "m3"]), min_size=1, max_size=3)
+    ),
+)
+def test_property_h3_record_ids_follow_scope(scope: str, record_ids: list[str] | None) -> None:
+    """Property H3 (Validates: DC-49): ``recordIds`` is present exactly when scope is SELECTED."""
+    doc: dict[str, Any] = {
+        "projectId": "prj-demo",
+        "scope": scope,
+        "idempotencyKey": IDEMPOTENCY_KEY,
+    }
+    if record_ids is not None:
+        doc["recordIds"] = record_ids
+    ok = (record_ids is not None) == (scope == "SELECTED")
+    expected = set() if ok else {("/recordIds", "INVARIANT_VIOLATED")}
+    assert _pairs("HelperMemoryClearRequest", doc) == expected

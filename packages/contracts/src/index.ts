@@ -72,10 +72,12 @@ export * from './storage/keys.js';
 
 export * from './constants/planning.js';
 export * from './constants/ai-requests.js';
+export * from './constants/helper-chat.js';
 export * from './ai/planning.js';
 export * from './ai/evaluation-report.js';
 export * from './ai/evaluation-report-list.js';
 export * from './ai/ai-requests.js';
+export * from './ai/helper-chat.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';

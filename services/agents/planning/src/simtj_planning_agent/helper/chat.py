@@ -24,11 +24,17 @@ from strands import Agent
 from strands.models import Model
 from strands.tools.executors import SequentialToolExecutor
 
+from simtj_planning_agent.access import caller_role, decide_access
 from simtj_planning_agent.agent.budget import BudgetExceeded, BudgetTracker
 from simtj_planning_agent.agent.budget_hook import BudgetHook
 from simtj_planning_agent.agent.untrusted import new_nonce
 from simtj_planning_agent.helper.citations import CitationLedger
-from simtj_planning_agent.helper.identity import InvalidIdentity, actor_id, caller_subject
+from simtj_planning_agent.helper.identity import (
+    InvalidIdentity,
+    actor_id,
+    caller_subject,
+    token_claims,
+)
 from simtj_planning_agent.helper.memory import MemoryRecordsPort, clear_memory, list_memory
 from simtj_planning_agent.helper.prompts import (
     PROMPT_VERSION,
@@ -55,6 +61,7 @@ from simtj_planning_agent.tools.simtj_client import SimtjReadClient
 
 MAX_HELPER_TOOL_CALLS: Final = 6
 IDEMPOTENCY_CACHE_SIZE: Final = 128
+HELPER_PERMISSION: Final = "helper.use"  # gates chat and memory list/clear (DC-50)
 CLEAR_CACHE_SCOPE: Final = "\x00memory.clear"  # cannot equal a client sessionId
 _STATUS: Final = {
     "VALIDATION_ERROR": 400,
@@ -142,6 +149,7 @@ def authenticate(
     """
     try:
         subject = caller_subject(access_token)
+        role = caller_role(token_claims(access_token))
     except InvalidIdentity:
         return error_result("UNAUTHENTICATED", correlation_id)
     client = client_factory(project_id, access_token, correlation_id)
@@ -153,6 +161,10 @@ def authenticate(
     if outcome.timed_out or status is None:
         return error_result("SERVICE_UNAVAILABLE", correlation_id)
     if 200 <= status <= 299:
+        # The project answered 2xx, so the caller is a member (or an Admin): the grant decides.
+        access = decide_access(role, HELPER_PERMISSION, True, True)
+        if not access.allowed:
+            return error_result(access.code or "FORBIDDEN", correlation_id)
         return Caller(actor_id(project_id, subject))
     code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(
         status, "SERVICE_UNAVAILABLE"
@@ -247,9 +259,7 @@ def run_helper_chat(
     wire = to_wire(request)
     log_ids = _log_id_fields(request, correlation_id)
 
-    # TODO(helper.use): the permission gate lands in a separate contracts PR. When it does,
-    # check the caller's ``helper.use`` permission for this project here, after ``authenticate``
-    # (membership) and before any model or tool work. Until then membership is the only gate.
+    # ``authenticate`` checks membership, then ``helper.use``, before any model/tool/memory work.
     caller = authenticate(request.project_id, access_token, correlation_id, deps.client_factory)
     if isinstance(caller, HelperResult):
         _log("helper.chat.denied", **log_ids, httpStatus=caller.status)

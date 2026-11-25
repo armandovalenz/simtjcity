@@ -39,6 +39,11 @@ def _claims(token: str) -> dict[str, Any]:
     return claims
 
 
+def token_claims(access_token: str) -> dict[str, Any]:
+    """The decoded claims of the access token (unverified here; see the module docstring)."""
+    return _claims(access_token)
+
+
 def caller_subject(access_token: str) -> str:
     """The ``sub`` claim of the caller's access token."""
     subject = _claims(access_token).get("sub")

@@ -31,17 +31,28 @@ IDEMPOTENCY_KEY: Final = "idem-0123456789abcdef"
 SIGNALIZED_JUNCTION: Final = "14073401563"  # 39 + 6 + 39 + 6 = 90 s cycle in the fixture
 EDGE_ID: Final = "-1018404816"
 EDGE_ID_2: Final = "-1020650447"
+ROLE_NAMES: Final = (
+    "simtj-admin",
+    "simtj-scenario-admin",
+    "simtj-scenario-runner",
+    "simtj-player",
+)
 ROUTES: Final = {  # SYNTHETIC routes: not real Tijuana transit
     "route-synth-1": {"headway": 12, "stops": ("stop-synth-1", "stop-synth-2")},
     "route-synth-2": {"headway": 20, "stops": ("stop-synth-3",)},
 }
 
 
-def make_token(sub: str) -> str:
+def make_token(sub: str, role: str | None = "simtj-scenario-admin") -> str:
+    """``role`` goes into ``cognito:groups``; ``None`` omits the claim (no role)."""
+
     def part(doc: dict[str, Any]) -> str:
         return base64.urlsafe_b64encode(canonical_json(doc).encode()).decode().rstrip("=")
 
-    return f"{part({'alg': 'none'})}.{part({'sub': sub})}.FAKE-SIGNATURE"
+    claims: dict[str, Any] = {"sub": sub}
+    if role:
+        claims["cognito:groups"] = [role]
+    return f"{part({'alg': 'none'})}.{part(claims)}.FAKE-SIGNATURE"
 
 
 def helper_api(
@@ -54,6 +65,9 @@ def helper_api(
     api = FixtureApi()
     for sub in members:
         api.add_caller(make_token(sub), sub, "simtj-scenario-admin")
+        for role in ROLE_NAMES:  # the same member, signed in under each Role
+            api.add_caller(make_token(sub, role), sub, role)
+        api.add_caller(make_token(sub, None), sub, "simtj-player")  # no cognito:groups claim
     path = f"/projects/{PROJECT_ID}/areas/{AREA_ID}/revisions/{NETWORK_REVISION_ID}/roads.geojson"
     doc = load_json((ZONA_RIO / "reference/roads.geojson").read_bytes())
     edge_ids = [f["id"] for f in doc["features"] if f["properties"]["kind"] == "edge"]

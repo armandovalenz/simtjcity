@@ -34,7 +34,7 @@ afterEach(() => {
 
 function reply(over: Record<string, unknown> = {}): Response {
   return jsonResponse(200, {
-    sessionId: 'session-0123456789abcdef',
+    sessionId: 'session-helper-test-one',
     reply: 'A lane is one strip of a road segment.',
     citations: [],
     uiActions: [],

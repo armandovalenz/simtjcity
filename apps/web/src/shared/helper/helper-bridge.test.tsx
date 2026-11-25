@@ -17,8 +17,8 @@ afterEach(cleanup);
 
 const base = {
   projectId: 'prj-1',
-  sessionId: 'session-0123456789abcdef',
-  idempotencyKey: 'key-0123456789abcdef',
+  sessionId: 'session-helper-test-one',
+  idempotencyKey: 'idem-helper-test-one',
   message: 'What is a lane?',
   locale: 'en-US' as const,
 };

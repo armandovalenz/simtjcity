@@ -384,7 +384,6 @@ describe('Helper properties', () => {
           const again = parseContract(name, JSON.parse(JSON.stringify(doc)) as unknown);
           expect(again).toEqual(first);
         }),
-        { numRuns: 100 },
       );
     }
   });
@@ -404,7 +403,6 @@ describe('Helper properties', () => {
         }
         expect(fieldPairs('HelperChatRequest', request)).toEqual([]);
       }),
-      { numRuns: 100 },
     );
   });
 
@@ -419,7 +417,6 @@ describe('Helper properties', () => {
           ['/recordIds', 'INVARIANT_VIOLATED'],
         ]);
       }),
-      { numRuns: 100 },
     );
   });
 
@@ -440,7 +437,6 @@ describe('Helper properties', () => {
           expect(pairs.map(([path]) => path)).toContain('/uiActions/0/type');
         },
       ),
-      { numRuns: 100 },
     );
   });
 
@@ -473,7 +469,6 @@ describe('Helper properties', () => {
           ]);
         },
       ),
-      { numRuns: 100 },
     );
   });
 
@@ -485,7 +480,6 @@ describe('Helper properties', () => {
         if (length >= 1 && length <= MAX_HELPER_MESSAGE_LENGTH) expect(pairs).toEqual([]);
         else expect(pairs.map(([path]) => path)).toEqual(['/message']);
       }),
-      { numRuns: 100 },
     );
     const ids = (count: number): string[] =>
       Array.from({ length: count }, (_, i) => `e${String(i)}`);

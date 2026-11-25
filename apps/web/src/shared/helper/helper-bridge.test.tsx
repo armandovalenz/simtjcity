@@ -160,7 +160,6 @@ describe('buildChatRequest', () => {
           expect(parseContract('HelperChatRequest', request).ok).toBe(true);
         },
       ),
-      { numRuns: 100 },
     );
   });
 });

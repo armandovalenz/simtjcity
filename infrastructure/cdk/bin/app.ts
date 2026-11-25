@@ -296,6 +296,7 @@ const observability = new ObservabilityStack(app, p('Observability'), {
   projectsTable: metadata.projectsTable,
   simulationsTable: metadata.simulationsTable,
   preTokenTrigger: auth.preTokenTrigger,
+  helperFunction: api.functionsById['helper'],
   sesConfigurationSetName: auth.configurationSetName,
   projectDeleteOnFailureQueue,
 });

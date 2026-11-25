@@ -41,6 +41,12 @@
 //     R-13, so the alarm NAMES say "Account"), plus the configuration-set
 //     `Send` sum over 24 h > `sesDailySendAlarmThreshold` (dimensioned on
 //     `ses:configuration-set` = this Environment's set).
+//   - AI Helper (IR-045): p95 `Duration` of the `helper` Lambda over 5 min above
+//     `HELPER_P95_DURATION_MS` (close to the 29 s route guard), and a CloudWatch
+//     Logs metric filter on the sanitized `helper_agent.failed` log line with a
+//     count alarm. The `helper` Lambda's Errors and Throttles alarms come from
+//     the per-function loop. AgentCore Runtime metrics are not alarmed: see
+//     docs/runbooks/ai-helper.md.
 //   - Project-deletion failures (22.9): `AWS/SQS` `NumberOfMessagesSent` ≥ 1
 //     summed over 5 min on the `project-delete-worker` on-failure queue.
 //
@@ -67,6 +73,7 @@ import {
 } from 'aws-cdk-lib/aws-cloudwatch';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import type { ITableV2 } from 'aws-cdk-lib/aws-dynamodb';
+import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
 import type { IQueue } from 'aws-cdk-lib/aws-sqs';
 import type { IStateMachine } from 'aws-cdk-lib/aws-stepfunctions';
 import { Topic, type ITopic } from 'aws-cdk-lib/aws-sns';
@@ -97,6 +104,20 @@ const SES_BOUNCE_RATE = 0.05;
 
 /** The SES account-level complaint-rate alarm threshold (14.30). */
 const SES_COMPLAINT_RATE = 0.001;
+
+/**
+ * The `helper` Lambda p95 Duration alarm threshold, in milliseconds. The Lambda times out at 29 s
+ * (the route guard) and gives up on the planning runtime at 25 s (`HELPER_AGENT_TIMEOUT_MS`), so a
+ * p95 above 24 s means more than 1 request in 20 is hitting the agent timeout. A hypothesis until
+ * latency is measured on dev (runbook).
+ */
+const HELPER_P95_DURATION_MS = 24_000;
+
+/** Sanitized failure-category log message of the `helper` Lambda (IR-045). */
+const HELPER_FAILED_LOG_MESSAGE = 'helper_agent.failed';
+
+/** `helper_agent.failed` lines per 5 minutes that raise the alarm. A hypothesis to tune on dev. */
+const HELPER_FAILED_THRESHOLD = 5;
 
 /** The CloudWatch dimension name for a SES configuration set (matches auth-stack). */
 const SES_CONFIG_SET_DIMENSION = 'ses:configuration-set' as const;
@@ -130,6 +151,8 @@ export interface ObservabilityStackProps extends SimtjStackProps {
   readonly simulationsTable: ITableV2;
   /** The Pre_Token_Trigger (Auth_Stack) for the p95 Duration alarm (20.11). */
   readonly preTokenTrigger: ComponentFunction;
+  /** The `helper` Lambda (Api_Stack) for its duration alarm and log metric filter (IR-045). */
+  readonly helperFunction: ComponentFunction;
   /** The SES configuration-set name (Auth_Stack `configurationSetName`, 14.30). */
   readonly sesConfigurationSetName: string;
   /**
@@ -341,6 +364,41 @@ export class ObservabilityStack extends SimtjStack {
       1,
       ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       'A project-delete-worker invocation failed every retry and landed on the on-failure queue (22.9).',
+    );
+
+    // 9. AI Helper alarms (IR-045) --------------------------------------------
+    //
+    // The Errors and Throttles alarms for the `helper` Lambda come from section 3. A timeout at the
+    // planning runtime is a handled failure, not a Lambda error, so two more signals are needed:
+    // p95 Duration near the timeout, and the sanitized `helper_agent.failed` log line counted by a
+    // metric filter. The filter pattern matches the JSON `message` field only; no log content is
+    // copied into the metric.
+    this.addAlarm(
+      'HelperDurationP95',
+      `${config.envPrefix}Helper-DurationP95`,
+      props.helperFunction.fn.metricDuration({
+        period: FIVE_MINUTES,
+        statistic: Stats.p(95),
+      }),
+      HELPER_P95_DURATION_MS,
+      ComparisonOperator.GREATER_THAN_THRESHOLD,
+      `AI Helper Lambda p95 Duration exceeded ${String(HELPER_P95_DURATION_MS)} ms over 5 minutes, near its 29 s timeout (IR-045).`,
+    );
+    const helperFailedMetric = new MetricFilter(this, 'HelperAgentFailedFilter', {
+      logGroup: props.helperFunction.logGroup,
+      filterPattern: FilterPattern.stringValue('$.message', '=', HELPER_FAILED_LOG_MESSAGE),
+      metricNamespace: `SimTJ/${env}/Helper`,
+      metricName: 'HelperAgentFailed',
+      metricValue: '1',
+      defaultValue: 0,
+    });
+    this.addAlarm(
+      'HelperAgentFailed',
+      `${config.envPrefix}Helper-AgentFailed`,
+      helperFailedMetric.metric({ period: FIVE_MINUTES, statistic: Stats.SUM }),
+      HELPER_FAILED_THRESHOLD,
+      ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      `The AI Helper logged helper_agent.failed at least ${String(HELPER_FAILED_THRESHOLD)} times over 5 minutes (IR-045).`,
     );
 
     this.alarms = this.created;

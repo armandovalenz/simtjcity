@@ -137,7 +137,18 @@ export interface InfraConfig {
   };
   readonly cost: { readonly monthlyBudgetUsd: number; readonly alertEmails: readonly string[] };
   readonly limits: Readonly<Record<LimitName, number>>;
-  readonly bedrock: { readonly modelArns: readonly string[]; readonly inferenceProfileId: string };
+  readonly bedrock: {
+    readonly modelArns: readonly string[];
+    readonly inferenceProfileId: string;
+    /**
+     * The AI Helper model grant: the inference-profile ARN plus the foundation-model ARNs it
+     * routes to. Optional in the context so existing environments still load; the Agents_Stack
+     * refuses to synthesize without it.
+     */
+    readonly helperModelArns?: readonly string[];
+    /** The inference profile id parsed from `helperBedrockModelArns` (`HELPER_MODEL_ID`). */
+    readonly helperInferenceProfileId?: string;
+  };
   readonly images: {
     readonly sumo: Digest;
     readonly planning: Digest;
@@ -225,6 +236,7 @@ export const CONTEXT_KEYS = [
   'monthlyBudgetUsd',
   'alertEmails',
   'bedrockModelArns',
+  'helperBedrockModelArns',
   'sumoImageDigest',
   'planningImageDigest',
   'evaluationImageDigest',
@@ -503,6 +515,9 @@ export function loadConfig(
 
   // Bedrock model ARNs and the derived inference profile ID.
   const { modelArns, inferenceProfileId } = resolveBedrock(get('bedrockModelArns'));
+  const helperRaw = get('helperBedrockModelArns');
+  const helper =
+    helperRaw === undefined ? undefined : resolveBedrock(helperRaw, 'helperBedrockModelArns');
 
   // Image digests.
   const images = {
@@ -644,7 +659,16 @@ export function loadConfig(
     },
     cost: { monthlyBudgetUsd, alertEmails },
     limits,
-    bedrock: { modelArns, inferenceProfileId },
+    bedrock: {
+      modelArns,
+      inferenceProfileId,
+      ...(helper === undefined
+        ? {}
+        : {
+            helperModelArns: helper.modelArns,
+            helperInferenceProfileId: helper.inferenceProfileId,
+          }),
+    },
     images,
     compute: {
       runTaskTimeoutSeconds,
@@ -899,18 +923,20 @@ function resolveAlertEmails(raw: unknown): readonly string[] {
  * be non-empty, free of `*`/`?`, and carry at least one `inference-profile/`
  * ARN; the profile id is the resource suffix of the first such ARN.
  */
-export function resolveBedrock(raw: unknown): {
+export function resolveBedrock(
+  raw: unknown,
+  key: 'bedrockModelArns' | 'helperBedrockModelArns' = 'bedrockModelArns',
+): {
   modelArns: readonly string[];
   inferenceProfileId: string;
 } {
-  if (raw === undefined) throw new ConfigError('INVALID', 'bedrockModelArns');
-  const arns = asStringArray(raw, 'bedrockModelArns');
-  if (arns.length === 0) throw new ConfigError('INVALID', 'bedrockModelArns');
+  if (raw === undefined) throw new ConfigError('INVALID', key);
+  const arns = asStringArray(raw, key);
+  if (arns.length === 0) throw new ConfigError('INVALID', key);
 
   let inferenceProfileId: string | undefined;
   for (const arn of arns) {
-    if (arn.includes('*') || arn.includes('?'))
-      throw new ConfigError('INVALID', 'bedrockModelArns');
+    if (arn.includes('*') || arn.includes('?')) throw new ConfigError('INVALID', key);
     const marker = 'inference-profile/';
     const at = arn.indexOf(marker);
     if (at !== -1 && inferenceProfileId === undefined) {
@@ -918,7 +944,7 @@ export function resolveBedrock(raw: unknown): {
       if (id.length > 0) inferenceProfileId = id;
     }
   }
-  if (inferenceProfileId === undefined) throw new ConfigError('INVALID', 'bedrockModelArns');
+  if (inferenceProfileId === undefined) throw new ConfigError('INVALID', key);
   return { modelArns: Object.freeze([...arns]), inferenceProfileId };
 }
 

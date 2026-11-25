@@ -54,6 +54,7 @@ catalog:
   '@aws-sdk/client-ecs': 3.1164.0
   '@aws-sdk/client-ssm': 3.1164.0
   '@aws-sdk/client-lambda': 3.1164.0
+  '@aws-sdk/client-bedrock-agentcore': 3.1164.0 # AI Helper runtime invoke (IR-045); services/api adds it as a dependency
   '@aws-sdk/client-cognito-identity-provider': 3.1164.0
   aws-sdk-client-mock: 4.1.0
   aws-jwt-verify: 5.2.1
@@ -80,6 +81,7 @@ catalog:
 
 minimumReleaseAgeExclude:
   - '@aws-sdk/checksums@3.1002.3'
+  - '@aws-sdk/client-bedrock-agentcore@3.1164.0'
   - '@aws-sdk/client-cognito-identity-provider@3.1164.0'
   - '@aws-sdk/client-dynamodb@3.1164.0'
   - '@aws-sdk/client-ecs@3.1164.0'

@@ -80,6 +80,7 @@ const PROJECT_CONDITION_ROLES: ReadonlySet<string> = new Set<string>([
 const AGENTCORE_WORKER_RUNTIME: Readonly<Record<string, 'planning' | 'evaluation'>> = {
   'planning-worker': 'planning',
   'evaluation-worker': 'evaluation',
+  helper: 'planning',
 };
 
 /** The read-only Cognito actions `membership` may hold (3.13, 14.33). */

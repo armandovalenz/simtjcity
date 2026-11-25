@@ -183,6 +183,7 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     preTokenTrigger: auth.preTokenTrigger,
+    helperFunction: api.functionsById['helper'],
     sesConfigurationSetName: auth.configurationSetName,
     projectDeleteOnFailureQueue,
   });

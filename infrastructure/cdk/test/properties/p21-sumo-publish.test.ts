@@ -78,6 +78,8 @@ function names(): ArnResourceNames {
     simClusterName: 'cluster',
     ownLogGroupArn: 'arn:aws:logs:::log-group:own',
     bedrockModelArns: [],
+    helperBedrockModelArns: [],
+    helperMemoryArn: 'UNUSED_HELPER_MEMORY',
   };
 }
 

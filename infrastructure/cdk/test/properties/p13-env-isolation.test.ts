@@ -64,6 +64,12 @@ function namesFor(env: EnvName): ArnResourceNames {
     bedrockModelArns: [
       `arn:aws:bedrock:us-west-2:111111111111:inference-profile/simtj-${env}-claude`,
     ],
+    helperBedrockModelArns: [
+      `arn:aws:bedrock:us-west-2:111111111111:inference-profile/simtj-${env}-helper`,
+    ],
+    helperMemoryArn: `arn:aws:bedrock-agentcore:us-west-2:111111111111:memory/simtj_${env}_helper_memory-AbC1234567`,
+    helperGuardrailArn: `arn:aws:bedrock:us-west-2:111111111111:guardrail/gr-${env}`,
+    helperGuardrailVersionArn: `arn:aws:bedrock:us-west-2:111111111111:guardrail/gr-${env}:1`,
   };
 }
 

@@ -47,14 +47,23 @@
 // `toPolicyStatements`. The ECR repositories are owned by the Images_Stack
 // (IS-6) and arrive as the typed `repositories` prop.
 
+import { createHash } from 'node:crypto';
+
 import { ArnFormat, RemovalPolicy, Stack } from 'aws-cdk-lib';
-import { CfnRuntime } from 'aws-cdk-lib/aws-bedrockagentcore';
+import { CfnGuardrail, CfnGuardrailVersion } from 'aws-cdk-lib/aws-bedrock';
+import { CfnMemory, CfnRuntime } from 'aws-cdk-lib/aws-bedrockagentcore';
 import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
 
 import type { EnvName, InfraConfig } from '../config.js';
+import {
+  HELPER_BLOCKED_INPUT_MESSAGE,
+  HELPER_BLOCKED_OUTPUT_MESSAGE,
+  HELPER_CONTENT_POLICY,
+  HELPER_SENSITIVE_INFORMATION_POLICY,
+} from '../helper-guardrail.js';
 import { checkPhysicalName, runtimePrefix } from '../naming.js';
 import {
   type ArnContext,
@@ -80,6 +89,20 @@ type Agent = 'planning' | 'evaluation';
 export const ACCESS_TOKEN_HEADER =
   'X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token' as const;
 
+/**
+ * The AI Helper memory namespace templates, one per long-term strategy. They must equal
+ * `STRATEGY_NAMESPACE_TEMPLATES` in
+ * `services/agents/planning/src/simtj_planning_agent/helper/memory.py`: the planning agent
+ * writes and reads records under exactly these paths, and the Memory resource only extracts
+ * records into them.
+ */
+export const HELPER_MEMORY_NAMESPACES = {
+  summary: '/simtj/helper/actors/{actorId}/summaries/{sessionId}/',
+  semantic: '/simtj/helper/actors/{actorId}/semantic/',
+  preference: '/simtj/helper/actors/{actorId}/preferences/',
+} as const;
+/** Days an AI Helper short-term event is kept before AgentCore expires it (allowed range 7 to 365). */
+export const HELPER_MEMORY_EVENT_EXPIRY_DAYS = 30;
 /** The AgentCore runtime network mode: public egress, no customer VPC (design). */
 const NETWORK_MODE_PUBLIC = 'PUBLIC' as const;
 
@@ -123,6 +146,12 @@ export interface AgentsStackProps extends SimtjStackProps {
 export class AgentsStack extends SimtjStack {
   /** The two AgentCore runtimes, keyed by agent (design "Exposes `runtimes`"). */
   readonly runtimes: AgentRuntimes;
+  /** The AI Helper AgentCore Memory. Only the planning runtime role may use it (IR-045). */
+  readonly helperMemory: CfnMemory;
+  /** The AI Helper guardrail (draft). The runtime uses the pinned `helperGuardrailVersion`. */
+  readonly helperGuardrail: CfnGuardrail;
+  /** The immutable guardrail version the planning runtime passes on every Helper model call. */
+  readonly helperGuardrailVersion: CfnGuardrailVersion;
 
   constructor(scope: Construct, name: string, props: AgentsStackProps) {
     // `bin/app.ts` passes `p('Agents')` = `SimTJ-<Env>-Agents`; `SimtjStack`
@@ -130,6 +159,9 @@ export class AgentsStack extends SimtjStack {
     super(scope, name as StackName, props);
     const { config } = props;
 
+    this.helperMemory = this.buildHelperMemory(config);
+    this.helperGuardrail = this.buildHelperGuardrail(config);
+    this.helperGuardrailVersion = this.buildHelperGuardrailVersion(this.helperGuardrail);
     this.runtimes = {
       planning: this.buildAgent(
         'planning',
@@ -146,6 +178,81 @@ export class AgentsStack extends SimtjStack {
     };
   }
 
+  /**
+   * The AI Helper AgentCore Memory (IR-045): short-term events that expire, plus the three
+   * built-in long-term strategies (summary, semantic, user preference) with the exact
+   * namespace templates the planning agent uses. Built-in strategies need no memory
+   * execution role and no customer key; the data is encrypted with an AWS-owned key.
+   */
+  private buildHelperMemory(config: InfraConfig): CfnMemory {
+    const name = checkPhysicalName(
+      'agentCoreRuntime',
+      `${runtimePrefix(config.env)}helper_memory`,
+      config.env,
+    );
+    return new CfnMemory(this, 'HelperMemory', {
+      name,
+      description: 'AI Helper conversation memory for the planning product agent (IR-045).',
+      eventExpiryDuration: HELPER_MEMORY_EVENT_EXPIRY_DAYS,
+      memoryStrategies: [
+        {
+          summaryMemoryStrategy: {
+            name: 'helper_summary',
+            namespaceTemplates: [HELPER_MEMORY_NAMESPACES.summary],
+          },
+        },
+        {
+          semanticMemoryStrategy: {
+            name: 'helper_semantic',
+            namespaceTemplates: [HELPER_MEMORY_NAMESPACES.semantic],
+          },
+        },
+        {
+          userPreferenceMemoryStrategy: {
+            name: 'helper_preference',
+            namespaceTemplates: [HELPER_MEMORY_NAMESPACES.preference],
+          },
+        },
+      ],
+    });
+  }
+  /**
+   * The AI Helper guardrail (IR-045): prompt-attack, content and sensitive-information filters.
+   * The policy lives in `lib/helper-guardrail.ts`. No KMS key: the AWS-owned key applies, as for
+   * the Memory.
+   */
+  private buildHelperGuardrail(config: InfraConfig): CfnGuardrail {
+    return new CfnGuardrail(this, 'HelperGuardrail', {
+      name: checkPhysicalName('mixedCase', `${config.envPrefix}HelperGuardrail`, config.env),
+      description: 'AI Helper input and output guardrail for the planning runtime (IR-045).',
+      blockedInputMessaging: HELPER_BLOCKED_INPUT_MESSAGE,
+      blockedOutputsMessaging: HELPER_BLOCKED_OUTPUT_MESSAGE,
+      contentPolicyConfig: HELPER_CONTENT_POLICY,
+      sensitiveInformationPolicyConfig: HELPER_SENSITIVE_INFORMATION_POLICY,
+    });
+  }
+  /**
+   * A version is an immutable snapshot. The construct id carries a hash of the guardrail
+   * properties, so any policy change creates a new version resource (and a new
+   * `HELPER_GUARDRAIL_VERSION`); an unchanged policy keeps the same version.
+   */
+  private buildHelperGuardrailVersion(guardrail: CfnGuardrail): CfnGuardrailVersion {
+    const digest = createHash('sha256')
+      .update(
+        JSON.stringify([
+          HELPER_BLOCKED_INPUT_MESSAGE,
+          HELPER_BLOCKED_OUTPUT_MESSAGE,
+          HELPER_CONTENT_POLICY,
+          HELPER_SENSITIVE_INFORMATION_POLICY,
+        ]),
+      )
+      .digest('hex')
+      .slice(0, 8);
+    return new CfnGuardrailVersion(this, `HelperGuardrailVersion${digest}`, {
+      guardrailIdentifier: guardrail.attrGuardrailId,
+      description: `Pinned AI Helper guardrail, policy hash ${digest} (IR-045).`,
+    });
+  }
   /** Create the ECR repository, execution role and `CfnRuntime` for one agent. */
   private buildAgent(
     agent: Agent,
@@ -210,6 +317,7 @@ export class AgentsStack extends SimtjStack {
       // never a secret (10.5-style discipline; 13.1, IS-16).
       environmentVariables: {
         BEDROCK_MODEL_ID: config.bedrock.inferenceProfileId,
+        ...(agent === 'planning' ? this.helperEnvironment(config) : {}),
         API_BASE_URL_PARAMETER: this.apiBaseUrlParameterName(agent, env),
         // Read by the planning runtime (`SIMTJ_ENV_NAME`) and both runtimes' SigV4
         // signing (`AWS_REGION`).
@@ -286,6 +394,12 @@ export class AgentsStack extends SimtjStack {
       // and the Bedrock model list) a runtime role is permitted to reference.
       ecrRepoName: (repo: RepoId): string => `${config.lowerPrefix}${repo}`,
       bedrockModelArns: config.bedrock.modelArns,
+      // The AI Helper grants (IR-045): only the planning entries reference them.
+      helperBedrockModelArns: config.bedrock.helperModelArns ?? [],
+      helperMemoryArn: this.helperMemory.attrMemoryArn,
+      helperGuardrailArn: this.helperGuardrail.attrGuardrailArn,
+      // `<guardrail ARN>:<version>`, the value the `bedrock:GuardrailIdentifier` condition matches.
+      helperGuardrailVersionArn: `${this.helperGuardrail.attrGuardrailArn}:${this.helperGuardrailVersion.attrVersion}`,
       // Scalar fields a runtime role never references: inert sentinel values.
       artifactBucket: NONE,
       projectsTable: NONE,
@@ -312,6 +426,26 @@ export class AgentsStack extends SimtjStack {
     };
   }
 
+  /**
+   * The AI Helper variables of the planning runtime: the Memory id (a deploy-time token) and
+   * the model id parsed from `helperBedrockModelArns`. `AWS_REGION` is already set for both
+   * runtimes. Synth fails without the helper model ARNs, so a deploy never ships a runtime
+   * that holds the Memory grant but no model grant.
+   */
+  private helperEnvironment(config: InfraConfig): Record<string, string> {
+    const modelId = config.bedrock.helperInferenceProfileId;
+    if (modelId === undefined || config.bedrock.helperModelArns === undefined) {
+      throw new Error(
+        `Agents_Stack requires the CDK context key helperBedrockModelArns for ${config.env} (IR-045)`,
+      );
+    }
+    return {
+      HELPER_MEMORY_ID: this.helperMemory.attrMemoryId,
+      HELPER_MODEL_ID: modelId,
+      HELPER_GUARDRAIL_ID: this.helperGuardrail.attrGuardrailId,
+      HELPER_GUARDRAIL_VERSION: this.helperGuardrailVersion.attrVersion,
+    };
+  }
   /** `/simtj/<env>/<agent>/apiBaseUrl` — the parameter the Api_Stack writes (IS-16). */
   private apiBaseUrlParameterName(agent: Agent, env: EnvName): string {
     return `/simtj/${env}/${agent}/apiBaseUrl`;

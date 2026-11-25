@@ -187,6 +187,11 @@ const ACCESS_LOG_FORMAT =
 /** The request/response Lambda timeout, in seconds: the API Gateway ceiling (5.10). */
 const REQUEST_TIMEOUT_SECONDS = 29;
 
+/**
+ * The `HELPER_AGENT_TIMEOUT_MS` value: how long the `helper` Lambda waits for the planning
+ * runtime. The handler clamps it to 1 000 to 28 000 ms, under the 29 s route budget.
+ */
+const HELPER_AGENT_TIMEOUT_MS = 25_000;
 /** The `comparison` timeout, in seconds (IR-014, scenario-comparison design). */
 const COMPARISON_TIMEOUT_SECONDS = 15;
 /** The `orphan-sweeper` timeout, in seconds (design "Function inventory", 5.9). */
@@ -211,6 +216,7 @@ const REQUEST_FUNCTION_IDS = [
   'default-demand',
   'approval',
   'allowlist-admin',
+  'helper',
   'comparison',
 ] as const satisfies readonly ComponentId[];
 
@@ -1043,6 +1049,13 @@ export class ApiStack extends SimtjStack {
       env['MAX_DEMAND_WINDOW_SECONDS_PARAM'] = this.limitParameterName('maxDemandWindowSeconds');
     }
 
+    // `helper` forwards to the planning runtime by ARN (a deploy-time token). The
+    // `InvokeAgentRuntime` grant on that runtime and its endpoints comes from `PERMISSIONS`
+    // (IR-045). The agent timeout stays below the 29 s route budget; the handler clamps it.
+    if (id === 'helper') {
+      env['PLANNING_RUNTIME_ARN'] = props.agents.planning.arn;
+      env['HELPER_AGENT_TIMEOUT_MS'] = String(HELPER_AGENT_TIMEOUT_MS);
+    }
     // `comparison` lists project items by the GSI1 index and reads the project
     // items partition key attribute (3.17, 3.18).
     if (id === 'comparison') {
@@ -1242,6 +1255,8 @@ export class ApiStack extends SimtjStack {
       // field present.
       ownLogGroupArn: 'API_OWN_LOG_GROUP_UNUSED',
       bedrockModelArns: config.bedrock.modelArns,
+      helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+      helperMemoryArn: 'UNUSED_HELPER_MEMORY',
     };
     return {
       partition: stack.partition,

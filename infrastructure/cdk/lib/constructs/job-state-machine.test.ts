@@ -69,6 +69,8 @@ function arnContext(config: InfraConfig): ArnContext {
       simClusterName: 'SimTJ-Dev-Sim',
       ownLogGroupArn: 'arn:aws:logs:us-west-2:123456789012:log-group:/vendedlogs/states/run:*',
       bedrockModelArns: ['arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude'],
+      helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+      helperMemoryArn: 'UNUSED_HELPER_MEMORY',
     },
   };
 }

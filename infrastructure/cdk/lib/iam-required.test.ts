@@ -79,6 +79,8 @@ const names: ArnResourceNames = {
   simClusterName: `simtj-${ENV}-sim`,
   ownLogGroupArn: `arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/lambda/simtj-${ENV}:*`,
   bedrockModelArns: [`arn:aws:bedrock:${REGION}:${ACCOUNT}:inference-profile/claude`],
+  helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+  helperMemoryArn: 'UNUSED_HELPER_MEMORY',
 };
 const CTX: ArnContext = { partition: 'aws', region: REGION, account: ACCOUNT, env: ENV, names };
 

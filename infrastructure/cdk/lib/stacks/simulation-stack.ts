@@ -927,6 +927,8 @@ export class SimulationStack extends SimtjStack {
       // read it. A sentinel keeps the field present for the job-role rendering.
       ownLogGroupArn: 'SIMULATION_OWN_LOG_GROUP_UNUSED',
       bedrockModelArns: config.bedrock.modelArns,
+      helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+      helperMemoryArn: 'UNUSED_HELPER_MEMORY',
     };
     return {
       partition: stack.partition,

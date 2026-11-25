@@ -365,6 +365,9 @@ function expectedArnContext(env: Env): ArnContext {
     // value is never consulted by the rendered PERMISSIONS statements.
     ownLogGroupArn: '',
     bedrockModelArns: configFor(env).bedrock.modelArns,
+    helperBedrockModelArns: configFor(env).bedrock.helperModelArns ?? [],
+    // A deploy-time `GetAtt` token in the real stack, so it drops out of the flattened actual.
+    helperMemoryArn: '',
   };
   const cfg = configFor(env);
   return {

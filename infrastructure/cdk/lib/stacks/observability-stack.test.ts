@@ -14,7 +14,7 @@
 //     (the `aws:SecureTransport=false` publish deny) and one email subscription
 //     per `alertEmails` address (18.1);
 //   - the total alarm count DERIVED from the real function inventory —
-//     `2 * functionCount + 14` — so the assertion tracks the function list and
+//     `2 * functionCount + 16` — so the assertion tracks the function list and
 //     is not a hardcoded 70 (18.1–18.5, 20.11, 22.9, 14.30);
 //   - every alarm's threshold, period and statistic against the design alarm
 //     table, metric by metric;
@@ -155,6 +155,7 @@ function buildObservability(
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     preTokenTrigger: auth.preTokenTrigger,
+    helperFunction: api.functionsById['helper'],
     sesConfigurationSetName: auth.configurationSetName,
     projectDeleteOnFailureQueue,
   });
@@ -285,7 +286,7 @@ describe('Feature: infrastructure-security — Observability_Stack', () => {
   it.each(ENVS)('exposes the topic and the flat alarms list on the construct in %s', (env) => {
     const { stack, functionCount } = buildObservability(env);
     expect(stack.alarmTopic).toBeDefined();
-    expect(stack.alarms.length).toBe(2 * functionCount + 14);
+    expect(stack.alarms.length).toBe(2 * functionCount + 16);
   });
 
   // ---- Total alarm count derived from the function inventory ---------------
@@ -296,8 +297,9 @@ describe('Feature: infrastructure-security — Observability_Stack', () => {
       const { functionCount } = buildObservability(env);
       // 2 per-function (Errors + Throttles) + 6 state-machine (3 × Failed +
       // TimedOut) + 1 API 5xx + 2 DynamoDB throttle + 1 Pre_Token p95 Duration
-      // + 3 SES (BounceRate, ComplaintRate, Send) + 1 project-delete queue.
-      const expected = 2 * functionCount + 14;
+      // + 3 SES (BounceRate, ComplaintRate, Send) + 1 project-delete queue
+      // + 2 AI Helper (p95 Duration, helper_agent.failed count).
+      const expected = 2 * functionCount + 16;
       templateFor(env).resourceCountIs('AWS::CloudWatch::Alarm', expected);
     },
   );
@@ -549,6 +551,64 @@ describe('Feature: infrastructure-security — Observability_Stack', () => {
     },
   );
 
+  // ---- AI Helper alarms (IR-045) -------------------------------------------
+  it.each(ENVS)(
+    'alarms the helper Lambda p95 Duration above 24000 ms over 300 s and sends it to the alarm topic in %s',
+    (env) => {
+      const template = templateFor(env);
+      const a = alarm(alarmsByName(template), `SimTJ-${prefixWord(env)}-Helper-DurationP95`);
+      expect(a.Namespace).toBe('AWS/Lambda');
+      expect(a.MetricName).toBe('Duration');
+      expect(a.ExtendedStatistic).toBe('p95');
+      expect(a.Threshold).toBe(24_000);
+      expect(a.Period).toBe(300);
+      expect(a.ComparisonOperator).toBe('GreaterThanThreshold');
+      expect(a.TreatMissingData).toBe('notBreaching');
+      expect(JSON.stringify(a)).toContain(alarmTopicLogicalId(template));
+    },
+  );
+  it.each(ENVS)(
+    'counts helper_agent.failed with a JSON metric filter and alarms at >= 5 per 300 s in %s',
+    (env) => {
+      const template = templateFor(env);
+      const filters = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
+        (r) =>
+          (
+            r as {
+              Properties: {
+                FilterPattern: string;
+                MetricTransformations: {
+                  MetricNamespace: string;
+                  MetricName: string;
+                  MetricValue: string;
+                  DefaultValue: number;
+                }[];
+              };
+            }
+          ).Properties,
+      );
+      expect(filters).toHaveLength(1);
+      const [filter] = filters;
+      expect(filter?.FilterPattern).toBe('{ $.message = "helper_agent.failed" }');
+      expect(filter?.MetricTransformations).toEqual([
+        {
+          MetricNamespace: `SimTJ/${env}/Helper`,
+          MetricName: 'HelperAgentFailed',
+          MetricValue: '1',
+          DefaultValue: 0,
+        },
+      ]);
+      const a = alarm(alarmsByName(template), `SimTJ-${prefixWord(env)}-Helper-AgentFailed`);
+      expect(a.Namespace).toBe(`SimTJ/${env}/Helper`);
+      expect(a.MetricName).toBe('HelperAgentFailed');
+      expect(a.Statistic).toBe('Sum');
+      expect(a.Threshold).toBe(5);
+      expect(a.Period).toBe(300);
+      expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
+      expect(a.TreatMissingData).toBe('notBreaching');
+      expect(JSON.stringify(a)).toContain(alarmTopicLogicalId(template));
+    },
+  );
   // ---- Credential-free / byte-stable synth (1.7) ---------------------------
 
   it.each(ENVS)('synthesizes with no fromLookup / context-lookup markers in %s', (env) => {

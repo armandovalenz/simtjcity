@@ -459,19 +459,29 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     });
   });
 
-  it.each(ENVS)('overrides exactly the two agent POST routes at 1 rps / burst 3 in %s', (env) => {
-    const props = stageProps(templateFor(env));
-    expect(props.RouteSettings).toEqual({
-      'POST /projects/{projectId}/ai/planning-requests': {
-        ThrottlingRateLimit: 1,
-        ThrottlingBurstLimit: 3,
-      },
-      'POST /projects/{projectId}/ai/evaluation-requests': {
-        ThrottlingRateLimit: 1,
-        ThrottlingBurstLimit: 3,
-      },
-    });
-  });
+  it.each(ENVS)(
+    'overrides exactly the agent POST routes (planning, evaluation, Helper chat) at 1 rps / burst 3 in %s',
+    (env) => {
+      const props = stageProps(templateFor(env));
+      expect(props.RouteSettings).toEqual({
+        'POST /projects/{projectId}/ai/planning-requests': {
+          ThrottlingRateLimit: 1,
+          ThrottlingBurstLimit: 3,
+        },
+        'POST /projects/{projectId}/ai/evaluation-requests': {
+          ThrottlingRateLimit: 1,
+          ThrottlingBurstLimit: 3,
+        },
+        'POST /projects/{projectId}/ai/helper/chat': {
+          ThrottlingRateLimit: 1,
+          ThrottlingBurstLimit: 3,
+        },
+      });
+      // Memory list and clear keep the 20/40 stage default: no RouteSettings entry.
+      const keys = Object.keys(props.RouteSettings ?? {});
+      expect(keys.some((k) => k.includes('/ai/helper/memory'))).toBe(false);
+    },
+  );
 
   it.each(ENVS)('creates the stage after every route named in its RouteSettings in %s', (env) => {
     const template = templateFor(env);
@@ -541,8 +551,8 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   // ---- Function inventory, runtimes, architecture and timeouts (5.10, 10.4) --
 
-  it.each(ENVS)('owns eighteen ComponentFunctions (run-* stay on Simulation) in %s', (env) => {
-    expect(apiStack(env).functions).toHaveLength(18);
+  it.each(ENVS)('owns nineteen ComponentFunctions (run-* stay on Simulation) in %s', (env) => {
+    expect(apiStack(env).functions).toHaveLength(19);
   });
 
   it.each(ENVS)(
@@ -1128,7 +1138,8 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         }
       }
       // The planning worker never names the evaluation runtime and vice versa:
-      // there are exactly two InvokeAgentRuntime statements in the whole stack.
+      // there are exactly three InvokeAgentRuntime statements in the whole stack
+      // (the two workers and the `helper` API, which targets the planning runtime).
       const policies = template.findResources('AWS::IAM::Policy');
       let invokeCount = 0;
       for (const policy of Object.values(policies)) {
@@ -1137,7 +1148,7 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
             invokeCount += 1;
         }
       }
-      expect(invokeCount).toBe(2);
+      expect(invokeCount).toBe(3);
     },
   );
 
@@ -1219,4 +1230,68 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     template.resourceCountIs('AWS::Route53::RecordSet', 0);
     expect(stack.apiBaseUrl).toBe('https://api.dev.simtjcity.forkork.com');
   });
+
+  // ---- AI Helper component (IR-045) ----------------------------------------
+  it.each(ENVS)('builds helper as a nodejs24.x route function with the Helper env in %s', (env) => {
+    const template = templateFor(env);
+    const fn = functionByName(template, `SimTJ-${prefixWord(env)}-helper`);
+    expect(fn?.['Runtime']).toBe('nodejs24.x');
+    expect(fn?.['Architectures']).toEqual(['arm64']);
+    // 29 s is the route guard (5.10); the HTTP API integration ceiling is 30 s.
+    expect(fn?.['Timeout']).toBe(29);
+    const vars = envVars(template, env, 'helper');
+    expect(Object.keys(vars).sort()).toEqual(
+      [
+        'HELPER_AGENT_TIMEOUT_MS',
+        'PLANNING_RUNTIME_ARN',
+        'PROJECTS_TABLE',
+        'PROJECT_ITEMS_INDEX_NAME',
+        'SIMULATIONS_TABLE',
+      ].sort(),
+    );
+    expect(vars['HELPER_AGENT_TIMEOUT_MS']).toBe('25000');
+  });
+  it.each(ENVS)(
+    'routes the three Helper paths to helper behind the JWT authorizer in %s',
+    (env) => {
+      const template = templateFor(env);
+      const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map(
+        (r) => r.Properties as { RouteKey: string; AuthorizationType?: string },
+      );
+      for (const key of [
+        'POST /projects/{projectId}/ai/helper/chat',
+        'GET /projects/{projectId}/ai/helper/memory',
+        'POST /projects/{projectId}/ai/helper/memory/clear',
+      ]) {
+        const route = routes.find((r) => r.RouteKey === key);
+        expect(route, key).toBeDefined();
+        expect(route?.AuthorizationType).toBe('JWT');
+      }
+    },
+  );
+  it.each(ENVS)(
+    'grants helper project access, idempotency and runtime invoke only in %s',
+    (env) => {
+      const statements = statementsForComponent(templateFor(env), env, 'helper');
+      const all = statements.flatMap((s) => actionsOf(s));
+      expect(all.filter((a) => !a.startsWith('logs:') && !a.startsWith('xray:')).sort()).toEqual(
+        [
+          'bedrock-agentcore:InvokeAgentRuntime',
+          'dynamodb:BatchGetItem',
+          'dynamodb:GetItem',
+          'dynamodb:PutItem',
+          'dynamodb:UpdateItem',
+        ].sort(),
+      );
+      const invoke = only(
+        statements.filter((s) => actionsOf(s).includes('bedrock-agentcore:InvokeAgentRuntime')),
+      );
+      const resources = resourceTexts(invoke);
+      expect(resources).toHaveLength(2);
+      expect(resources.some((r) => r.endsWith('/runtime-endpoint/*'))).toBe(true);
+      for (const resource of resources) expect(resource).toContain('runtime/');
+      // No bucket and no Bedrock model access on the API role.
+      expect(all.some((a) => a.startsWith('s3:') || a.startsWith('bedrock:'))).toBe(false);
+    },
+  );
 });

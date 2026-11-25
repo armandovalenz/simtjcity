@@ -345,6 +345,8 @@ export class RealtimeStack extends SimtjStack {
       // field present for the (unused) direct rendering.
       ownLogGroupArn: NONE,
       bedrockModelArns: config.bedrock.modelArns,
+      helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+      helperMemoryArn: 'UNUSED_HELPER_MEMORY',
       // Function fields the authorizer role must never call. Each throws, so an
       // accidental grant beyond `dynamodb:GetItem` on the two tables is a synth
       // error rather than a silently rendered ARN.

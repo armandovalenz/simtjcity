@@ -179,3 +179,21 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 * `lib/routes.ts` omits routes the handlers serve (`GET …/areas`, scenario and
   version reads, the four `…/artifacts/{role}` routes) and maps `…/demand-switch`
   to `demand-input`, whose dispatcher does not contain it (`version` serves it).
+
+## AI Helper (IR-045)
+
+| Role | Actions | Resource | Condition | Why |
+|---|---|---|---|---|
+| helper | BatchGetItem | Projects_Table | `LeadingKeys PROJECT#*` | project and membership access read of a project-scoped route |
+| helper | GetItem, PutItem, UpdateItem | Projects_Table | `LeadingKeys IDEMP#*` | idempotency record of chat and memory clear |
+| helper | InvokeAgentRuntime | planning runtime and `<arn>/runtime-endpoint/*` | none | forward the call; no other runtime, no model access |
+| planning-runtime | InvokeModel, InvokeModelWithResponseStream | Helper inference profile and its three foundation-model ARNs | `StringEquals bedrock:GuardrailIdentifier` = `<Helper guardrail ARN>:<pinned version>` | Helper model, listed apart from the planner model; allowed only when the call names the pinned guardrail version |
+| planning-runtime | ApplyGuardrail | Helper guardrail ARN (no version suffix, no wildcard) | none | apply the Helper guardrail to chat input and output |
+| planning-runtime | CreateEvent, ListEvents, GetEvent, ListSessions, RetrieveMemoryRecords, ListMemoryRecords, GetMemoryRecord, DeleteMemoryRecord | Helper Memory ARN | none | short-term events, long-term records, clear |
+
+`helper` holds no S3, no Bedrock model and no plain `GetItem` on `PROJECT#` items:
+`services/api` reads project access with one `BatchGetItem` and nothing else.
+The guardrail condition limits the Helper model grant only. If `helperBedrockModelArns` names a model
+that `bedrockModelArns` also grants (the demo placeholder does), the planner statement still allows
+that model without a guardrail, so the condition enforces nothing there. Give the Helper a model the
+planner does not hold, or accept that the guardrail is applied by the runtime code, not by IAM.

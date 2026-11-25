@@ -607,7 +607,15 @@ describe('Feature: infrastructure-security — CI pipeline (ci.yml)', () => {
     expect(hasRun('synth -c env=demo')).toBe(true);
     // 6.6 — Guard validate + rule tests.
     expect(hasRun('cfn-guard validate')).toBe(true);
-    expect(hasRun('cfn-guard test')).toBe(true);
+    // The rule tests run through `scripts/ci/guard-rule-tests.sh`, which calls `cfn-guard test` once
+    // per rule file: `cfn-guard test` fails with an I/O error when given two directories.
+    expect(hasRun('scripts/ci/guard-rule-tests.sh')).toBe(true);
+    expect(
+      readFileSync(
+        join(dirname(WORKFLOWS_DIR), '..', 'scripts', 'ci', 'guard-rule-tests.sh'),
+        'utf8',
+      ),
+    ).toContain('cfn-guard test --rules-file');
     // 6.7 — secret scan over the PR diff range and the synthesized output.
     expect(hasRun('gitleaks git --log-opts "origin/main..HEAD"')).toBe(true);
     expect(hasRun('gitleaks dir cdk.out')).toBe(true);

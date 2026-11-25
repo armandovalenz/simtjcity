@@ -303,8 +303,8 @@ def test_the_real_failing_dev_request_passes_envelope_validation(
         "projectId": "prj-01m864vk8759tdznerd17vxw9z",
         "areaId": "area-01m88tt3j9xccs445zqffne1xq",
         "networkRevisionId": "net-01m88tt3m3qktvr2eb9agv4qcq",
-        "sessionId": "a85d8437-9841-4f45-859e-bb289d4c7ff1",
-        "idempotencyKey": "985e3db2-37cf-47a9-a31a-407b6f205523",
+        "sessionId": "session-helper-dev-regression",
+        "idempotencyKey": "idem-helper-dev-regression",
         "message": "hi",
         "locale": "es-MX",
         "context": {

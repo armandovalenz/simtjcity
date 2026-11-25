@@ -859,7 +859,7 @@ describe('Feature: infrastructure-security — scoped checks (scoped-checks.yml)
   it('cancels superseded runs and bounds every job with a timeout', () => {
     const concurrency = asRecord(scoped.doc['concurrency'], 'concurrency');
     expect(concurrency['cancel-in-progress']).toBe(true);
-    expect(String(concurrency['group'])).toContain('inputs.scope');
+    expect(concurrency['group'] as string).toContain('inputs.scope');
     for (const id of SCOPES) {
       const job = asRecord(jobs[id], id);
       expect(job['runs-on']).toBe('ubuntu-latest');

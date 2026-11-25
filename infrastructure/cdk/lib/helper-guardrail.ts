@@ -1,5 +1,5 @@
 // `lib/helper-guardrail.ts` — the Amazon Bedrock Guardrail policy of the AI Helper
-// (IR-045, ADR-012). Pure data: the Agents_Stack turns it into an
+// (IR-045, ADR-015). Pure data: the Agents_Stack turns it into an
 // `AWS::Bedrock::Guardrail` and a pinned `AWS::Bedrock::GuardrailVersion`.
 //
 // Field names and enum values follow the CloudFormation reference for

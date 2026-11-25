@@ -1,7 +1,7 @@
 # AI Helper: infrastructure runbook
 
 The AI Helper extends the planning product agent. It adds no agent and no runtime.
-Request IR-045, decision ADR-012.
+Request IR-045, decision ADR-015.
 
 ## What deploys
 

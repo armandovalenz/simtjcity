@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "file": "vehicles/alicecassie-motorcycle.glb",
+      "bytes": 91144,
+      "sha256": "86219f3bd3c14d50f822def3ce080db11b3d0f45123db5f3b9ace4d7b44a8124"
+    },
+    {
+      "file": "vehicles/eracoon-mpv.glb",
+      "bytes": 47928,
+      "sha256": "b1ad942858cc4641e7b624f02a7a485d4ec993e4fd93c5f8f60908c01ca41020"
+    },
+    {
+      "file": "vehicles/eracoon-station.glb",
+      "bytes": 47920,
+      "sha256": "842d729f319856210f20974fd8377a1bd2e5ffaa9a279d90969f9cf02f3fb399"
+    },
+    {
+      "file": "vehicles/kaylousberg-hatchback.glb",
+      "bytes": 82232,
+      "sha256": "dae7f1e9d4358389fbdac957e51125b91208ebb710dfd1fd5bfd20711817f5c1"
+    },
+    {
+      "file": "vehicles/kaylousberg-stationwagon.glb",
+      "bytes": 84872,
+      "sha256": "c2d72ebf36cf3b166c1dcd34a359126488bc3b79c9352cbf99f05f228f3fd919"
+    },
+    {
+      "file": "vehicles/kaylousberg-taxi.glb",
+      "bytes": 86464,
+      "sha256": "1912b5478f5696b2ff0912d4350b959c9e9ca0280deeee296b197a1105c466ba"
+    },
+    {
+      "file": "vehicles/kenney-delivery.glb",
+      "bytes": 177180,
+      "sha256": "20b010e12cc79525d762f6858da9d2cf1beaf1b310ca17501ac3f021ff292dab"
+    },
+    {
+      "file": "vehicles/kenney-garbage-truck.glb",
+      "bytes": 197108,
+      "sha256": "bde974251a2108dc55170835f2200deb51a8ad252ef2355cea38a6d9fa921513"
+    },
+    {
+      "file": "vehicles/kenney-hatchback-sports.glb",
+      "bytes": 148052,
+      "sha256": "6cc82410028f79450b9734d8ec01e8cee9fdba893bf614bff61ea4a1c9c6bf28"
+    },
+    {
+      "file": "vehicles/kenney-sedan-sports.glb",
+      "bytes": 134516,
+      "sha256": "9e7c8d9c55b47bf8fc050bcbc7876a0aea1c92a04ab194b3b9bdb018bd63f452"
+    },
+    {
+      "file": "vehicles/kenney-sedan.glb",
+      "bytes": 130876,
+      "sha256": "4789914690ce12cd6faa39148cce2c38ec4c4554b603493ba952f566fc0dbba1"
+    },
+    {
+      "file": "vehicles/kenney-suv-luxury.glb",
+      "bytes": 133432,
+      "sha256": "e4855b575be0485ce14495d91a98160189a33862f5feb83c7d264b838bb06fef"
+    },
+    {
+      "file": "vehicles/kenney-suv.glb",
+      "bytes": 155124,
+      "sha256": "0789bd01b3f8c17b9c2d8027839220ecc7ae34e73cc057bec6cba17a21121b99"
+    },
+    {
+      "file": "vehicles/kenney-taxi.glb",
+      "bytes": 133212,
+      "sha256": "c18a7fad4193f1eb7c70586fe13ea1c698c940a14c0708406e682c86da5346f4"
+    },
+    {
+      "file": "vehicles/kenney-truck-flat.glb",
+      "bytes": 155520,
+      "sha256": "074001d98e594c96ce4f8d08fccbfee14aeff66babcd86f031445536d6f6e35c"
+    },
+    {
+      "file": "vehicles/kenney-truck.glb",
+      "bytes": 133704,
+      "sha256": "cb1816cd91056484d81190dfebaf242f0ed7db405f06f87a618200fc1204a055"
+    },
+    {
+      "file": "vehicles/kenney-van.glb",
+      "bytes": 133268,
+      "sha256": "4880ae90fa627031420495ed74f2595b6e7923abe5515cfc4c28dc344a22cce7"
+    },
+    {
+      "file": "vehicles/quaternius-bicycle-square-frame.glb",
+      "bytes": 71704,
+      "sha256": "05552e8935c21eafa7769e9e07b3baae3cfd6bda3550b8d180e7ff04c8941b13"
+    },
+    {
+      "file": "vehicles/quaternius-bicycle.glb",
+      "bytes": 158936,
+      "sha256": "da835377fad1ee7ad08646bdcf8587a0822b6692865af474b8403b8ce5fadb0a"
+    },
+    {
+      "file": "vehicles/quaternius-bus.glb",
+      "bytes": 75680,
+      "sha256": "2222161c3a7d67d4a47c88c979d4588f9087b50c8ffaa7f57c5bfe78c379151a"
+    },
+    {
+      "file": "vehicles/quaternius-school-bus.glb",
+      "bytes": 85412,
+      "sha256": "1148f49f3b1ac92b0bcbbc50d286459a5b9697e204dfd54429a8a1ab2330f02a"
+    },
+    {
+      "file": "vehicles/rgsdev-bus.glb",
+      "bytes": 108676,
+      "sha256": "0c91cb9fdca41a9fed6a04056b98db971939521e9418dc5ce4d97fc711912435"
+    },
+    {
+      "file": "vehicles/rgsdev-hatchback.glb",
+      "bytes": 88276,
+      "sha256": "a56cd4808e9a4ac27ee6fa88177959c67982538ef13ae24ab872fbfa8b5c6fb0"
+    },
+    {
+      "file": "vehicles/rgsdev-pickup.glb",
+      "bytes": 104336,
+      "sha256": "c778a64e18b509ca692edee9def96722494ead3440edcb86761951a8745c243b"
+    },
+    {
+      "file": "vehicles/rgsdev-sedan.glb",
+      "bytes": 92248,
+      "sha256": "aaba0834b6976c9c233b048d1c6549901bcb3088bf631e8470f1aa6f7aa40aae"
+    },
+    {
+      "file": "vehicles/rgsdev-sports.glb",
+      "bytes": 92780,
+      "sha256": "791784cd5af1a1f0f9ebcb5465ca60f26a4fb0906e8c600e7725dbc013e768fd"
+    },
+    {
+      "file": "vehicles/rgsdev-suv.glb",
+      "bytes": 109352,
+      "sha256": "479f8cc4d3f367726d00f92f4d65ef44756c1c91d232dcc0ca08cdbb6804005e"
+    },
+    {
+      "file": "vehicles/rgsdev-taxi.glb",
+      "bytes": 94496,
+      "sha256": "06b1ca6c04eb8741cf28d12520efda9303b2479e101e966788694d3dea33e95c"
+    },
+    {
+      "file": "vehicles/rgsdev-truck-with-trailer.glb",
+      "bytes": 194588,
+      "sha256": "c12e4d97ba4d3a825b02670cd65ced1863996f42ee2959503b24a0d94b72a6c3"
+    },
+    {
+      "file": "people/mpfb-p01-girl-4.glb",
+      "bytes": 593268,
+      "sha256": "2a5378503e0e01cd154833b6e93bf83bf66fbb8f05960aaf0fc2e59db3b6be5e"
+    },
+    {
+      "file": "people/mpfb-p02-boy-6.glb",
+      "bytes": 614940,
+      "sha256": "c03111773c4d46e75ad50d6721d6b038b3bd55647b34d5ece85673714d68d220"
+    },
+    {
+      "file": "people/mpfb-p03-girl-9.glb",
+      "bytes": 636388,
+      "sha256": "12b58f9f3f3d67249b11f58a566c4aaf06a0bbd927a59c74bebd74f63eaf49e9"
+    },
+    {
+      "file": "people/mpfb-p04-boy-10.glb",
+      "bytes": 549472,
+      "sha256": "fbed67becc71d33e52951b00f4779f012a14c65d12d933f06ae12af1b8f690b5"
+    },
+    {
+      "file": "people/mpfb-p05-girl-13.glb",
+      "bytes": 549904,
+      "sha256": "146e56e3f01a5b2f2317d8d87613daefd6c47abdba8bc3afe569992649c5e95a"
+    },
+    {
+      "file": "people/mpfb-p06-boy-14.glb",
+      "bytes": 678472,
+      "sha256": "b11d5a1b3303f6354602938038f063fb1ba4b7f7ed2608dc75c3dfda77cfaad1"
+    },
+    {
+      "file": "people/mpfb-p07-girl-16.glb",
+      "bytes": 520532,
+      "sha256": "04ee08555880139fcf89963de3139f9147b018d8a1c5a4ec3e4c4931133d7c68"
+    },
+    {
+      "file": "people/mpfb-p08-boy-17.glb",
+      "bytes": 535448,
+      "sha256": "f2362ae2e5126335fa0930d80674370c3517c8ab7cc68dcb377cae597772740b"
+    },
+    {
+      "file": "people/mpfb-p09-woman-24.glb",
+      "bytes": 533388,
+      "sha256": "a16c56bb408208fae94b074c3bf69c2a18dd5683df3120d4219bd1786f1c6053"
+    },
+    {
+      "file": "people/mpfb-p10-man-26.glb",
+      "bytes": 692096,
+      "sha256": "24c0ad1347b6845d4cc0f497ffeb08b1b3c70b7b974d5f230800722cfabe2793"
+    },
+    {
+      "file": "people/mpfb-p11-woman-29.glb",
+      "bytes": 581748,
+      "sha256": "5a24f98ef81adb6593808c0e37165d789bc806cb282dcdbe82b08c02e16b900a"
+    },
+    {
+      "file": "people/mpfb-p12-man-31.glb",
+      "bytes": 532548,
+      "sha256": "0a0ab52c2f051ff856ffa342ba06452a01897bb878f61f87bb1a2f53b62a5591"
+    },
+    {
+      "file": "people/mpfb-p13-woman-34.glb",
+      "bytes": 719440,
+      "sha256": "0c1e5eac1bcfe300ca83730378c4c3c0f874faae0aa91c43f532b2d1618925c6"
+    },
+    {
+      "file": "people/mpfb-p14-man-36.glb",
+      "bytes": 542244,
+      "sha256": "cad8d7eb9fa7e75db08e936e8aea21de2b5c071f05ad9ceceb54008a6687cc56"
+    },
+    {
+      "file": "people/mpfb-p15-woman-39.glb",
+      "bytes": 556456,
+      "sha256": "f74f3337f7ebbc759ab50966140ad95bcbb2947fbe882af3b7c71a227eccf751"
+    },
+    {
+      "file": "people/mpfb-p16-man-41.glb",
+      "bytes": 554936,
+      "sha256": "e8f663a099fd2d459d1b22a2376073574447237eb422c7fca3e89a0b4e3bd8bc"
+    },
+    {
+      "file": "people/mpfb-p17-woman-44.glb",
+      "bytes": 545852,
+      "sha256": "9be5d4fdd9a67d5291ec504f02a313e791351535fd6c1fad90930001782a1d03"
+    },
+    {
+      "file": "people/mpfb-p18-man-46.glb",
+      "bytes": 668952,
+      "sha256": "adaaf432d7a6f0d109491509edd6310277704635fcd59f50c92becf6f62cdd77"
+    },
+    {
+      "file": "people/mpfb-p19-woman-49.glb",
+      "bytes": 542072,
+      "sha256": "c4bf01864a49ca73e09a826fc82436572212df5f9eccd7a35c31fafcd4ecb33f"
+    },
+    {
+      "file": "people/mpfb-p20-man-52.glb",
+      "bytes": 520780,
+      "sha256": "9f8aab8b64584b3d97f44c6d712ebe209acb247a91fb1f217cfc83106aec1015"
+    },
+    {
+      "file": "people/mpfb-p21-woman-55.glb",
+      "bytes": 549696,
+      "sha256": "f007d3fa97d6b8d2e0698f0d50dd263a0660bc334dfb01c7c93a8805a6e47e50"
+    },
+    {
+      "file": "people/mpfb-p22-man-58.glb",
+      "bytes": 431188,
+      "sha256": "d8d6c82cd75d0b87f2c11d982e58563619aa12d182111469e018374fbccf8c3a"
+    },
+    {
+      "file": "people/mpfb-p23-woman-61.glb",
+      "bytes": 553708,
+      "sha256": "afc15704092a0c6bdf43d01d297ffcb29656f5b76f8306a08870c213e0e1aca7"
+    },
+    {
+      "file": "people/mpfb-p24-man-63.glb",
+      "bytes": 555964,
+      "sha256": "e61930bec990bc3a11b574d47fb73862900cb43127974deaefd742fa33bb853e"
+    },
+    {
+      "file": "people/mpfb-p25-woman-68.glb",
+      "bytes": 607876,
+      "sha256": "e5aa1a175dea4abff00a8f95ac87d432854c55a870ba484400909169d544ac4c"
+    },
+    {
+      "file": "people/mpfb-p26-man-72.glb",
+      "bytes": 649324,
+      "sha256": "c271f2825a340440262d2514cd9f4b08f6f4a235baca8ce13b289d8c63867c23"
+    },
+    {
+      "file": "people/mpfb-p27-woman-78.glb",
+      "bytes": 606188,
+      "sha256": "ce7588042a8c306468294a6047d4cbe40dc657ba46a9c24975bc06bc9e0e0778"
+    },
+    {
+      "file": "people/mpfb-p28-man-85.glb",
+      "bytes": 560056,
+      "sha256": "1b182d94237fa9ebaab11ec4a056b4d0b22baeac9ee2ec6b433a3100b89574b3"
+    },
+    {
+      "file": "animals/quaternius-dog.glb",
+      "bytes": 117280,
+      "sha256": "0dae1e8f725522f42cc941be3d95c7b24e7153629c249da67303ef00019966cc"
+    }
+  ]
+}

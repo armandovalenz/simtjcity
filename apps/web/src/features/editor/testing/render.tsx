@@ -4,7 +4,7 @@
 import type { Role } from '@simtj/contracts';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { registerLiveRegion } from '../../../shared/a11y/announce';
 import type { ApiClient } from '../../../shared/api/api-client';
@@ -20,6 +20,8 @@ import { LoggerProvider } from '../../../shared/logging/use-logger';
 import { installSessionReader } from '../../../shared/session/active-session';
 import { createSessionStore, type SessionWriter } from '../../../shared/session/session-store';
 import { EditorView } from '../EditorView';
+import { forgetStartedRuns } from '../run/run-chip-rules';
+import EditorEntry from '../index';
 import { parseEditorRoute } from '../session/route-params';
 import { EditorStoreProvider } from '../session/store';
 import { setBeforeUnloadListener } from '../session/before-unload';
@@ -33,6 +35,14 @@ import {
   smallRoads,
   studyArea,
   FEATURE_INDEX_STUB,
+  DEFAULT_DEMAND_ID,
+  defaultManifest,
+  defaultPointerView,
+  demandPointerView,
+  smallOdInputs,
+  smallZoneSet,
+  zoneManifest,
+  zonePointer,
 } from './fixtures';
 import { indexOf } from '@simtj/scenario-engine/testing';
 import type { PatchSet } from '@simtj/contracts';
@@ -98,7 +108,7 @@ export interface Scenery {
   readonly saveResponse: Responder | null;
   /** Rewrites the answer for one endpoint id, e.g. to fail a presign. */
   readonly override: Partial<Record<string, Responder>>;
-  /** Replaces what the presigned URL of an artifact role returns. */
+  /** Replaces what the presigned URL of an artifact role returns; a function is called per fetch. */
   readonly fetchBodies?: Partial<Record<string, unknown>>;
 }
 
@@ -130,6 +140,10 @@ export function scriptedApi(scene: Scenery): ScriptedApi {
             ),
           ),
         );
+      case 'areas.list':
+        return Promise.resolve(okResult({ items: [studyArea()], nextCursor: null }));
+      case 'scenarios.list':
+        return Promise.resolve(okResult({ items: [scenario(scene.head)], nextCursor: null }));
       case 'areas.get':
         return Promise.resolve(okResult(studyArea()));
       case 'network.artifact':
@@ -144,6 +158,32 @@ export function scriptedApi(scene: Scenery): ScriptedApi {
         return Promise.resolve(
           okResult({
             role: role === 'interventions' ? 'interventions' : role,
+            url: `https://s3.example.invalid/${role}`,
+            expiresAt: '2026-10-30T20:10:00Z',
+          }),
+        );
+      }
+      case 'zoneSets.list':
+        return Promise.resolve(okResult({ items: [zonePointer()], nextCursor: null }));
+      case 'zoneSets.get':
+        return Promise.resolve(okResult({ pointer: zonePointer(), manifest: zoneManifest() }));
+      case 'demandRevisions.get':
+        return Promise.resolve(
+          okResult(
+            args?.params?.['demandRevisionId'] === DEFAULT_DEMAND_ID
+              ? defaultPointerView()
+              : demandPointerView(),
+          ),
+        );
+      case 'zoneSets.artifact':
+      case 'demandRevisions.artifact': {
+        const role =
+          endpoint.id === 'zoneSets.artifact'
+            ? 'zonesGeojson'
+            : (args?.params?.['role'] ?? 'odInputs');
+        return Promise.resolve(
+          okResult({
+            role,
             url: `https://s3.example.invalid/${role}`,
             expiresAt: '2026-10-30T20:10:00Z',
           }),
@@ -172,6 +212,9 @@ export function stubArtifactFetch(scene: Scenery): { urls: string[]; init: unkno
     networkIdIndex: indexOf(roads),
     featureIndex: FEATURE_INDEX_STUB,
     interventions: scene.patchSet,
+    zonesGeojson: smallZoneSet(),
+    odInputs: smallOdInputs(),
+    manifest: defaultManifest(),
     ...scene.fetchBodies,
   };
   const urls: string[] = [];
@@ -188,7 +231,8 @@ export function stubArtifactFetch(scene: Scenery): { urls: string[]; init: unkno
       urls.push(url);
       init.push(options);
       const role = url.split('/').pop() ?? '';
-      const body = bodies[role];
+      const entry = bodies[role];
+      const body: unknown = typeof entry === 'function' ? (entry as () => unknown)() : entry;
       return Promise.resolve(
         body === undefined
           ? new Response('{}', { status: 404 })
@@ -206,6 +250,8 @@ export interface EditorRender extends RenderResult {
   readonly spoken: string[];
   readonly session: SessionWriter;
   readonly fetched: { urls: string[]; init: unknown[] };
+  /** Set when rendered with `dataRouter`: push search params with `router.navigate`. */
+  readonly router: ReturnType<typeof createMemoryRouter> | null;
 }
 
 export interface RenderOptions {
@@ -218,6 +264,8 @@ export interface RenderOptions {
   readonly locale?: Locale;
   readonly query?: string;
   readonly scene?: Partial<Scenery>;
+  /** Mount the real route component under a data router, so search-param changes are testable. */
+  readonly dataRouter?: boolean;
 }
 
 export function captureAnnouncements(
@@ -266,6 +314,7 @@ export function polyfillDialog(): void {
 }
 
 export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): EditorRender {
+  forgetStartedRuns();
   if (o.polyfillDialog ?? true) polyfillDialog();
   const scene: Scenery = {
     patchSet: emptyPatchSet(),
@@ -292,6 +341,11 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
   const api = scriptedApi(scene);
   const fetched = stubArtifactFetch(scene);
   const route = parseEditorRoute(o.query ?? `scenarioId=${SCENARIO_ID}`);
+  const router = o.dataRouter
+    ? createMemoryRouter([{ path: '*', element: <EditorEntry projectId={PROJECT_ID} /> }], {
+        initialEntries: [`/?${o.query ?? `scenarioId=${SCENARIO_ID}`}`],
+      })
+    : null;
   const result = render(
     <I18nProvider
       environment={{ storage: null, languages: [locale], document }}
@@ -300,17 +354,21 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
       <RuntimeConfigProvider config={{ ...RUNTIME_CONFIG, ...o.config }}>
         <LoggerProvider logger={logger}>
           <ApiClientProvider client={api}>
-            <MemoryRouter>
-              <EditorStoreProvider projectId={PROJECT_ID} route={route}>
-                <EditorView
-                  {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
-                />
-              </EditorStoreProvider>
-            </MemoryRouter>
+            {router !== null ? (
+              <RouterProvider router={router} />
+            ) : (
+              <MemoryRouter>
+                <EditorStoreProvider projectId={PROJECT_ID} route={route}>
+                  <EditorView
+                    {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
+                  />
+                </EditorStoreProvider>
+              </MemoryRouter>
+            )}
           </ApiClientProvider>
         </LoggerProvider>
       </RuntimeConfigProvider>
     </I18nProvider>,
   );
-  return { ...result, api, bus, logger, spoken, session: writer, fetched };
+  return { ...result, api, bus, logger, spoken, session: writer, fetched, router };
 }

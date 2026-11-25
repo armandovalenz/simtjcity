@@ -1,4 +1,4 @@
-// AI Helper vocabulary (DC-35). The AI Helper is a chat extension of the existing
+// AI Helper vocabulary (DC-49). The AI Helper is a chat extension of the existing
 // planning product agent, not a third agent. Slice 1 is read-only: it explains SUMO
 // terms and the current 2D map setup, and asks the editor to highlight transit routes.
 // Each value set has one definition here so the chat schemas, the planning product

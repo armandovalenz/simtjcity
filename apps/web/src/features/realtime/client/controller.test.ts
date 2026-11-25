@@ -90,7 +90,7 @@ describe('createRealtimeController factory', () => {
       'telemetry',
       makeEvent<'run.telemetry'>(TEST_RUN_ID, 4_000_002, {
         type: 'run.telemetry',
-        sample: { simTimeSeconds: 9, vehicles: [] },
+        sample: { simTimeSeconds: 9, part: 1, partCount: 1, vehicles: [] },
       }),
     );
     expect(got).toHaveLength(1);

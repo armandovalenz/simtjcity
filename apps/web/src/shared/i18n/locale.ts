@@ -22,6 +22,7 @@ export const SHELL_NAMESPACES = [
   'a11y',
   'config',
   'locale',
+  'about',
 ] as const;
 
 /** `evaluation` is shell-owned (15.21); the others are filled by their Feature_Module owners. */

@@ -1,37 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONGESTION_RAMP, colorForValue, rampPosition } from './congestion-ramp.js';
-
-describe('congestion ramp', () => {
-  it('returns the stop color exactly at a breakpoint (5.7)', () => {
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, 2)).toBe('#21918C');
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, 0)).toBe('#FDE725');
+import {
+  DEFAULT_CONGESTION_RAMP,
+  colorForValue,
+  levelForValue,
+  opacityForValue,
+  relativeLuminance,
+} from './congestion-ramp.js';
+const R = DEFAULT_CONGESTION_RAMP;
+describe('congestion levels', () => {
+  it('returns the level color exactly at a breakpoint (5.7)', () => {
+    expect(colorForValue(R, 0)).toBe('#84D89E');
+    expect(colorForValue(R, 2)).toBe('#E8B84A');
+    expect(colorForValue(R, 10)).toBe('#EE8F45');
+    expect(colorForValue(R, 25)).toBe('#D94A4F');
   });
-  it('interpolates per channel between stops', () => {
-    // Halfway between 0 (#FDE725) and 0.5 (#5EC962).
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, 0.25)).toBe('#AED844');
+  it('is discrete: a value inside a level takes the level color, with no blend', () => {
+    expect(colorForValue(R, 1.99)).toBe('#84D89E');
+    expect(colorForValue(R, 5)).toBe('#E8B84A');
+    expect(colorForValue(R, 24.9)).toBe('#EE8F45');
   });
-  it('clamps outside the stops and uses the no-data color for missing values (5.4)', () => {
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, -10)).toBe('#FDE725');
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, 500)).toBe('#440154');
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, undefined)).toBe('#9E9E9E');
-    expect(colorForValue(DEFAULT_CONGESTION_RAMP, Number.NaN)).toBe('#9E9E9E');
-    expect(rampPosition(DEFAULT_CONGESTION_RAMP, 1.25)).toBeCloseTo(1.5, 12);
+  it('clamps outside the levels and uses the no-data color for missing values (5.4)', () => {
+    expect(colorForValue(R, -10)).toBe('#84D89E');
+    expect(colorForValue(R, 500)).toBe('#D94A4F');
+    expect(colorForValue(R, undefined)).toBe('#9E9E9E');
+    expect(colorForValue(R, Number.NaN)).toBe('#9E9E9E');
+    expect(levelForValue(R, undefined)).toBeUndefined();
+    expect(opacityForValue(R, undefined)).toBe(0.25);
   });
-
-  // Measured on the real baseline (services/simulation/fixtures/outputs/baseline-real, 645 edges):
-  // p50 0.04 %, p95 0.86 %, p99 6.77 %, max 37.54 %. Whole-run averages stay far below 100 %.
-  it('keeps the observed 0 to 37.5 % range distinguishable', () => {
-    const channels = (hex: string): number[] =>
-      [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-    const distance = (a: number, b: number): number => {
-      const x = channels(colorForValue(DEFAULT_CONGESTION_RAMP, a));
-      const y = channels(colorForValue(DEFAULT_CONGESTION_RAMP, b));
-      return Math.hypot(...x.map((v, i) => v - (y[i] as number)));
-    };
-    const samples = [0.04, 0.86, 6.77, 37.54];
-    for (let i = 0; i + 1 < samples.length; i += 1) {
-      expect(distance(samples[i] as number, samples[i + 1] as number)).toBeGreaterThan(40);
+  it('orders lightness from Free-flowing to Congested for color-vision deficiencies (28.3)', () => {
+    const lum = R.levels.map((l) => relativeLuminance(l.color));
+    for (let i = 0; i + 1 < lum.length; i += 1) {
+      expect(lum[i] as number).toBeGreaterThan(lum[i + 1] as number);
     }
-    expect(distance(0.86, 37.54)).toBeGreaterThan(150);
+  });
+  // Measured on the real baseline (services/simulation/fixtures/outputs/baseline-real, 645 edges):
+  // p50 0.04 %, p95 0.86 %, p99 6.77 %, max 37.54 %; 628 / 10 / 4 / 3 edges per level.
+  it('puts the measured baseline percentiles on the expected levels', () => {
+    expect([0.04, 0.86, 6.77, 37.54].map((v) => levelForValue(R, v))).toEqual([0, 0, 1, 3]);
   });
 });

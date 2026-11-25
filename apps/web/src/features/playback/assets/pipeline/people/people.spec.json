@@ -1,0 +1,1005 @@
+{
+  "schemaVersion": 1,
+  "description": "SimTJ City ambient pedestrian crowd: MPFB2 + MakeHuman CC0 system assets, Quaternius UAL walk/idle.",
+  "fps": 24,
+  "textureSize": 512,
+  "rig": "game_engine",
+  "inputs": {
+    "blender": {
+      "version": "5.2.2 LTS",
+      "hash": "d13f752e3b9c"
+    },
+    "mpfb": {
+      "version": "2.0.18",
+      "file": "mpfb-2.0.18.zip",
+      "sha256": "c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad"
+    },
+    "systemAssets": {
+      "version": "makehuman_system_assets_cc0 (CC0 release of 2020, packs/makehuman_system_assets.json)",
+      "file": "makehuman_system_assets_cc0.zip",
+      "sha256": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107"
+    },
+    "ual": {
+      "version": "Universal Animation Library [Standard] (UAL1_Standard.glb)",
+      "file": "ual-standard.zip",
+      "sha256": "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724",
+      "member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
+    }
+  },
+  "clips": [
+    {
+      "name": "Walk",
+      "source": "Walk_Loop",
+      "groups": ["child", "teen", "adult", "elder"]
+    },
+    {
+      "name": "Idle",
+      "source": "Idle_Loop",
+      "groups": ["child", "teen", "adult", "elder"]
+    },
+    {
+      "name": "WalkSlow",
+      "source": "Walk_Loop",
+      "timeScale": 0.8,
+      "groups": ["child", "elder"]
+    }
+  ],
+  "lod": {
+    "description": "Game LOD: per-material triangle budgets (meshoptimizer simplifyWithAttributes with UV weight; LockBorder on skin and clothing so the masked body edge stays under the clothes; hair cards unlocked), uint16 skin weights, 512 px WebP textures.",
+    "slotTriangles": {
+      "skin": 2000,
+      "eyes": 200,
+      "brows": 200,
+      "hair": 1400,
+      "top": 1700,
+      "bottom": 1100,
+      "shoes": 900,
+      "hat": 300
+    },
+    "maxError": 0.03,
+    "uvWeight": 2.0,
+    "textureFormat": "webp",
+    "textureQuality": 85,
+    "alphaQuality": 100,
+    "slotFlags": {
+      "default": ["LockBorder"],
+      "hair": [],
+      "brows": []
+    }
+  },
+  "people": [
+    {
+      "id": "p01",
+      "label": "girl, 4",
+      "sex": "F",
+      "ageYears": 4,
+      "ageGroup": "child",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.03
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "young_caucasian_female",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob01",
+        "color": "#4a3223"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit01"],
+        "shoes": "shoes03",
+        "topTint": "#e8738a"
+      }
+    },
+    {
+      "id": "p02",
+      "label": "boy, 6",
+      "sex": "M",
+      "ageYears": 6,
+      "ageGroup": "child",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.16
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "young_caucasian_male",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short04",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit06"],
+        "shoes": "shoes01",
+        "topTint": "#6fa8dc"
+      }
+    },
+    {
+      "id": "p03",
+      "label": "girl, 9",
+      "sex": "F",
+      "ageYears": 9,
+      "ageGroup": "child",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.32
+      },
+      "race": {
+        "asian": 1.0,
+        "caucasian": 0.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "young_asian_female",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "ponytail01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit02"],
+        "shoes": "shoes03",
+        "topTint": "#f4d35e"
+      }
+    },
+    {
+      "id": "p04",
+      "label": "boy, 10",
+      "sex": "M",
+      "ageYears": 10,
+      "ageGroup": "child",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.75,
+        "muscle": 0.5,
+        "targetHeightM": 1.39
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 0.0,
+        "african": 1.0
+      },
+      "skin": {
+        "asset": "young_african_male",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short03",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit04"],
+        "shoes": "shoes02",
+        "topTint": "#e07b39"
+      }
+    },
+    {
+      "id": "p05",
+      "label": "girl, 13",
+      "sex": "F",
+      "ageYears": 13,
+      "ageGroup": "teen",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.55
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "young_caucasian_female",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "long01",
+        "color": "#4a3223"
+      },
+      "outfit": {
+        "assets": ["female_sportsuit01"],
+        "shoes": "shoes05"
+      }
+    },
+    {
+      "id": "p06",
+      "label": "boy, 14",
+      "sex": "M",
+      "ageYears": 14,
+      "ageGroup": "teen",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.63
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 1.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "young_caucasian_male2",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "green",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short01",
+        "color": "#6b4630"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit02"],
+        "shoes": "shoes06"
+      }
+    },
+    {
+      "id": "p07",
+      "label": "girl, 16",
+      "sex": "F",
+      "ageYears": 16,
+      "ageGroup": "teen",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.59
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 0.0,
+        "african": 1.0
+      },
+      "skin": {
+        "asset": "young_african_female",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "braid01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit01"],
+        "shoes": "shoes03",
+        "topTint": "#9b59b6"
+      }
+    },
+    {
+      "id": "p08",
+      "label": "boy, 17",
+      "sex": "M",
+      "ageYears": 17,
+      "ageGroup": "teen",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.8,
+        "muscle": 0.5,
+        "targetHeightM": 1.72
+      },
+      "race": {
+        "asian": 1.0,
+        "caucasian": 0.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "young_asian_male",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short02",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit05"],
+        "shoes": "shoes01"
+      }
+    },
+    {
+      "id": "p09",
+      "label": "woman, 24",
+      "sex": "F",
+      "ageYears": 24,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.6
+      },
+      "race": {
+        "asian": 1.0,
+        "caucasian": 0.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "young_asian_female",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "long01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["female_elegantsuit01"],
+        "shoes": "shoes04"
+      }
+    },
+    {
+      "id": "p10",
+      "label": "man, 26",
+      "sex": "M",
+      "ageYears": 26,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.74
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "young_caucasian_male",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit03"],
+        "shoes": "shoes01"
+      }
+    },
+    {
+      "id": "p11",
+      "label": "woman, 29",
+      "sex": "F",
+      "ageYears": 29,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.58
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "young_caucasian_female2",
+        "tint": "#c99a73"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "ponytail01",
+        "color": "#4a3223"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit01"],
+        "shoes": "shoes03",
+        "topTint": "#4aa3a2"
+      }
+    },
+    {
+      "id": "p12",
+      "label": "man, 31",
+      "sex": "M",
+      "ageYears": 31,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.84
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 1.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "young_caucasian_male",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "blue",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short03",
+        "color": "#e0b86a"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit06"],
+        "shoes": "shoes06"
+      }
+    },
+    {
+      "id": "p13",
+      "label": "woman, 34",
+      "sex": "F",
+      "ageYears": 34,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.8,
+        "muscle": 0.5,
+        "targetHeightM": 1.63
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 0.0,
+        "african": 1.0
+      },
+      "skin": {
+        "asset": "middleage_african_female",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "afro01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit02"],
+        "shoes": "shoes05"
+      }
+    },
+    {
+      "id": "p14",
+      "label": "man, 36",
+      "sex": "M",
+      "ageYears": 36,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.85,
+        "muscle": 0.5,
+        "targetHeightM": 1.7
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "middleage_caucasian_male",
+        "tint": "#c99a73"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short02",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_worksuit01"],
+        "shoes": "shoes02"
+      }
+    },
+    {
+      "id": "p15",
+      "label": "woman, 39",
+      "sex": "F",
+      "ageYears": 39,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.66
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 1.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "middleage_caucasian_female",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "green",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob02",
+        "color": "#8a5a36"
+      },
+      "outfit": {
+        "assets": ["female_sportsuit01"],
+        "shoes": "shoes06"
+      }
+    },
+    {
+      "id": "p16",
+      "label": "man, 41",
+      "sex": "M",
+      "ageYears": 41,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.55,
+        "muscle": 0.6,
+        "targetHeightM": 1.86
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 0.0,
+        "african": 1.0
+      },
+      "skin": {
+        "asset": "middleage_african_male",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short04",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_elegantsuit01"],
+        "shoes": "shoes04"
+      }
+    },
+    {
+      "id": "p17",
+      "label": "woman, 44",
+      "sex": "F",
+      "ageYears": 44,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.55
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "middleage_caucasian_female",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["female_elegantsuit01"],
+        "shoes": "shoes04"
+      }
+    },
+    {
+      "id": "p18",
+      "label": "man, 46",
+      "sex": "M",
+      "ageYears": 46,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.55,
+        "muscle": 0.6,
+        "targetHeightM": 1.68
+      },
+      "race": {
+        "asian": 1.0,
+        "caucasian": 0.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "middleage_asian_male",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short01",
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit01"],
+        "shoes": "shoes01"
+      }
+    },
+    {
+      "id": "p19",
+      "label": "woman, 49",
+      "sex": "F",
+      "ageYears": 49,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.65,
+        "muscle": 0.5,
+        "targetHeightM": 1.57
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "middleage_caucasian_female",
+        "tint": "#c99a73"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "braid01",
+        "color": "#6b4630"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit01"],
+        "shoes": "shoes05",
+        "topTint": "#d9534f"
+      }
+    },
+    {
+      "id": "p20",
+      "label": "man, 52",
+      "sex": "M",
+      "ageYears": 52,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.77
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 1.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "middleage_caucasian_male",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short02",
+        "color": "#b4b4b4"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit04"],
+        "shoes": "shoes02"
+      }
+    },
+    {
+      "id": "p21",
+      "label": "woman, 55",
+      "sex": "F",
+      "ageYears": 55,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.8,
+        "muscle": 0.5,
+        "targetHeightM": 1.56
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "middleage_caucasian_female",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob02",
+        "color": "#a0462a"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit02"],
+        "shoes": "shoes03"
+      }
+    },
+    {
+      "id": "p22",
+      "label": "man, 58",
+      "sex": "M",
+      "ageYears": 58,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.75,
+        "muscle": 0.5,
+        "targetHeightM": 1.71
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "middleage_caucasian_male",
+        "tint": "#c99a73"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": null,
+        "color": "#2b2521"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit02"],
+        "shoes": "shoes01"
+      }
+    },
+    {
+      "id": "p23",
+      "label": "woman, 61",
+      "sex": "F",
+      "ageYears": 61,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.62
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 1.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "old_caucasian_female",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "blue",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob01",
+        "color": "#b4b4b4"
+      },
+      "outfit": {
+        "assets": ["female_elegantsuit01"],
+        "shoes": "shoes04"
+      }
+    },
+    {
+      "id": "p24",
+      "label": "man, 63",
+      "sex": "M",
+      "ageYears": 63,
+      "ageGroup": "adult",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.72
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "old_caucasian_male",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short03",
+        "color": "#b4b4b4"
+      },
+      "outfit": {
+        "assets": ["male_worksuit01"],
+        "shoes": "shoes06"
+      }
+    },
+    {
+      "id": "p25",
+      "label": "woman, 68",
+      "sex": "F",
+      "ageYears": 68,
+      "ageGroup": "elder",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.55,
+        "muscle": 0.5,
+        "targetHeightM": 1.53
+      },
+      "race": {
+        "asian": 0.15,
+        "caucasian": 0.7,
+        "african": 0.15
+      },
+      "skin": {
+        "asset": "old_caucasian_female",
+        "tint": "#e2b48c"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob01",
+        "color": "#b4b4b4"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit02"],
+        "shoes": "shoes03"
+      }
+    },
+    {
+      "id": "p26",
+      "label": "man, 72",
+      "sex": "M",
+      "ageYears": 72,
+      "ageGroup": "elder",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.74
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 1.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "old_caucasian_male",
+        "tint": "#f3d9c4"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "short02",
+        "color": "#f0f0f0"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit05"],
+        "shoes": "shoes05",
+        "hat": "fedora01"
+      }
+    },
+    {
+      "id": "p27",
+      "label": "woman, 78",
+      "sex": "F",
+      "ageYears": 78,
+      "ageGroup": "elder",
+      "body": {
+        "proxy": "female1605",
+        "gender": 0.0,
+        "weight": 0.3,
+        "muscle": 0.5,
+        "targetHeightM": 1.47
+      },
+      "race": {
+        "asian": 1.0,
+        "caucasian": 0.0,
+        "african": 0.0
+      },
+      "skin": {
+        "asset": "old_asian_female",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": "bob02",
+        "color": "#f0f0f0"
+      },
+      "outfit": {
+        "assets": ["female_casualsuit01"],
+        "shoes": "shoes06"
+      }
+    },
+    {
+      "id": "p28",
+      "label": "man, 85",
+      "sex": "M",
+      "ageYears": 85,
+      "ageGroup": "elder",
+      "body": {
+        "proxy": "male1591",
+        "gender": 1.0,
+        "weight": 0.5,
+        "muscle": 0.5,
+        "targetHeightM": 1.66
+      },
+      "race": {
+        "asian": 0.0,
+        "caucasian": 0.0,
+        "african": 1.0
+      },
+      "skin": {
+        "asset": "old_african_male",
+        "tint": "#ffffff"
+      },
+      "eyes": "brown",
+      "brows": "eyebrow001",
+      "hair": {
+        "asset": null,
+        "color": "#f0f0f0"
+      },
+      "outfit": {
+        "assets": ["male_casualsuit03"],
+        "shoes": "shoes02",
+        "hat": "fedora_cocked"
+      }
+    }
+  ]
+}

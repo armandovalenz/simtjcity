@@ -24,31 +24,30 @@
 // `iamGlobMatch`. A divergence between the two is a real permission-table defect
 // (that is the whole point of Property 12 — design "Zone set key prefix").
 //
-// Cross-spec gap G-01: `@simtj/contracts` ships no evaluation-report key
-// builder, so the `evaluationReport` key kind cannot be generated here; the
-// Self_Cleanup `evaluation-worker` delete is exercised by `permissions.test.ts`
-// and the example tests (task 4.9) instead. Every other S3 key kind in
-// `S3KeyKind` is covered.
 
 import {
   type S3KeyKind,
   networkBoundaryKey,
   networkSourceOsmKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkNetXmlKey,
   networkManifestKey,
   networkConversionSettingsKey,
   networkIdMappingKey,
   networkIdIndexKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   scenarioInterventionsKey,
   scenarioManifestKey,
   runInputKey,
   runMetricsKey,
   runResultManifestKey,
   runTrajectoryKey,
+  signalStateChunkKey,
   runOutputKey,
   aiResultKey,
+  evaluationReportKey,
   demandManifestKey,
   demandOdInputsKey,
   demandVtypesKey,
@@ -59,6 +58,12 @@ import {
   zoneSetTazKey,
   zoneSetManifestKey,
   comparisonResultKey,
+  transitCatalogManifestKey,
+  transitCatalogRoutesDisplayKey,
+  transitCatalogTerminalsDisplayKey,
+  transitCatalogOriginalRoutesKey,
+  transitStopCatalogManifestKey,
+  transitStopCatalogStopsKey,
 } from '@simtj/contracts';
 import {
   areaIdArbitrary,
@@ -68,6 +73,7 @@ import {
   evaluationRequestIdArbitrary,
   networkRevisionIdArbitrary,
   projectIdArbitrary,
+  reportIdArbitrary,
   runIdArbitrary,
   scenarioIdArbitrary,
   versionIdArbitrary,
@@ -109,8 +115,8 @@ function fixtureCtx(): ArnContext {
 }
 
 // The S3 object-ARN prefix the renderer produces for the artifact bucket:
-// `arn:<partition>:s3:<region>::<bucket>/`. Everything after it is the IAM glob.
-const S3_ARN_PREFIX = `arn:aws:s3:us-west-2::${ARTIFACT_BUCKET}/`;
+// `arn:<partition>:s3:::<bucket>/`. Everything after it is the IAM glob.
+const S3_ARN_PREFIX = `arn:aws:s3:::${ARTIFACT_BUCKET}/`;
 
 // --- Rendered S3 patterns per role, per S3 action ---------------------------
 //
@@ -176,12 +182,14 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
   'networkBoundary',
   'networkSourceOsm',
   'networkRoads',
+  'networkSidewalks',
   'networkNetXml',
   'networkManifest',
   'networkConversionSettings',
   'networkIdMapping',
   'networkIdIndex',
   'networkFeatureIndex',
+  'networkGeometry',
   'zoneSetGeojson',
   'zoneSetTaz',
   'zoneSetManifest',
@@ -193,6 +201,7 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
 const SELF_CLEANUP_DELETER: Partial<Record<S3KeyKind, readonly RoleId[]>> = {
   comparisonResult: ['comparison'],
   aiResult: ['planning-worker'], // planningResult === aiResultKey (G-01)
+  evaluationReport: ['evaluation-worker'],
   // SR-02 (simulation-lifecycle 1.11): run-create removes a start-failed run's input bundle.
   runInput: ['run-create'],
   // X-02 (synthetic-demand): the demand builder removes its own partial objects.
@@ -209,7 +218,6 @@ interface Ownership {
 }
 
 // Reader and writer sets per key kind, read off the design "Permission table".
-// `evaluationReport` is intentionally absent: no builder exists for it (G-01).
 const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   // Network revision artifacts: read by artifact-access / zone-set / run-validator
   // / sumo-task / network-prep-task / demand-build-task over the whole-revision
@@ -238,6 +246,17 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     writers: ['network-prep-task'],
   },
   networkRoads: {
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
+    writers: ['network-prep-task'],
+  },
+  networkSidewalks: {
     readers: [
       'artifact-access',
       'zone-set',
@@ -297,6 +316,8 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   networkIdIndex: {
     // Also read by version and approval via `networkRevision/*/network-id-index.json`.
     readers: [
+      'default-demand',
+      'default-demand-trigger',
       'artifact-access',
       'zone-set',
       'run-validator',
@@ -310,6 +331,8 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   },
   networkFeatureIndex: {
     readers: [
+      'default-demand',
+      'default-demand-trigger',
       'artifact-access',
       'zone-set',
       'run-validator',
@@ -320,6 +343,11 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     writers: ['network-prep-task'],
   },
 
+  // DC-41 display geometry: presigned to the editor via artifact-access; written by the Fargate job.
+  networkGeometry: {
+    readers: ['artifact-access', 'run-finalizer', 'network-prep-task'],
+    writers: ['network-prep-task'],
+  },
   // Scenario version patch set and manifest: read by version / approval /
   // run-create / run-validator / sumo-task; written by version and approval.
   scenarioInterventions: {
@@ -353,6 +381,11 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     readers: ['run-read', 'run-finalizer'],
     writers: ['sumo-task'],
   },
+  // Signal-state chunks sit under the same `outputs/` pattern as trajectories.
+  runSignalState: {
+    readers: ['run-read', 'run-finalizer'],
+    writers: ['sumo-task'],
+  },
 
   // AI proposal/result artifact: read by approval; written by both AI workers.
   // Any other run output object (runOutputKey): same outputs/ pattern as the
@@ -364,6 +397,11 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   aiResult: {
     readers: ['approval'],
     writers: ['planning-worker', 'evaluation-worker'],
+  },
+  // Evaluation report (evaluationReportKey): read by approval; only evaluation-worker writes it.
+  evaluationReport: {
+    readers: ['approval'],
+    writers: ['evaluation-worker'],
   },
 
   // Demand revision artifacts: read by run-validator / sumo-task over the whole
@@ -394,22 +432,41 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   // Demand-build inputs: read and written by the demand pipeline.
   demandBuildInputs: {
     readers: ['demand-build-task'],
-    writers: ['demand-input'],
+    writers: ['default-demand', 'default-demand-trigger', 'demand-input'],
   },
 
   // Zone set artifacts: read by artifact-access / zone-set / demand-build-task;
   // demand-input additionally reads the manifest; written by zone-set.
   zoneSetGeojson: {
-    readers: ['artifact-access', 'zone-set', 'demand-build-task'],
-    writers: ['zone-set'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'demand-build-task',
+      'default-demand',
+      'default-demand-trigger',
+    ],
+    writers: ['zone-set', 'default-demand', 'default-demand-trigger'],
   },
   zoneSetTaz: {
-    readers: ['artifact-access', 'zone-set', 'demand-build-task'],
-    writers: ['zone-set'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'demand-build-task',
+      'default-demand',
+      'default-demand-trigger',
+    ],
+    writers: ['zone-set', 'default-demand', 'default-demand-trigger'],
   },
   zoneSetManifest: {
-    readers: ['artifact-access', 'zone-set', 'demand-build-task', 'demand-input'],
-    writers: ['zone-set'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'demand-build-task',
+      'demand-input',
+      'default-demand',
+      'default-demand-trigger',
+    ],
+    writers: ['zone-set', 'default-demand', 'default-demand-trigger'],
   },
 
   // Comparison result: read by comparison and evaluation-worker; written by
@@ -418,10 +475,29 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     readers: ['comparison', 'evaluation-worker'],
     writers: ['comparison'],
   },
+  // Citywide transit catalog (DC-47, IR-043): read-only presign by artifact-access;
+  // published offline, so no role writes it, and it is not under `projects/`.
+  transitCatalogManifest: { readers: ['artifact-access'], writers: [] },
+  transitCatalogRoutesDisplay: { readers: ['artifact-access'], writers: [] },
+  transitCatalogTerminalsDisplay: { readers: ['artifact-access'], writers: [] },
+  // IR-044: read by network prep only (catalog route injection); published offline.
+  transitCatalogOriginalRoutes: { readers: ['network-prep-task'], writers: [] },
+  transitStopCatalogManifest: { readers: ['network-prep-task'], writers: [] },
+  transitStopCatalogStops: { readers: ['network-prep-task'], writers: [] },
 };
+const TRANSIT_KINDS = new Set<S3KeyKind>([
+  'transitCatalogManifest',
+  'transitCatalogRoutesDisplay',
+  'transitCatalogTerminalsDisplay',
+  'transitCatalogOriginalRoutes',
+  'transitStopCatalogManifest',
+  'transitStopCatalogStops',
+]);
 
 /** The expected delete-owner set for a key kind (Property 12 delete rule). */
 function expectedDeleters(kind: S3KeyKind): RoleId[] {
+  // Transit catalog keys are outside `projects/*`: no role may delete them.
+  if (TRANSIT_KINDS.has(kind)) return [];
   const roles = new Set<RoleId>([PROJECT_DELETE_WORKER]);
   if (ORPHAN_SWEEPER_KINDS.has(kind)) roles.add('orphan-sweeper');
   for (const role of SELF_CLEANUP_DELETER[kind] ?? []) roles.add(role);
@@ -466,16 +542,24 @@ const runOutputNameArb = runInputNameArb.filter(
   (name) =>
     name !== 'manifest.json' && name !== 'metrics.json' && !name.startsWith('trajectories-'),
 );
+const catalogArgsArb = fc.record({
+  catalogVersion: fc.stringMatching(/^[0-9a-f]{12}$/).map((hex) => `transit-catalog-${hex}`),
+});
+const stopCatalogArgsArb = fc.record({
+  stopCatalogVersion: fc.stringMatching(/^[0-9a-f]{12}$/).map((hex) => `transit-stops-${hex}`),
+});
 const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkBoundary: networkArgsArb.map(networkBoundaryKey),
   networkSourceOsm: networkArgsArb.map(networkSourceOsmKey),
   networkRoads: networkArgsArb.map(networkRoadsKey),
+  networkSidewalks: networkArgsArb.map(networkSidewalksKey),
   networkNetXml: networkArgsArb.map(networkNetXmlKey),
   networkManifest: networkArgsArb.map(networkManifestKey),
   networkConversionSettings: networkArgsArb.map(networkConversionSettingsKey),
   networkIdMapping: networkArgsArb.map(networkIdMappingKey),
   networkIdIndex: networkArgsArb.map(networkIdIndexKey),
   networkFeatureIndex: networkArgsArb.map(networkFeatureIndexKey),
+  networkGeometry: networkArgsArb.map(networkGeometryKey),
   scenarioInterventions: scenarioArgsArb.map(scenarioInterventionsKey),
   scenarioManifest: scenarioArgsArb.map(scenarioManifestKey),
   runInput: fc
@@ -486,12 +570,18 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   runTrajectory: fc
     .tuple(runArgsArb, fc.integer({ min: 1, max: 9999 }))
     .map(([args, chunkIndex]) => runTrajectoryKey({ ...args, chunkIndex })),
+  runSignalState: fc
+    .tuple(runArgsArb, fc.integer({ min: 1, max: 9999 }))
+    .map(([args, chunkIndex]) => signalStateChunkKey({ ...args, chunkIndex })),
   runOutput: fc
     .tuple(runArgsArb, runOutputNameArb)
     .map(([args, name]) => runOutputKey({ ...args, name })),
   aiResult: fc
     .record({ projectId: projectIdArbitrary, requestId: evaluationRequestIdArbitrary })
     .map(aiResultKey),
+  evaluationReport: fc
+    .record({ projectId: projectIdArbitrary, reportId: reportIdArbitrary })
+    .map(evaluationReportKey),
   demandManifest: demandArgsArb.map(demandManifestKey),
   demandOdInputs: demandArgsArb.map(demandOdInputsKey),
   demandVtypes: demandArgsArb.map(demandVtypesKey),
@@ -506,6 +596,12 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   comparisonResult: fc
     .record({ projectId: projectIdArbitrary, comparisonId: comparisonIdArbitrary })
     .map(comparisonResultKey),
+  transitCatalogManifest: catalogArgsArb.map(transitCatalogManifestKey),
+  transitCatalogRoutesDisplay: catalogArgsArb.map(transitCatalogRoutesDisplayKey),
+  transitCatalogTerminalsDisplay: catalogArgsArb.map(transitCatalogTerminalsDisplayKey),
+  transitCatalogOriginalRoutes: catalogArgsArb.map(transitCatalogOriginalRoutesKey),
+  transitStopCatalogManifest: stopCatalogArgsArb.map(transitStopCatalogManifestKey),
+  transitStopCatalogStops: stopCatalogArgsArb.map(transitStopCatalogStopsKey),
 };
 
 /**

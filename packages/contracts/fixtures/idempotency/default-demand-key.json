@@ -1,0 +1,42 @@
+{
+  "description": "defaultDemandIdempotencyKey / default_demand_idempotency_key (D-15, DC-43). Read by the TS and Python tests.",
+  "valid": [
+    {
+      "networkRevisionId": "net-0001",
+      "assumptionsVersion": "default-demand-1.0.0",
+      "key": "default-demand:net-0001:default-demand-1.0.0"
+    },
+    {
+      "networkRevisionId": "net-osm001",
+      "assumptionsVersion": "default-demand-1.2.10",
+      "key": "default-demand:net-osm001:default-demand-1.2.10"
+    }
+  ],
+  "invalid": [
+    {
+      "networkRevisionId": "area-0001",
+      "assumptionsVersion": "default-demand-1.0.0",
+      "argument": "networkRevisionId"
+    },
+    {
+      "networkRevisionId": "net-0001/x",
+      "assumptionsVersion": "default-demand-1.0.0",
+      "argument": "networkRevisionId"
+    },
+    {
+      "networkRevisionId": "net-0001",
+      "assumptionsVersion": "default-demand-1.0",
+      "argument": "assumptionsVersion"
+    },
+    {
+      "networkRevisionId": "net-0001",
+      "assumptionsVersion": "demand-1.0.0",
+      "argument": "assumptionsVersion"
+    },
+    {
+      "networkRevisionId": "net-0001",
+      "assumptionsVersion": "",
+      "argument": "assumptionsVersion"
+    }
+  ]
+}

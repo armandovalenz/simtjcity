@@ -1,0 +1,329 @@
+{
+  "generatedFrom": "infrastructure/cdk/lib/routes.ts",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/admin/users",
+      "component": "allowlist-admin",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users",
+      "component": "allowlist-admin",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{userSub}/disable",
+      "component": "allowlist-admin",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{userSub}/enable",
+      "component": "allowlist-admin",
+      "agentThrottle": false
+    },
+    {
+      "method": "PUT",
+      "path": "/admin/users/{userSub}/role",
+      "component": "allowlist-admin",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/comparisons",
+      "component": "comparison",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/comparisons/{comparisonId}",
+      "component": "comparison",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/fixture-boundary",
+      "component": "area",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects",
+      "component": "project",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects",
+      "component": "project",
+      "agentThrottle": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/projects/{projectId}",
+      "component": "project-delete-api",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}",
+      "component": "project",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/ai/evaluation-requests",
+      "component": "evaluation-api",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/ai/evaluation-requests",
+      "component": "evaluation-api",
+      "agentThrottle": true
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/ai/evaluation-requests/{requestId}",
+      "component": "evaluation-api",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/ai/planning-requests",
+      "component": "planning-api",
+      "agentThrottle": true
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/ai/planning-requests/{requestId}",
+      "component": "planning-api",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/approve",
+      "component": "approval",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas",
+      "component": "area",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/areas",
+      "component": "area",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}",
+      "component": "area",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/areas/{areaId}/default-demand",
+      "component": "default-demand",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/feature-index",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/zone-sets",
+      "component": "zone-set",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/areas/{areaId}/zone-sets",
+      "component": "zone-set",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}",
+      "component": "zone-set",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/comparisons",
+      "component": "comparison",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/deletion",
+      "component": "project-delete-api",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/demand-builds",
+      "component": "demand-input",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/demand-builds/{demandBuildId}",
+      "component": "demand-input",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/demand-revisions",
+      "component": "demand-input",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/demand-revisions/{demandRevisionId}",
+      "component": "demand-input",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/demand-revisions/{demandRevisionId}/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/members",
+      "component": "membership",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/members",
+      "component": "membership",
+      "agentThrottle": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/projects/{projectId}/members/{userSub}",
+      "component": "membership",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/members/{userSub}",
+      "component": "membership",
+      "agentThrottle": false
+    },
+    {
+      "method": "PUT",
+      "path": "/projects/{projectId}/members/{userSub}",
+      "component": "membership",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/scenarios",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/demand-switch",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/runs",
+      "component": "run-create",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/runs/{runId}",
+      "component": "run-read",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/runs/{runId}/cancel",
+      "component": "run-cancel",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/runs/{runId}/results",
+      "component": "run-read",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/scenarios/{scenarioId}/runs",
+      "component": "run-read",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/transit/catalog/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    }
+  ]
+}

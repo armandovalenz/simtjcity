@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0001",
+  "zoneSetRevisionId": "zones-0001",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "internalZoneId": "zone-internal",
+  "gatewayEdges": [
+    {
+      "edgeId": "e-north-1",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN",
+      "volume": 100
+    },
+    {
+      "edgeId": "e-north-2",
+      "zoneId": "zone-gw-north-1",
+      "direction": "OUT"
+    },
+    {
+      "edgeId": "e-south-1",
+      "zoneId": "zone-gw-south-1",
+      "direction": "BOTH"
+    }
+  ]
+}

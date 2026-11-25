@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/extractRules/roadGapBoundMeters"
+  ],
+  "fieldCodes": {
+    "/extractRules/roadGapBoundMeters": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

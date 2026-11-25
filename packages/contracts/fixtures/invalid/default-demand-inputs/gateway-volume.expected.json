@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/gatewayEdges/0/volume"
+  ],
+  "fieldCodes": {
+    "/gatewayEdges/0/volume": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "29.5"
+  ],
+  "refinements": []
+}

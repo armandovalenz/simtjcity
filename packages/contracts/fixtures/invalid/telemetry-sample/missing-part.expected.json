@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/part", "/partCount"], "fieldCodes": { "/part": "REQUIRED", "/partCount": "REQUIRED" }, "criteria": ["11.7"], "refinements": [] }

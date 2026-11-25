@@ -30,6 +30,7 @@
   "devDependencies": {
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
@@ -43,6 +44,7 @@
     "jsdom": "catalog:",
     "msw": "catalog:",
     "playwright": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
     "vite": "catalog:",

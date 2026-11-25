@@ -171,7 +171,7 @@ const SSM_LIMIT_PREFIX = 'limits';
 
 /** `arn:<partition>:<service>:<region>:<account>:<resource>`. */
 function arn(ctx: ArnContext, service: string, resource: string, regionless = false): string {
-  const region = regionless ? '' : ctx.region;
+  const region = regionless || service === 's3' ? '' : ctx.region;
   const account = service === 's3' ? '' : ctx.account;
   return `arn:${ctx.partition}:${service}:${region}:${account}:${resource}`;
 }
@@ -363,6 +363,11 @@ function mergeConditions(
   hasBucketList: boolean,
 ): ConditionBlock | undefined {
   if (!hasBucketList) return own;
+  // IR-038: an entry that declares `Null s3:prefix = true` is the keyless
+  // ListBucket that makes S3 answer a missing-key GetObject with 404 instead of
+  // 403. The automatic `StringLike s3:prefix` would never match such a request
+  // (a GetObject carries no `s3:prefix`), so it is not added.
+  if (own?.['Null']?.['s3:prefix'] === 'true') return own;
   if (own === undefined) return S3_LIST_PREFIX_CONDITION;
   // The bucket-list prefix and an entry's own conditions never share an operator
   // in the table, so a shallow merge is exact.
@@ -391,6 +396,7 @@ const DDB = {
   query: 'dynamodb:Query',
   put: 'dynamodb:PutItem',
   update: 'dynamodb:UpdateItem',
+  batchGet: 'dynamodb:BatchGetItem',
   del: 'dynamodb:DeleteItem',
   conditionCheck: 'dynamodb:ConditionCheckItem',
   batchWrite: 'dynamodb:BatchWriteItem',
@@ -421,6 +427,156 @@ function limits(names: readonly LimitName[] | 'ALL'): ResourceRef {
 /** The leading-keys condition block (3.15), as a `ConditionBlock`. */
 const PROJECT_CONDITION: ConditionBlock = PROJECT_LEADING_KEYS_CONDITION;
 
+/**
+ * A `dynamodb:LeadingKeys` condition for the given partition-key value patterns.
+ * On a table it matches the item's `PK`; on a `Query` of a GSI it matches the
+ * INDEX partition key value (`PROJECTS`, `MEMBER#<sub>`, ...), which is why a
+ * `PROJECT#*` condition alone denies every index query.
+ */
+function leadingKeys(...patterns: readonly string[]): ConditionBlock {
+  return { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': patterns } };
+}
+
+/**
+ * The shared `services/api` pipeline reads `PROJECT#<id>/META` and
+ * `PROJECT#<id>/MEMBER#<sub>` with one consistent `BatchGetItem` for every
+ * project-scoped route (`access/project-access.ts`).
+ */
+const PIPELINE_ACCESS_CONDITION: ConditionBlock = leadingKeys('PROJECT#*');
+
+/**
+ * The idempotency gate of every `idempotent: true` route reads, takes and
+ * completes `IDEMP#<sub>/KEY#<key>` on the Projects_Table (`idempotency/store.ts`:
+ * `GetItem`, conditional `PutItem`, conditional `UpdateItem`).
+ */
+const IDEMPOTENCY_CONDITION: ConditionBlock = leadingKeys('IDEMP#*');
+
+/** `BatchGetItem` for the pipeline project-access read (gap closed by the IAM audit). */
+function pipelineAccessEntry(
+  component: RoleId,
+  extraLeadingKeys: readonly string[] = [],
+): PermissionEntry {
+  return {
+    component,
+    actions: [DDB.batchGet],
+    resources: [table('projects')],
+    conditions:
+      extraLeadingKeys.length === 0
+        ? PIPELINE_ACCESS_CONDITION
+        : leadingKeys('PROJECT#*', ...extraLeadingKeys),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-005',
+    reason:
+      'Project-scoped routes read the project and membership items with one BatchGetItem (access/project-access.ts).',
+  };
+}
+
+/** Idempotency record `GetItem`/`PutItem`/`UpdateItem` on `IDEMP#<sub>` (IAM audit). */
+function idempotencyEntry(component: RoleId): PermissionEntry {
+  return {
+    component,
+    actions: [DDB.get, DDB.put, DDB.update],
+    resources: [table('projects')],
+    conditions: IDEMPOTENCY_CONDITION,
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-005',
+    reason:
+      'Idempotency gate: read, lock and complete the IDEMP#<sub> record (idempotency/store.ts, 12.x).',
+  };
+}
+
+/**
+ * The grants shared by the two Default_Demand_Service components (D-15, IR-037):
+ * `default-demand` (the retry route) and `default-demand-trigger` (invoked by the NetworkPrep
+ * machine). Both run `startDefaultDemand` (`domain/default-demand.ts`): GetItem, PutItem and
+ * UpdateItem on `PROJECT#<id>` items only (study area, zone set pointer, demand build); no Query,
+ * no ConditionCheckItem, no index. S3 reads the two network indexes, writes and reads the
+ * zone-set artifacts, and writes the demand-build inputs once (`If-None-Match`).
+ */
+function defaultDemandEntries(component: RoleId): PermissionEntry[] {
+  return [
+    {
+      component,
+      actions: [DDB.get, DDB.put, DDB.update],
+      resources: [table('projects')],
+      conditions: PROJECT_CONDITION,
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason:
+        'Default demand job: GetItem area and zone set pointer, PutItem zone set pointer and demand build, UpdateItem study area `defaultDemand`.',
+    },
+    {
+      component,
+      actions: [S3A.get],
+      resources: [
+        s3('networkRevision/*/network-id-index.json'),
+        s3('networkRevision/*/feature-index.json'),
+      ],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Read the network id index and feature index to build the default zone set.',
+    },
+    {
+      component,
+      actions: [S3A.put, S3A.get],
+      resources: [s3('zoneSet')],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Write the default zone set; read it back when the conditional write finds the key.',
+    },
+    {
+      // IR-038. The job reads zone-sets/<id>/manifest.json before it exists (a
+      // reserved zoneSetRevisionId). Without s3:ListBucket S3 answers that GET with
+      // 403, which the blob adapter does not treat as missing (INTERNAL_ERROR).
+      // A GetObject carries no `s3:prefix`, so only a keyless grant is evaluated
+      // for it; `Null s3:prefix = true` matches exactly requests without a prefix.
+      component,
+      actions: [S3A.list],
+      resources: [{ kind: 's3Bucket', bucket: 'artifact' }],
+      conditions: { Null: { 's3:prefix': 'true' } },
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-038',
+      reason:
+        'Missing zone-set manifest reads as 404, not 403 (keyless ListBucket, Null s3:prefix). Object reads stay limited to the GetObject grants above.',
+    },
+    {
+      component,
+      actions: [S3A.put],
+      resources: [s3('demandBuild/*/inputs.json')],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Write the default demand build inputs (If-None-Match).',
+    },
+    {
+      component,
+      actions: ['states:StartExecution'],
+      resources: [{ kind: 'stateMachine', name: 'demandBuild' }],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Start the DemandBuild workflow.',
+    },
+  ];
+}
+
+/**
+ * IR-041. A keyless `s3:ListBucket` (`Null s3:prefix = true`) so S3 answers a GetObject or
+ * HeadObject on a missing key with 404 instead of 403 (see IR-038). Added only to roles whose
+ * handler treats a missing object as an expected outcome. A GetObject carries no `s3:prefix`, so a
+ * `StringLike s3:prefix` condition would never match; this grant matches requests with no prefix
+ * and denies any prefixed listing. Object reads stay limited to the role's GetObject grants.
+ */
+function missingKeyListEntry(component: RoleId, reason: string): PermissionEntry {
+  return {
+    component,
+    actions: [S3A.list],
+    resources: [{ kind: 's3Bucket', bucket: 'artifact' }],
+    conditions: { Null: { 's3:prefix': 'true' } },
+    requestingSpec: 'infrastructure-security',
+    requestId: 'IR-041',
+    reason,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The permission table
 // ---------------------------------------------------------------------------
@@ -449,14 +605,38 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
 
   // Api ---------------------------------------------------------------------
+  // `project` (IAM audit): exactly the commands `createProjectComponentDeps` sends
+  // for POST /projects, GET /projects and GET /projects/{projectId}. No Cognito
+  // action: the port is wired but never called by these routes.
   {
     component: 'project',
-    actions: [DDB.get, DDB.query, DDB.put, DDB.conditionCheck],
-    resources: [table('projects'), table('projects', 'GSI1'), table('projects', 'MemberIndex')],
+    actions: [DDB.get, DDB.put],
+    resources: [table('projects')],
     conditions: PROJECT_CONDITION,
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
-    reason: 'Project read/create and membership lookup on the Projects_Table.',
+    reason: 'GetItem/PutItem of PROJECT#<id>/META (create, read, create-retry).',
+  },
+  pipelineAccessEntry('project'),
+  idempotencyEntry('project'),
+  {
+    component: 'project',
+    actions: [DDB.query],
+    resources: [table('projects', 'GSI1')],
+    conditions: leadingKeys('PROJECTS'),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-005',
+    reason: 'Admin project list: Query GSI1 with GSI1PK = PROJECTS (domain/projects.ts).',
+  },
+  {
+    component: 'project',
+    actions: [DDB.query],
+    resources: [table('projects', 'MemberIndex')],
+    conditions: leadingKeys('MEMBER#*'),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-005',
+    reason:
+      'Member project list: Query MemberIndex with MemberPK = MEMBER#<sub> (domain/projects.ts).',
   },
   {
     component: 'membership',
@@ -475,15 +655,21 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason:
       'Member management on the Projects_Table; read-only Cognito lookups to resolve users (3.13, 14.33, IS-14).',
   },
+  pipelineAccessEntry('membership'),
+  idempotencyEntry('membership'),
   {
+    // IAM audit: the deletion record lives at PROJECTDELETION#<id>/META, which a
+    // bare `PROJECT#*` leading-keys condition denies. The transaction is Put (record)
+    // + Update (project flag); reads are GetItem and the shared BatchGetItem.
     component: 'project-delete-api',
-    actions: [DDB.get, DDB.query, DDB.put, DDB.update, DDB.conditionCheck],
+    actions: [DDB.get, DDB.put, DDB.update],
     resources: [table('projects')],
-    conditions: PROJECT_CONDITION,
+    conditions: leadingKeys('PROJECT#*', 'PROJECTDELETION#*'),
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-019',
     reason: 'Project-deletion request transaction on the Projects_Table (geo 29.1, 29.7).',
   },
+  pipelineAccessEntry('project-delete-api', ['PROJECTDELETION#*']),
   {
     component: 'project-delete-api',
     actions: ['lambda:InvokeFunction'],
@@ -562,12 +748,14 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'area',
-    actions: [S3A.put],
+    actions: [S3A.put, S3A.get],
     resources: [s3('networkRevision/*/boundary.geojson')],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-008',
-    reason: 'Write the study-area boundary GeoJSON.',
+    reason:
+      'Write the study-area boundary GeoJSON; read it back when the conditional write finds the key (domain/areas.ts).',
   },
+  pipelineAccessEntry('area'),
   {
     component: 'area',
     actions: ['ssm:GetParameter'],
@@ -603,11 +791,17 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'version',
     actions: [S3A.get],
-    resources: [s3('networkRevision/*/network-id-index.json'), s3('demand/*/manifest.json')],
+    resources: [
+      s3('networkRevision/*/network-id-index.json'),
+      s3('networkRevision/*/roads.geojson'),
+      s3('demand/*/manifest.json'),
+    ],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
-    reason: 'Read the network id index and the demand manifest to validate a version.',
+    reason:
+      'Read the network id index, the roads and the demand manifest to validate a version (domain/versions.ts).',
   },
+  pipelineAccessEntry('version'),
   {
     component: 'artifact-access',
     actions: [DDB.get, DDB.query],
@@ -619,10 +813,31 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'artifact-access',
     actions: [S3A.get],
-    resources: [s3('networkRevision'), s3('zoneSet'), s3('demand/*/od-inputs.json')],
+    resources: [
+      s3('networkRevision'),
+      s3('zoneSet'),
+      s3('demand/*/od-inputs.json'),
+      // IR-039: the editor's default demand panel reads the demand manifest.
+      s3('demand/*/manifest.json'),
+      s3('scenarioVersion'),
+    ],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-006',
-    reason: 'Presign reads of network, zone-set and demand input artifacts.',
+    reason:
+      'HeadObject and presigned reads of network, zone-set, demand input, demand manifest and scenario-version artifacts.',
+  },
+  missingKeyListEntry(
+    'artifact-access',
+    'Missing artifact (for example network-geometry.json of an older revision) reads as 404 NOT_FOUND, not 403 (keyless ListBucket, Null s3:prefix).',
+  ),
+  pipelineAccessEntry('artifact-access'),
+  {
+    component: 'artifact-access',
+    actions: [S3A.get],
+    resources: [s3('transitCatalogDisplay'), s3('transitCatalogManifest')],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-043',
+    reason: 'Presign reads of the citywide transit catalog manifest and display artifacts.',
   },
   {
     component: 'zone-set',
@@ -632,6 +847,17 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestId: 'IR-006',
     reason: 'Zone-set read/create on the Projects_Table.',
   },
+  pipelineAccessEntry('zone-set'),
+  {
+    component: 'zone-set',
+    actions: [DDB.query],
+    resources: [table('projects', 'GSI1')],
+    conditions: leadingKeys('AREA#*#ZONESETS'),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-006',
+    reason: 'List zone sets of a study area: Query GSI1 with GSI1PK = AREA#<id>#ZONESETS.',
+  },
+  idempotencyEntry('zone-set'),
   {
     component: 'zone-set',
     actions: [S3A.put, S3A.get],
@@ -667,10 +893,21 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'demand-input',
     actions: [S3A.get],
-    resources: [s3('demand'), s3('zoneSet/*/manifest.json')],
+    resources: [s3('demand'), s3('demandBuild'), s3('zoneSet/*/manifest.json')],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-007',
-    reason: 'Read demand artifacts and the zone-set manifest.',
+    reason:
+      'Read demand artifacts, the demand-build inputs (conditional-write read-back) and the zone-set manifest.',
+  },
+  pipelineAccessEntry('demand-input'),
+  {
+    component: 'demand-input',
+    actions: [DDB.query],
+    resources: [table('projects', 'GSI1')],
+    conditions: leadingKeys('ZONESET#*#DEMANDS'),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-007',
+    reason: 'List demand revisions of a zone set: Query GSI1 with GSI1PK = ZONESET#<id>#DEMANDS.',
   },
   {
     component: 'demand-input',
@@ -703,11 +940,18 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     // A-48 (3.14): GetObject on scenarioVersion for the Source_Version interventions.json.
     component: 'approval',
     actions: [S3A.get],
-    resources: [s3('ai'), s3('networkRevision/*/network-id-index.json'), s3('scenarioVersion')],
+    resources: [
+      s3('ai'),
+      s3('networkRevision/*/network-id-index.json'),
+      s3('networkRevision/*/roads.geojson'),
+      s3('scenarioVersion'),
+    ],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
-    reason: 'Read the AI proposal, the network id index, and the source-version patch set (3.14).',
+    reason:
+      'Read the AI proposal, the network id index and roads, and the source-version patch set (3.14).',
   },
+  pipelineAccessEntry('approval'),
   {
     component: 'approval',
     actions: [S3A.put],
@@ -734,6 +978,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestId: 'IR-004',
     reason: 'Admin user allowlist management on the user pool (14.33).',
   },
+  idempotencyEntry('allowlist-admin'),
   {
     component: 'orphan-sweeper',
     actions: [S3A.list],
@@ -759,6 +1004,26 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Read the Projects_Table to decide which artifacts are orphaned.',
   },
   {
+    // IAM audit: `reportIdsOf` queries the ProjectItemsIndex (an index ARN is a
+    // separate resource) and batch-reads the EVALREQ# items it finds.
+    component: 'orphan-sweeper',
+    actions: [DDB.query],
+    resources: [table('projects', 'ProjectItemsIndex')],
+    conditions: leadingKeys('PROJECTITEMS#*'),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-011',
+    reason: 'Enumerate one project\u2019s items by ProjectItemsPK (domain/sweeper.ts).',
+  },
+  {
+    component: 'orphan-sweeper',
+    actions: [DDB.batchGet],
+    resources: [table('projects')],
+    conditions: leadingKeys('EVALREQ#*'),
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-011',
+    reason: 'Batch-read the EVALREQ# request items found through the index (domain/sweeper.ts).',
+  },
+  {
     component: 'network-prep-failure',
     actions: [DDB.update],
     resources: [table('projects')],
@@ -767,13 +1032,22 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Mark the network preparation failed on the Projects_Table.',
   },
   {
+    // IR-037: `failDefaultDemandOfBuild` (domain/default-demand.ts) reads the build item, the zone
+    // set pointer and the study area (GetItem), then moves `defaultDemand` to FAILED (UpdateItem).
+    // Every item is on `PROJECT#<id>`.
     component: 'demand-build-failure',
-    actions: [DDB.update],
+    actions: [DDB.get, DDB.update],
     resources: [table('projects')],
+    conditions: PROJECT_CONDITION,
     requestingSpec: 'synthetic-demand',
-    requestId: 'IR-010',
-    reason: 'Mark the demand build failed on the Projects_Table.',
+    requestId: 'IR-037',
+    reason:
+      'Mark the demand build failed, and its default demand FAILED, on the Projects_Table (GetItem build, zone set pointer and area; UpdateItem build and area).',
   },
+  ...defaultDemandEntries('default-demand'),
+  pipelineAccessEntry('default-demand'),
+  idempotencyEntry('default-demand'),
+  ...defaultDemandEntries('default-demand-trigger'),
 
   // Simulation --------------------------------------------------------------
   {
@@ -970,6 +1244,19 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Read run outputs and inputs to validate the result manifest.',
   },
   {
+    component: 'run-finalizer',
+    actions: [S3A.get],
+    resources: [s3('networkRevision/*/network-geometry.json')],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-042',
+    reason:
+      'Read the network revision display geometry to cross-check signal tlsIds (signals.ts readGeometryTlsIds). A missing object reads as 404 through the IR-041 keyless ListBucket.',
+  },
+  missingKeyListEntry(
+    'run-finalizer',
+    'Absent runner-failure.json and absent run outputs read as 404 (expected on non-engine failures), not 403 (keyless ListBucket, Null s3:prefix).',
+  ),
+  {
     // SR-05 (17.2): the Fargate ARM64 list prices for the cost estimate.
     component: 'run-finalizer',
     actions: ['ssm:GetParameter'],
@@ -1127,11 +1414,20 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   // AI ----------------------------------------------------------------------
   {
     component: 'planning-api',
-    actions: [DDB.get, DDB.query, DDB.put],
+    actions: [DDB.get, DDB.query, DDB.put, DDB.update],
     resources: [table('projects')],
     requestingSpec: 'ai-planning-agent',
     requestId: 'IR-015',
-    reason: 'Record a planning request on the Projects_Table.',
+    reason:
+      'Record a planning request; UpdateItem is the per-user rate counter and the QUEUED/RUNNING to FAILED writes.',
+  },
+  {
+    component: 'planning-api',
+    actions: [S3A.get],
+    resources: [s3('planningResult')],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-015',
+    reason: 'GET of a SUCCEEDED request reads its proposal artifact (api/view.py).',
   },
   {
     component: 'planning-api',
@@ -1160,11 +1456,20 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'planning-worker',
-    actions: [DDB.get, DDB.update],
+    actions: [DDB.get, DDB.update, DDB.put],
     resources: [table('projects')],
     requestingSpec: 'ai-planning-agent',
     requestId: 'IR-015',
-    reason: 'Record the planning result on the Projects_Table.',
+    reason:
+      'Record the planning result; the persist transaction also Puts the PROPOSAL# pointer item (worker/persist.py).',
+  },
+  {
+    component: 'planning-worker',
+    actions: [S3A.get],
+    resources: [s3('networkRevision/*/network-id-index.json')],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-015',
+    reason: 'Load the network id index to validate candidate operations (PA-7).',
   },
   {
     component: 'planning-worker',
@@ -1178,10 +1483,10 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'planning-worker',
     actions: [S3A.put],
-    resources: [s3('ai')],
+    resources: [s3('planningResult')],
     requestingSpec: 'ai-planning-agent',
     requestId: 'IR-015',
-    reason: 'Write the planning proposal artifact.',
+    reason: 'Write the planning proposal artifact (aiResultKey only, never an evaluation report).',
   },
   {
     // A-48 (3.16): Self_Cleanup delete of its own result only.
@@ -1210,11 +1515,20 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'evaluation-api',
-    actions: [DDB.get, DDB.query, DDB.put],
+    actions: [DDB.get, DDB.query, DDB.put, DDB.update],
     resources: [table('projects')],
     requestingSpec: 'ai-evaluation-agent',
     requestId: 'IR-016',
-    reason: 'Record an evaluation request on the Projects_Table.',
+    reason:
+      'Record an evaluation request; UpdateItem is the invoke-failure and stale-request FAILED writes.',
+  },
+  {
+    component: 'evaluation-api',
+    actions: [S3A.get],
+    resources: [s3('evaluationReport')],
+    requestingSpec: 'ai-evaluation-agent',
+    requestId: 'IR-016',
+    reason: 'GET of a SUCCEEDED request reads its report artifact (api/view.py).',
   },
   {
     component: 'evaluation-api',
@@ -1243,11 +1557,12 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'evaluation-worker',
-    actions: [DDB.get, DDB.update],
+    actions: [DDB.get, DDB.update, DDB.put],
     resources: [table('projects')],
     requestingSpec: 'ai-evaluation-agent',
     requestId: 'IR-016',
-    reason: 'Record the evaluation result on the Projects_Table.',
+    reason:
+      'Record the evaluation result; the persist transaction also Puts the evaluation-key and list entries (worker/persist.py).',
   },
   {
     component: 'evaluation-worker',
@@ -1269,10 +1584,11 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'evaluation-worker',
     actions: [S3A.put],
-    resources: [s3('ai')],
+    resources: [s3('planningResult'), s3('evaluationReport')],
     requestingSpec: 'ai-evaluation-agent',
     requestId: 'IR-016',
-    reason: 'Write the evaluation report artifact.',
+    reason:
+      'Write its request result (aiResultKey) and the evaluation report (evaluationReportKey) only.',
   },
   {
     // A-48 (3.16): Self_Cleanup delete of its own report only.
@@ -1361,6 +1677,19 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-009',
     reason: 'Update the Projects_Table with preparation progress.',
+  },
+  {
+    component: 'network-prep-task',
+    actions: [S3A.get],
+    resources: [
+      s3('transitCatalogOriginalRoutes'),
+      s3('transitStopCatalogManifest'),
+      s3('transitStopCatalogStops'),
+    ],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-044',
+    reason:
+      'Read the citywide transit catalog original routes and the stop catalog to inject catalog routes as base transit routes at network prep.',
   },
   {
     component: 'network-prep-task',
@@ -1479,6 +1808,16 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'run-machine',
+    actions: ['ecs:TagResource'],
+    resources: [{ kind: 'ecsTask', cluster: 'sim' }],
+    conditions: { StringEquals: { 'ecs:CreateAction': 'RunTask' } },
+    requestingSpec: 'infrastructure-security',
+    requestId: 'IR-041',
+    reason:
+      'Tag the SUMO task at RunTask time (simtj:runId, simtj:correlationId; tag-on-create only).',
+  },
+  {
+    component: 'run-machine',
     actions: ['events:PutTargets', 'events:PutRule', 'events:DescribeRule'],
     resources: [{ kind: 'sfnEcsRule' }],
     requestingSpec: 'simulation-lifecycle',
@@ -1549,6 +1888,14 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-009',
     reason: 'Invoke the network-prep failure function.',
+  },
+  {
+    component: 'network-prep-machine',
+    actions: ['lambda:InvokeFunction'],
+    resources: [{ kind: 'function', id: 'default-demand-trigger' }],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-037',
+    reason: 'Invoke the default demand trigger after the preparation task succeeds (D-15).',
   },
   {
     component: 'demand-build-machine',

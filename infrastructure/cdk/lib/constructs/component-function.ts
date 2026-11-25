@@ -36,9 +36,10 @@
 //    on-failure destination (SSE, TLS-only, 14-day retention) (10.6, 5.15,
 //    22.7).
 //  - A synth-time guard: a function with a route integration must keep
-//    `timeoutSeconds` ≤ 29 (5.10), except `planning-worker` and
-//    `evaluation-worker` (5.10 exception, A-44) — neither has a route, so the
-//    guard only stops a future route on a long-timeout worker.
+//    `timeoutSeconds` ≤ 29 (5.10), except `planning-worker`,
+//    `evaluation-worker` (5.10 exception, A-44), `run-finalizer` and
+//    `run-failure-handler` (state-machine invoked) — none has a route, so the
+//    guard only stops a future route on a long-timeout function.
 //
 // The shared `TagAspect`, `LogGroupAspect` and `AwsSolutionsChecks` are applied
 // once in `bin/app.ts`, not here; this construct always gives its function an
@@ -46,7 +47,7 @@
 
 import * as fs from 'node:fs';
 
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as destinations from 'aws-cdk-lib/aws-lambda-destinations';
@@ -75,6 +76,9 @@ const PYTHON_COMPONENT_IDS: ReadonlySet<ComponentId> = new Set<ComponentId>([
 const ROUTE_GUARD_EXEMPT: ReadonlySet<ComponentId> = new Set<ComponentId>([
   'planning-worker',
   'evaluation-worker',
+  // Invoked by the Run state machine, never by API Gateway (5.10 applies to routes only).
+  'run-finalizer',
+  'run-failure-handler',
 ]);
 
 /** The maximum Lambda timeout, in seconds, for a function behind API Gateway (5.10). */
@@ -196,6 +200,8 @@ export class ComponentFunction extends Construct {
     // Own log group, created explicitly so LogGroupAspect never has to.
     this.logGroup = new logs.LogGroup(this, 'LogGroup', {
       logGroupName: `/aws/lambda/${functionName}`,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       retention:
         config.observability.retentionDays === 90
           ? logs.RetentionDays.THREE_MONTHS
@@ -242,7 +248,7 @@ export class ComponentFunction extends Construct {
       runtime: toRuntime(props.runtime),
       architecture: lambda.Architecture.ARM_64,
       handler: props.handler,
-      code: resolveCode(props.codeDir, props.runtime),
+      code: resolveCode(this, config, componentId, props.codeDir, props.runtime),
       role: this.role,
       timeout: Duration.seconds(props.timeoutSeconds),
       ...(props.memoryMiB !== undefined ? { memorySize: props.memoryMiB } : {}),
@@ -296,31 +302,48 @@ function toApplicationLogLevel(config: InfraConfig): lambda.ApplicationLogLevel 
 }
 
 /**
- * Resolve the function code. When the build-output directory exists it is used
- * as an asset (19.4); otherwise a minimal inline placeholder keeps
- * credential-free synth working before any service has been built (A-12,
- * design "Missing dist build output"). The placeholder is defined here, not
- * copied from a handler file, so `no-handler-copies.test.ts` stays satisfied.
+ * Resolve the function code. When the build output exists (a directory, or a
+ * `.zip` file for the Python AI functions) it is used as an asset (19.4);
+ * otherwise a minimal inline placeholder keeps credential-free synth working
+ * before any service has been built (A-12). When `requireBuiltCode` is true
+ * (deploy workflow), a missing output is a synth error instead: every missing
+ * path is reported by one validation pass, naming each component. The
+ * placeholder is defined here, not copied from a handler file, so
+ * `no-handler-copies.test.ts` stays satisfied.
  */
-function resolveCode(codeDir: string, runtime: 'nodejs24.x' | 'python3.12'): lambda.Code {
-  if (dirExists(codeDir)) {
+function resolveCode(
+  scope: Construct,
+  config: InfraConfig,
+  componentId: ComponentId,
+  codeDir: string,
+  runtime: 'nodejs24.x' | 'python3.12',
+): lambda.Code {
+  if (codeExists(codeDir)) {
     return lambda.Code.fromAsset(codeDir);
+  }
+  if (config.requireBuiltCode) {
+    scope.node.addValidation({
+      validate: () => [
+        `requireBuiltCode: component "${componentId}" has no build output at "${codeDir}". ` +
+          `Deploying would ship a placeholder handler that fails at run time. ` +
+          `Fix: run \`pnpm build\` first (or use scripts/deploy.sh). ` +
+          `To synth without built code, pass -c allowPlaceholderCode=true (never for deploy).`,
+      ],
+    });
   }
   return lambda.Code.fromInline(placeholderSource(runtime));
 }
-
-/** `true` when `codeDir` is an existing directory (synth-time filesystem check). */
-function dirExists(codeDir: string): boolean {
+/** `true` when `codeDir` is an existing directory, or a `.zip` file (synth-time check). */
+function codeExists(codeDir: string): boolean {
   // `node:fs` is imported at module scope: a lazy `require` breaks under the
-  // ESM synth bundle (`require is not defined in ES module scope`), and this is
-  // a pure synth-time filesystem concern either way.
+  // ESM synth bundle (`require is not defined in ES module scope`).
   try {
-    return fs.statSync(codeDir).isDirectory();
+    const stat = fs.statSync(codeDir);
+    return stat.isDirectory() || (stat.isFile() && codeDir.endsWith('.zip'));
   } catch {
     return false;
   }
 }
-
 /** A do-nothing handler body for the chosen runtime (placeholder only). */
 function placeholderSource(runtime: 'nodejs24.x' | 'python3.12'): string {
   if (runtime === 'python3.12') {

@@ -1,4 +1,4 @@
-// AI Helper contracts (DC-35): the chat extension of the existing planning product
+// AI Helper contracts (DC-49): the chat extension of the existing planning product
 // agent. It is not a third agent and it adds no service.
 //
 // Slice 1 is read-only. The Helper explains SUMO terms and the current 2D map setup,

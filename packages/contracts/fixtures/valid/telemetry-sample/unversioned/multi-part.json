@@ -1,0 +1,11 @@
+{
+  "simTimeSeconds": 1830,
+  "part": 2,
+  "partCount": 3,
+  "vehicles": [
+    { "vehicleId": "veh-3", "position": [-117.03, 32.52], "speedMps": 13.4, "headingDeg": 275.5, "vehicleType": "passenger" },
+    { "vehicleId": "bus-1", "position": [-117.02, 32.53], "speedMps": 0, "headingDeg": 0, "vehicleType": "bus" },
+    { "vehicleId": "veh-4", "position": [-117.01, 32.51], "speedMps": 8.1, "headingDeg": 90, "vehicleType": "some_future_type" },
+    { "vehicleId": "veh-5", "position": [-117.0, 32.5], "speedMps": 4.2, "headingDeg": 180 }
+  ]
+}

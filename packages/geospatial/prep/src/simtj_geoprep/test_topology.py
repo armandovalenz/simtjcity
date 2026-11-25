@@ -167,3 +167,22 @@ def test_ids_capped_at_16_sorted_with_full_count() -> None:  # 9.8
     assert failure.reason == "ORPHAN_EDGE"
     assert failure.ids == tuple(f"o{i:03d}" for i in range(MAX_REPORTED_IDS))
     assert failure.count == 75
+
+
+def test_orphan_edge_ignores_non_drivable_edges_outside_the_study_area() -> None:  # 9.4
+    net = _base()
+    footway = _edge("walk", allow=frozenset({"pedestrian"}), area=False)
+    net = replace(net, edges=net.edges + (footway,))
+    assert run_gates(net, SETTINGS) == []
+
+
+def test_orphan_edge_still_fails_for_drivable_or_in_study_edges() -> None:  # 9.4
+    base = _base()
+    drivable = replace(base, edges=base.edges + (_edge("far", area=False),))
+    assert [f.reason for f in run_gates(drivable, SETTINGS)] == ["ORPHAN_EDGE"]
+    in_study = replace(
+        base, edges=base.edges + (_edge("walk", allow=frozenset({"pedestrian"}), area=True),)
+    )
+    assert [(f.reason, f.ids) for f in run_gates(in_study, SETTINGS)] == [
+        ("ORPHAN_EDGE", ("walk",))
+    ]

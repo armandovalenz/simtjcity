@@ -1,0 +1,33 @@
+{
+  "caseId": "reduce-travel-time-es-mx",
+  "kind": "goal",
+  "request": {
+    "goal": "reduce_travel_time",
+    "locale": "es-MX"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 2,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"14073401563\", \"phaseId\": \"phase-0\", \"durationSeconds\": 45}], \"rationale\": \"La corrida base verificada reporta un tiempo medio de viaje de 212.4 segundos con demanda sintética. Considera dar 45 segundos de verde a la primera fase del acceso principal de este cruce.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"meanTravelTimeSeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}, {\"candidateId\": \"cand-b\", \"operations\": [{\"opId\": \"op-b1\", \"type\": \"REVERSE_DIRECTION\", \"edgeId\": \"26103809\"}], \"rationale\": \"Considera invertir este tramo de un sentido para dar una segunda ruta al tránsito de paso.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"meanTravelTimeSeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

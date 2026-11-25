@@ -6,7 +6,7 @@ import { arch, cpus, platform, release, totalmem } from 'node:os';
 import {
   CURRENT_SCHEMA_VERSION,
   MAX_MQTT_PAYLOAD_BYTES,
-  MAX_TELEMETRY_VEHICLES,
+  MAX_TELEMETRY_VEHICLES_PER_PART,
 } from '@simtj/contracts';
 import { createMemoryLookups } from '../src/authorizer/memory-lookups.js';
 import { loadAuthorizerConfig } from '../src/authorizer/config.js';
@@ -87,11 +87,12 @@ async function timeHandler(): Promise<{ cold: number[]; warm: number[] }> {
 }
 
 function telemetryBytes(idLength: number): { bytes: number; limit: number } {
-  const vehicles = Array.from({ length: MAX_TELEMETRY_VEHICLES }, (_, i) => ({
+  const vehicles = Array.from({ length: MAX_TELEMETRY_VEHICLES_PER_PART }, (_, i) => ({
     vehicleId: `v${String(i).padStart(3, '0')}`.padEnd(idLength, 'x'),
     position: [-117.0123456789012 - i * 1e-9, 32.5123456789012 + i * 1e-9],
     speedMps: 13.12345678901234,
     headingDeg: 359.123456789012,
+    vehicleType: 'passenger_car',
   }));
   const event = {
     schemaVersion: CURRENT_SCHEMA_VERSION.RunEvent,
@@ -101,7 +102,7 @@ function telemetryBytes(idLength: number): { bytes: number; limit: number } {
     occurredAt: '2026-11-01T09:00:00Z',
     correlationId: '11111111-2222-4333-8444-555555555555',
     type: 'run.telemetry',
-    sample: { simTimeSeconds: 123.456, vehicles },
+    sample: { simTimeSeconds: 123.456, part: 1, partCount: 1, vehicles },
   };
   const prepared = preparePublish(
     event,
@@ -126,6 +127,6 @@ console.log(`handler warm (one handler, n=${String(RUNS)}) ms: ${stats(warm)}`);
 for (const id of [8, 128]) {
   const t = telemetryBytes(id);
   console.log(
-    `telemetry payload, ${String(MAX_TELEMETRY_VEHICLES)} vehicles, vehicleId length ${String(id)}: ${String(t.bytes)} bytes (limit ${String(t.limit)})`,
+    `telemetry payload (one part), ${String(MAX_TELEMETRY_VEHICLES_PER_PART)} vehicles, vehicleId length ${String(id)}: ${String(t.bytes)} bytes (limit ${String(t.limit)})`,
   );
 }

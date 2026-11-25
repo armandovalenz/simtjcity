@@ -13,6 +13,10 @@
 // The template table contains no `latest`, date or other mutable segment (22.7);
 // a test over the table enforces that.
 
+import {
+  TRANSIT_CATALOG_VERSION_PATTERN,
+  TRANSIT_STOP_CATALOG_VERSION_PATTERN,
+} from '../constants/transit-catalog.js';
 import { ID_PATTERNS, type IdPrefix } from '../primitives/ids.js';
 
 /** Thrown when a Key_Builder argument fails its pattern or the shared character rules (22.4). */
@@ -68,6 +72,27 @@ function assertScenarioVersionId(argument: string, value: string): void {
   }
 }
 
+// A transit catalog version: `transit-catalog-` + 12 lowercase hex digits (DC-47).
+function assertCatalogVersion(argument: string, value: string): void {
+  if (
+    typeof value !== 'string' ||
+    hasForbiddenChars(value) ||
+    !TRANSIT_CATALOG_VERSION_PATTERN.test(value)
+  ) {
+    throw new KeyBuilderError(argument);
+  }
+}
+
+// A transit stop catalog version: `transit-stops-` + 12 lowercase hex digits (DC-48).
+function assertStopCatalogVersion(argument: string, value: string): void {
+  if (
+    typeof value !== 'string' ||
+    hasForbiddenChars(value) ||
+    !TRANSIT_STOP_CATALOG_VERSION_PATTERN.test(value)
+  ) {
+    throw new KeyBuilderError(argument);
+  }
+}
 // A run input object name: `^[a-z0-9][a-z0-9._-]{0,127}$`, and no `..` (design
 // "Key_Builder"). The character rules forbid `..`, whitespace, control characters
 // and `/`, so a traversal or a nested path cannot slip through.
@@ -84,13 +109,16 @@ function assertRunInputName(value: string): void {
 // Keeps one key per object, so `parseKey` is unambiguous.
 const RESERVED_OUTPUT_NAMES: ReadonlySet<string> = new Set(['manifest.json', 'metrics.json']);
 const RESERVED_OUTPUT_PREFIX = 'trajectories-';
+// `signal-states-NNNN.json.gz` has its own builder (`signalStateChunkKey`, DC-44).
+const RESERVED_SIGNAL_STATE_NAME = /^signal-states-[0-9]{4}\.json\.gz$/;
 function isValidOutputName(value: string): boolean {
   return (
     typeof value === 'string' &&
     !hasForbiddenChars(value) &&
     RUN_INPUT_NAME_PATTERN.test(value) &&
     !RESERVED_OUTPUT_NAMES.has(value) &&
-    !value.startsWith(RESERVED_OUTPUT_PREFIX)
+    !value.startsWith(RESERVED_OUTPUT_PREFIX) &&
+    !RESERVED_SIGNAL_STATE_NAME.test(value)
   );
 }
 function assertRunOutputName(value: string): void {
@@ -138,6 +166,9 @@ export interface RunTrajectoryArgs extends RunArgs {
 export interface AiResultArgs extends ProjectArgs {
   requestId: string;
 }
+export interface EvaluationReportArgs extends ProjectArgs {
+  reportId: string;
+}
 export interface DemandRevisionArgs extends ProjectArgs {
   demandRevisionId: string;
 }
@@ -147,6 +178,14 @@ export interface DemandBuildArgs extends ProjectArgs {
 export interface ZoneSetArgs extends ProjectArgs {
   areaId: string;
   zoneSetRevisionId: string;
+}
+/** Citywide transit catalog keys are not project-scoped (DC-47). */
+export interface TransitCatalogArgs {
+  catalogVersion: string;
+}
+/** Citywide transit stop catalog keys are not project-scoped (DC-48). */
+export interface TransitStopCatalogArgs {
+  stopCatalogVersion: string;
 }
 export interface ComparisonArgs extends ProjectArgs {
   comparisonId: string;
@@ -165,6 +204,8 @@ type TemplateSegment =
   | { readonly literal: string }
   | { readonly param: string; readonly kind: 'id'; readonly prefix: IdPrefix }
   | { readonly param: string; readonly kind: 'scenarioVersionId' }
+  | { readonly param: string; readonly kind: 'catalogVersion' }
+  | { readonly param: string; readonly kind: 'stopCatalogVersion' }
   | { readonly param: string; readonly kind: 'name' }
   | { readonly param: string; readonly kind: 'outputName' }
   | { readonly param: string; readonly kind: 'chunkIndex' };
@@ -192,14 +233,18 @@ export type S3KeyKind =
   | 'networkIdMapping'
   | 'networkIdIndex'
   | 'networkFeatureIndex'
+  | 'networkSidewalks'
+  | 'networkGeometry'
   | 'scenarioInterventions'
   | 'scenarioManifest'
   | 'runInput'
   | 'runMetrics'
   | 'runResultManifest'
   | 'runTrajectory'
+  | 'runSignalState'
   | 'runOutput'
   | 'aiResult'
+  | 'evaluationReport'
   | 'demandManifest'
   | 'demandOdInputs'
   | 'demandVtypes'
@@ -209,7 +254,38 @@ export type S3KeyKind =
   | 'zoneSetGeojson'
   | 'zoneSetTaz'
   | 'zoneSetManifest'
-  | 'comparisonResult';
+  | 'comparisonResult'
+  | 'transitCatalogManifest'
+  | 'transitCatalogRoutesDisplay'
+  | 'transitCatalogTerminalsDisplay'
+  | 'transitCatalogOriginalRoutes'
+  | 'transitStopCatalogManifest'
+  | 'transitStopCatalogStops';
+
+/** The S3 key kinds of the citywide transit catalog (not project-scoped). */
+export type TransitCatalogKeyKind = Extract<
+  S3KeyKind,
+  | 'transitCatalogManifest'
+  | 'transitCatalogRoutesDisplay'
+  | 'transitCatalogTerminalsDisplay'
+  | 'transitCatalogOriginalRoutes'
+>;
+/** The S3 key kinds of the citywide transit stop catalog (DC-48). */
+export type TransitStopCatalogKeyKind = Extract<
+  S3KeyKind,
+  'transitStopCatalogManifest' | 'transitStopCatalogStops'
+>;
+const TRANSIT_STOP_CATALOG_PREFIX: readonly TemplateSegment[] = [
+  lit('transit/stop-catalogs/'),
+  { param: 'stopCatalogVersion', kind: 'stopCatalogVersion' },
+  lit('/'),
+];
+
+const TRANSIT_CATALOG_PREFIX: readonly TemplateSegment[] = [
+  lit('transit/catalogs/'),
+  { param: 'catalogVersion', kind: 'catalogVersion' },
+  lit('/'),
+];
 
 const NETWORK_PREFIX: readonly TemplateSegment[] = [
   PROJECT,
@@ -268,6 +344,8 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   networkIdMapping: [...NETWORK_PREFIX, lit('id-mapping.json')],
   networkIdIndex: [...NETWORK_PREFIX, lit('network-id-index.json')],
   networkFeatureIndex: [...NETWORK_PREFIX, lit('feature-index.json')],
+  networkSidewalks: [...NETWORK_PREFIX, lit('sidewalks.geojson')],
+  networkGeometry: [...NETWORK_PREFIX, lit('network-geometry.json')],
   scenarioInterventions: [...SCENARIO_VERSION_PREFIX, lit('interventions.json')],
   scenarioManifest: [...SCENARIO_VERSION_PREFIX, lit('scenario-manifest.json')],
   runInput: [...RUN_PREFIX, lit('inputs/'), { param: 'name', kind: 'name' }],
@@ -279,10 +357,24 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
     { param: 'chunkIndex', kind: 'chunkIndex' },
     lit('.json.gz'),
   ],
+  runSignalState: [
+    ...RUN_PREFIX,
+    lit('outputs/signal-states-'),
+    { param: 'chunkIndex', kind: 'chunkIndex' },
+    lit('.json.gz'),
+  ],
   // After the three fixed-name output kinds: `parseKey` tries templates in order, and
   // `outputName` rejects their names, so the match is unambiguous.
   runOutput: [...RUN_PREFIX, lit('outputs/'), { param: 'name', kind: 'outputName' }],
   aiResult: [PROJECT, id('projectId', 'prj'), lit('/ai/'), id('requestId', 'req'), lit('/result.json')],
+  // `evaluations` is not a `req-` ID, so this key can never match `aiResult` (DC-37).
+  evaluationReport: [
+    PROJECT,
+    id('projectId', 'prj'),
+    lit('/ai/evaluations/'),
+    id('reportId', 'rep'),
+    lit('/report.json'),
+  ],
   demandManifest: [...DEMAND_PREFIX, lit('manifest.json')],
   demandOdInputs: [...DEMAND_PREFIX, lit('od-inputs.json')],
   demandVtypes: [...DEMAND_PREFIX, lit('vtypes.add.xml')],
@@ -305,13 +397,29 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
     id('comparisonId', 'cmp'),
     lit('/result.json'),
   ],
+  transitCatalogManifest: [...TRANSIT_CATALOG_PREFIX, lit('manifest.json')],
+  transitCatalogRoutesDisplay: [...TRANSIT_CATALOG_PREFIX, lit('display/routes.geojson')],
+  transitCatalogTerminalsDisplay: [...TRANSIT_CATALOG_PREFIX, lit('display/terminals.geojson')],
+  transitCatalogOriginalRoutes: [...TRANSIT_CATALOG_PREFIX, lit('original/routes.geojson')],
+  transitStopCatalogManifest: [...TRANSIT_STOP_CATALOG_PREFIX, lit('manifest.json')],
+  transitStopCatalogStops: [...TRANSIT_STOP_CATALOG_PREFIX, lit('stops.geojson')],
 });
 
+/**
+ * The Report_Artifact of one evaluation (DC-34, DC-37): `projects/{projectId}/ai/evaluations/{reportId}/report.json`.
+ * An `S3KeyKind` since DC-37; this export is kept as an alias of `KEY_TEMPLATES.evaluationReport`.
+ */
+export const EVALUATION_REPORT_KEY_TEMPLATE: readonly TemplateSegment[] =
+  KEY_TEMPLATES.evaluationReport;
 /** Build a key from its template, validating and substituting each parameter from `args`. */
 function buildKey(kind: S3KeyKind, args: object): string {
+  return buildFromTemplate(KEY_TEMPLATES[kind], args);
+}
+
+function buildFromTemplate(template: readonly TemplateSegment[], args: object): string {
   const record = args as Record<string, unknown>;
   let key = '';
-  for (const segment of KEY_TEMPLATES[kind]) {
+  for (const segment of template) {
     if ('literal' in segment) {
       key += segment.literal;
       continue;
@@ -324,6 +432,14 @@ function buildKey(kind: S3KeyKind, args: object): string {
         break;
       case 'scenarioVersionId':
         assertScenarioVersionId(segment.param, value as string);
+        key += value as string;
+        break;
+      case 'catalogVersion':
+        assertCatalogVersion(segment.param, value as string);
+        key += value as string;
+        break;
+      case 'stopCatalogVersion':
+        assertStopCatalogVersion(segment.param, value as string);
         key += value as string;
         break;
       case 'name':
@@ -371,7 +487,13 @@ export function networkIdIndexKey(args: NetworkRevisionArgs): string {
 export function networkFeatureIndexKey(args: NetworkRevisionArgs): string {
   return buildKey('networkFeatureIndex', args);
 }
+export function networkSidewalksKey(args: NetworkRevisionArgs): string {
+  return buildKey('networkSidewalks', args);
+}
 
+export function networkGeometryKey(args: NetworkRevisionArgs): string {
+  return buildKey('networkGeometry', args);
+}
 export function scenarioInterventionsKey(args: ScenarioVersionArgs): string {
   return buildKey('scenarioInterventions', args);
 }
@@ -396,8 +518,16 @@ export function runTrajectoryKey(args: RunTrajectoryArgs): string {
   return buildKey('runTrajectory', args);
 }
 
+/** `projects/{projectId}/runs/{runId}/outputs/signal-states-{NNNN}.json.gz`, `chunkIndex` 1..9999 (DC-44). */
+export function signalStateChunkKey(args: RunTrajectoryArgs): string {
+  return buildKey('runSignalState', args);
+}
 export function aiResultKey(args: AiResultArgs): string {
   return buildKey('aiResult', args);
+}
+
+export function evaluationReportKey(args: EvaluationReportArgs): string {
+  return buildKey('evaluationReport', args);
 }
 
 export function demandManifestKey(args: DemandRevisionArgs): string {
@@ -432,6 +562,54 @@ export function zoneSetManifestKey(args: ZoneSetArgs): string {
 export function comparisonResultKey(args: ComparisonArgs): string {
   return buildKey('comparisonResult', args);
 }
+
+/** `transit/catalogs/{catalogVersion}/manifest.json` (DC-47). */
+export function transitCatalogManifestKey(args: TransitCatalogArgs): string {
+  return buildKey('transitCatalogManifest', args);
+}
+/** `transit/catalogs/{catalogVersion}/display/routes.geojson` (DC-47). */
+export function transitCatalogRoutesDisplayKey(args: TransitCatalogArgs): string {
+  return buildKey('transitCatalogRoutesDisplay', args);
+}
+/** `transit/catalogs/{catalogVersion}/display/terminals.geojson` (DC-47). */
+export function transitCatalogTerminalsDisplayKey(args: TransitCatalogArgs): string {
+  return buildKey('transitCatalogTerminalsDisplay', args);
+}
+/** `transit/catalogs/{catalogVersion}/original/routes.geojson` (DC-48). */
+export function transitCatalogOriginalRoutesKey(args: TransitCatalogArgs): string {
+  return buildKey('transitCatalogOriginalRoutes', args);
+}
+/** `transit/stop-catalogs/{stopCatalogVersion}/manifest.json` (DC-48). */
+export function transitStopCatalogManifestKey(args: TransitStopCatalogArgs): string {
+  return buildKey('transitStopCatalogManifest', args);
+}
+/** `transit/stop-catalogs/{stopCatalogVersion}/stops.geojson` (DC-48). */
+export function transitStopCatalogStopsKey(args: TransitStopCatalogArgs): string {
+  return buildKey('transitStopCatalogStops', args);
+}
+/** Kind-driven builder: `transitStopCatalogKey('transitStopCatalogStops', { stopCatalogVersion })` (DC-48). */
+export function transitStopCatalogKey(
+  kind: TransitStopCatalogKeyKind,
+  args: TransitStopCatalogArgs,
+): string {
+  if (!(kind in TRANSIT_STOP_CATALOG_KINDS)) throw new KeyBuilderError('kind');
+  return buildKey(kind, args);
+}
+const TRANSIT_STOP_CATALOG_KINDS: Readonly<Record<TransitStopCatalogKeyKind, true>> = {
+  transitStopCatalogManifest: true,
+  transitStopCatalogStops: true,
+};
+/** Kind-driven builder: `transitCatalogKey('transitCatalogManifest', { catalogVersion })` (DC-47). */
+export function transitCatalogKey(kind: TransitCatalogKeyKind, args: TransitCatalogArgs): string {
+  if (!(kind in TRANSIT_CATALOG_KINDS)) throw new KeyBuilderError('kind');
+  return buildKey(kind, args);
+}
+const TRANSIT_CATALOG_KINDS: Readonly<Record<TransitCatalogKeyKind, true>> = {
+  transitCatalogManifest: true,
+  transitCatalogRoutesDisplay: true,
+  transitCatalogTerminalsDisplay: true,
+  transitCatalogOriginalRoutes: true,
+};
 
 // --- DynamoDB key values (Requirement 26, DC-19) ----------------------------
 //
@@ -535,6 +713,10 @@ function isValidCapturedParam(
       return (
         !hasForbiddenChars(value) && SCENARIO_VERSION_ID_PATTERN.test(value) && value !== 'v000000'
       );
+    case 'catalogVersion':
+      return !hasForbiddenChars(value) && TRANSIT_CATALOG_VERSION_PATTERN.test(value);
+    case 'stopCatalogVersion':
+      return !hasForbiddenChars(value) && TRANSIT_STOP_CATALOG_VERSION_PATTERN.test(value);
     case 'name':
       return !hasForbiddenChars(value) && RUN_INPUT_NAME_PATTERN.test(value);
     case 'outputName':

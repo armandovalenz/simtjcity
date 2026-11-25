@@ -1,0 +1,33 @@
+{
+  "caseId": "increase-throughput-es-mx",
+  "kind": "goal",
+  "request": {
+    "goal": "increase_throughput",
+    "locale": "es-MX"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"REVERSE_DIRECTION\", \"edgeId\": \"173711779\"}], \"rationale\": \"El rendimiento base es de 2875 vehículos. Invertir este tramo de un sentido puede abrir una segunda ruta hacia la avenida principal; el efecto es incierto hasta simularlo.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"throughputVehicles\", \"direction\": \"UNCERTAIN\"}, \"validated\": false}]}"
+    }
+  ]
+}

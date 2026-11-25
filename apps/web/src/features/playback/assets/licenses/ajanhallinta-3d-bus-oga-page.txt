@@ -1,0 +1,6 @@
+Source page: https://opengameart.org/content/3d-bus
+Retrieved: 2026-11-22 (text extracted from the page; no licence file ships in the download)
+
+Author: ajanhallinta Thursday, December 7, 2017 - 02:41 Art Type: 3D Art Tags: bus car License(s): CC0 Collections: 3D environmental assets for Digital Artists, and kitbashing for art backgrounds. 3d Vehicles Under CC0 A Test CC0 - 3D Vehicles and Cars CC0 Vehicles City Simulation PS Tech SS: Background Favorites: 4 Preview: This bus is going to be on my own WIP racing game, 'Folk Rally'... but have it free anyway! No textures used, only materials. Also it doesn't have an interior. The model is made entirely using 
+
+OGA licence badge in the page HTML: <div class='license-name'>CC0</div> with link http://creativecommons.org/publicdomain/zero/1.0/

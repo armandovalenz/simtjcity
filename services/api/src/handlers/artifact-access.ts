@@ -1,7 +1,7 @@
 // Component `artifact-access` (design "Function map"): `getArtifactUrl` for the
 // feature-index route and the four artifact routes (Requirement 15, 7.8).
 import { ID_SCHEMAS, VersionIdSchema } from '@simtj/contracts';
-import { issueArtifactUrl } from '../domain/artifacts.js';
+import { issueArtifactUrl, issueTransitCatalogUrl } from '../domain/artifacts.js';
 import { createDispatcher } from '../http/dispatch.js';
 import { route, type PathParamValidator } from '../http/pipeline.js';
 import { createArtifactComponentDeps } from '../runtime/deps.js';
@@ -140,6 +140,25 @@ export const getVersionArtifactRoute = route<
   }),
 );
 
+/**
+ * `GET /transit/catalog/artifacts/{role}`: any resolved role, citywide reference
+ * data (not project-scoped). The catalog version is `TRANSIT_CATALOG_VERSION`.
+ */
+export const getTransitCatalogArtifactRoute = route<undefined, undefined, { role: string }>(
+  {
+    routeKey: 'GET /transit/catalog/artifacts/{role}',
+    permission: 'ROLE_ONLY',
+    projectScoped: false,
+    idempotent: false,
+    path: { role: roleParam },
+    response: 'PresignedArtifact',
+  },
+  async ({ path, deps }) => ({
+    status: 200,
+    body: await issueTransitCatalogUrl(deps, process.env['TRANSIT_CATALOG_VERSION'], path.role),
+  }),
+);
+
 export const handler = createDispatcher(
   {
     [`${BASE}/areas/{areaId}/revisions/{networkRevisionId}/feature-index`]: getFeatureIndexRoute,
@@ -150,6 +169,7 @@ export const handler = createDispatcher(
     [`${BASE}/demand-revisions/{demandRevisionId}/artifacts/{role}`]: getDemandArtifactRoute,
     [`${BASE}/scenarios/{scenarioId}/versions/{versionId}/artifacts/{role}`]:
       getVersionArtifactRoute,
+    'GET /transit/catalog/artifacts/{role}': getTransitCatalogArtifactRoute,
   },
   createArtifactComponentDeps,
 );

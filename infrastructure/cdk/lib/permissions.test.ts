@@ -150,6 +150,23 @@ describe('toPolicyStatements', () => {
   });
 });
 
+describe('run machine ecs:TagResource (IR-040)', () => {
+  const tag = PERMISSIONS.filter((e) => e.actions.includes('ecs:TagResource'));
+
+  it('is granted to the run machine only, on sim-cluster tasks, tag-on-create only', () => {
+    expect(tag.map((e) => e.component)).toEqual(['run-machine']);
+    const [rendered] = toPolicyStatements(tag, fixtureCtx('dev'));
+    const json = rendered?.toStatementJson() as {
+      Action: string;
+      Resource: string | string[];
+      Condition?: { StringEquals?: Record<string, string> };
+    };
+    expect(json.Action).toBe('ecs:TagResource');
+    expect(json.Resource).toBe('arn:aws:ecs:us-west-2:111111111111:task/simtj-dev-sim/*');
+    expect(json.Condition).toEqual({ StringEquals: { 'ecs:CreateAction': 'RunTask' } });
+  });
+});
+
 describe('lintPermissions', () => {
   /**
    * Replace the first entry matching `find` with `patch` applied. `find`
@@ -247,5 +264,33 @@ describe('lintPermissions', () => {
       resources: [{ kind: 'table', table: 'projects' }],
     }));
     expect(lintPermissions(mutated).some((v) => v.rule === 'PRETOKEN_LOGS_ONLY')).toBe(true);
+  });
+});
+
+describe('IR-043 transit catalog grant', () => {
+  const entries = PERMISSIONS.filter((e) => e.requestId === 'IR-043');
+  it('gives artifact-access s3:GetObject only, on the catalog display and manifest patterns', () => {
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    expect(entry?.component).toBe('artifact-access');
+    expect(entry?.actions).toEqual(['s3:GetObject']);
+    expect(entry?.resources).toEqual([
+      { kind: 's3', bucket: 'artifact', pattern: 'transitCatalogDisplay' },
+      { kind: 's3', bucket: 'artifact', pattern: 'transitCatalogManifest' },
+    ]);
+  });
+});
+describe('IR-044 network prep transit catalog grant', () => {
+  const entries = PERMISSIONS.filter((e) => e.requestId === 'IR-044');
+  it('gives network-prep-task s3:GetObject only, on the three catalog keys', () => {
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    expect(entry?.component).toBe('network-prep-task');
+    expect(entry?.actions).toEqual(['s3:GetObject']);
+    expect(entry?.resources).toEqual([
+      { kind: 's3', bucket: 'artifact', pattern: 'transitCatalogOriginalRoutes' },
+      { kind: 's3', bucket: 'artifact', pattern: 'transitStopCatalogManifest' },
+      { kind: 's3', bucket: 'artifact', pattern: 'transitStopCatalogStops' },
+    ]);
   });
 });

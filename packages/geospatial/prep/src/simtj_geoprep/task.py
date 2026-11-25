@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import json
+import math
 import os
 import re
 import sys
 import tempfile
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -25,12 +27,20 @@ import osmium
 from shapely.geometry import LineString
 from shapely.geometry import box as shapely_box
 from simtj_contracts import (
+    MAX_INDEX_TRANSIT_ROUTES,
+    MAX_INDEX_TRANSIT_STOPS,
     network_boundary_key,
     network_manifest_key,
+    transit_catalog_original_routes_key,
+    transit_stop_catalog_manifest_key,
+    transit_stop_catalog_stops_key,
 )
 
 from . import status
 from .artifacts import (
+    CATALOG_SCHEMA_VERSION,
+    SCHEMA_VERSION,
+    PtStop,
     artifact_keys,
     build_feature_index,
     build_id_mapping,
@@ -44,11 +54,18 @@ from .artifacts import (
     sha256_checksum,
 )
 from .boundary import BoxExtent, buffer_box, verify_boundary
+from .catalog_injection import (
+    InjectionParams,
+    InjectionResult,
+    inject_catalog_routes,
+    parse_original_routes,
+)
 from .errors import GeoValidationError, PrepFailure
 from .extract import extract_osm
 from .logging import log
 from .net_model import net_model_from_sumolib
 from .netconvert import (
+    PRUNED_EDGES_FILE,
     NetconvertPaths,
     assert_net_offset,
     build_command,
@@ -57,11 +74,16 @@ from .netconvert import (
     resolve_netconvert,
     run_netconvert,
 )
+from .network_geometry import build_network_geometry
 from .projection import Projection
+from .prune import MAX_PRUNE_PASSES, edges_to_prune, unconnected_edges
+from .quality import QualityMetrics, compute_metrics, manifest_quality, quality_failures
 from .settings import ConversionSettings
+from .sidewalks import build_sidewalks
 from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
-from .topology import run_gates
+from .topology import GateFailure, run_gates
 from .transit import OsmRouteRelation, derive_transit_routes
+from .transit_catalog.stop_catalog import read_stop_catalog
 
 DEFAULT_FIXTURE_DIR = "/opt/simtj/fixtures/zona-rio/"
 DEADLINE_MARGIN_SECONDS = 30
@@ -79,6 +101,7 @@ TOPOLOGY_INVALID = "TOPOLOGY_INVALID"
 MANIFEST_INVALID = "MANIFEST_INVALID"
 PREPARATION_TIMEOUT = "PREPARATION_TIMEOUT"
 PREPARATION_TASK_FAILED = "PREPARATION_TASK_FAILED"
+PRUNE_OPTION = "--remove-edges.input-file"
 
 _BOUNDARY_KEY_RE = re.compile(
     r"^projects/(prj-[a-z0-9-]+)/areas/(area-[a-z0-9-]+)/revisions/(net-[a-z0-9-]+)/boundary\.geojson$"
@@ -124,6 +147,7 @@ class PrepOutcome:
     exit_code: int
     network_revision_id: str | None = None
     failure_code: str | None = None
+    quality: QualityMetrics | None = None  # measured numbers of the 1.3.0 quality gates
 
 
 # ---------------------------------------------------------------------------
@@ -278,6 +302,108 @@ def _read_limits(params: ParamsPort, prefix: str) -> tuple[int, int]:
     )
 
 
+TRANSIT_CATALOG_VERSION_ENV = "TRANSIT_CATALOG_VERSION"
+TRANSIT_STOP_CATALOG_VERSION_ENV = "TRANSIT_STOP_CATALOG_VERSION"
+
+
+def _read_catalog_object(blob: BlobPort, key: str) -> bytes:
+    try:
+        data = blob.get(key)
+    except Exception as error:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "a transit catalog object cannot be read") from error
+    if data is None:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "a transit catalog object is missing")
+    return data
+
+
+def _inject_transit_catalog(
+    run: _Run,
+    blob: BlobPort,
+    settings: ConversionSettings,
+    net: Any,
+    projection: Projection,
+    extent: BoxExtent,
+    osm_stops: Sequence[PtStop],
+    osm_routes: Sequence[Any],
+) -> tuple[InjectionResult, int]:
+    """Read the catalog objects (citywide, read-only) and inject their routes (DC-48).
+
+    A catalog that was asked for but cannot be read or does not validate fails the preparation:
+    a revision silently without the routes it was configured to have is worse than a failed one.
+    Returns the result and the stop spacing recorded in the stop catalog manifest.
+    """
+    catalog_version = settings.transit_catalog_version
+    stop_version = settings.transit_stop_catalog_version
+    assert catalog_version is not None and stop_version is not None
+    original_bytes = _read_catalog_object(
+        blob, transit_catalog_original_routes_key(catalog_version=catalog_version)
+    )
+    stop_catalog = read_stop_catalog(
+        _read_catalog_object(
+            blob, transit_stop_catalog_manifest_key(stop_catalog_version=stop_version)
+        ),
+        _read_catalog_object(
+            blob, transit_stop_catalog_stops_key(stop_catalog_version=stop_version)
+        ),
+        expected_version=stop_version,
+        expected_route_catalog_version=catalog_version,
+    )
+    try:
+        document = json.loads(original_bytes)
+        if document.get("catalogVersion") != catalog_version:
+            raise ValueError("catalogVersion differs")
+        originals = parse_original_routes(document)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "the original routes file is invalid") from error
+    unknown = sorted(set(stop_catalog.stops_by_route) - set(originals))
+    if unknown:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "the stop catalog names routes the catalog lacks")
+    result = inject_catalog_routes(
+        net,
+        projection,
+        extent,
+        originals,
+        stop_catalog,
+        InjectionParams(default_headway_minutes=settings.default_headway_minutes),
+    )
+    total_stops = len(osm_stops) + len(result.stops)
+    total_routes = len(osm_routes) + len(result.routes)
+    if total_stops > MAX_INDEX_TRANSIT_STOPS or total_routes > MAX_INDEX_TRANSIT_ROUTES:
+        raise PrepFailure(
+            NETWORK_TOO_LARGE,
+            "transit catalog injection exceeds the stop or route limit",
+            ({"reason": "TRANSIT_COUNT", "ids": [], "count": max(total_stops, total_routes)},),
+        )
+    s = result.stats
+    run.log(
+        "info",
+        "transit catalog injected",
+        count=len(result.routes),
+        metrics=(
+            f"stops={len(result.stops)} routesCrossing={s.routes_crossing} "
+            f"pieces={s.pieces_kept} excluded={len(result.excluded)} "
+            f"unroutablePairs={s.pairs_unroutable} directionFallbacks={s.direction_fallbacks}"
+        ),
+    )
+    return result, stop_catalog.spacing_meters
+
+
+MAX_LOGGED_GATE_IDS = 20
+
+
+def log_gate_failures(run: _Run, failures: Sequence[GateFailure]) -> None:
+    """One error line per failed gate: reason, full count and up to 20 IDs (IDs are not PII)."""
+    for failure in failures:
+        run.log(
+            "error",
+            "topology gate failed",
+            errorCode=TOPOLOGY_INVALID,
+            reason=failure.reason,
+            count=failure.count,
+            ids=",".join(failure.ids[:MAX_LOGGED_GATE_IDS]),
+        )
+
+
 def _timestamp(moment: datetime) -> str:
     utc = moment.astimezone(UTC)
     return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}Z"
@@ -294,6 +420,44 @@ def _put_or_match(blob: BlobPort, key: str, data: bytes, content_type: str) -> N
             raise PrepFailure(
                 MANIFEST_INVALID, "an artifact with different content exists"
             ) from None
+
+
+def _build_sidewalks_or_none(
+    run: _Run,
+    net: Any,
+    id_mapping: Mapping[str, Any],
+    osm_file: Path,
+    revision_id: str,
+    projection: Projection,
+    area: BoxExtent,
+) -> dict[str, Any] | None:
+    """Decorative sidewalks never fail the network (proposal section 7.5).
+
+    A build that raises or yields no feature is reported as absent in the log, and the manifest
+    simply has no ``sidewalks`` entry. Readers then use their own fallback.
+    """
+    try:
+        result = build_sidewalks(
+            net,
+            id_mapping,
+            osm_file,
+            network_revision_id=revision_id,
+            projection=projection,
+            area=area,
+        )
+    except Exception:
+        run.log("warn", "sidewalks build failed; artifact omitted", errorCode="SIDEWALKS_FAILED")
+        return None
+    if not result.document["features"]:
+        run.log("warn", "sidewalks build is empty; artifact omitted")
+        return None
+    run.log("info", "sidewalk lines built", count=result.sidewalk_count)
+    run.log("info", "mapped crossings built", count=result.crossing_count)
+    if result.dropped_features:
+        run.log(
+            "warn", "sidewalk features dropped at the feature cap", count=result.dropped_features
+        )
+    return result.document
 
 
 # ---------------------------------------------------------------------------
@@ -387,14 +551,20 @@ def _prepare(
         if binary is None:
             raise PrepFailure("NETCONVERT_FAILED", "netconvert is not available")
         version = netconvert_version(binary)
-        run_netconvert(
-            build_command(settings, paths, binary),
-            correlation_id=job.correlation_id,
-            timeout_seconds=max(1.0, run.deadline - clock.monotonic()),
-        )
-        normalize_net_xml(paths.net_file)
-        assert_net_offset(paths.net_file)
-        net = read_net(paths.net_file)
+
+        def convert(conversion: ConversionSettings) -> Any:
+            for output in (paths.net_file, paths.stops_file, paths.lines_file):
+                output.unlink(missing_ok=True)
+            run_netconvert(
+                build_command(conversion, paths, binary),
+                correlation_id=job.correlation_id,
+                timeout_seconds=max(1.0, run.deadline - clock.monotonic()),
+            )
+            normalize_net_xml(paths.net_file)
+            assert_net_offset(paths.net_file)
+            return read_net(paths.net_file)
+
+        net = convert(settings)
         normal_edges = [e for e in net.getEdges(withInternal=True) if e.getFunction() == ""]
         if len(normal_edges) > max_edges:
             raise PrepFailure(
@@ -403,25 +573,73 @@ def _prepare(
                 ({"reason": "EDGE_COUNT", "ids": [], "count": len(normal_edges)},),
             )
 
-    # Step 7: PREPARING -> VALIDATING, topology gates.
     projection = Projection(settings.projection)
+    study_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
+
+    def in_study_area(edge: Any) -> bool:
+        coords = [projection.to_wgs84(x, y) for x, y, *_ in edge.getShape()]
+        return len(coords) >= 2 and bool(LineString(coords).intersects(study_geom))
+
+    # Step 6a: prune unreachable stubs (9.3a). Each pass re-runs netconvert on the same extract
+    # without the stubs, so junctions and signal programs are rebuilt consistently. Islands and
+    # edges unconnected from the start are kept, and the gates below still reject them.
+    if settings.prune_unreachable_stubs:
+        with run.step("prune"):
+            baseline = unconnected_edges(net_model_from_sumolib(net, lambda _edge: False))
+            pruned: set[str] = set()
+            for _ in range(MAX_PRUNE_PASSES):
+                extra = edges_to_prune(
+                    net_model_from_sumolib(
+                        net, in_study_area if settings.prune_margin_islands else lambda _edge: False
+                    ),
+                    baseline,
+                    settings.prune_margin_islands,
+                )
+                if not extra - pruned:
+                    break
+                pruned |= extra
+                (work / PRUNED_EDGES_FILE).write_text("".join(f"{e}\n" for e in sorted(pruned)))
+                settings = replace(
+                    settings,
+                    netconvert_options=tuple(
+                        o for o in settings.netconvert_options if o[0] != PRUNE_OPTION
+                    )
+                    + ((PRUNE_OPTION, PRUNED_EDGES_FILE),),
+                )
+                net = convert(settings)
+            normal_edges = [e for e in net.getEdges(withInternal=True) if e.getFunction() == ""]
+            run.log("info", "unreachable stubs pruned", count=len(pruned))
+
+    # Step 7: PREPARING -> VALIDATING, topology gates.
     with run.step("validate"):
         if not status.to_validating(ports.db, job.project_id, job.area_id):
             raise PrepFailure(PREPARATION_TASK_FAILED, "study area left PREPARING")
-        study_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
 
-        def in_study_area(edge: Any) -> bool:
-            coords = [projection.to_wgs84(x, y) for x, y, *_ in edge.getShape()]
-            return len(coords) >= 2 and bool(LineString(coords).intersects(study_geom))
+        def is_boundary_node(node: Any) -> bool:
+            """On or outside the Buffered_Boundary: a cut approach road ends here."""
+            lon, lat = projection.to_wgs84(*node.getCoord()[:2])
+            return not (
+                buffered.west < lon < buffered.east and buffered.south < lat < buffered.north
+            )
 
-        failures = run_gates(net_model_from_sumolib(net, in_study_area), settings)
+        model = net_model_from_sumolib(net, in_study_area, is_boundary_node)
+        failures = run_gates(model, settings)
+        corners = [
+            projection.to_local(buffered.west, buffered.south),
+            projection.to_local(buffered.east, buffered.north),
+        ]
+        metrics, affected = compute_metrics(
+            model, reference_diagonal_meters=math.dist(corners[0], corners[1])
+        )
+        run.log("info", "network quality metrics", metrics=metrics.as_log_text())
+        failures += quality_failures(metrics, affected, settings)
         if failures:
+            log_gate_failures(run, failures)
             raise PrepFailure(
                 TOPOLOGY_INVALID,
                 "topology gates failed",
                 tuple({"reason": f.reason, "ids": list(f.ids), "count": f.count} for f in failures),
             )
-
     # Step 8: artifacts.
     with run.step("build-artifacts"):
         stored_boundary = ports.blob.get(job.input_key)
@@ -444,6 +662,29 @@ def _prepare(
                 settings.default_headway_minutes,
             )
         routes = derivation.routes if derivation else ()
+        # DC-48: catalog routes become base routes. Absent catalog = nothing below runs, and the
+        # documents keep schema 1.0.0 and their exact bytes.
+        injection: InjectionResult | None = None
+        stop_spacing: int | None = None
+        schema_version = SCHEMA_VERSION
+        if settings.uses_transit_catalog:
+            with run.step("transit-catalog"):
+                injection, stop_spacing = _inject_transit_catalog(
+                    run, ports.blob, settings, net, projection, buffered, stops, routes
+                )
+            stops = tuple(sorted([*stops, *injection.stops], key=lambda s: s.stop_id))
+            routes = tuple(sorted([*routes, *injection.routes], key=lambda r: r.route_id))
+            schema_version = CATALOG_SCHEMA_VERSION
+            id_mapping = build_id_mapping(net, revision_id, stops, schema_version=schema_version)
+        geometry = build_network_geometry(
+            paths.net_file,
+            net,
+            network_revision_id=revision_id,
+            projection=projection,
+            sumo_version=version,
+        )
+        if geometry.skipped_connections:
+            run.log("info", "connections left out of geometry", count=geometry.skipped_connections)
         bbox = (buffered.west, buffered.south, buffered.east, buffered.north)
         documents: dict[str, dict[str, Any]] = {
             "roads": build_roads(
@@ -453,19 +694,36 @@ def _prepare(
                 study_box=study_box,
                 stops=stops,
                 transit_routes=routes,
+                gap_bound_meters=settings.road_gap_bound_meters,
+                schema_version=schema_version,
             ),
             "conversionSettings": settings.to_document(
                 netconvert_version=version,
-                transit_route_headway_sources=derivation.headway_sources if derivation else (),
+                transit_route_headway_sources=(
+                    *(derivation.headway_sources if derivation else ()),
+                    *(injection.headway_sources if injection else ()),
+                ),
                 excluded_transit_routes=derivation.excluded if derivation else (),
+                excluded_catalog_routes=injection.excluded if injection else (),
+                stop_spacing_meters=stop_spacing,
             ),
             "idMapping": id_mapping,
             "networkIdIndex": build_network_id_index(net, revision_id, stops, routes),
+            "networkGeometry": geometry.document,
             "featureIndex": build_feature_index(
-                net, network_revision_id=revision_id, projection=projection, bbox_wgs84=bbox
+                net,
+                network_revision_id=revision_id,
+                projection=projection,
+                bbox_wgs84=bbox,
+                gap_bound_meters=settings.road_gap_bound_meters,
             ),
         }
         artifact_bytes: dict[str, bytes] = {k: document_bytes(v) for k, v in documents.items()}
+        sidewalks = _build_sidewalks_or_none(
+            run, net, id_mapping, paths.osm_file, revision_id, projection, buffered
+        )
+        if sidewalks is not None:
+            artifact_bytes["sidewalks"] = document_bytes(sidewalks)
         artifact_bytes["boundary"] = stored_boundary
         artifact_bytes["sourceOsm"] = paths.osm_file.read_bytes()
         artifact_bytes["network"] = paths.net_file.read_bytes()
@@ -481,6 +739,7 @@ def _prepare(
             extract_date=extract_date,
             edge_count=len(id_mapping["edges"]),
             junction_count=len(id_mapping["junctions"]),
+            quality=manifest_quality(metrics),
         )
 
     # Step 9: S3 first, manifest last. boundary.geojson already exists and is not rewritten.
@@ -498,7 +757,11 @@ def _prepare(
             "idMapping",
             "networkIdIndex",
             "featureIndex",
+            "networkGeometry",
+            "sidewalks",
         ):
+            if role == "sidewalks" and role not in artifact_bytes:
+                continue  # sidewalks are optional; the manifest does not list a missing one
             _put_or_match(
                 ports.blob,
                 keys[role],
@@ -515,7 +778,7 @@ def _prepare(
         if not status.to_ready(ports.db, job.project_id, job.area_id, revision_id):
             raise PrepFailure(PREPARATION_TASK_FAILED, "study area left VALIDATING")
     run.log("info", "network revision ready", outcome="READY", networkRevisionId=revision_id)
-    return PrepOutcome("READY", 0, network_revision_id=revision_id)
+    return PrepOutcome("READY", 0, network_revision_id=revision_id, quality=metrics)
 
 
 # ---------------------------------------------------------------------------
@@ -556,6 +819,26 @@ def main(
         ports = PrepPorts(blob, db, params)
     fixture_dir = Path(env.get("SIMTJ_FIXTURE_DIR", DEFAULT_FIXTURE_DIR))
     prefix = env.get(LIMITS_PREFIX_ENV)
+    # DC-48: both unset (or blank) = no catalog routes. Both set = inject them. One alone is a
+    # configuration error, not a silent downgrade.
+    catalog_versions = {
+        name: value
+        for name, key in (
+            ("transit_catalog_version", TRANSIT_CATALOG_VERSION_ENV),
+            ("transit_stop_catalog_version", TRANSIT_STOP_CATALOG_VERSION_ENV),
+        )
+        if (value := (env.get(key) or "").strip())
+    }
+    try:
+        settings = ConversionSettings(**catalog_versions)  # no catalog: ConversionSettings()
+    except ValueError:
+        log(
+            level="error",
+            message="transit catalog configuration is invalid",
+            correlationId=job_fields["CORRELATION_ID"],
+            errorCode=PREPARATION_TASK_FAILED,
+        )
+        return EXIT_FAILED
 
     def run(directory: Path) -> int:
         job = PrepJob(
@@ -567,7 +850,7 @@ def main(
             work_dir=directory,
         )
         outcome = prepare_network(
-            job, ports, ConversionSettings(), clock or SystemClock(), limits_prefix=prefix
+            job, ports, settings, clock or SystemClock(), limits_prefix=prefix
         )
         return outcome.exit_code
 

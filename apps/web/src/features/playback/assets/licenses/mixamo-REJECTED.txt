@@ -1,0 +1,3 @@
+Mixamo: rejected, not downloaded (decision recorded 2026-11-21 on the project owner's instruction).
+Reason given: Adobe's terms do not allow redistributing the raw character/animation files, and a web app ships the GLB files to every browser.
+I did not re-fetch Adobe's terms in this session, so no quotation is included here. Verify against the current Mixamo FAQ before relying on this.

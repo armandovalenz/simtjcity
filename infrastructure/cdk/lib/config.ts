@@ -9,11 +9,16 @@
 // and never carries the rejected value (so a mistyped secret cannot reach CI
 // logs).
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { EMAIL_PATTERN, MAX_RUN_DURATION_SECONDS } from '@simtj/contracts';
+import {
+  EMAIL_PATTERN,
+  MAX_RUN_DURATION_SECONDS,
+  TRANSIT_CATALOG_VERSION_PATTERN,
+  TRANSIT_STOP_CATALOG_VERSION_PATTERN,
+} from '@simtj/contracts';
 
 import type { LimitName } from './limits.js';
 import { resolveLimits } from './limits.js';
@@ -109,6 +114,11 @@ export interface InfraConfig {
     readonly origins: readonly string[];
     readonly apiDomainName?: string;
     readonly authDomainName?: string;
+    /**
+     * Absolute path of the built SPA (`apps/web/dist`) to deploy; `undefined`
+     * keeps the inline placeholder sources (offline synth, tests).
+     */
+    readonly distPath?: string;
   };
   readonly auth: {
     readonly domainPrefix: string;
@@ -152,11 +162,27 @@ export interface InfraConfig {
     readonly logLevel: 'INFO' | 'DEBUG';
     readonly retentionDays: 30 | 90;
   };
+  /**
+   * `true` (deploy workflow: `-c requireBuiltCode=true`) makes a missing Lambda
+   * build output a synth error instead of an inline placeholder. Default `false`.
+   */
+  readonly requireBuiltCode: boolean;
   readonly removal: {
     readonly stateful: 'RETAIN' | 'DESTROY';
     readonly deletionProtection: boolean;
   };
   readonly githubRepo: string | undefined;
+  /** GitHub numeric owner id (immutable OIDC subject); defined whenever `githubRepo` is. */
+  readonly githubOwnerId: number | undefined;
+  /** GitHub numeric repository id (immutable OIDC subject); defined whenever `githubRepo` is. */
+  readonly githubRepoId: number | undefined;
+  /** Published citywide transit catalog version (DC-47); undefined until one is published. */
+  readonly transitCatalogVersion: string | undefined;
+  /**
+   * Published citywide transit stop catalog version (DC-48). Network prep injects catalog routes only
+   * when this AND `transitCatalogVersion` are set; synth rejects exactly one of the two.
+   */
+  readonly transitStopCatalogVersion: string | undefined;
   readonly iotLoggingOwner: EnvName | 'none';
 }
 
@@ -181,6 +207,7 @@ export const CONTEXT_KEYS = [
   'webHostedZoneName',
   'webHostedZoneId',
   'webOrigins',
+  'webDistPath',
   'apiDomainName',
   'authDomainName',
   'authDomainPrefix',
@@ -209,12 +236,17 @@ export const CONTEXT_KEYS = [
   'limits',
   'projectDeleteTimeoutSeconds',
   'tracing',
+  'requireBuiltCode',
   'devLogLevel',
   'tileApiKey',
   'tileStyleUrl',
   'tileAttribution',
   'terrainSourceUrl',
   'githubRepo',
+  'githubOwnerId',
+  'githubRepoId',
+  'transitCatalogVersion',
+  'transitStopCatalogVersion',
   'iotLoggingOwner',
 ] as const;
 
@@ -403,12 +435,19 @@ export function loadConfig(
     webHostedZoneId = sesHostedZoneId ?? 'UNSET';
   } else {
     const value = asString(webHostedZoneIdRaw, 'webHostedZoneId');
-    if (!HOSTED_ZONE_ID.test(value)) throw new ConfigError('INVALID', 'webHostedZoneId');
-    webHostedZoneId = value;
+    if (value === 'UNSET') {
+      webHostedZoneId = sesHostedZoneId ?? 'UNSET';
+    } else {
+      if (!HOSTED_ZONE_ID.test(value)) throw new ConfigError('INVALID', 'webHostedZoneId');
+      webHostedZoneId = value;
+    }
   }
 
   // webOrigins: exactly the allowed list.
   const origins = resolveWebOrigins(get('webOrigins'), env, webDomainName);
+
+  // webDistPath: optional built-SPA directory; must exist and hold index.html.
+  const distPath = resolveWebDistPath(get('webDistPath'));
 
   // apiDomainName / authDomainName (P1): strict subdomains when set.
   const apiDomainName = optionalSubdomain(get('apiDomainName'), 'apiDomainName', hostedZoneName);
@@ -501,6 +540,7 @@ export function loadConfig(
 
   // Observability.
   const tracing = asBoolean(get('tracing'), 'tracing', false);
+  const requireBuiltCode = asBoolean(get('requireBuiltCode'), 'requireBuiltCode', false);
   const logLevel = resolveLogLevel(get('devLogLevel'), env);
 
   // Tiles.
@@ -520,7 +560,41 @@ export function loadConfig(
     if (!GITHUB_REPO.test(value)) throw new ConfigError('INVALID', 'githubRepo');
     githubRepo = value;
   }
+  // githubOwnerId / githubRepoId: positive integers, required with githubRepo.
+  const positiveId = (key: string, raw: unknown): number | undefined => {
+    if (raw === undefined) {
+      if (githubRepo !== undefined) throw new ConfigError('MISSING', key);
+      return undefined;
+    }
+    return asIntInRange(raw, key, 1, Number.MAX_SAFE_INTEGER);
+  };
+  const githubOwnerId = positiveId('githubOwnerId', get('githubOwnerId'));
+  const githubRepoId = positiveId('githubRepoId', get('githubRepoId'));
 
+  // transitCatalogVersion: optional; a malformed value fails synth.
+  const transitCatalogVersionRaw = get('transitCatalogVersion');
+  let transitCatalogVersion: string | undefined;
+  if (transitCatalogVersionRaw !== undefined) {
+    const value = asString(transitCatalogVersionRaw, 'transitCatalogVersion');
+    if (!TRANSIT_CATALOG_VERSION_PATTERN.test(value)) {
+      throw new ConfigError('INVALID', 'transitCatalogVersion');
+    }
+    transitCatalogVersion = value;
+  }
+  // transitStopCatalogVersion: optional; malformed fails synth. Network prep exits 2 when only one
+  // of the two catalog versions is set, so a lone value fails synth instead of failing every run.
+  const transitStopCatalogVersionRaw = get('transitStopCatalogVersion');
+  let transitStopCatalogVersion: string | undefined;
+  if (transitStopCatalogVersionRaw !== undefined) {
+    const value = asString(transitStopCatalogVersionRaw, 'transitStopCatalogVersion');
+    if (!TRANSIT_STOP_CATALOG_VERSION_PATTERN.test(value)) {
+      throw new ConfigError('INVALID', 'transitStopCatalogVersion');
+    }
+    transitStopCatalogVersion = value;
+  }
+  if ((transitCatalogVersion === undefined) !== (transitStopCatalogVersion === undefined)) {
+    throw new ConfigError('INVALID', 'transitStopCatalogVersion');
+  }
   // iotLoggingOwner.
   const iotLoggingOwnerRaw = get('iotLoggingOwner') ?? 'demo';
   if (
@@ -550,6 +624,7 @@ export function loadConfig(
       hostedZoneId: webHostedZoneId,
       hostedZoneName,
       origins,
+      ...(distPath !== undefined ? { distPath } : {}),
       ...(apiDomainName !== undefined ? { apiDomainName } : {}),
       ...(authDomainName !== undefined ? { authDomainName } : {}),
     },
@@ -586,8 +661,13 @@ export function loadConfig(
       ...(terrainSourceUrl !== undefined ? { terrainSourceUrl } : {}),
     },
     observability: { tracing, logLevel, retentionDays },
+    requireBuiltCode,
     removal,
     githubRepo,
+    githubOwnerId,
+    githubRepoId,
+    transitCatalogVersion,
+    transitStopCatalogVersion,
     iotLoggingOwner,
   };
 
@@ -657,6 +737,26 @@ function readRegisterIds(): ReadonlySet<string> {
 /** Upper bound of `runTaskTimeoutSeconds`: `MAX_RUN_DURATION_SECONDS + 3600`. */
 const MAX_RUN_TASK_TIMEOUT = MAX_RUN_DURATION_SECONDS + 3_600;
 
+/**
+ * Resolve the optional `webDistPath`: an existing directory containing
+ * `index.html`, returned as an absolute path. `UNSET` (the workflow placeholder)
+ * counts as unset. Anything else is `INVALID: webDistPath`.
+ */
+function resolveWebDistPath(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  const value = asString(raw, 'webDistPath');
+  if (value === 'UNSET') return undefined;
+  const abs = resolvePath(value);
+  try {
+    if (!statSync(abs).isDirectory() || !statSync(join(abs, 'index.html')).isFile()) {
+      throw new ConfigError('INVALID', 'webDistPath');
+    }
+  } catch {
+    throw new ConfigError('INVALID', 'webDistPath');
+  }
+  return abs;
+}
+
 /** Validate an optional 12-digit account id. */
 function optionalAccount(raw: unknown, key: string): string | undefined {
   if (raw === undefined) return undefined;
@@ -669,6 +769,8 @@ function optionalAccount(raw: unknown, key: string): string | undefined {
 function optionalHostedZoneId(raw: unknown, key: string): string | undefined {
   if (raw === undefined) return undefined;
   const value = asString(raw, key);
+  // `UNSET` is the workflow's placeholder for an unset optional variable.
+  if (value === 'UNSET') return undefined;
   if (!HOSTED_ZONE_ID.test(value)) throw new ConfigError('INVALID', key);
   return value;
 }

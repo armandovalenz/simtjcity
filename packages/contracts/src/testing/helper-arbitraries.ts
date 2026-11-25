@@ -1,4 +1,4 @@
-// fast-check arbitraries for the AI Helper contracts (DC-35). Kept apart from
+// fast-check arbitraries for the AI Helper contracts (DC-49). Kept apart from
 // `arbitraries.ts` and `ai-arbitraries.ts`, so the shared files are untouched. Every
 // generated document parses against its schema: selections that name an edge or junction
 // carry a network revision, a clear request's `recordIds` follow its `scope`, and text is

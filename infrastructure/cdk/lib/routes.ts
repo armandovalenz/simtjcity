@@ -117,6 +117,12 @@ export const ROUTES: readonly RouteDefinition[] = [
   },
   {
     methods: ['GET'],
+    path: '/projects/{projectId}/areas',
+    component: 'area',
+    source: 'IR-008',
+  },
+  {
+    methods: ['GET'],
     path: '/projects/{projectId}/areas/{areaId}',
     component: 'area',
     source: 'IR-008, IR-009',
@@ -129,7 +135,38 @@ export const ROUTES: readonly RouteDefinition[] = [
     component: 'artifact-access',
     source: 'IR-005',
   },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/artifacts/{role}',
+    component: 'artifact-access',
+    source: 'IR-005',
+  },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/artifacts/{role}',
+    component: 'artifact-access',
+    source: 'IR-005',
+  },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/demand-revisions/{demandRevisionId}/artifacts/{role}',
+    component: 'artifact-access',
+    source: 'IR-005',
+  },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/artifacts/{role}',
+    component: 'artifact-access',
+    source: 'IR-005',
+  },
 
+  // `artifact-access` — IR-043 (citywide transit catalog, DC-47)
+  {
+    methods: ['GET'],
+    path: '/transit/catalog/artifacts/{role}',
+    component: 'artifact-access',
+    source: 'IR-043',
+  },
   // `zone-set` — IR-006 (D-14)
   {
     methods: ['POST'],
@@ -175,17 +212,24 @@ export const ROUTES: readonly RouteDefinition[] = [
     component: 'demand-input',
     source: 'IR-007',
   },
+
+  // `default-demand` — IR-037 (D-15)
   {
     methods: ['POST'],
-    path: '/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/demand-switch',
-    component: 'demand-input',
-    source: 'IR-007',
+    path: '/projects/{projectId}/areas/{areaId}/default-demand',
+    component: 'default-demand',
+    source: 'IR-037',
   },
-
   // `version` — IR-005
   {
-    methods: ['POST'],
+    methods: ['POST', 'GET'],
     path: '/projects/{projectId}/scenarios',
+    component: 'version',
+    source: 'IR-005',
+  },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/scenarios/{scenarioId}',
     component: 'version',
     source: 'IR-005',
   },
@@ -194,6 +238,20 @@ export const ROUTES: readonly RouteDefinition[] = [
     path: '/projects/{projectId}/scenarios/{scenarioId}/versions',
     component: 'version',
     source: 'IR-005',
+  },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}',
+    component: 'version',
+    source: 'IR-005',
+  },
+  // Served by the `version` dispatcher (services/api handlers/version.ts), not
+  // `demand-input`; the demand-switch creates a new scenario version.
+  {
+    methods: ['POST'],
+    path: '/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/demand-switch',
+    component: 'version',
+    source: 'IR-007',
   },
 
   // `approval` — IR-005

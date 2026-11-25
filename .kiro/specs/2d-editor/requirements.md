@@ -91,6 +91,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 - **Area_Mode**: The Editor_Session state opened by the route `/projects/:projectId/editor?areaId=…` with no `scenarioId`, in which a `READY` study area and its network revision are loaded without a scenario version (design ED-8, ED-9).
 - **Create_Scenario_Dialog**: The Area_Mode dialog that takes a scenario name and one `READY` demand revision and sends `POST /projects/{projectId}/scenarios`.
 - **study area**, **network revision**, **demand revision**, **scenario**, **scenario version**, **patch set**, **operation**, **run**, **baseline**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. User-facing copy says "road segment" and "intersection"; code, types and logs say `edge` and `junction`.
+- **Default_Demand_Panel**: The Area_Mode region that shows the status and assumptions of the default synthetic demand of a `READY` study area and offers retry and replace (Requirement 27).
 
 ## Requirements
 
@@ -383,8 +384,8 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 4. WHEN the user presses the pointer at one point and releases it at another, THE Study_Area_Selector SHALL set the Box_Draft `west` and `east` to the smaller and larger longitude and `south` and `north` to the smaller and larger latitude of the two points.
 5. THE Study_Area_Selector SHALL provide four labeled numeric inputs "West longitude (degrees)", "South latitude (degrees)", "East longitude (degrees)" and "North latitude (degrees)" (keys `editor.studyArea.corner.west`, `.south`, `.east`, `.north`) that show the Box_Draft with 6 decimal places and update the Box_Draft when the user commits a value with Enter or by moving focus.
 6. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses an arrow key, THE Study_Area_Selector SHALL move the whole Box_Draft by one Nudge_Step in the arrow direction.
-7. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses Shift with an arrow key, THE Study_Area_Selector SHALL move the `east` edge (Left, Right) or the `north` edge (Up, Down) by one Nudge_Step, keeping `east` minus `west` and `north` minus `south` at least one Nudge_Step.
-8. WHEN the Box_Draft drawn on the map receives keyboard focus, THE Study_Area_Selector SHALL call `announce()` with "Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps." (key `editor.studyArea.keyboardHelp`).
+7. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses Alt with an arrow key, THE Study_Area_Selector SHALL move the `east` edge (Left, Right) or the `north` edge (Up, Down) by one Nudge_Step, keeping `east` minus `west` and `north` minus `south` at least one Nudge_Step. Shift, Ctrl or Cmd with an arrow uses the large step instead of the small one, for a move and for an Alt resize (amended by `scenario-setup-ux` R13.16, which replaces the earlier Shift-resize mapping).
+8. WHEN the Box_Draft drawn on the map receives keyboard focus, THE Study_Area_Selector SHALL call `announce()` with "Arrow keys move the box. Shift, Ctrl or Cmd plus arrow keys move it in larger steps. Alt plus arrow keys resize it." (key `editor.studyArea.keyboardHelp`).
 9. WHEN the Box_Draft changes, THE Study_Area_Selector SHALL call the Box_Validator with the Box_Polygon, the Fixture_Boundary and the `maxStudyAreaKm2` value, and show "Size: {areaKm2} km² of {maxKm2} km² maximum" (key `editor.studyArea.size`) with `areaKm2` rounded to 2 decimal places, within 100 ms of the change (hypothesis until measured under Requirement 14).
 10. IF the Box_Validator returns `OUTSIDE_FIXTURE_BOUNDARY`, THEN THE Study_Area_Selector SHALL draw the Box_Draft with a dashed red outline and show "The box must be inside the Zona Río rectangle." (key `editor.studyArea.invalid.outside`).
 11. IF the Box_Validator returns `AREA_TOO_LARGE`, THEN THE Study_Area_Selector SHALL draw the Box_Draft with a dashed red outline and show "The box is larger than {maxKm2} km². Make it smaller." (key `editor.studyArea.invalid.tooLarge`).
@@ -410,14 +411,14 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 
 | Key | en-US | es-MX |
 |---|---|---|
-| `editor.studyArea.fixtureLabel` | Zona Río curated area | Área curada de Zona Río |
-| `editor.studyArea.instructions` | Drag a box inside the Zona Río rectangle, or enter its corners. | Arrastra un rectángulo dentro del rectángulo de Zona Río o escribe sus esquinas. |
+| `editor.studyArea.fixtureLabel` | Available area (Zona Río) | Área disponible (Zona Río) |
+| `editor.studyArea.instructions` | Click and drag on the map to draw your study area. | Haz clic y arrastra en el mapa para dibujar tu área de estudio. |
 | `editor.studyArea.corner.west` | West longitude (degrees) | Longitud oeste (grados) |
 | `editor.studyArea.corner.south` | South latitude (degrees) | Latitud sur (grados) |
 | `editor.studyArea.corner.east` | East longitude (degrees) | Longitud este (grados) |
 | `editor.studyArea.corner.north` | North latitude (degrees) | Latitud norte (grados) |
-| `editor.studyArea.keyboardHelp` | Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps. | Las flechas mueven el rectángulo. Mayús más las flechas cambian su tamaño. Mantén Ctrl o Cmd para pasos más grandes. |
-| `editor.studyArea.size` | Size: {areaKm2} km² of {maxKm2} km² maximum | Tamaño: {areaKm2} km² de {maxKm2} km² como máximo |
+| `editor.studyArea.keyboardHelp` | Arrow keys move the box. Shift, Ctrl or Cmd plus arrow keys move it in larger steps. Alt plus arrow keys resize it. | Las flechas mueven el cuadro. Mayús, Ctrl o Cmd con las flechas lo mueven en pasos más grandes. Alt con las flechas cambia su tamaño. |
+| `editor.studyArea.size` | {areaKm2} km² of {maxKm2} km² allowed | {areaKm2} km² de {maxKm2} km² permitidos |
 | `editor.studyArea.invalid.outside` | The box must be inside the Zona Río rectangle. | El rectángulo debe estar dentro del rectángulo de Zona Río. |
 | `editor.studyArea.invalid.tooLarge` | The box is larger than {maxKm2} km². Make it smaller. | El rectángulo mide más de {maxKm2} km². Hazlo más pequeño. |
 | `editor.studyArea.invalid.notABox` | The study area must be a rectangle aligned north–south and east–west. | El área de estudio debe ser un rectángulo alineado de norte a sur y de este a oeste. |
@@ -467,13 +468,13 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | Key | en-US | es-MX |
 |---|---|---|
 | `editor.zones.networkMismatch` | These zones belong to a different network. | Estas zonas pertenecen a una red distinta. |
-| `editor.zones.none` | This study area has no zone set yet. | Esta área de estudio aún no tiene un conjunto de zonas. |
+| `editor.zones.none` | This study area has no places yet. | Esta área de estudio aún no tiene lugares. |
 | `editor.zones.legend` | Solid outline: internal zone. Dashed outline with hatching: surrounding zone. | Contorno continuo: zona interna. Contorno discontinuo con rayado: zona circundante. |
-| `editor.zones.gatewayLabel` | Gateway to {zoneName} | Acceso a {zoneName} |
-| `editor.zones.kind.INTERNAL` | Internal zone | Zona interna |
-| `editor.zones.kind.SURROUNDING` | Surrounding zone | Zona circundante |
-| `editor.zones.revision` | Zone set {zoneSetRevisionId} | Conjunto de zonas {zoneSetRevisionId} |
-| `editor.zones.choose` | Choose zone set | Elegir conjunto de zonas |
+| `editor.zones.gatewayLabel` | Entrance or exit road of {zoneName} | Camino de entrada o salida de {zoneName} |
+| `editor.zones.kind.INTERNAL` | Place inside the study area | Lugar dentro del área de estudio |
+| `editor.zones.kind.SURROUNDING` | Place outside, nearby | Lugar fuera, cercano |
+| `editor.zones.revision` | Places {zoneSetRevisionId} | Lugares {zoneSetRevisionId} |
+| `editor.zones.choose` | Choose places | Elegir lugares |
 | `editor.outsideStudyArea` | Outside the study area. View only. | Fuera del área de estudio. Solo lectura. |
 
 ### Requirement 20: Admin zone drawing tool (REQ-2D-EDITOR-20, P0)
@@ -520,11 +521,11 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.zones.vertex.minimum` | A zone needs at least 3 corners. | Una zona necesita al menos 3 esquinas. |
 | `editor.zones.name` | Zone name | Nombre de la zona |
 | `editor.zones.kind` | Zone kind | Tipo de zona |
-| `editor.zones.linkGateway` | Link gateway road segment | Vincular segmento de acceso |
+| `editor.zones.linkGateway` | Link entrance or exit road | Vincular camino de entrada o salida |
 | `editor.zones.unlinkGateway` | Unlink | Desvincular |
-| `editor.zones.gatewaysCleared` | Gateway links removed from {zoneName}. | Se quitaron los accesos de {zoneName}. |
-| `editor.zones.save` | Save zone set | Guardar conjunto de zonas |
-| `editor.zones.saved` | Saved as zone set {zoneSetRevisionId}. | Guardado como conjunto de zonas {zoneSetRevisionId}. |
+| `editor.zones.gatewaysCleared` | Entrance and exit links removed from {zoneName}. | Se quitaron los vínculos de entrada y salida de {zoneName}. |
+| `editor.zones.save` | Save places | Guardar lugares |
+| `editor.zones.saved` | Saved as places {zoneSetRevisionId}. | Guardados como lugares {zoneSetRevisionId}. |
 | `editor.zones.unsaved` | Unsaved zone changes | Cambios de zonas sin guardar |
 | `editor.zones.error.INVALID_POLYGON` | {zoneName}: the outline is not a valid polygon. | {zoneName}: el contorno no es un polígono válido. |
 | `editor.zones.error.SELF_INTERSECTING` | {zoneName}: the outline crosses itself. | {zoneName}: el contorno se cruza consigo mismo. |
@@ -561,15 +562,15 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 
 | Key | en-US | es-MX |
 |---|---|---|
-| `editor.trafficInput.source` | Traffic enters (source) | Entra tránsito (origen) |
-| `editor.trafficInput.sink` | Traffic leaves (sink) | Sale tránsito (destino) |
+| `editor.trafficInput.source` | Cars enter here | Los autos entran aquí |
+| `editor.trafficInput.sink` | Cars leave here | Los autos salen aquí |
 | `editor.trafficInput.zone` | Linked zone | Zona vinculada |
 | `editor.trafficInput.remove` | Remove traffic input | Quitar entrada de tránsito |
 | `editor.trafficInput.marker.source` | ▶ enters | ▶ entra |
 | `editor.trafficInput.marker.sink` | ◀ leaves | ◀ sale |
-| `editor.trafficInput.state.SOURCE` | Enters | Entra |
-| `editor.trafficInput.state.SINK` | Leaves | Sale |
-| `editor.trafficInput.state.BOTH` | Enters and leaves | Entra y sale |
+| `editor.trafficInput.state.SOURCE` | Cars enter here | Los autos entran aquí |
+| `editor.trafficInput.state.SINK` | Cars leave here | Los autos salen aquí |
+| `editor.trafficInput.state.BOTH` | Cars enter and leave here | Los autos entran y salen aquí |
 | `editor.trafficInput.state.NONE` | No traffic input | Sin entrada de tránsito |
 | `editor.demand.readOnly` | View only. Your role can't edit traffic demand. | Solo lectura. Tu rol no puede editar la demanda de tránsito. |
 | `editor.demand.error.TRAFFIC_INPUT_NOT_GATEWAY` | Road segment {edgeName} is not a gateway of {zoneName}. | El segmento vial {edgeName} no es un acceso de {zoneName}. |
@@ -622,7 +623,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 
 | Key | en-US | es-MX |
 |---|---|---|
-| `editor.od.title` | Trips between zones (OD table) | Viajes entre zonas (tabla OD) |
+| `editor.od.title` | Trips between places | Viajes entre lugares |
 | `editor.od.column.origin` | Origin zone | Zona de origen |
 | `editor.od.column.destination` | Destination zone | Zona de destino |
 | `editor.od.column.vehicleClass` | Vehicle class | Clase de vehículo |
@@ -651,7 +652,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.demand.fixErrors` | Fix {count} errors before building demand. | Corrige {count} errores antes de generar la demanda. |
 | `editor.demand.buildStatus.PENDING` | Demand build queued | Generación de demanda en cola |
 | `editor.demand.buildStatus.BUILDING` | Building demand | Generando demanda |
-| `editor.demand.buildStatus.READY` | Demand revision {demandRevisionId} ready | Revisión de demanda {demandRevisionId} lista |
+| `editor.demand.buildStatus.READY` | Traffic setup {demandRevisionId} ready | Configuración de tráfico {demandRevisionId} lista |
 | `editor.demand.buildStatus.FAILED` | Demand build failed: {code} | Falló la generación de demanda: {code} |
 | `editor.demand.error.OD_UNKNOWN_ZONE` | Row {row}: the zone does not exist in this zone set. | Fila {row}: la zona no existe en este conjunto de zonas. |
 | `editor.demand.error.vehiclesPerHour` | Row {row}: vehicles per hour must be a whole number of 0 or more. | Fila {row}: los vehículos por hora deben ser un número entero de 0 o más. |
@@ -696,7 +697,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 |---|---|---|
 | `editor.desireLines.title` | Desire lines | Líneas de deseo |
 | `editor.desireLines.legend` | Line width shows vehicles per hour. Arrowheads point to the destination. Dashed lines are through traffic. | El grosor de la línea indica vehículos por hora. Las puntas de flecha señalan el destino. Las líneas discontinuas son tránsito de paso. |
-| `editor.desireLines.notSimulated` | Assumed volumes from the OD table, not simulated or observed. | Volúmenes supuestos de la tabla OD, no simulados ni observados. |
+| `editor.desireLines.notSimulated` | Assumed volumes from the trips between places, not simulated or observed. | Volúmenes supuestos de los viajes entre lugares, no simulados ni observados. |
 | `editor.desireLines.filter` | Vehicle classes shown | Clases de vehículo mostradas |
 | `editor.desireLines.throughTraffic` | Through traffic | Tránsito de paso |
 | `editor.desireLines.sameZone` | Trips within one zone (not drawn on the map) | Viajes dentro de una misma zona (no se dibujan en el mapa) |
@@ -731,16 +732,15 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | Key | en-US | es-MX |
 |---|---|---|
 | `editor.demandSwitch.current` | Current demand: {demandRevisionId} (synthetic) | Demanda actual: {demandRevisionId} (sintética) |
-| `editor.demandSwitch.open` | Change demand revision | Cambiar revisión de demanda |
-| `editor.demandSwitch.warning` | Runs with different demand revisions are not comparable as street-change results. | Las corridas con revisiones de demanda distintas no son comparables como resultados de cambios viales. |
-| `editor.demandSwitch.confirm` | Create a new version that uses demand revision {demandRevisionId}? Your planned street changes stay the same. | ¿Crear una versión nueva que use la revisión de demanda {demandRevisionId}? Tus cambios viales planeados se mantienen iguales. |
+| `editor.demandSwitch.open` | Change traffic setup | Cambiar configuración de tráfico |
+| `editor.demandSwitch.warning` | Runs with different traffic setups are not comparable as street-change results. | Las corridas con configuraciones de tráfico distintas no son comparables como resultados de cambios viales. |
+| `editor.demandSwitch.confirm` | Create a new version that uses traffic setup {demandRevisionId}? Your planned street changes stay the same. | ¿Crear una versión nueva que use la configuración de tráfico {demandRevisionId}? Tus cambios viales planeados se mantienen iguales. |
 | `editor.common.cancel` | Cancel | Cancelar |
 | `editor.demandSwitch.submit` | Switch demand | Cambiar demanda |
 | `editor.demandSwitch.unsaved` | Save your street changes before changing demand. | Guarda tus cambios viales antes de cambiar la demanda. |
-| `editor.demandSwitch.done` | Switched to demand revision {demandRevisionId} in version {versionId}. | Se cambió a la revisión de demanda {demandRevisionId} en la versión {versionId}. |
+| `editor.demandSwitch.done` | Switched to traffic setup {demandRevisionId} in version {versionId}. | Se cambió a la configuración de tráfico {demandRevisionId} en la versión {versionId}. |
 | `editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED` | This version already uses that demand revision. | Esta versión ya usa esa revisión de demanda. |
-| `editor.demandSwitch.error.DEMAND_SWITCH_REQUIRED` | Demand can change only through Change demand revision. | La demanda solo puede cambiar con Cambiar revisión de demanda. |
-
+| `editor.demandSwitch.error.DEMAND_SWITCH_REQUIRED` | Demand can change only through Change traffic setup. | La demanda solo puede cambiar con Cambiar configuración de tráfico. |
 ### Requirement 25: Area mode and scenario creation (REQ-2D-EDITOR-25, P0)
 
 **User Story:** As an Admin or Scenario Admin, I want to open a study area that has no scenario yet, prepare its zones and synthetic demand, and create a scenario on it with a name and a ready demand revision, so that a new study area gets its first scenario version through the UI (G2, design ED-9).
@@ -776,14 +776,105 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.areaMode.banner` | No scenario yet. Create a scenario to plan street changes. | Aún no hay escenario. Crea un escenario para planear cambios viales. |
 | `editor.createScenario.open` | Create scenario | Crear escenario |
 | `editor.createScenario.name` | Scenario name | Nombre del escenario |
-| `editor.createScenario.demandRevision` | Demand revision | Revisión de demanda |
+| `editor.createScenario.demandRevision` | Traffic setup | Configuración de tráfico |
 | `editor.createScenario.demandOption` | {demandRevisionId} (synthetic) | {demandRevisionId} (sintética) |
 | `editor.createScenario.noDemand` | Build demand for this study area before creating a scenario. | Genera la demanda de esta área de estudio antes de crear un escenario. |
 | `editor.createScenario.nameRequired` | Enter a scenario name. | Escribe un nombre para el escenario. |
-| `editor.createScenario.demandRequired` | Choose a demand revision. | Elige una revisión de demanda. |
+| `editor.createScenario.demandRequired` | Choose a traffic setup. | Elige una configuración de tráfico. |
 | `editor.createScenario.submit` | Create | Crear |
 | `editor.createScenario.done` | Created scenario {name}. Version v000001 is open. | Se creó el escenario {name}. La versión v000001 está abierta. |
 
+### Requirement 26: The network as SUMO understands it (REQ-2D-EDITOR-26, P0)
+**User Story:** As a planner, I want the 2D map to show the network exactly as SUMO reads it, with every lane at its real width, the shape of each intersection and its turn movements, so that what I edit is what the simulation runs.
+#### Acceptance Criteria
+1. WHEN the Editor_Session loads the network artifacts of a network revision, THE Editor_Module SHALL also request the artifact role `networkGeometry` through `GET /projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/artifacts/networkGeometry`, fetch the presigned URL with no credentials, reject a body larger than `MAX_NETWORK_GEOMETRY_BYTES` before `JSON.parse`, and parse it with `parseContract('NetworkGeometry', …)`; a document that fails the size check or the contract SHALL show the "The network data is invalid." state of Requirement 13 criterion 3, and a document whose `networkRevisionId` differs from the revision SHALL show the mismatch state of Requirement 1 criterion 3.
+2. IF the revision has no `networkGeometry` artifact (the presign or the object answers `NOT_FOUND`), THEN THE Editor_Module SHALL finish the load, draw the one-line-per-edge view from `roads.geojson`, and show the visible text "Simplified view: this network revision does not include the SUMO geometry" (key `editor.network.simplifiedNote`). Any other failure of the geometry read SHALL fail the load as for the other artifacts.
+3. WHILE the map zoom is at or above 16, THE Network_Overlay SHALL draw each lane as its own line whose width in pixels equals its `widthMeters` at the map latitude (`line-width` as an `interpolate` with `['exponential', 2]` over `zoom`), the junction polygons filled, the internal connection lanes in the lane style so that an intersection reads as continuous, lane separators and direction arrows along the lanes from zoom 17, traffic-light controlled connections as a dashed line, and bus-only lanes in their own color with the text "Bus" along the lane. Below zoom 16 it SHALL draw one line per edge with a width proportional to the lane count.
+4. THE Network_Overlay SHALL hide lanes that are closed (empty `allow`) or have no motor vehicle class by default, offer a labeled switch to show them (key `editor.network.showAuxLanes`), and show for the lane under the pointer a tooltip with its index, width, speed in km/h and allowed classes.
+5. WHEN a road segment is selected, THE Network_Overlay SHALL highlight all lanes of the edge and of its twin; WHEN an intersection is selected, it SHALL highlight its polygon and its turn movements.
+6. WHEN a road segment is selected, THE Inspector_Panel SHALL show the number of lanes and, for each lane, its index, width, speed and allowed classes; WHEN an intersection is selected, it SHALL show its control type, whether it has a signal, and the number of turn movements with each movement's direction, lanes and whether a traffic light controls it. Without the geometry it SHALL show the lane count from `roads.geojson` and say that lane details are not available.
+7. THE Feature_List and the Inspector_Panel SHALL expose the same lane and intersection information as text, so that the map is supplementary: each road segment option names its number of lanes and each intersection option its control type and number of turn movements. The tooltip SHALL be hidden from assistive technology because the same text is in the Inspector_Panel.
+8. THE Editor_Module SHALL log the Zod parse time of `network-geometry.json` as `editor.perf.parse.networkGeometry` with `durationMs` only, and `PERFORMANCE.md` SHALL record parse time and first-render time on a real sample as test-environment measurements, with no target treated as met.
+9. THE Editor_Module test suite SHALL include a parse and fallback test, a test that the lane, connection and junction-shape sources built from a sample have the counts of the document, a property test (fast-check, default budget of 100 examples) that for every latitude, zoom and lane width the width expression spans the lane meters on the ground, selection and Inspector content tests, and an axe-core run over the lane and intersection details.
+#### Message_Catalog entries
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.network.heading` | Network view | Vista de la red |
+| `editor.network.simplifiedNote` | Simplified view: this network revision does not include the SUMO geometry | Vista simplificada: esta revisión de red no incluye la geometría de SUMO |
+| `editor.network.showAuxLanes` | Show closed lanes and lanes that are not for motor vehicles | Mostrar carriles cerrados y carriles que no son para vehículos motorizados |
+| `editor.network.legend` | Arrows show the driving direction. Lanes labeled Bus are for buses only. Dashed lines inside an intersection are turns controlled by a traffic light. | Las flechas muestran el sentido de circulación. Los carriles con la etiqueta Autobús son exclusivos para autobuses. Las líneas punteadas dentro de una intersección son giros controlados por semáforo. |
+| `editor.network.summary` | {junctions} intersections and {edges} road segments in this area | {junctions} intersecciones y {edges} segmentos viales en esta área |
+| `editor.map.busLane` | Bus | Autobús |
+| `editor.lane.description` | Lane {index}: {width} m wide, {speed} km/h, allows {allow} | Carril {index}: {width} m de ancho, {speed} km/h, permite {allow} |
+| `editor.lane.closed` | no vehicles (closed) | ningún vehículo (cerrado) |
+| `editor.inspector.lanes` | Lanes | Carriles |
+| `editor.inspector.junctionType` | Control type | Tipo de control |
+| `editor.inspector.connections` | Turn movements | Movimientos de giro |
+| `editor.featureList.lanes` | Lanes: {count} | Carriles: {count} |
+
+### Requirement 27: Default synthetic demand in Area_Mode (REQ-2D-EDITOR-27, P0)
+
+**User Story:** As a planner opening a new study area, I want to see the default synthetic demand with its assumptions and create my first scenario on it without building demand first, and I want an Admin to be able to replace it with custom zones and volumes (D-15).
+
+#### Acceptance Criteria
+
+1. WHILE the Editor_Session is in Area_Mode and the study area is `READY`, THE Editor_Module SHALL render the Default_Demand_Panel for every Role, headed "Default synthetic demand" (key `editor.defaultDemand.heading`, es-MX "Demanda sintética por defecto"), with the Synthetic_Demand_Banner, as a labeled region reached by Tab.
+2. THE Default_Demand_Panel SHALL read `defaultDemand` from `GET /projects/{projectId}/areas/{areaId}` and show a text status: "Building the default synthetic demand…" for `PENDING` and `BUILDING` (key `editor.defaultDemand.building`), the Error_Presenter copy for the `failure.code` with the `correlationId` for `FAILED` (key `editor.defaultDemand.failed`), "No default synthetic demand was built for this study area." when `defaultDemand` is absent (key `editor.defaultDemand.absent`), and the READY content of criterion 4 for `READY`.
+3. WHILE `defaultDemand.status` is `PENDING` or `BUILDING`, THE Default_Demand_Panel SHALL re-read the study area every 3 seconds for at most 10 minutes, call `announce()` once when the status changes, and then show "Still building. Reload to check again." (key `editor.defaultDemand.stillBuilding`) without further reads.
+4. WHEN `defaultDemand.status` is `READY`, THE Default_Demand_Panel SHALL show, from the Demand_Manifest of `defaultDemand.demandRevisionId` read through `GET /projects/{projectId}/demand-revisions/{demandRevisionId}` and its `odInputs` artifact: the `assumptionsVersion`, the time window and `seed`, the Vehicle_Class split, the rate per lane by road class, the through-traffic and intrazonal shares, the number of Gateway_Edges and the number excluded, and the OD volumes in the Desire_Line_Table, each volume labeled "vehicles per hour (assumed)" (key `editor.defaultDemand.volumeUnit`), so that every number answers where it came from.
+5. IF the demand revision of criterion 4 has no `origin` `DEFAULT` or its manifest fails the `DemandRevisionManifest` Contract, THEN THE Default_Demand_Panel SHALL show "The default demand data is invalid." (key `editor.defaultDemand.invalid`) and offer no Create_Scenario_Dialog preselection.
+6. WHERE the Authorizer allows `demand.edit` for the Session_Role, THE Default_Demand_Panel SHALL render "Retry" (key `editor.defaultDemand.retry`) inside the Area_Preparation_Card of Requirement 29 when `defaultDemand.status` is `FAILED` with `retryable` `true` or when `defaultDemand` is absent, which sends `POST /projects/{projectId}/areas/{areaId}/default-demand` through the Api_Client with one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
+7. WHERE the Authorizer denies `demand.edit` for the Session_Role, THE Editor_Module SHALL render no "Retry default demand" and no "Replace default demand" control in the DOM, and THE Control_Permission_Map SHALL map both to `demand.edit`.
+8. WHEN the Create_Scenario_Dialog opens in Area_Mode and the Active_Zone_Set has a listed `READY` demand revision with `origin` `DEFAULT`, THE Create_Scenario_Dialog SHALL select that demand revision before the user acts, so that "Create" is enabled as soon as a scenario name is entered, and SHALL leave the selection unchanged when no such revision is listed.
+9. THE Create_Scenario_Dialog SHALL label a demand revision with `origin` `DEFAULT` "{demandRevisionId} (synthetic, default)" (key `editor.createScenario.demandOptionDefault`) and a demand revision with `origin` `USER` with the label of Requirement 25 criterion 9, and SHALL keep every listed `READY` revision selectable, so that the user can choose another demand.
+10. WHERE the Authorizer allows `demand.edit` for the Session_Role, THE Default_Demand_Panel SHALL render "Replace default demand" (key `editor.defaultDemand.replace`) when `defaultDemand.status` is `READY`, which initializes the Demand_Draft of the Active_Zone_Set from the traffic inputs, OD_Cells, Time_Profile and `seed` of the default `odInputs` and opens the OD_Table_Editor, so that the user edits the default as a starting point.
+11. WHEN the user saves the Demand_Draft started under criterion 10, THE Editor_Module SHALL send `POST /projects/{projectId}/demand-builds` under Requirement 22 criterion 21 and, when the build is `READY`, list the new revision with `origin` `USER`, SHALL keep the default revision listed and unchanged, and SHALL NOT offer to edit or delete a revision with `origin` `DEFAULT`.
+12. WHERE the Authorizer allows `zones.manage` for the Session_Role, THE Zone_Drawing_Tool SHALL start from the default zone set as `parentZoneSetRevisionId` when the Active_Zone_Set has `origin` `DEFAULT`, so that a custom zone set is a new revision whose parent is the default one, under Requirement 26 criterion 23 of `geospatial-persistence`.
+13. WHEN a scenario is created from a demand revision with `origin` `DEFAULT`, THE Editor_Module SHALL show "Current demand: {demandRevisionId} (synthetic, default)" (key `editor.demandSwitch.currentDefault`) in place of the line of Requirement 24 criterion 2, and the Demand_Switch_Control SHALL keep its behavior under Requirement 24.
+14. THE Editor_Module SHALL render no text that presents the default demand as observed, measured or typical traffic, and the Message_Catalog entries of this requirement SHALL contain the words "synthetic" (en-US) and "sintética" (es-MX) wherever they name the default demand, verified by a Message_Catalog test that scans these keys.
+15. THE Client_Logger SHALL receive only the `areaId`, `demandRevisionId`, `defaultDemand.status`, error codes and durations from the Default_Demand_Panel.
+16. FOR ALL generated lists of demand revisions (any `origin`, any `status`) and Active_Zone_Sets, the pure function `preselectDemandRevision` SHALL return the `demandRevisionId` of the `origin` `DEFAULT` revision that is `READY` and listed when one exists (the one with the lowest `demandRevisionId` when several do), and `null` otherwise, and SHALL never return a revision that is not listed or not `READY` (property test, fast-check, default budget of 100 examples).
+17. THE Editor_Module test suite SHALL include one component test per Role that asserts the presence or absence of "Retry" and "Replace default demand", one component test per `defaultDemand.status` value and for the absent case that asserts the text of criterion 2, and one test that asserts the Synthetic_Demand_Banner and the assumptions of criterion 4 render for `READY`.
+18. WHEN `pnpm test:e2e` runs, THE default-demand keyboard-only test SHALL open a `READY` study area whose default demand is `READY`, open the Create_Scenario_Dialog, enter a name and create the scenario without choosing a demand revision and without pointer events, and assert that version `v000001` opens with the default demand revision (an `integration-owner` request, G-09).
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.defaultDemand.heading` | Default synthetic demand | Demanda sintética por defecto |
+| `editor.defaultDemand.building` | Building the default synthetic demand… | Generando la demanda sintética por defecto… |
+| `editor.defaultDemand.failed` | The default synthetic demand could not be built. | No se pudo generar la demanda sintética por defecto. |
+| `editor.defaultDemand.absent` | No default synthetic demand was built for this study area. | No se generó demanda sintética por defecto para esta área de estudio. |
+| `editor.defaultDemand.stillBuilding` | Still building. Reload to check again. | Sigue en proceso. Recarga para volver a revisar. |
+| `editor.defaultDemand.invalid` | The default demand data is invalid. | Los datos de la demanda por defecto no son válidos. |
+| `editor.defaultDemand.volumeUnit` | vehicles per hour (assumed) | vehículos por hora (supuestos) |
+| `editor.defaultDemand.retry` | Retry | Reintentar |
+| `editor.defaultDemand.replace` | Replace default demand | Reemplazar demanda por defecto |
+| `editor.createScenario.demandOptionDefault` | {demandRevisionId} (synthetic, default) | {demandRevisionId} (sintética, por defecto) |
+| `editor.demandSwitch.currentDefault` | Current demand: {demandRevisionId} (synthetic, default) | Demanda actual: {demandRevisionId} (sintética, por defecto) |
+
+### Requirement 29: Area preparation, zones as advanced, and a flowing inspector (REQ-2D-EDITOR-29, P0)
+**User Story:** As a planner, I want one card that tells me what is ready and what to do next, with the default synthetic demand used unless I choose otherwise, and an inspector whose cards never overlap.
+#### Acceptance Criteria
+1. WHILE the Editor_Session is in Area_Mode of a `READY` study area, THE Editor_Module SHALL render one "Area preparation" card (key `editor.prep.heading`) with a three-step checklist: road network ready, default synthetic demand (Generating…, Ready with a summary of zones, trips per hour (assumed) and the assumptions version, and "View assumptions"), and base scenario. The Synthetic_Demand_Banner stays in the card. The card replaces the former Area_Mode banner, the Default_Demand_Panel heading and the "Create scenario" button.
+2. WHERE the Authorizer allows `scenarioVersion.save` and the default demand is `READY`, THE card SHALL render "Create base scenario", which creates the scenario named "Escenario base" or "Base scenario" with the default demand revision preselected in one click and without the dialog; "Options" opens the Create_Scenario_Dialog with the same name prefilled. WHEN the one-click request cannot start or fails, THE Editor_Module SHALL open the dialog with the reason.
+3. WHEN the default demand is `FAILED`, THE card SHALL show a plain message, the `correlationId` reference and, with `demand.edit` and `retryable` `true`, "Retry" (`POST /projects/{projectId}/areas/{areaId}/default-demand`, endpoint `areas.defaultDemand`); THE card SHALL NOT offer the zone editor as the next step.
+4. THE Editor_Module SHALL render the zone list, the Zone_Drawing_Tool, the traffic inputs and OD editors, the vertex lists and "Replace default demand" inside one collapsed section "Advanced: custom zones and demand" (key `editor.advanced.heading`) that states when to use it and lists the steps: draw a zone on the map, name it, save. The section opens by itself while a zone is drawn or a draft is unsaved.
+5. THE Inspector, THE side column and every card in it SHALL flow without overlap at widths from 1024 px to 1440 px: cards do not shrink below their content, identifiers wrap, and the turn movements of a junction are collapsed behind "View {count} movements".
+6. THE Editor_Module test suite SHALL include a browser test asserting that no two inspector-column cards have intersecting bounding boxes.
+#### Message_Catalog entries
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.prep.heading` | Area preparation | Preparación del área |
+| `editor.prep.step.network` | Road network | Red vial |
+| `editor.prep.step.demand` | Default synthetic demand | Demanda sintética por defecto |
+| `editor.prep.step.scenario` | Base scenario | Escenario base |
+| `editor.prep.demand.building` | Generating… | Generando… |
+| `editor.prep.assumptions.view` | View assumptions | Ver supuestos |
+| `editor.prep.scenario.create` | Create base scenario | Crear escenario base |
+| `editor.prep.scenario.options` | Options | Opciones |
+| `editor.advanced.heading` | Advanced: custom zones and demand | Avanzado: zonas y demanda personalizadas |
+| `editor.inspector.connectionsView` | View {count} movements | Ver {count} movimientos |
 ## Assumptions and open decisions
 
 - **A-01 Study area model (D-01, refined by D-14).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. Under D-14 the editor provides box drawing for the study area: the user drags an Axis_Aligned_Box inside the Fixture_Boundary rectangle or enters its corners (Requirement 18). The editor still provides no free polygon drawing for study areas. Polygon drawing exists only for Zones in the Admin Zone_Drawing_Tool (Requirement 20).
@@ -812,6 +903,9 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 - **A-24 Amended after design (2026-10-31): merged proposal preview (G1).** An approved planning candidate becomes a scenario version whose patch set is the source version's operations merged with the candidate operations, a candidate operation replacing the source operation with the same Operation_Target_Key, then checked by `validatePatchSet`. Requirement 17 criteria 7 and 10 and the Proposal_Preview glossary entry now describe the merged result, and criteria 24 to 26 add the merge summary, the ban on a local merge rule and a property test. The editor calls `mergeCandidateOperations` from `packages/contracts` (`data-contracts` Requirement 25); the Approval_Endpoint in `geospatial-persistence` Requirement 23 calls the same function, so the preview and the created version use one rule.
 - **A-25 Amended after design (2026-10-31): Area_Mode and "Create scenario" (G2, ED-9).** New Requirement 25 (P0) gives `2d-editor` the scenario creation UI: Area_Mode loads a `READY` study area without a scenario version, and the Create_Scenario_Dialog sends `POST /projects/{projectId}/scenarios` (`geospatial-persistence` Requirement 11) with a name and a `READY` demand revision under `scenarioVersion.save`. Requirement 18 criterion 22 now opens the new study area in Area_Mode. Area_Mode starts the Demand_Draft with `seed` 0, as design ED-9 fixes. The route form `?areaId=…` follows design ED-8 and needs no shell route change. The `es-MX` values of Requirements 17 and 25 need the fluent-speaker review of A-13.
 - **A-26 Amended after design (2026-10-31): netconvert direction mapping and regenerated signals (simulation-lifecycle X-14, SL-8, X-08).** Requirement 10 gains criteria 10 to 12. Criterion 10 rejects `SET_EDGE_DIRECTION` `TWO_WAY` on a lone canonical edge E when a non-twin `-E` already exists, because netconvert cannot add the reverse edge. Criterion 11 rejects a `SET_SIGNAL_PHASE` on a junction at either end of a direction-changed edge, because netconvert regenerates that junction's signal program. `CONFLICTING_OPERATIONS` is an existing `data-contracts` error code, so it needs no new registration. Both rules mirror the runner's exit `3` rejections, so the editor catches them before a save.
+- **A-27 Default synthetic demand (D-15, 2026-11-18).** Requirement 27 adds the default demand to Area_Mode. It amends Requirement 25 criterion 6 (the Demand_Draft starts empty) only when the Default_Demand_Panel "Replace default demand" is used, and amends criterion 9 (the radio group has no selection) by the preselection of Requirement 27 criterion 8. All other Requirement 25 criteria stand.
+- **A-28 Pending contracts for D-15.** `origin` on demand revision and zone set pointers and `StudyArea.defaultDemand` are requested from `contracts-agent` (A-15 of `synthetic-demand`). Tasks that import them start after that PR merges and this branch rebases.
+- **A-29 Replace means add.** "Replace" creates a new `origin` `USER` revision and never removes the default one, because scenario versions reference demand revisions immutably (D-14, A-27 of `geospatial-persistence`). A future "hide default" is not in scope.
 
 ## Risks
 
@@ -822,3 +916,90 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 - **R-05 UI gating drift.** Hidden controls could diverge from what the server allows, for example after a role change within one token lifetime. Mitigation: the Control_Permission_Map reads the shared Permission_Matrix (Requirement 15 criterion 18), and 403 responses are shown through the Error_Presenter (Requirement 15 criterion 15, Requirement 17 criterion 19).
 - **R-06 OD volumes read as measured counts.** Typed vehicles-per-hour values look like observations. Mitigation: the Synthetic_Demand_Banner on every demand view (Requirement 22 criterion 19) and the "not simulated or observed" legend on the desire lines (Requirement 23 criterion 5).
 - **R-07 Client and server validation drift.** The Box_Validator and the Demand_Draft_Validator mirror server rules and can fall out of step, including floating-point differences at the `maxStudyAreaKm2` cap. Mitigation: the parity tests in Requirement 18 criterion 27 and Requirement 22 criterion 35, and server errors always shown even when the client found no issue.
+- **R-08 Preselection hides a choice.** A preselected default can be accepted without reading the assumptions. Mitigation: the Synthetic_Demand_Banner and the "(synthetic, default)" label sit inside the dialog, and the Default_Demand_Panel is one Tab stop away in Area_Mode.
+
+### Requirement 28: Visual editing shell (REQ-2D-EDITOR-28, P0)
+**User Story:** As a planner, I want a SimCity-like toolbar and visual controls with sensible defaults over the baseline network exactly as converted, so that I can adjust it without typing raw numbers.
+#### Acceptance Criteria
+1. WHILE a network is loaded, THE Editor_Module SHALL render a left Tool_Rail named "Editing tools" (key `editor.shell.rail.label`) with the tools Pointer, Roads, Directions, Signals, Routes, Stops and Layers, each a button with an icon, a visible label, `aria-pressed` and `aria-keyshortcuts` (V, R, D, S, T, P, L).
+2. WHEN a bare shortcut key is pressed outside a text field, THE Editor_Module SHALL select the matching tool, and SHALL ignore the key with Ctrl, Meta or Alt held.
+3. THE Editor_Module SHALL render a top bar before the Tool_Rail with the breadcrumb (study area, then selection), a mode chip "Editing" or "Read only", the scenario name and version, "Draft" with the unsaved state, Undo, Redo and the primary "Apply changes" (key `editor.shell.apply`), which saves a new scenario version as before.
+4. THE Inspector SHALL show the selection under "SUMO baseline" (read only) and then "Modification" with the controls its Control_Permission allows; WHERE lane count or speed limit would be edited, THE Inspector SHALL render them disabled with "Coming soon", because they are not operation types of the MVP.
+5. THE Editor_Module SHALL render a "Results" area that says metrics appear after the simulation runs, and SHALL render no capacity, flow, cost or impact estimate.
+6. THE Editor_Module SHALL provide segmented (direction), slider (signal phases, headway) and map-click (selection, Routes, Stops) controls, hover highlight with a pointer cursor, the floating label chip and polygon drawing of zones, with the numeric fields in an "Advanced" disclosure; the Directions tool SHALL select road segments only and the Signals tool signalized intersections only.
+7. THE Editor_Module SHALL render the map chrome and status bar of `design/screens/02-editor-2d-roads` that the MVP can support truthfully: study-area chip, zoom, fit and layers controls, scale bar, legend, and a status bar with the WGS84 cursor, the pending-change count and the engine version read from the network geometry. It SHALL NOT render calibrated counts, capacity or flow projections, cost, budget, a projection code or an invented engine label; where the mockup shows a projection it SHALL show "Available after simulating". The region-by-region record is `apps/web/src/features/editor/DESIGN_CONFORMANCE.md`.
+#### Message_Catalog entries
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.shell.rail.label` | Editing tools | Herramientas de edición |
+| `editor.shell.tool.pointer` | Pointer | Puntero |
+| `editor.shell.tool.roads` | Roads | Vías |
+| `editor.shell.tool.directions` | Directions | Sentidos |
+| `editor.shell.tool.signals` | Signals | Semáforos |
+| `editor.shell.tool.routes` | Routes | Rutas |
+| `editor.shell.tool.stops` | Stops | Paradas |
+| `editor.shell.tool.layers` | Layers | Capas |
+| `editor.shell.tool.shortcut` | Shortcut {key} | Atajo {key} |
+| `editor.shell.mode.edit` | Editing | Edición |
+| `editor.shell.mode.readOnly` | Read only | Solo lectura |
+| `editor.shell.draft` | Draft | Borrador |
+| `editor.shell.draftUnsaved` | Draft: unsaved edits | Borrador: cambios sin guardar |
+| `editor.shell.apply` | Apply changes | Aplicar cambios |
+| `editor.shell.breadcrumb` | Breadcrumb | Ruta de navegación |
+| `editor.shell.baseline.heading` | SUMO baseline | Línea base SUMO |
+| `editor.shell.baseline.readOnly` | Converted network, read only | Red convertida, solo lectura |
+| `editor.shell.modification.heading` | Modification | Modificación |
+| `editor.shell.soon` | Coming soon | Próximamente |
+| `editor.shell.lanesEdit` | Change lane count | Cambiar número de carriles |
+| `editor.shell.speedEdit` | Change speed limit | Cambiar límite de velocidad |
+| `editor.shell.results.heading` | Results | Resultados |
+| `editor.shell.results.empty` | Metrics appear after you run the simulation. Nothing shown here is a forecast. | Las métricas aparecen después de ejecutar la simulación. Nada de lo que se muestra aquí es un pronóstico. |
+
+### Requirement 30: Simulate from the editor (REQ-2D-EDITOR-30, P0)
+
+**User Story:** As a planner, I want a "Simulate" button in the editor top bar that starts a run for the scenario version I am looking at, so that I go from the study area to the base scenario to the live run and then to 3D without extra steps.
+
+#### Acceptance Criteria
+
+1. WHILE a scenario version is loaded and the Authorizer allows `run.create` for the Session_Role, THE Editor_Module SHALL render a primary "Simulate" button (key `editor.simulate.run`) in the top bar after the Toolbar. WHERE the Authorizer denies `run.create`, or in Area_Mode, THE Editor_Module SHALL render no such button.
+2. WHILE the published Run_Gate is enabled, THE button SHALL be enabled. THE Control_Permission_Map SHALL keep mapping the Run_Gate to `run.create`.
+3. WHILE the Working_Patch_Set has unsaved operations, no `ERROR` issue exists, no Proposal_Preview is open and the Authorizer allows `scenarioVersion.save`, THE button SHALL read "Apply changes and simulate" (key `editor.simulate.applyAndRun`) and, after confirmation, SHALL save the Working_Patch_Set as a new scenario version through the Save_Controller and then run that version. IF the save fails or conflicts, THEN THE Editor_Module SHALL send no run request.
+4. WHILE the button is disabled (validation errors, a Proposal_Preview, a save in flight, a request in flight, or a demand revision that is absent), THE Editor_Module SHALL show the reason as text and link it to the button with `aria-describedby`.
+5. WHEN the user activates the button, THE Editor_Module SHALL open a confirmation with Cancel focused that lists the scenario name, the scenario version (or that the changes are saved first), the network revision, the duration in minutes and seconds and the seed, together with the synthetic demand label (`editor.disclosure.syntheticDemand`) and the simulated-result label (`editor.simulate.confirm.simulated`).
+6. WHEN the user confirms, THE Editor_Module SHALL send `POST /runs` (endpoint `runs.create`, request `CreateRunRequest`, response `Run`, success statuses 202 and 200) with exactly `projectId`, `scenarioId`, `scenarioVersionId`, `seed` equal to `DEFAULT_RUN_SEED` (42) and `durationSeconds` equal to `DEFAULT_RUN_DURATION_SECONDS` (3600) from `@simtj/contracts`, one `Idempotency-Key` per attempt and a new `Correlation-Id` per send. THE Editor_Module SHALL declare no other value.
+7. WHEN the response is 202 or 200, THE Editor_Module SHALL navigate to `/projects/{projectId}/runs/{runId}/live`, the `live` route of the web shell.
+8. IF the request fails, THEN THE Editor_Module SHALL show copy for the failure and the `correlationId` and SHALL stay on the editor: `RATE_LIMITED` for the daily cap or for the concurrent cap (two messages, no retry for the daily cap), `NETWORK_REVISION_MISMATCH`, `VALIDATION_ERROR` for the duration, the study area size or a version that is not ready, `IDEMPOTENCY_CONFLICT`, a paused run service and `SERVICE_UNAVAILABLE`. Any other code uses the Error_Presenter copy. The server text SHALL NOT be shown.
+9. WHEN the user selects "Retry" (key `editor.simulate.retry`) after a retryable failure, THE Editor_Module SHALL send the same body with the same `Idempotency-Key`.
+10. FOR ALL scenario version ids, THE request body SHALL parse as `CreateRunRequest` and carry only the documented defaults.
+11. FOR ALL combinations of mode, load state, Run_Gate, permissions, preview, validation count and in-flight flags, THE button SHALL be enabled only when every precondition of criteria 1 to 4 holds.
+12. THE Editor_Module test suite SHALL include unit tests of the enable rules and the exact body, component tests of a 202 that navigates, the limit messages, the failed save and a 503 retry with the same key, and a browser test of the button in the top bar with axe.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.simulate.run` | Simulate | Simular |
+| `editor.simulate.applyAndRun` | Apply changes and simulate | Aplicar cambios y simular |
+| `editor.simulate.starting` | Starting simulation… | Iniciando simulación… |
+| `editor.simulate.retry` | Retry | Reintentar |
+| `editor.simulate.reason.noDemand` | This scenario has no demand yet, so it cannot be simulated. | Este escenario aún no tiene demanda, así que no se puede simular. |
+| `editor.simulate.reason.saving` | Saving your changes… | Guardando tus cambios… |
+| `editor.simulate.reason.preview` | Close the AI proposal preview to simulate. | Cierra la vista previa de la propuesta de IA para simular. |
+| `editor.simulate.reason.validation` | Fix the errors in the list before simulating. | Corrige los errores de la lista antes de simular. |
+| `editor.simulate.confirm.title` | Start a simulation? | ¿Iniciar una simulación? |
+| `editor.simulate.confirm.scenario` | Scenario: {name} | Escenario: {name} |
+| `editor.simulate.confirm.version` | Scenario version: {versionId} | Versión del escenario: {versionId} |
+| `editor.simulate.confirm.versionNew` | Your changes are saved as a new scenario version first. | Tus cambios se guardan primero como una nueva versión del escenario. |
+| `editor.simulate.confirm.network` | Network revision: {networkRevisionId} | Revisión de la red: {networkRevisionId} |
+| `editor.simulate.confirm.duration` | Duration: {minutes} min of simulated time ({seconds} s) | Duración: {minutes} min de tiempo simulado ({seconds} s) |
+| `editor.simulate.confirm.seed` | Seed: {seed} | Semilla: {seed} |
+| `editor.simulate.confirm.simulated` | Simulated result, not observed traffic | Resultado simulado, no tráfico observado |
+| `editor.simulate.error.limitDaily` | You reached the daily limit of simulations. Try again tomorrow. | Alcanzaste el límite diario de simulaciones. Inténtalo de nuevo mañana. |
+| `editor.simulate.error.limitActive` | Too many simulations are running right now. Try again in a few minutes. | Hay demasiadas simulaciones en curso. Inténtalo de nuevo en unos minutos. |
+| `editor.simulate.error.mismatch` | The demand of this scenario does not match its road network. Rebuild the demand and save a new version. | La demanda de este escenario no coincide con su red vial. Reconstruye la demanda y guarda una nueva versión. |
+| `editor.simulate.error.notReady` | This scenario version is not ready to simulate. | Esta versión del escenario no está lista para simular. |
+| `editor.simulate.error.duration` | The simulation duration is outside the allowed range. | La duración de la simulación está fuera del rango permitido. |
+| `editor.simulate.error.areaTooLarge` | The study area is too large to simulate. | El área de estudio es demasiado grande para simular. |
+| `editor.simulate.error.idempotency` | This request was already sent with different content. Start the simulation again. | Esta solicitud ya se envió con contenido distinto. Inicia la simulación de nuevo. |
+| `editor.simulate.error.paused` | New simulations are paused while the demo shows precomputed replays. | Las simulaciones nuevas están en pausa mientras la demostración muestra repeticiones precalculadas. |
+| `editor.simulate.error.unavailable` | The simulation service is unavailable. Retry sends the same request again. | El servicio de simulación no está disponible. Reintentar envía la misma solicitud otra vez. |

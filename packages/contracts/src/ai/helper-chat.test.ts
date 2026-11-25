@@ -1,4 +1,4 @@
-// DC-35: the AI Helper chat and memory contracts. Example tests per rule (happy path,
+// DC-49: the AI Helper chat and memory contracts. Example tests per rule (happy path,
 // invalid input with the documented field code, a fixture boundary), and six properties.
 // The Helper has no numbered spec yet, so its properties are numbered H1 to H6:
 //
@@ -15,7 +15,7 @@
 //   Property H6: a message parses exactly when it has 1 to MAX_HELPER_MESSAGE_LENGTH
 //     characters, and every bounded list rejects one item over its bound.
 //
-// Validates: DC-35 (AI Helper chat and memory contracts)
+// Validates: DC-49 (AI Helper chat and memory contracts)
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
@@ -113,7 +113,7 @@ const RESPONSE = {
   correlationId: CORRELATION_ID,
 };
 
-describe('registration (DC-35)', () => {
+describe('registration (DC-49)', () => {
   it.each(HELPER_CONTRACTS)('%s is a registered unversioned contract', (name) => {
     expect(CONTRACTS[name].currentVersion).toBeNull();
     expect(['request', 'view', 'embedded']).toContain(CONTRACTS[name].kind);
@@ -375,7 +375,7 @@ describe('Helper fixtures (fixture-based boundary)', () => {
 
 describe('Helper properties', () => {
   it('Property H1: generated Helper documents parse and round-trip through JSON', () => {
-    // Validates: DC-35
+    // Validates: DC-49
     for (const name of HELPER_CONTRACTS) {
       fc.assert(
         fc.property(ARBITRARIES[name], (doc) => {
@@ -390,7 +390,7 @@ describe('Helper properties', () => {
   });
 
   it('Property H2: a selected edge or junction needs a network revision', () => {
-    // Validates: DC-35 (IDs are scoped to a network revision)
+    // Validates: DC-49 (IDs are scoped to a network revision)
     fc.assert(
       fc.property(helperChatRequestArbitrary, (request) => {
         const needsRevision =
@@ -409,7 +409,7 @@ describe('Helper properties', () => {
   });
 
   it('Property H3: recordIds follow scope on a clear request', () => {
-    // Validates: DC-35
+    // Validates: DC-49
     fc.assert(
       fc.property(helperMemoryClearRequestArbitrary, (request) => {
         expect(fieldPairs('HelperMemoryClearRequest', request)).toEqual([]);
@@ -424,7 +424,7 @@ describe('Helper properties', () => {
   });
 
   it('Property H4: an unknown UI action type is rejected', () => {
-    // Validates: DC-35 (reject unknown uiAction types)
+    // Validates: DC-49 (reject unknown uiAction types)
     const unknownType = fc
       .string({ minLength: 0, maxLength: 24 })
       .filter((t) => !(HELPER_UI_ACTION_TYPES as readonly string[]).includes(t));
@@ -445,7 +445,7 @@ describe('Helper properties', () => {
   });
 
   it('Property H5: memory is never evidence and carries no extra keys', () => {
-    // Validates: DC-35 (memory is context only, never a source of numeric metrics)
+    // Validates: DC-49 (memory is context only, never a source of numeric metrics)
     const otherSource = fc
       .string({ maxLength: 16 })
       .filter((s) => !(HELPER_CITATION_SOURCES as readonly string[]).includes(s));
@@ -478,7 +478,7 @@ describe('Helper properties', () => {
   });
 
   it('Property H6: message length and list bounds are exact', () => {
-    // Validates: DC-35 (bound every payload)
+    // Validates: DC-49 (bound every payload)
     fc.assert(
       fc.property(fc.integer({ min: 0, max: MAX_HELPER_MESSAGE_LENGTH + 5 }), (length) => {
         const pairs = fieldPairs('HelperChatRequest', { ...REQUEST, message: 'a'.repeat(length) });

@@ -640,6 +640,40 @@ No task starts a watch process or a dev server. Every test command is single-sho
 - [x] 19. Gate G1 checkpoint
   - Run `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python` and `pnpm --filter @simtj/contracts check:generated`. Ensure all three exit 0 and the G1 evidence is complete, and ask the user if questions arise.
 
+- [x] 20. Network geometry (Requirement 28, DC-41)
+  - [x] 20.1 Add the `NetworkGeometry` Contract in both languages
+    - Apply the contract-family checklist. `network/network-geometry.ts` holds the schema, `SUMO_VEHICLE_CLASSES`, `NETWORK_JUNCTION_TYPES`, `CONNECTION_DIRECTIONS` and `CONNECTION_STATES`; the refinements (unique ids, TLS coupling, `signalized`) have the Python twin `check_network_geometry`; add the nine bounds of DC-41 to `constants/bounds.ts` and the seed to `bound-fixture-seeds.ts`.
+    - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5, 28.6, 28.7, 28.8_
+
+  - [x] 20.2 Add the key builder and the manifest role
+    - `networkGeometryKey` / `network_geometry_key`, the `networkGeometry` `S3KeyKind` with its `parseKey` round trip, and the optional `networkGeometry` role in `NETWORK_ARTIFACT_ROLES`.
+    - _Requirements: 28.9_
+
+  - [x] 20.3 Add fixtures and parity artifacts
+    - Valid `empty` and `signalized-junction`, one invalid fixture per criterion 28.2 to 28.7, the generated bound fixtures and the `corpus-NetworkGeometry` parity artifact.
+    - _Requirements: 28.10_
+
+  - [x] 20.4 Record DC-41 and the changelog entry
+    - `DECISIONS.md` DC-41 (bounds from the measured real network, the unenforced rules, dependents' changes) and the `CHANGELOG.md` entry.
+    - _Requirements: 28.8, 28.9_
+
+- [x] 21. Default synthetic demand contracts (Requirement 29, DC-43)
+  - [x] 21.1 Add the constants, error codes and shared pieces
+    - `constants/default-demand.ts` (`DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED`, `DEMAND_ORIGINS`, `SYSTEM_ACTOR_ID`, `ASSUMPTIONS_VERSION_PATTERN`), the two error codes with their table rows, and the Python constants.
+    - _Requirements: 29.1, 29.3, 29.7_
+
+  - [x] 21.2 Add `origin`, `assumptionsVersion` and the new Contracts in both languages
+    - `demand/default-demand.ts` holds `refineOrigin` (RF-37), `DefaultProfile` (RF-38), `DefaultDemandInputs` (RF-39), `DefaultDemand` (RF-40) and `defaultDemandIdempotencyKey`; the six carriers of criterion 1 gain the optional fields; `StudyArea.defaultDemand` is optional and only valid on a READY study area. Python twins in `refinements.py` and `models.py`.
+    - _Requirements: 29.1, 29.2, 29.3, 29.4, 29.5, 29.6, 29.8_
+
+  - [x] 21.3 Add fixtures, seeds and parity artifacts
+    - Valid and invalid fixtures per criterion, bound seeds, arbitraries with the `DEFAULT` variant and the regenerated corpora.
+    - _Requirements: 29.9, 29.10_
+
+  - [x] 21.4 Record DC-43 and the changelog entry
+    - `DECISIONS.md` DC-43 (the system actor, optionality, dependents' changes) and the `CHANGELOG.md` entry.
+    - _Requirements: 29.1 to 29.10_
+
 ## Notes
 
 - No task is marked optional. `testing.md` forbids optional property tests, and the unit, size and coverage tests are the acceptance evidence for the non-`FOR ALL` criteria and the `testing.md` "three tests per requirement" rule.
@@ -709,7 +743,13 @@ No task starts a watch process or a dev server. Every test command is single-sho
     { "id": 52, "tasks": ["17.1", "17.2", "17.3", "17.4"] },
     { "id": 53, "tasks": ["18.1"] },
     { "id": 54, "tasks": ["18.2"] },
-    { "id": 55, "tasks": ["18.3"] }
+    { "id": 55, "tasks": ["18.3"] },
+    { "id": 56, "tasks": ["20.1"] },
+    { "id": 57, "tasks": ["20.2", "20.3"] },
+    { "id": 58, "tasks": ["20.4"] },
+    { "id": 59, "tasks": ["21.1"] },
+    { "id": 60, "tasks": ["21.2", "21.3"] },
+    { "id": 61, "tasks": ["21.4"] }
   ]
 }
 ```

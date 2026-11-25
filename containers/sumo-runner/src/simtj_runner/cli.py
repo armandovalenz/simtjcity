@@ -58,7 +58,7 @@ from simtj_contracts.validation import to_wire
 from simtj_runner.adapters.local import FileRunStatusStore, FsBlobStore, JsonlEventSink
 from simtj_runner.checksums import sha256_checksum
 from simtj_runner.clock import SystemClock
-from simtj_runner.context import RunContext
+from simtj_runner.context import RunContext, overlap_upload_from_env
 from simtj_runner.control import RunControl
 from simtj_runner.engine import FakeEngine, SumoEngine
 from simtj_runner.exit_codes import RunnerExit
@@ -219,7 +219,11 @@ def run_local(
     log: JsonLogger | None = None,
     control: RunControl | None = None,
 ) -> RunnerExit:
-    """Run the pipeline over ``inputs`` and write the outputs and ``events.jsonl`` to ``out``."""
+    """Run the pipeline over ``inputs`` and write the outputs and ``events.jsonl`` to ``out``.
+    An invalid ``SIMTJ_OVERLAP_UPLOAD`` exits ``INPUT_MISSING`` before any work (no run item)."""
+    overlap_upload = overlap_upload_from_env(os.environ)
+    if overlap_upload is None:
+        return RunnerExit.INPUT_MISSING
     log = log or JsonLogger()
     clock = clock or SystemClock()
     info = json.loads((inputs / LOCAL_RUN_FILE).read_text(encoding="utf-8"))
@@ -253,6 +257,7 @@ def run_local(
         project_id=info["projectId"],
         work_dir=(work_dir or out / ".work") / info["runId"],
         pinned_sumo_version=pinned,
+        overlap_upload=overlap_upload,
     )
     return execute_run(ctx, ports, tools=tools, log=log, control=control)
 

@@ -1,3 +1,4 @@
+import { tagAwsErrors } from '../../log/failure.js';
 import { GetParameterCommand, type SSMClient } from '@aws-sdk/client-ssm';
 import type { Params } from '../../ports/services.js';
 import type { LimitName } from '../../ports/types.js';
@@ -15,6 +16,7 @@ export class AwsParams implements Params {
 
   constructor(options: AwsParamsOptions) {
     this.client = options.client;
+    tagAwsErrors(options.client);
     this.names = options.parameterNames;
   }
 

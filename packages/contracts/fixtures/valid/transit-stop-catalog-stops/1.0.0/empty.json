@@ -1,0 +1,7 @@
+{
+  "type": "FeatureCollection",
+  "schemaVersion": "1.0.0",
+  "stopCatalogVersion": "transit-stops-0123456789ab",
+  "dataLabel": "SYNTHETIC_STOPS",
+  "features": []
+}

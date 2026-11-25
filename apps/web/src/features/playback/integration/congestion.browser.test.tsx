@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 const toggle = (): Promise<HTMLElement> =>
-  screen.findByRole('button', { name: 'Congestion' }, { timeout: 30_000 });
+  screen.findByRole('switch', { name: 'Congestion overlay' }, { timeout: 30_000 });
 
 describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
   it('mounts the layer with one feature per road edge and shows the legend (5.1 to 5.4)', async () => {
@@ -52,12 +52,22 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     const h = renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
     const button = await toggle();
     // The metrics validate (checksum, contract, network revision), so the toggle becomes enabled.
-    await waitFor(() => {
-      expect((button as HTMLButtonElement).disabled).toBe(false);
-    });
-    expect(
-      screen.queryByText('Per-road-segment metrics are not available for this run.'),
-    ).toBeNull();
+    // Under the parallel browser suite the validation takes longer than the default 1 s.
+    await waitFor(
+      () => {
+        expect((button as HTMLButtonElement).disabled).toBe(false);
+      },
+      { timeout: 30_000 },
+    );
+    // The Focus_Panel shows the same text until the roads it ranks on have loaded, so wait for both.
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByText('Per-road-segment metrics are not available for this run.'),
+        ).toBeNull();
+      },
+      { timeout: 30_000 },
+    );
     fireEvent.click(button);
     await waitFor(
       () => {
@@ -76,7 +86,15 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     );
     expect(data.features.length - noData.length).toBe(645);
     expect(screen.getByText('Mean occupancy over the run (%)')).toBeTruthy();
+    expect(button.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('No data')).toBeTruthy();
+    // Four traffic levels; on the real baseline 628, 10, 4 and 3 of the 645 edges (A-18).
+    for (const level of ['Free-flowing', 'Moderate', 'Heavy', 'Congested'])
+      expect(screen.getByText(level)).toBeTruthy();
+    const levelCounts = DEFAULT_CONGESTION_RAMP.levels.map(
+      (l) => data.features.filter((x) => x.properties.color === l.color).length,
+    );
+    expect(levelCounts).toEqual([628, 10, 4, 3]);
     expect(screen.getByText(/^Whole-run averages for each road segment/)).toBeTruthy();
     expect(
       screen.getByText('Simulated conditions over synthetic demand, not observed traffic.'),
@@ -87,7 +105,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     await waitFor(() => {
       expect((captured.maps.at(-1) as MlMap).getLayer(LAYER_IDS.congestion)).toBeUndefined();
     });
-  });
+  }, 60_000);
 
   it('keeps the toggle disabled with the existing copy when the checksum fails (5.5)', async () => {
     const f = await loadRealFixture();
@@ -105,7 +123,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText('Per-road-segment metrics are not available for this run.'),
+      screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
     expect(captured.geojson).toHaveLength(0);
   });
@@ -125,7 +143,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText('Per-road-segment metrics are not available for this run.'),
+      screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
   });
 });

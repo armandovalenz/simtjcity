@@ -5,7 +5,11 @@ import type { Run, Scenario } from '@simtj/contracts';
 import { useEffect, useReducer, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import {
+  Banner,
+  Button,
   ErrorMessage,
+  Panel,
+  SelectField,
   formatDateTime,
   useApiClient,
   useCan,
@@ -17,6 +21,17 @@ import { comparisonsCreate } from '../api/endpoints';
 import type { RunSource } from '../api/run-source';
 import { deriveComparisonControls } from '../model/controls';
 import { EMPTY_SELECTION, canSubmit, selectionReducer } from '../model/selection';
+import {
+  CAPTION_CLASS,
+  H2_CLASS,
+  LIST_CLASS,
+  ROW_CLASS,
+  ROW_HEADER_CLASS,
+  TABLE_CLASS,
+  TABLE_WRAP_CLASS,
+  TEXT_CELL_CLASS,
+  TH_CLASS,
+} from './styles';
 import { useSimulatedLabel } from './use-simulated-label';
 
 export interface RunPickerProps {
@@ -76,10 +91,22 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
   }, [source, scenarioId]);
 
   if (!controls.runSelection) {
-    return <p role="note">{t('comparison.roleNotice')}</p>;
+    return (
+      <Banner role={null}>
+        <p role="note" className="m-0">
+          {t('comparison.roleNotice')}
+        </p>
+      </Banner>
+    );
   }
   if (source === null) {
-    return <p role="note">{t('comparison.picker.sourceUnavailable')}</p>;
+    return (
+      <Banner role={null}>
+        <p role="note" className="m-0">
+          {t('comparison.picker.sourceUnavailable')}
+        </p>
+      </Banner>
+    );
   }
 
   const loadMoreRuns = async (): Promise<void> => {
@@ -120,27 +147,28 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
   const fieldErrors = error?.envelope.code === 'INCOMPARABLE_RUNS' ? incomparableLines(error) : [];
   const ready = canSubmit(selection) && !busy;
   return (
-    <section aria-labelledby="run-picker-heading">
-      <h2 id="run-picker-heading">{t('comparison.newHeading')}</h2>
-      <label>
-        {t('comparison.picker.scenario')}
-        <select
-          value={selection.scenarioId ?? ''}
-          onChange={(e) => {
-            if (e.target.value !== '') dispatch({ type: 'scenario', scenarioId: e.target.value });
-          }}
-        >
-          <option value="">{t('comparison.picker.selectScenario')}</option>
-          {scenarios.map((s) => (
-            <option key={s.scenarioId} value={s.scenarioId}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
+    <Panel aria-labelledby="run-picker-heading" className="space-y-4">
+      <h2 id="run-picker-heading" className={H2_CLASS}>
+        {t('comparison.newHeading')}
+      </h2>
+      <SelectField
+        label={t('comparison.picker.scenario')}
+        containerClassName="max-w-md"
+        value={selection.scenarioId ?? ''}
+        onChange={(e) => {
+          if (e.target.value !== '') dispatch({ type: 'scenario', scenarioId: e.target.value });
+        }}
+      >
+        <option value="">{t('comparison.picker.selectScenario')}</option>
+        {scenarios.map((s) => (
+          <option key={s.scenarioId} value={s.scenarioId}>
+            {s.name}
+          </option>
+        ))}
+      </SelectField>
       {scenarioCursor === null ? null : (
-        <button
-          type="button"
+        <Button
+          icon="chevron-down"
           onClick={() => {
             void source.listScenarios(scenarioCursor).then((r) => {
               if (!r.ok) {
@@ -153,108 +181,134 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
           }}
         >
           {t('common.loadMore')}
-        </button>
+        </Button>
       )}
-      {scenarioId !== null && runs.length === 0 ? <p>{t('comparison.picker.noRuns')}</p> : null}
+      {scenarioId !== null && runs.length === 0 ? (
+        <p className="m-0 text-muted">{t('comparison.picker.noRuns')}</p>
+      ) : null}
       {runs.length > 0 ? (
         <>
-          <p>{t('comparison.picker.onlySucceeded')}</p>
-          <table>
-            <caption>{t('comparison.picker.caption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('comparison.picker.baseline')}</th>
-                <th scope="col">{t('comparison.picker.candidate')}</th>
-                <th scope="col">{t('comparison.picker.colRun')}</th>
-                <th scope="col">{t('comparison.picker.colVersion')}</th>
-                <th scope="col">{t('comparison.picker.colDemand')}</th>
-                <th scope="col">{t('comparison.picker.colSeed')}</th>
-                <th scope="col">{t('comparison.picker.colCreated')}</th>
-                <th scope="col">{t('comparison.picker.colStatus')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => {
-                const selectable = run.status === 'SUCCEEDED';
-                return (
-                  <tr key={run.runId}>
-                    <td>
-                      <input
-                        type="radio"
-                        name="baseline-run"
-                        aria-label={t('comparison.table.baseline', { runId: run.runId })}
-                        disabled={!selectable}
-                        checked={selection.baselineRunId === run.runId}
-                        onChange={() => {
-                          dispatch({ type: 'baseline', runId: run.runId });
-                        }}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={t('comparison.table.candidate', { runId: run.runId })}
-                        disabled={!selectable || selection.baselineRunId === run.runId}
-                        checked={selection.candidateRunIds.includes(run.runId)}
-                        onChange={() => {
-                          dispatch({ type: 'toggleCandidate', runId: run.runId });
-                        }}
-                      />
-                    </td>
-                    <th scope="row">{run.runId}</th>
-                    <td>{run.scenarioVersionId}</td>
-                    <td>{run.demandRevisionId}</td>
-                    <td>{run.seed}</td>
-                    <td>{formatDateTime(locale, run.createdAt)}</td>
-                    <td>{t(`comparison.status.${run.status}`)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <p className="m-0 text-muted">{t('comparison.picker.onlySucceeded')}</p>
+          <div className={TABLE_WRAP_CLASS}>
+            <table className={TABLE_CLASS}>
+              <caption className={CAPTION_CLASS}>{t('comparison.picker.caption')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.baseline')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.candidate')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.colRun')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.colVersion')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.colDemand')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.colSeed')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.colCreated')}
+                  </th>
+                  <th scope="col" className={TH_CLASS}>
+                    {t('comparison.picker.colStatus')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => {
+                  const selectable = run.status === 'SUCCEEDED';
+                  return (
+                    <tr key={run.runId} className={ROW_CLASS}>
+                      <td className={TEXT_CELL_CLASS}>
+                        <input
+                          type="radio"
+                          className="size-4 accent-primary"
+                          name="baseline-run"
+                          aria-label={t('comparison.table.baseline', { runId: run.runId })}
+                          disabled={!selectable}
+                          checked={selection.baselineRunId === run.runId}
+                          onChange={() => {
+                            dispatch({ type: 'baseline', runId: run.runId });
+                          }}
+                        />
+                      </td>
+                      <td className={TEXT_CELL_CLASS}>
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-primary"
+                          aria-label={t('comparison.table.candidate', { runId: run.runId })}
+                          disabled={!selectable || selection.baselineRunId === run.runId}
+                          checked={selection.candidateRunIds.includes(run.runId)}
+                          onChange={() => {
+                            dispatch({ type: 'toggleCandidate', runId: run.runId });
+                          }}
+                        />
+                      </td>
+                      <th scope="row" className={`${ROW_HEADER_CLASS} font-mono`}>
+                        {run.runId}
+                      </th>
+                      <td className={TEXT_CELL_CLASS}>{run.scenarioVersionId}</td>
+                      <td className={TEXT_CELL_CLASS}>{run.demandRevisionId}</td>
+                      <td className={TEXT_CELL_CLASS}>{run.seed}</td>
+                      <td className={TEXT_CELL_CLASS}>{formatDateTime(locale, run.createdAt)}</td>
+                      <td className={TEXT_CELL_CLASS}>{t(`comparison.status.${run.status}`)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : null}
       {runCursor === null ? null : (
-        <button
-          type="button"
+        <Button
+          icon="chevron-down"
           onClick={() => {
             void loadMoreRuns();
           }}
         >
           {t('common.loadMore')}
-        </button>
+        </Button>
       )}
       {controls.compare ? (
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          icon="git-compare"
           disabled={!ready}
           onClick={() => {
             void submit('STREET_CHANGE');
           }}
         >
           {t('comparison.picker.compare')}
-        </button>
+        </Button>
       ) : null}
       {controls.compareDemand ? (
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          icon="git-compare"
           disabled={!ready}
           onClick={() => {
             void submit('DEMAND');
           }}
         >
           {t('comparison.picker.compareDemand')}
-        </button>
+        </Button>
       ) : null}
       {error === null ? null : <ErrorMessage error={error} />}
       {fieldErrors.length > 0 ? (
-        <ul>
+        <ul className={`${LIST_CLASS} text-danger-text`}>
           {fieldErrors.map((line) => (
             <li key={line.path}>{t('comparison.picker.incomparableLine', line.params)}</li>
           ))}
         </ul>
       ) : null}
-    </section>
+    </Panel>
   );
 
   function incomparableLines(e: ClientError): { path: string; params: Record<string, string> }[] {

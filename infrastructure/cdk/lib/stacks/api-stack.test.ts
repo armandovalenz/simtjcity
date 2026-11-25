@@ -52,6 +52,7 @@ import cdkJson from '../../cdk.json' with { type: 'json' };
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
 import { ROUTES } from '../routes.js';
 import { AgentsStack } from './agents-stack.js';
+import { ImagesStack } from './images-stack.js';
 import { ApiStack } from './api-stack.js';
 import { AuthStack } from './auth-stack.js';
 import { CostStack } from './cost-stack.js';
@@ -80,19 +81,43 @@ function configFor(env: Env, top: Record<string, unknown> = {}): InfraConfig {
   return loadConfig(reader({ env, region: 'us-west-2', ...top }), {});
 }
 
-/** Build the Api_Stack with its real upstream stacks as typed props, as bin/app.ts does. */
+/**
+ * Build the Api_Stack with its real upstream stacks as typed props, as bin/app.ts does.
+ *
+ * Memoized per (env, context): every `new App()` synthesizes into its own
+ * `cdk.out` and stages every Lambda dist as an asset (about 200 MB with built
+ * code), and nothing removes it until the run ends. Rebuilding the same
+ * configuration per test filled the CI runner disk. The stacks are only read by
+ * the tests (never mutated), so sharing one synthesis per configuration keeps
+ * every assertion unchanged.
+ */
+const stackCache = new Map<string, ApiStack>();
 function apiStack(env: Env, top: Record<string, unknown> = {}): ApiStack {
+  const key = JSON.stringify([env, top]);
+  let stack = stackCache.get(key);
+  if (stack === undefined) {
+    stack = buildApiStack(env, top);
+    stackCache.set(key, stack);
+  }
+  return stack;
+}
+function buildApiStack(env: Env, top: Record<string, unknown>): ApiStack {
   const config = configFor(env, top);
   const prefix = config.envPrefix;
   const app = new App();
   const auth = new AuthStack(app, `${prefix}Auth`, { config });
-  const agents = new AgentsStack(app, `${prefix}Agents`, { config });
+  const images = new ImagesStack(app, `${prefix}Images`, { config });
+  const agents = new AgentsStack(app, `${prefix}Agents`, {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const network = new NetworkStack(app, `${prefix}Network`, { config });
   const storage = new StorageStack(app, `${prefix}Storage`, { config });
   const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
   const cost = new CostStack(app, `${prefix}Cost`, { config });
   const simulation = new SimulationStack(app, `${prefix}Simulation`, {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,
@@ -122,8 +147,15 @@ function apiStack(env: Env, top: Record<string, unknown> = {}): ApiStack {
   });
 }
 
+const templateCache = new Map<string, Template>();
 function templateFor(env: Env, top: Record<string, unknown> = {}): Template {
-  return Template.fromStack(apiStack(env, top));
+  const key = JSON.stringify([env, top]);
+  let template = templateCache.get(key);
+  if (template === undefined) {
+    template = Template.fromStack(apiStack(env, top));
+    templateCache.set(key, template);
+  }
+  return template;
 }
 
 const prefixWord = (env: Env): string => (env === 'dev' ? 'Dev' : 'Demo');
@@ -441,6 +473,31 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     });
   });
 
+  it.each(ENVS)('creates the stage after every route named in its RouteSettings in %s', (env) => {
+    const template = templateFor(env);
+    const routes = template.findResources('AWS::ApiGatewayV2::Route');
+    const idByKey = new Map(
+      Object.entries(routes).map(([id, r]) => [
+        (r.Properties as { RouteKey: string }).RouteKey,
+        id,
+      ]),
+    );
+    const stages = Object.values(template.findResources('AWS::ApiGatewayV2::Stage'));
+    expect(stages).toHaveLength(1);
+    const stage = required(stages[0], 'no stage');
+    const settingKeys = Object.keys(
+      (stage.Properties as { RouteSettings?: Record<string, unknown> }).RouteSettings ?? {},
+    );
+    expect(settingKeys.length).toBeGreaterThan(0);
+    const dependsOn = (stage.DependsOn ?? []) as string[];
+    for (const key of settingKeys) {
+      const id = idByKey.get(key);
+      expect(id, `no Route for RouteSettings key ${key}`).toBeDefined();
+      expect(dependsOn).toContain(id);
+    }
+    // Every route of the API, not only the throttled ones.
+    for (const id of idByKey.values()) expect(dependsOn).toContain(id);
+  });
   // ---- Access log format (4.1) ---------------------------------------------
 
   it.each(ENVS)(
@@ -484,8 +541,8 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   // ---- Function inventory, runtimes, architecture and timeouts (5.10, 10.4) --
 
-  it.each(ENVS)('owns seventeen ComponentFunctions (run-* stay on Simulation) in %s', (env) => {
-    expect(apiStack(env).functions).toHaveLength(17);
+  it.each(ENVS)('owns eighteen ComponentFunctions (run-* stay on Simulation) in %s', (env) => {
+    expect(apiStack(env).functions).toHaveLength(18);
   });
 
   it.each(ENVS)(
@@ -500,6 +557,7 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         'artifact-access',
         'zone-set',
         'demand-input',
+        'default-demand',
         'approval',
         'allowlist-admin',
         'project-delete-api',
@@ -535,6 +593,41 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
+  it.each(ENVS)(
+    'routes GET /transit/catalog/artifacts/{role} to artifact-access under the JWT authorizer in %s (IR-043)',
+    (env) => {
+      const template = templateFor(env);
+      const routes = template.findResources('AWS::ApiGatewayV2::Route', {
+        Properties: { RouteKey: 'GET /transit/catalog/artifacts/{role}' },
+      });
+      const [route] = Object.values(routes);
+      expect(Object.keys(routes)).toHaveLength(1);
+      expect(route?.Properties).toMatchObject({ AuthorizationType: 'JWT' });
+    },
+  );
+  it.each(ENVS)(
+    'sets TRANSIT_CATALOG_VERSION on artifact-access only, from context, in %s (IR-043)',
+    (env) => {
+      const template = templateFor(env);
+      const fns = template.findResources('AWS::Lambda::Function');
+      for (const fn of Object.values(fns)) {
+        const props = fn.Properties as {
+          FunctionName?: string;
+          Environment?: { Variables?: Record<string, unknown> };
+        };
+        const vars = props.Environment?.Variables ?? {};
+        if (props.FunctionName === `SimTJ-${prefixWord(env)}-artifact-access`) {
+          if (env === 'dev') {
+            expect(vars['TRANSIT_CATALOG_VERSION']).toBe('transit-catalog-ac6d0fd7286b');
+          } else {
+            expect(vars).not.toHaveProperty('TRANSIT_CATALOG_VERSION');
+          }
+        } else {
+          expect(vars).not.toHaveProperty('TRANSIT_CATALOG_VERSION');
+        }
+      }
+    },
+  );
   it.each(ENVS)(
     'injects the job state-machine ARNs and the project-items index into the API functions in %s (IR-009, IR-007)',
     (env) => {
@@ -581,7 +674,9 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
           Architectures: ['arm64'],
           Timeout: 29,
           Environment: {
-            Variables: { AI_WORKER_FUNCTION: `SimTJ-${prefixWord(env)}-${agent}-worker` },
+            Variables: {
+              [`${agent.toUpperCase()}_WORKER_FUNCTION`]: `SimTJ-${prefixWord(env)}-${agent}-worker`,
+            },
           },
         });
       }
@@ -597,7 +692,10 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         Architectures: ['arm64'],
         Timeout: 290,
         Environment: {
-          Variables: { API_BASE_URL_PARAMETER: `/simtj/${lowerWord(env)}/${agent}/apiBaseUrl` },
+          Variables:
+            agent === 'evaluation'
+              ? { API_BASE_URL_PARAMETER: `/simtj/${lowerWord(env)}/evaluation/apiBaseUrl` }
+              : { PLANNING_RUNTIME_ARN: Match.anyValue() },
         },
       });
     }
@@ -797,7 +895,8 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       );
       const projectsActions = actionsOf(projectsStmt);
       expect(projectsActions).toContain('dynamodb:PutItem');
-      expect(projectsActions).toContain('dynamodb:ConditionCheckItem');
+      // The transaction is Put + Update; the API never condition-checks another item.
+      expect(projectsActions).not.toContain('dynamodb:ConditionCheckItem');
 
       // lambda:InvokeFunction targets exactly the worker function, never a wildcard.
       const invoke = only(statements.filter((s) => actionsOf(s).includes('lambda:InvokeFunction')));
@@ -882,6 +981,17 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
+  // Every component built with `createProjectComponentDeps` requires USER_POOL_ID.
+  it.each(ENVS)(
+    'gives project, membership and allowlist-admin the USER_POOL_ID their deps require in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const id of ['project', 'membership', 'allowlist-admin']) {
+        expect(envVars(template, env, id)['USER_POOL_ID'], id).toBeDefined();
+      }
+    },
+  );
+
   // ---- A-48 grants (3.14–3.18) ---------------------------------------------
 
   it.each(ENVS)(
@@ -894,6 +1004,46 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       expect(resources).toContain('/projects/*/scenarios/*/versions/*');
       // GetObject grants no write-side object action.
       expect(actionsOf(get)).not.toContain('s3:PutObject');
+    },
+  );
+
+  // IR-035: every DynamoDB call the `project` handler makes must be allowed by
+  // one statement whose LeadingKeys pattern matches the partition key it uses.
+  it.each(ENVS)(
+    'lets the project role reach every key shape its handler uses, each under its own LeadingKeys (IR-035) in %s',
+    (env) => {
+      const statements = statementsForComponent(templateFor(env), env, 'project');
+      const allows = (action: string, index: string | null, key: string): boolean =>
+        statements.some((s) => {
+          if (!actionsOf(s).includes(action)) return false;
+          const res = resourceTexts(s);
+          const onTarget =
+            index === null
+              ? res.some((r) => !r.includes('/index/'))
+              : res.some((r) => r.endsWith(`/index/${index}`));
+          const keys = s.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'] as
+            string[] | undefined;
+          return (
+            onTarget &&
+            keys !== undefined &&
+            keys.some((k) => new RegExp(`^${k.replace(/\*/g, '.*')}$`).test(key))
+          );
+        });
+      expect(allows('dynamodb:Query', 'GSI1', 'PROJECTS'), 'Admin list').toBe(true);
+      expect(allows('dynamodb:Query', 'MemberIndex', 'MEMBER#sub'), 'member list').toBe(true);
+      expect(allows('dynamodb:BatchGetItem', null, 'PROJECT#prj-1'), 'member list read').toBe(true);
+      expect(allows('dynamodb:PutItem', null, 'PROJECT#prj-1'), 'create').toBe(true);
+      for (const a of ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']) {
+        expect(allows(a, null, 'IDEMP#sub'), `idempotency ${a}`).toBe(true);
+      }
+      // Still no unconditioned DynamoDB statement and no access to other partitions.
+      for (const s of statements.filter((x) =>
+        actionsOf(x).some((a) => a.startsWith('dynamodb:')),
+      )) {
+        expect(s.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys']).toBeDefined();
+      }
+      expect(allows('dynamodb:GetItem', null, 'SCENARIO#scn-1')).toBe(false);
+      expect(allows('dynamodb:UpdateItem', null, 'PROJECT#prj-1')).toBe(false);
     },
   );
 
@@ -1049,6 +1199,10 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     const byType = Object.values(records).map((r) => (r.Properties as { Type: string }).Type);
     expect(byType.filter((t) => t === 'A')).toHaveLength(1);
     expect(byType.filter((t) => t === 'AAAA')).toHaveLength(1);
+    // The literal name already ends in the zone, so CDK only adds the trailing dot.
+    for (const r of Object.values(records)) {
+      expect((r.Properties as { Name: unknown }).Name).toBe('api.dev.simtjcity.forkork.com.');
+    }
 
     expect(stack.apiBaseUrl).toBe('https://api.dev.simtjcity.forkork.com');
     template.hasResourceProperties('AWS::SSM::Parameter', {

@@ -57,6 +57,12 @@ from simtj_demand.routability import RoutabilityReport, check_route_file
 from simtj_demand.sumo_tools import SubprocessToolRunner, sumo_version
 from simtj_demand.task import SystemClock, UlidIdSource
 from simtj_demand.testing.fakes import InMemoryStore
+from simtj_demand.transit_overlay import (
+    OVERLAY_FILES,
+    TransitOverlay,
+    TransitOverlayError,
+    load_transit_overlay,
+)
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[4]
 DEFAULT_FIXTURE_DIR: Final = REPO_ROOT / "fixtures" / "zona-rio" / "demand"
@@ -211,8 +217,16 @@ def _parse_manifest(model: type, name: str, raw: bytes, code: str) -> Any:
     return result.value
 
 
+def _inputs_assumptions_version(inputs_bytes: bytes) -> str:
+    """The ``assumptionsVersion`` a ``DefaultDemandInputs`` document names (it picks the table)."""
+    version = load_json(inputs_bytes).get("assumptionsVersion")
+    if not isinstance(version, str):
+        raise BuilderError("VALIDATION_ERROR")
+    return version
+
+
 def seed_local_world(
-    request_bytes: bytes, network_dir: Path, zone_set_dir: Path
+    request_bytes: bytes, network_dir: Path, zone_set_dir: Path, *, origin: str = "USER"
 ) -> tuple[InMemoryStore, dict[str, bytes], JobInput, bool]:
     """Seed an in-memory store and bucket image from the two directories.
 
@@ -257,6 +271,16 @@ def seed_local_world(
         input_key: request_bytes,
     }
     items_pk = project_items_partition_value(project_id=project_id)
+    default_area: dict[str, Any] = (
+        {
+            "defaultDemand": {
+                "status": "PENDING",
+                "assumptionsVersion": _inputs_assumptions_version(request_bytes),
+            }
+        }
+        if origin == "DEFAULT"
+        else {}
+    )
     store = InMemoryStore()
     for sk, body in (
         ("META", {}),
@@ -266,6 +290,7 @@ def seed_local_world(
                 "areaId": area_id,
                 "status": "READY",
                 "networkRevisionId": net_manifest.network_revision_id,
+                **default_area,
             },
         ),
         (
@@ -281,7 +306,14 @@ def seed_local_world(
         ),
         (
             demand_build_sk(LOCAL_BUILD_ID),
-            {"demandBuildId": LOCAL_BUILD_ID, "projectId": project_id, "status": "PENDING"},
+            {
+                "demandBuildId": LOCAL_BUILD_ID,
+                "projectId": project_id,
+                "zoneSetRevisionId": zone_manifest.zone_set_revision_id,
+                "networkRevisionId": net_manifest.network_revision_id,
+                "status": "PENDING",
+                **({"origin": "DEFAULT"} if origin == "DEFAULT" else {}),
+            },
         ),
     ):
         store.seed({"PK": project_pk(project_id), "SK": sk, "ProjectItemsPK": items_pk, **body})
@@ -299,13 +331,27 @@ def local_build(
     created_at: str | None,
     correlation_id: str | None,
     io: IO,
+    transit_dir: Path | None = None,
+    origin: str = "USER",
 ) -> tuple[int, str]:
-    """Run one local build; returns ``(exit code, correlationId)``. Writes the five files."""
+    """Run one local build; returns ``(exit code, correlationId)``. Writes the five files.
+    With ``transit_dir`` (a ``simtj_geoprep.transit_catalog`` application directory) the three
+    transit overlay files are also copied to ``out_dir``; without it the build is unchanged.
+    ``origin`` ``DEFAULT`` makes ``request_bytes`` a ``DefaultDemandInputs`` object (D-15).
+    """
     ids = LocalIds(demand_revision_id, correlation_id)
     correlation = correlation_id or ids.new_correlation_id()
+    overlay: TransitOverlay | None = None
+    if transit_dir is not None:
+        try:
+            overlay = load_transit_overlay(transit_dir)
+        except TransitOverlayError:
+            return _emit_error(BuilderError("VALIDATION_ERROR"), correlation, io), correlation
     workdir = Path(tempfile.mkdtemp())
     try:
-        store, objects, job, gzipped = seed_local_world(request_bytes, network_dir, zone_set_dir)
+        store, objects, job, gzipped = seed_local_world(
+            request_bytes, network_dir, zone_set_dir, origin=origin
+        )
         deps = Deps(
             store=store,
             blobs=DirectoryBlobs(objects, out_dir),
@@ -317,9 +363,17 @@ def local_build(
             workdir=workdir,
             sumo_version=lambda: sumo_version(dict(os.environ)),
             network_gzip=gzipped,
+            transit=overlay,
         )
         result = run_build(
-            JobInput(job.project_id, job.demand_build_id, job.input_key, correlation), deps
+            JobInput(
+                job.project_id,
+                job.demand_build_id,
+                job.input_key,
+                correlation,
+                origin if origin == "DEFAULT" else None,
+            ),
+            deps,
         )
     except BuilderError as err:
         return _emit_error(err, correlation, io), correlation
@@ -330,6 +384,9 @@ def local_build(
     if result.status != "READY" or result.demand_revision_id is None:
         error = result.error or BuilderError("INTERNAL_ERROR")
         return _emit_error(error, result.correlation_id, io), correlation
+    if overlay is not None:
+        for name, body in overlay.files().items():
+            (out_dir / name).write_bytes(body)
     return 0, result.correlation_id
 
 
@@ -353,6 +410,12 @@ def _configure_build_local(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--network", type=Path, required=True, help="network revision directory")
     parser.add_argument("--zone-set", type=Path, required=True, help="zone set directory")
     parser.add_argument("--out", type=Path, required=True, help="output directory (five files)")
+    parser.add_argument(
+        "--transit-dir",
+        type=Path,
+        default=None,
+        help="optional transit overlay directory (SYNTHETIC headways); copied beside the demand",
+    )
     _add_identity_options(parser)
 
 
@@ -385,6 +448,7 @@ def _run_build_local(args: argparse.Namespace, io: IO) -> int:
         created_at=args.created_at,
         correlation_id=correlation,
         io=io,
+        transit_dir=args.transit_dir,
     )
     if code == 0:
         manifest = load_json((args.out / "manifest.json").read_bytes())
@@ -395,6 +459,11 @@ def _run_build_local(args: argparse.Namespace, io: IO) -> int:
                 "dataLabel": "SYNTHETIC_DEMAND",
                 "out": str(args.out),
                 "checksums": _checksums_of(args.out),
+                **(
+                    {"transit": {"syntheticHeadway": True, "files": list(OVERLAY_FILES)}}
+                    if args.transit_dir is not None
+                    else {}
+                ),
             },
             io.out,
         )
@@ -407,6 +476,61 @@ register(
         "build a demand revision from local directories",
         _configure_build_local,
         _run_build_local,
+    )
+)
+
+
+# --- commands: build-default ---------------------------------------------------------------------
+def _configure_build_default(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--inputs", type=Path, required=True, help="DefaultDemandInputs JSON file")
+    parser.add_argument("--network", type=Path, required=True, help="network revision directory")
+    parser.add_argument("--zone-set", type=Path, required=True, help="default zone set directory")
+    parser.add_argument("--out", type=Path, required=True, help="output directory (five files)")
+    _add_identity_options(parser)
+
+
+def _run_build_default(args: argparse.Namespace, io: IO) -> int:
+    """Build the default synthetic demand of D-15 from local directories (no AWS call)."""
+    ids = UlidIdSource()
+    correlation = args.correlation_id or ids.new_correlation_id()
+    try:
+        inputs_bytes = args.inputs.read_bytes()
+    except OSError:
+        return _emit_error(BuilderError("VALIDATION_ERROR"), correlation, io)
+    code, correlation = local_build(
+        request_bytes=inputs_bytes,
+        network_dir=args.network,
+        zone_set_dir=args.zone_set,
+        out_dir=args.out,
+        demand_revision_id=args.demand_revision_id,
+        created_at=args.created_at,
+        correlation_id=correlation,
+        io=io,
+        origin="DEFAULT",
+    )
+    if code == 0:
+        manifest = load_json((args.out / "manifest.json").read_bytes())
+        _emit_json(
+            {
+                "demandRevisionId": manifest["demandRevisionId"],
+                "origin": "DEFAULT",
+                "assumptionsVersion": manifest["assumptionsVersion"],
+                "synthetic": True,
+                "dataLabel": "SYNTHETIC_DEMAND",
+                "out": str(args.out),
+                "checksums": _checksums_of(args.out),
+            },
+            io.out,
+        )
+    return code
+
+
+register(
+    Command(
+        "build-default",
+        "build the default synthetic demand revision from local directories (D-15)",
+        _configure_build_default,
+        _run_build_default,
     )
 )
 

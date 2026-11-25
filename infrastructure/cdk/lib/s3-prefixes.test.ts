@@ -1,4 +1,4 @@
-import { KEY_TEMPLATES, type S3KeyKind } from '@simtj/contracts';
+import { EVALUATION_REPORT_KEY_TEMPLATE, KEY_TEMPLATES, type S3KeyKind } from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -63,7 +63,18 @@ function areaPattern(patterns: readonly string[]): string {
 
 /** The exported key kinds whose keys fall under each logical S3 area. */
 const AREA_KINDS: Record<
-  Exclude<S3PatternName, 'project' | 'comparisonResult' | 'planningResult' | 'evaluationReport'>,
+  Exclude<
+    S3PatternName,
+    | 'project'
+    | 'comparisonResult'
+    | 'planningResult'
+    | 'evaluationReport'
+    | 'transitCatalogDisplay'
+    | 'transitCatalogManifest'
+    | 'transitCatalogOriginalRoutes'
+    | 'transitStopCatalogManifest'
+    | 'transitStopCatalogStops'
+  >,
   readonly S3KeyKind[]
 > = {
   networkRevision: [
@@ -76,6 +87,7 @@ const AREA_KINDS: Record<
     'networkIdMapping',
     'networkIdIndex',
     'networkFeatureIndex',
+    'networkGeometry',
   ],
   zoneSet: ['zoneSetGeojson', 'zoneSetTaz', 'zoneSetManifest'],
   scenarioVersion: ['scenarioInterventions', 'scenarioManifest'],
@@ -83,10 +95,19 @@ const AREA_KINDS: Record<
   demandBuild: ['demandBuildInputs'],
   runInputs: ['runInput'],
   runOutputs: ['runMetrics', 'runResultManifest', 'runTrajectory'],
-  ai: ['aiResult'],
+  ai: ['aiResult', 'evaluationReport'],
   comparison: ['comparisonResult'],
 };
 
+/** Citywide (not project-scoped) transit catalog key kinds (DC-47). */
+const TRANSIT_KINDS: readonly S3KeyKind[] = [
+  'transitCatalogManifest',
+  'transitCatalogRoutesDisplay',
+  'transitCatalogTerminalsDisplay',
+  'transitCatalogOriginalRoutes',
+  'transitStopCatalogManifest',
+  'transitStopCatalogStops',
+];
 describe('toIamPattern', () => {
   it('replaces each placeholder with a single *', () => {
     expect(toIamPattern('projects/{projectId}/runs/{runId}/outputs/metrics.json')).toBe(
@@ -118,7 +139,12 @@ describe('S3_PATTERNS area prefixes (derived from @simtj/contracts KEY_TEMPLATES
   ][]) {
     if (name === 'runOutputs') continue;
     it(`${name} equals the common prefix of its Key_Builder templates`, () => {
-      expect(S3_PATTERNS[name]).toBe(areaPattern(kinds.map((kind) => IAM[kind])));
+      const patterns = kinds.map((kind) => IAM[kind]);
+      // `ai` holds two templates (result.json, evaluations/*/report.json) whose
+      // common prefix is the literal `projects/*/ai/`; the area pattern is that
+      // prefix plus one wildcard.
+      const expected = name === 'ai' ? `${commonPrefix(patterns)}*` : areaPattern(patterns);
+      expect(S3_PATTERNS[name]).toBe(expected);
     });
   }
 
@@ -132,7 +158,9 @@ describe('S3_PATTERNS area prefixes (derived from @simtj/contracts KEY_TEMPLATES
   });
 
   it('project equals the common prefix of every template, cut to the project wildcard', () => {
-    const allKinds = Object.keys(KEY_TEMPLATES) as S3KeyKind[];
+    const allKinds = (Object.keys(KEY_TEMPLATES) as S3KeyKind[]).filter(
+      (kind) => !TRANSIT_KINDS.includes(kind),
+    );
     expect(S3_PATTERNS.project).toBe(areaPattern(allKinds.map((kind) => IAM[kind])));
     expect(S3_PATTERNS.project).toBe('projects/*');
   });
@@ -168,7 +196,9 @@ describe('S3_PATTERNS Self_Cleanup patterns (3.16)', () => {
     expect(S3_PATTERNS.planningResult).toBe('projects/*/ai/*/result.json');
   });
 
-  it('evaluationReport equals toIamPattern of its single template (G-01)', () => {
+  it('evaluationReport equals toIamPattern of its single template', () => {
+    // The flat template tracks the contracts' exported segment template (IR-020).
+    expect(EVALUATION_REPORT_TEMPLATE).toBe(renderTemplate(EVALUATION_REPORT_KEY_TEMPLATE));
     expect(S3_PATTERNS.evaluationReport).toBe(toIamPattern(EVALUATION_REPORT_TEMPLATE));
     expect(S3_PATTERNS.evaluationReport).toBe('projects/*/ai/evaluations/*/report.json');
   });
@@ -183,5 +213,29 @@ describe('S3_PATTERNS Self_Cleanup patterns (3.16)', () => {
     expect(S3_PATTERNS.planningResult.startsWith(`${S3_PATTERNS.ai}/`)).toBe(true);
     expect(S3_PATTERNS.evaluationReport.startsWith('projects/*/ai/')).toBe(true);
     expect(S3_PATTERNS.evaluationReport.startsWith(`${S3_PATTERNS.ai}/`)).toBe(false);
+  });
+});
+
+describe('S3_PATTERNS transit catalog (DC-47)', () => {
+  it('transitCatalogDisplay equals toIamPattern of the display templates', () => {
+    expect(S3_PATTERNS.transitCatalogDisplay).toBe('transit/catalogs/*/display/*');
+    for (const kind of ['transitCatalogRoutesDisplay', 'transitCatalogTerminalsDisplay'] as const) {
+      expect(IAM[kind].startsWith('transit/catalogs/*/display/')).toBe(true);
+    }
+  });
+  it('transitCatalogManifest equals toIamPattern of the manifest template', () => {
+    expect(S3_PATTERNS.transitCatalogManifest).toBe(IAM.transitCatalogManifest);
+    expect(S3_PATTERNS.transitCatalogManifest).toBe('transit/catalogs/*/manifest.json');
+  });
+});
+
+describe('S3_PATTERNS transit catalog network-prep reads (IR-044)', () => {
+  it.each([
+    ['transitCatalogOriginalRoutes', 'transit/catalogs/*/original/routes.geojson'],
+    ['transitStopCatalogManifest', 'transit/stop-catalogs/*/manifest.json'],
+    ['transitStopCatalogStops', 'transit/stop-catalogs/*/stops.geojson'],
+  ] as const)('%s equals toIamPattern of its template', (kind, pattern) => {
+    expect(S3_PATTERNS[kind]).toBe(IAM[kind]);
+    expect(S3_PATTERNS[kind]).toBe(pattern);
   });
 });

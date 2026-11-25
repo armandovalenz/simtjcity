@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src", "scripts", "*.ts", "auth", "slice", "negative", "rbac", "truthfulness", "a11y", "editor", "fallback", "cleanup", "default-demand", "playback", "playwright.default-demand.config.ts", "playwright.playback-sidewalks.config.ts"],
+  "exclude": ["node_modules", ".output"]
+}

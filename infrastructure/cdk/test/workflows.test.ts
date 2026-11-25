@@ -6,7 +6,7 @@
 // `.github/workflows/` and asserts the structural promises the design makes:
 //
 //   CI (ci.yml), Req 6.1–6.12:
-//     - triggers on pull_request→main and push→main;
+//     - runs ONLY on workflow_dispatch (manual-only by owner decision);
 //     - workflow permissions are read-only and CI requests NO id-token anywhere
 //       (CI never assumes an AWS role — deploy does);
 //     - concurrency cancels superseded runs;
@@ -332,6 +332,20 @@ function stepWithText(step: YamlValue): string {
   return withBlock === undefined ? '' : JSON.stringify(withBlock);
 }
 
+// The OIDC step needs a full role ARN; a guard step must reject a missing or
+// malformed AWS_ACCOUNT_ID variable before it.
+function expectAccountGuardBeforeOidc(steps: YamlValue[]): void {
+  const guardIdx = steps.findIndex(
+    (s) =>
+      isRecord(s) &&
+      JSON.stringify(s).includes('vars.AWS_ACCOUNT_ID') &&
+      stepRun(s).includes('[0-9]{12}'),
+  );
+  const oidcIdx = steps.findIndex((s) => stepWithText(s).includes('role-to-assume'));
+  expect(guardIdx).toBeGreaterThanOrEqual(0);
+  expect(oidcIdx).toBeGreaterThan(guardIdx);
+}
+
 // ---------------------------------------------------------------------------
 // Load every workflow file once.
 // ---------------------------------------------------------------------------
@@ -407,6 +421,14 @@ describe('Feature: infrastructure-security — every workflow file', () => {
     },
   );
 
+  it.each(['ci.yml', 'deploy.yml', 'e2e-cloud.yml', 'e2e-local.yml', 'e2e-trace.yml'])(
+    'runs ONLY on workflow_dispatch in %s (manual-only by owner decision)',
+    (file) => {
+      const wf = workflow(file);
+      expect(Object.keys(asRecord(wf.doc['on'], 'on'))).toEqual(['workflow_dispatch']);
+      expect(wf.text).not.toMatch(/^ {2}(push|pull_request|schedule):/m);
+    },
+  );
   it.each(WORKFLOWS.map((w) => w.file))(
     'never uses the pull_request_target trigger in %s (Req 6.11)',
     (file) => {
@@ -418,6 +440,48 @@ describe('Feature: infrastructure-security — every workflow file', () => {
   );
 });
 
+describe('Feature: infrastructure-security — local e2e (e2e-local.yml)', () => {
+  const e2e = workflow('e2e-local.yml');
+  const jobs = asRecord(e2e.doc['jobs'], 'jobs');
+  const steps = asArray(asRecord(jobs['e2e-local'], 'e2e-local')['steps'], 'jobs.e2e-local.steps');
+  const names = steps.map(stepName);
+
+  it('is manual-only', () => {
+    expect(Object.keys(asRecord(e2e.doc['on'], 'on'))).toEqual(['workflow_dispatch']);
+  });
+  it('runs the default-demand suite after the Local_Fixture_Mode suite', () => {
+    const base = names.indexOf('E2E (Local_Fixture_Mode)');
+    const dd = names.indexOf('E2E default-demand path (Local_Fixture_Mode)');
+    expect(base).toBeGreaterThan(-1);
+    expect(dd).toBe(base + 1);
+    expect(stepRun(steps[dd] ?? null).trim()).toBe('pnpm --filter @simtj/e2e test:default-demand');
+  });
+  it('syncs Python and installs Chromium before the default-demand suite', () => {
+    const dd = names.indexOf('E2E default-demand path (Local_Fixture_Mode)');
+    const sync = steps.findIndex(
+      (s) => stepRun(s).includes('uv sync') && stepRun(s).includes('--locked'),
+    );
+    const chromium = steps.findIndex((s) => stepRun(s).includes('playwright install'));
+    expect(sync).toBeGreaterThan(-1);
+    expect(sync).toBeLessThan(dd);
+    expect(chromium).toBeGreaterThan(-1);
+    expect(chromium).toBeLessThan(dd);
+  });
+  it('uploads e2e output even on failure', () => {
+    const upload = steps.find(
+      (s) =>
+        isRecord(s) &&
+        typeof s['uses'] === 'string' &&
+        s['uses'].startsWith('actions/upload-artifact@'),
+    );
+    expect(upload).toBeDefined();
+    expect(upload !== undefined && isRecord(upload) ? upload['if'] : undefined).toBe('always()');
+  });
+  it('has no AWS credential or id-token configuration', () => {
+    expect(e2e.text).not.toMatch(/id-token|role-to-assume|AWS_ACCESS_KEY/);
+  });
+});
+
 // ===========================================================================
 // CI pipeline — ci.yml.
 // ===========================================================================
@@ -425,13 +489,10 @@ describe('Feature: infrastructure-security — every workflow file', () => {
 describe('Feature: infrastructure-security — CI pipeline (ci.yml)', () => {
   const ci = workflow('ci.yml');
 
-  it('is named and triggers on pull_request→main and push→main (Req 6.1)', () => {
+  it('is named and runs ONLY on workflow_dispatch (Req 6.1, manual-only)', () => {
     expect(ci.doc['name']).toBe('CI');
     const on = asRecord(ci.doc['on'], 'on');
-    const pr = asRecord(on['pull_request'], 'on.pull_request');
-    const push = asRecord(on['push'], 'on.push');
-    expect(asArray(pr['branches'], 'on.pull_request.branches')).toContain('main');
-    expect(asArray(push['branches'], 'on.push.branches')).toContain('main');
+    expect(Object.keys(on)).toEqual(['workflow_dispatch']);
   });
 
   it('declares read-only workflow permissions and requests NO id-token (Req 6.9)', () => {
@@ -588,6 +649,33 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(environment['required']).toBe(true);
   });
 
+  it('offers a `stacks` input defaulting to all, resolved by the allowlist script', () => {
+    const on = asRecord(deploy.doc['on'], 'on');
+    const dispatch = asRecord(on['workflow_dispatch'], 'on.workflow_dispatch');
+    const inputs = asRecord(dispatch['inputs'], 'on.workflow_dispatch.inputs');
+    const stacks = asRecord(inputs['stacks'], 'inputs.stacks');
+    expect(stacks['type']).toBe('string');
+    expect(stacks['default']).toBe('all');
+    for (const jobName of ['plan', 'deploy']) {
+      const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+      const job = asRecord(jobs[jobName], `jobs.${jobName}`);
+      const steps = asArray(job['steps'], `jobs.${jobName}.steps`);
+      const runs = steps.map(stepRun);
+      const resolveIdx = runs.findIndex((r) => r.includes('scripts/resolve-stacks.sh'));
+      const gatesIdx = runs.findIndex((r) => r.includes('deploy-gates.sh'));
+      expect(resolveIdx).toBeGreaterThanOrEqual(0);
+      // The selector must exist before anything reads it.
+      expect(resolveIdx).toBeLessThan(gatesIdx);
+      // The input reaches the script through env, never through the command line.
+      const resolveStep = JSON.stringify(steps[resolveIdx]);
+      expect(resolveStep).toContain('"STACKS_INPUT":"${{ inputs.stacks }}"');
+    }
+    // No run line interpolates the raw input into a shell command.
+    expect(deploy.text).not.toMatch(/run:[^\n]*\$\{\{\s*inputs\.stacks/);
+    // Both cdk calls consume the validated selector and nothing hardcodes --all.
+    expect(deploy.text).toMatch(/infrastructure diff \$\{STACK_SELECTOR\}/);
+    expect(deploy.text).not.toMatch(/cdk deploy --all/);
+  });
   it('declares read-only workflow permissions (Req 15.7)', () => {
     const permissions = asRecord(deploy.doc['permissions'], 'permissions');
     expect(permissions['contents']).toBe('read');
@@ -601,8 +689,11 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     const perms = asRecord(plan['permissions'], 'jobs.plan.permissions');
     expect(perms['id-token']).toBe('write');
     const steps = asArray(plan['steps'], 'jobs.plan.steps');
-    const assumes = steps.some((s) => stepWithText(s).includes('SimTJ-Shared-Diff'));
+    const assumes = steps.some((s) =>
+      stepWithText(s).includes('arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/SimTJ-Shared-Diff'),
+    );
     expect(assumes).toBe(true);
+    expectAccountGuardBeforeOidc(steps);
   });
 
   it('binds deploy to the "<env>" environment, needs plan, and the deploy role (Req 15.3)', () => {
@@ -614,9 +705,12 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(perms['id-token']).toBe('write');
     const steps = asArray(deployJob['steps'], 'jobs.deploy.steps');
     const assumes = steps.some((s) =>
-      stepWithText(s).includes('SimTJ-Shared-Deploy-${{ inputs.environment }}'),
+      stepWithText(s).includes(
+        'arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/SimTJ-Shared-Deploy-${{ inputs.environment }}',
+      ),
     );
     expect(assumes).toBe(true);
+    expectAccountGuardBeforeOidc(steps);
   });
 
   it('runs deploy-gates.sh and cdk diff BEFORE cdk deploy in the deploy job (Req 15.3)', () => {
@@ -627,7 +721,7 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
 
     const gatesIdx = runs.findIndex((r) => r.includes('deploy-gates.sh'));
     const diffIdx = runs.findIndex((r) => r.includes('infrastructure diff'));
-    const deployIdx = runs.findIndex((r) => r.includes('cdk deploy --all'));
+    const deployIdx = runs.findIndex((r) => r.includes('cdk deploy ${STACK_SELECTOR}'));
 
     expect(gatesIdx).toBeGreaterThanOrEqual(0);
     expect(diffIdx).toBeGreaterThanOrEqual(0);
@@ -646,5 +740,77 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(deploy.text).not.toMatch(/secrets\.AWS_ACCESS_KEY_ID/);
     expect(deploy.text).not.toMatch(/secrets\.AWS_SECRET_ACCESS_KEY/);
     expect(deploy.text).not.toMatch(/secrets\.AWS_SESSION_TOKEN/);
+  });
+  it('passes optional -c values with an UNSET fallback, identically in plan and deploy', () => {
+    // An unset repository variable renders as an empty string; lib/config.ts
+    // rejects `-c sumoImageDigest=` but accepts the `UNSET` sentinel.
+    expect(deploy.text).not.toMatch(/-c \w+="\$\{\{\s*vars\.\w*_DIGEST\s*\}\}"/);
+    const bareOptional =
+      /-c (?:sumoImageDigest|planningImageDigest|evaluationImageDigest|webHostedZoneId|tileApiKey|sesHostedZoneId)="\$\{\{(?![^}]*\|\|\s*'UNSET')/;
+    expect(deploy.text).not.toMatch(bareOptional);
+    const contextArgs = (jobName: string): string[][] => {
+      const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+      const job = asRecord(jobs[jobName], `jobs.${jobName}`);
+      return asArray(job['steps'], `jobs.${jobName}.steps`)
+        .map(stepRun)
+        .filter((r) => /infrastructure (diff|exec cdk deploy)/.test(r))
+        .map((r) =>
+          [...r.matchAll(/-c (\w+)="([^"]*)"/g)].map((m) => `${m[1] ?? ''}=${m[2] ?? ''}`),
+        );
+    };
+    const planSets = contextArgs('plan');
+    const deploySets = contextArgs('deploy');
+    expect(planSets).toHaveLength(1);
+    expect(deploySets).toHaveLength(2);
+    expect(planSets[0]?.length).toBeGreaterThanOrEqual(8);
+    for (const set of deploySets) expect(set).toEqual(planSets[0]);
+  });
+  it('does not let the plan diff pipe to tee mask a failing cdk diff', () => {
+    const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+    const plan = asRecord(jobs['plan'], 'jobs.plan');
+    const run = asArray(plan['steps'], 'jobs.plan.steps')
+      .map(stepRun)
+      .find((r) => r.includes('| tee'));
+    expect(run).toBeDefined();
+    expect(run).toMatch(/set -o pipefail/);
+  });
+  it('passes the built SPA directory (absolute) to every cdk diff and deploy', () => {
+    const calls = deploy.text.match(/-c webDistPath="\$GITHUB_WORKSPACE\/apps\/web\/dist"/g) ?? [];
+    // plan diff, deploy diff, deploy.
+    expect(calls).toHaveLength(3);
+    // Each job builds the workspace (vite production build -> apps/web/dist) first.
+    expect(deploy.text.match(/run: pnpm build/g) ?? []).toHaveLength(2);
+  });
+
+  it('sets requireBuiltCode=true on every cdk diff and deploy, and builds every Lambda in both jobs', () => {
+    expect(deploy.text.match(/-c requireBuiltCode=true/g) ?? []).toHaveLength(3);
+    const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+    for (const jobName of ['plan', 'deploy']) {
+      const job = asRecord(jobs[jobName], `jobs.${jobName}`);
+      const runs = asArray(job['steps'], `jobs.${jobName}.steps`).map(stepRun);
+      const at = (needle: string): number => runs.findIndex((r) => r.includes(needle));
+      const firstCdk = runs.findIndex((r) => /infrastructure (diff|exec cdk deploy)/.test(r));
+      for (const needle of [
+        'node scripts/bundle-comparison.mjs',
+        'node scripts/bundle-iot-authorizer.mjs',
+        'uv run python services/agents/planning/build.py',
+        'uv run python services/agents/evaluation/build.py',
+        'node scripts/check-lambda-bundles.mjs',
+      ]) {
+        expect(at(needle), `${jobName}: ${needle}`).toBeGreaterThan(at('pnpm build'));
+        expect(at(needle), `${jobName}: ${needle} before cdk`).toBeLessThan(firstCdk);
+      }
+      // The load check runs after every bundle step so it sees the final code.
+      for (const needle of [
+        'node scripts/bundle-comparison.mjs',
+        'node scripts/bundle-iot-authorizer.mjs',
+        'uv run python services/agents/evaluation/build.py',
+      ]) {
+        expect(
+          at('node scripts/check-lambda-bundles.mjs'),
+          `${jobName}: check after ${needle}`,
+        ).toBeGreaterThan(at(needle));
+      }
+    }
   });
 });

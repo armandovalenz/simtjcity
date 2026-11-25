@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/items/0/failure/reasons/0/ids"
+  ],
+  "fieldCodes": {
+    "/items/0/failure/reasons/0/ids": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

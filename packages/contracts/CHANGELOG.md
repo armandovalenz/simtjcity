@@ -208,8 +208,151 @@ MINOR or MAJOR change to a published version.
   `MAX_RISKS`, `GOAL_METRIC`, `EVALUATION_REQUEST_STATUSES`, `PLANNING_REQUEST_STATUSES`,
   `INSUFFICIENT_RUN_REASONS`, `EVALUATION_SUGGESTED_ACTIONS`, `EXPECTED_DIRECTIONS`.
   Arbitraries for the new contracts in `@simtj/contracts/testing`.
+### Contracts wave 6: product-agent prerequisites and 2d-editor views (ai-planning-agent A-06, A-14, G-12; ai-evaluation-agent A-02, X-08; 2d-editor G-03; DC-34 to DC-36)
+- **CreateScenarioResponse**, **ZoneSetWithManifest** (views) — `{ scenario, version }` and
+  `{ pointer, manifest }`. **StudyAreaPage**, **ZoneSetPage**, **DemandRevisionPage** (views) —
+  `{ items, nextCursor }` for the study-area, zone-set and demand-revision lists. No
+  `schemaVersion` of an existing contract moves.
+- `FIELD_ERROR_CODES` gains `SIGNAL_CYCLE_OUT_OF_RANGE`, `TRANSIT_ROUTE_UNROUTABLE`,
+  `TOPOLOGY_DEAD_END`, `INVALID_OPERATION_TARGET` and `TRIPS_MAY_REROUTE`.
+- Constants `PLANNING_FAILURE_CATEGORIES` and `EVALUATION_FAILURE_CATEGORIES` (TypeScript,
+  generated JSON, Python re-export). Key builder `evaluationReportKey` / `evaluation_report_key`
+  (`projects/{projectId}/ai/evaluations/{reportId}/report.json`; not yet an `S3KeyKind`, DC-34).
+- **Behavior change:** a missing required enum is now `REQUIRED` in TypeScript, as it already was in
+  Python (it was `INVALID_ENUM` in TypeScript). An unknown value is still `INVALID_ENUM`.
+- Python `simtj_contracts.strategies` (Hypothesis, test support). Shared fixtures
+  `fixtures/wording/banned-wording.json` and `fixtures/network/ed1-twin-pairs.json`.
+- **Wave 7 (DC-37 to DC-39), no `schemaVersion` moves.** `evaluationReport` is now an `S3KeyKind`
+  (`parseKey` recognises `projects/{projectId}/ai/evaluations/{reportId}/report.json`; `infra-agent`
+  must add its ownership row). `will cut` added to the en-US banned wording. `simtj_contracts`
+  re-exports every `MAX_*`/`MIN_*` bound, `PLANNING_*`, `ID_PATTERNS`, `PERMISSION_MATRIX`,
+  `PERMISSIONS`, `ROLES`, `D02_METRICS` and `CURRENT_SCHEMA_VERSION`. New shared fixture
+  `fixtures/idempotency/request-hash.json`. `AI_OUTPUT_INVALID` and `INVOKE_FAILED` not added (DC-39).
+- **DC-40, no `schemaVersion` moves.** New shared fixture `fixtures/wording/winner-wording.json`
+  (Winner_Wording_List, integrated-e2e R-EV-2).
+### Network geometry (contracts-network-geometry, requirement 28, DC-41)
+- **NetworkGeometry** — new document `network-geometry.json` per network revision: every lane
+  (`shape`, `widthMeters`, `speedMps`, `allow`, `lengthMeters`), every turn movement along its
+  internal lane (`direction`, `state`, `tlsId`, `tlsLinkIndex`) and every junction (`type`,
+  `position`, closed `shape` or `null`, `signalized`, `tlsId`), so the 2D editor can draw the network
+  as SUMO understands it. Starts at 1.0.0, no existing `schemaVersion` moves.
+- `NETWORK_ARTIFACT_ROLES` gains the optional role `networkGeometry` (a manifest without it stays
+  valid). `S3KeyKind` gains `networkGeometry`; key builder `networkGeometryKey` /
+  `network_geometry_key` (`.../revisions/{networkRevisionId}/network-geometry.json`).
+- Constants `MAX_NETWORK_GEOMETRY_LANES`, `MAX_NETWORK_GEOMETRY_CONNECTIONS`,
+  `MAX_NETWORK_GEOMETRY_JUNCTIONS`, `MAX_NETWORK_GEOMETRY_BYTES`, `MAX_LANES_PER_EDGE`,
+  `MAX_LANE_WIDTH_METERS`, `MAX_LANE_LENGTH_METERS`, `MAX_SUMO_VCLASSES`, `MAX_TLS_LINK_INDEX`; lists
+  `SUMO_VEHICLE_CLASSES`, `NETWORK_JUNCTION_TYPES`, `CONNECTION_DIRECTIONS`, `CONNECTION_STATES`.
+### Network quality (contracts-network-geometry, DC-42)
+- **ConversionSettings** — optional `qualityGates` (`maxVehicleComponents`, `maxDeadEndShare`,
+  `minNameCoverage`, `maxServiceEdgeShare`, `maxExtentToBoxDiagonalRatio`; an absent threshold means
+  the gate is off) and optional `extractRules` (`clipWaysToBufferPlusNodes`, `excludedServiceValues`,
+  optional `roadGapBoundMeters`). Records settings 1.3.0 of geospatial-persistence.
+- **NetworkRevisionManifest** — optional `quality` (`vehicleComponents`, `deadEndShare`,
+  `nameCoverageAll?`, `nameCoverageStudy?`, `serviceEdgeShare`, `extentRatio`, `edges`, `lengthKm`).
+- Constants `MAX_QUALITY_COMPONENTS`, `MAX_QUALITY_RATIO`, `MAX_ROAD_GAP_METERS`,
+  `MAX_NETWORK_LENGTH_KM`. All additions are optional, so every existing revision stays valid; no
+  `schemaVersion` moves (DC-25, DC-41 precedent).
+### Default synthetic demand (contracts-default-demand, requirement 29, DC-43)
+- **DefaultDemandInputs** — new document: the inputs object of a default demand build
+  (`networkRevisionId`, `zoneSetRevisionId`, `assumptionsVersion`, `internalZoneId`, and the
+  Gateway_Edge list with `edgeId`, `zoneId`, `direction` `IN`, `OUT` or `BOTH`). It holds no volume.
+  Starts at 1.0.0, no existing `schemaVersion` moves.
+- **ZoneSetManifest, ZoneSetPointer, DemandBuild, DemandPointer, DemandPointerView,
+  DemandRevisionManifest** — optional `origin` (`DEFAULT` or `USER`; absent means `USER`) and optional
+  `assumptionsVersion`, coupled by RF-37. On the three carriers with `createdBy`, a `DEFAULT` document
+  has the system actor (`SYSTEM_ACTOR_ID`, the nil UUID) as `createdBy`; `createdBy` keeps its UUID
+  type. `DemandRevisionManifest.assumptions.defaultProfile` is optional and present exactly when
+  `origin` is `DEFAULT` (RF-38).
+- **StudyArea** — optional `defaultDemand` (the new `DefaultDemand` view: `status` `PENDING`,
+  `BUILDING`, `READY` or `FAILED`, `assumptionsVersion`, `zoneSetRevisionId`, `demandRevisionId`,
+  `failure`), valid only when `status` is `READY`. `DefaultDemand` is also the response of
+  `POST /projects/{projectId}/areas/{areaId}/default-demand`.
+- Error codes `DEFAULT_DEMAND_NO_GATEWAYS` (422) and `DEFAULT_ZONE_SET_INVALID` (500), neither
+  retryable. Constants `DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED`, `DEMAND_ORIGINS`,
+  `DEFAULT_DEMAND_STATUSES`, `GATEWAY_DIRECTIONS`, `SYSTEM_ACTOR_ID`, `ASSUMPTIONS_VERSION_PATTERN`; key
+  function `defaultDemandIdempotencyKey` / `default_demand_idempotency_key`.
+  All additions are optional or new, so every existing document stays valid; no `schemaVersion`
+  moves (DC-25, DC-41, DC-42 precedent).
+### 3D scene gaps (3d-sumo-scene Requirements 5 and 14.2; DC-44)
+- **SignalStateChunk** — new document `signal-states-NNNN.json.gz`: the SUMO traffic-light states of one
+  simulation-time window as a change list per signalized junction (`tlsId`, `linkCount`, `initial`,
+  `changes[]`), with strictly increasing change times inside `(startSeconds, endSeconds]`, state strings of
+  `linkCount` link-state characters, no repeated state and a unique `tlsId` per chunk.
+- **ResultManifest** — optional `signalStateKeys` (absent: not recorded; empty: exported, no signalized
+  junction), `signalStateChunks` (one window per key, ordered, non-overlapping, within `durationSeconds`) and
+  `inputSummary` (`transitRouteCount`, `signalizedJunctionCount`); a SUCCEEDED manifest checksums every
+  signal key. `artifactChecksums` is now bounded by `MAX_ARTIFACT_CHECKSUMS` (10,101) instead of
+  `MAX_TRAJECTORY_KEYS`. Old manifests still parse; no version bump while 1.0.0 is unreleased.
+- **RunResultsView** — shape unchanged; `urls` may list the signal-state keys, so `MAX_RESULT_URLS` is now
+  10,101.
+- Constants `SIGNAL_CHUNK_SECONDS`, `DEFAULT_SIGNAL_HEAD_LIMIT`, `MAX_SIGNAL_STATE_KEYS`,
+  `MAX_SIGNALS_PER_CHUNK`, `MAX_SIGNAL_CHANGES_PER_CHUNK`, `MAX_SIGNAL_CHUNK_BYTES` (starting hypotheses),
+  `MAX_TLS_LINK_COUNT`, `MAX_ARTIFACT_CHECKSUMS`, and Python `CONNECTION_STATES`. Key_Builder
+  `signalStateChunkKey` / `signal_state_chunk_key`. New `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
+  (`default-demand-1.1.0`); `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` stays `default-demand-1.0.0` until
+  `packages/demand` has the `1.1.0` table, and both versions are valid.
 
-### AI Helper chat and memory (DC-35)
+### Default profile motorcycle (DC-44 addendum)
+- **DemandRevisionManifest** — `assumptions.defaultProfile.vehicleClassSplit` accepts an optional
+  `motorcycle` share (the sum-to-1 check includes it) and `defaultProfile` an optional
+  `motorcycleVehiclesPerHour`. Both are valid only when `assumptionsVersion` is `default-demand-1.1.0` or
+  later. MINOR-compatible: optional fields, no `schemaVersion` change, existing fixtures unchanged.
+### Live telemetry carries every vehicle (DC-45, ADR-013)
+- **TelemetrySample** — required `part` (1-based) and `partCount` so one sample can be split across several
+  `run.telemetry` events that share the sim time; RF-41 requires `part` ≤ `partCount`, reported at `/part`
+  (`/sample/part` on the event). Both are bounded by the new `MAX_TELEMETRY_PARTS` (80).
+- **TelemetryVehicle** — optional `vehicleType`, the open `^[a-z][a-z0-9_]{0,31}$` pattern of `TrajectoryChunk`;
+  optional so a message without it still parses and the browser draws a generic marker.
+- **Constants** — `MAX_TELEMETRY_VEHICLES` (200) is removed. `MAX_TELEMETRY_VEHICLES_PER_PART` (260) replaces it,
+  sized so a worst-case part serializes to 119,208 bytes. `MAX_MQTT_PAYLOAD_BYTES` rises from 65,536 to 131,072
+  (the AWS IoT Core limit). The Python root exports the two new names in place of the old one.
+- Breaking for consumers of the old name and for any producer or consumer that builds a `TelemetrySample`
+  without `part`/`partCount`. No `schemaVersion` change while 1.0.0 is unreleased.
+### Default demand 1.1.0 activated (DC-44 follow-up)
+- `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is now `default-demand-1.1.0` (was `1.0.0`); `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
+  remains as an alias. No schema change and no `schemaVersion` bump; both versions stay valid under
+  `ASSUMPTIONS_VERSION_PATTERN`. New default builds are labeled `1.1.0`.
+
+
+### Sidewalk geometry (sidewalk-geometry proposal C-1; DC-46)
+- **SidewalksFeatureCollection** — the `sidewalks.geojson` document of one network revision:
+  decorative sidewalk lines and mapped crossings for the 3D pedestrian layer. `visualOnly` is
+  the literal `true` and `dataLabel` the literal `DECORATIVE_SIDEWALKS`. A feature's `source` is
+  `DERIVED_OFFSET`, `OSM_SIDEWALK_TAG`, `OSM_FOOTWAY` or (crossings only) `OSM_NODE`, and the
+  source decides the kind, geometry type, ID prefix (`sw:`, `fw:`, `cr:`) and properties.
+- Constants `MAX_SIDEWALK_FEATURES`, `MAX_SIDEWALK_FEATURE_ID_LENGTH`,
+  `MAX_SIDEWALK_OFFSET_METERS`, `MAX_OSM_TAG_VALUE_LENGTH`; key builder `networkSidewalksKey`
+  (`network_sidewalks_key` in Python); arbitrary `sidewalksFeatureCollectionArbitrary`.
+
+### Transit stop catalog (DC-48)
+- **TransitStopCatalogManifest** — `manifest.json` of one citywide stop catalog: the version
+  (`transit-stops-<12 hex>`), the route catalog it was cut from, `spacingMeters` (100 to 2000),
+  `method` `ALONG_ORIGINAL_LINE`, counts, a checksum per file, `dataLabel` `SYNTHETIC_STOPS`, and
+  the source attribution and license status of the drawn map.
+- **TransitStopCatalogStops** — `stops.geojson`: Point features with `stopId`
+  (`cstop-<routeKey>-<nnn>`), `routeId`, `sequence`, `distanceAlongMeters` and `terminal`.
+- Constants `MIN_STOP_SPACING_METERS`, `MAX_STOP_SPACING_METERS`, `MAX_STOP_CATALOG_ROUTES`,
+  `MAX_STOP_CATALOG_STOPS`, `MAX_STOP_CATALOG_STOP_ID_LENGTH`, `MAX_CATALOG_ROUTE_ID_LENGTH`,
+  `MAX_CATALOG_LINE_METERS`; patterns `TRANSIT_STOP_CATALOG_VERSION_PATTERN`,
+  `CATALOG_ROUTE_ID_PATTERN`, `CATALOG_STOP_ID_PATTERN`, `CATALOG_BASE_ROUTE_ID_PATTERN`; keys
+  `transitCatalogOriginalRoutesKey`, `transitStopCatalogManifestKey`, `transitStopCatalogStopsKey`.
+## 1.1.0
+- **ConversionSettings** — optional `transitCatalog` provenance (`catalogVersion`,
+  `stopCatalogVersion`, `spacingMeters`), optional `excludedCatalogRoutes` (`catalogRouteId` and
+  one of four `CATALOG_*` reasons), headway source `CATALOG_DEFAULT`, and a base `routeId` may be
+  `catalog-route-<catalogRouteId>` (DC-48). MINOR: 1.0.x documents still parse. A reader built
+  before this change rejects the new enum member and the new fields, so producers must not write
+  them until consumers are rebuilt.
+- **IdMapping** — a transit stop may carry `catalogRef` (`stopCatalogVersion`, `stopId`). From
+  1.1.0 a stop with empty `osmRefs` must have a `catalogRef` (`REQUIRED` at
+  `/transitStops/{k}/catalogRef`); 1.0.x documents are exempt, so existing ones still parse (DC-48).
+- **NetworkRevisionManifest** — new optional artifact role `sidewalks` (the
+  `sidewalks.geojson` of the revision, DC-46). MINOR: 1.0.x manifests, which never list the
+  role, still parse, and a manifest without it means the revision has no sidewalk data. A
+  reader must not treat that as an error. The other nine roles (including `networkGeometry`, DC-41) are unchanged.
+
+### AI Helper chat and memory (DC-49)
 - **HelperChatRequest** (request), **HelperChatResponse** (view) — one chat turn with the
   planning product agent's Helper extension, read-only in slice 1. The reply carries
   `citations`, a closed `uiActions` union (`highlightTransitRoutes`) and `disclosure: "AI"`.

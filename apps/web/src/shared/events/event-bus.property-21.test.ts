@@ -19,12 +19,15 @@ const secretKey = fc.constantFrom(
 const telemetry = fc.record({
   runId: fc.constant('run-demo'),
   simTimeSeconds: fc.integer({ min: 0, max: 3600 }),
+  part: fc.constant(1),
+  partCount: fc.constant(1),
   vehicles: fc.array(
     fc.record({
       vehicleId: fc.constantFrom('veh1', 'veh2', 'bus_3'),
       position: fc.tuple(lon, lat),
       speedMps: fc.double({ min: 0, max: 40, noNaN: true }),
       headingDeg: fc.double({ min: 0, max: 359, noNaN: true }),
+      vehicleType: fc.option(fc.constantFrom('passenger', 'bus'), { nil: undefined }),
     }),
     { maxLength: 5 },
   ),

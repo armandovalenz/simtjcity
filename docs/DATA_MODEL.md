@@ -31,6 +31,7 @@ projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/conversion-set
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/id-mapping.json
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/network-id-index.json
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/feature-index.json
+projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/sidewalks.geojson
 projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/zones.geojson
 projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/zones.taz.xml
 projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/manifest.json
@@ -48,7 +49,14 @@ projects/{projectId}/runs/{runId}/outputs/trajectories-0001.json.gz
 projects/{projectId}/runs/{runId}/outputs/manifest.json
 projects/{projectId}/comparisons/{comparisonId}/result.json
 projects/{projectId}/ai/{requestId}/result.json
+transit/catalogs/{catalogVersion}/manifest.json
+transit/catalogs/{catalogVersion}/display/routes.geojson
+transit/catalogs/{catalogVersion}/display/terminals.geojson
+transit/catalogs/{catalogVersion}/original/routes.geojson
+transit/stop-catalogs/{stopCatalogVersion}/manifest.json
+transit/stop-catalogs/{stopCatalogVersion}/stops.geojson
 ```
+The `transit/catalogs/` keys are citywide reference data, not project data: they are read-only for any authenticated user, and the license status of the third-party source is recorded in the catalog manifest. `catalogVersion` is `transit-catalog-` plus 12 lowercase hex digits (a content-hash prefix). `original/routes.geojson` holds the routes with their original drawn coordinates. `transit/stop-catalogs/` is the separate, synthetic stop catalog cut from one route catalog (`stopCatalogVersion` is `transit-stops-` plus 12 lowercase hex digits; every stop is labeled `SYNTHETIC_STOPS`); it has the same read-only, citywide access. See `packages/contracts/DECISIONS.md` DC-48.
 All versioned keys immutable; S3 Versioning is recovery, **not** scenario branching. Keys hold no `latest`, date or other mutable segment, and are built and parsed by the Key_Builder in `packages/contracts`.
 
 ## ID prefixes

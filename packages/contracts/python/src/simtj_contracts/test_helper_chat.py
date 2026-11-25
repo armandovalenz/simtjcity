@@ -1,4 +1,4 @@
-"""DC-35: the AI Helper chat and memory contracts (Python side).
+"""DC-49: the AI Helper chat and memory contracts (Python side).
 Mirrors ``src/ai/helper-chat.test.ts``: the refinements, the closed UI action union, the
 disclosure literals, and two properties over the refinement twins. The ``valid/`` and
 ``invalid/`` fixtures of every Helper contract are walked by ``test_fixtures.py``; this file
@@ -163,7 +163,7 @@ def test_clear_request_record_ids_follow_scope(
 def test_property_h2_network_feature_selection_needs_a_revision(
     edges: list[str], junctions: list[str], with_revision: bool
 ) -> None:
-    """Property H2 (Validates: DC-35): selecting an edge or junction needs a network revision."""
+    """Property H2 (Validates: DC-49): selecting an edge or junction needs a network revision."""
     doc: dict[str, Any] = {
         **REQUEST,
         "context": {
@@ -188,7 +188,7 @@ def test_property_h2_network_feature_selection_needs_a_revision(
     ),
 )
 def test_property_h3_record_ids_follow_scope(scope: str, record_ids: list[str] | None) -> None:
-    """Property H3 (Validates: DC-35): ``recordIds`` is present exactly when scope is SELECTED."""
+    """Property H3 (Validates: DC-49): ``recordIds`` is present exactly when scope is SELECTED."""
     doc: dict[str, Any] = {
         "projectId": "prj-demo",
         "scope": scope,

@@ -104,10 +104,11 @@
 // functions this stack adds are `ComponentFunction`s whose IAM comes only from
 // `PERMISSIONS`, rendered against the stack's `ArnContext`.
 
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import {
   ApiMapping,
   CfnApi,
+  CfnRoute,
   CfnStage,
   CorsHttpMethod,
   DomainName,
@@ -207,6 +208,7 @@ const REQUEST_FUNCTION_IDS = [
   'artifact-access',
   'zone-set',
   'demand-input',
+  'default-demand',
   'approval',
   'allowlist-admin',
   'comparison',
@@ -486,6 +488,8 @@ export class ApiStack extends SimtjStack {
     // the six-field JSON access log here (4.1).
     this.accessLogGroup = new logs.LogGroup(this, 'AccessLogGroup', {
       logGroupName: `/aws/apigateway/${apiName}`,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       retention:
         config.observability.retentionDays === 90
           ? logs.RetentionDays.THREE_MONTHS
@@ -520,7 +524,10 @@ export class ApiStack extends SimtjStack {
     // `https://<apiDomainName>`. The one assignment to `this.apiBaseUrl` happens
     // in 9b (after the custom-domain block) so the readonly field is written once
     // and the SSM parameters (section 10) read the finalized value.
-    const defaultStageUrl = this.defaultStage.url;
+    // `apiEndpoint` has no trailing slash, unlike `HttpStage.url`; the web
+    // RuntimeConfigSchema rejects a trailing slash and a CSP source with a path
+    // matches only that exact path.
+    const defaultStageUrl = this.httpApi.apiEndpoint;
 
     // 6. The shared ArnContext ------------------------------------------------
     //
@@ -903,6 +910,14 @@ export class ApiStack extends SimtjStack {
   private applyAgentThrottleOverrides(routeKeys: readonly string[]): void {
     if (routeKeys.length === 0) return;
     const cfnStage = this.defaultStage.node.defaultChild as CfnStage;
+    // CloudFormation validates every `RouteSettings` key against an existing
+    // Route when it creates the stage, but the stage references routes only by
+    // key string, so no implicit dependency exists. Derive an explicit one on
+    // every Route of this HttpApi (derived from the construct tree, so a route
+    // added later is covered without a hand list).
+    for (const child of this.httpApi.node.findAll()) {
+      if (child instanceof CfnRoute) cfnStage.addResourceDependency(child);
+    }
     // `RouteSettings` is a CloudFormation map keyed by the `<method> <path>`
     // route key; its value object uses the CloudFormation-cased property names
     // (`ThrottlingRateLimit` / `ThrottlingBurstLimit`). CDK does not rename the
@@ -981,11 +996,17 @@ export class ApiStack extends SimtjStack {
       id === 'artifact-access' ||
       id === 'zone-set' ||
       id === 'demand-input' ||
+      id === 'default-demand' ||
       id === 'approval' ||
       id === 'comparison' ||
       id === 'orphan-sweeper'
     ) {
       env['ARTIFACT_BUCKET'] = props.artifactBucket.bucketName;
+    }
+    // The transit catalog version is deployment config, never hardcoded in the
+    // handler (DC-34, IR-024). Absent for an environment with no published catalog.
+    if (id === 'artifact-access' && this.config.transitCatalogVersion !== undefined) {
+      env['TRANSIT_CATALOG_VERSION'] = this.config.transitCatalogVersion;
     }
     // The comparison service reads `ARTIFACTS_BUCKET` (`buildPortsFromEnv`).
     if (id === 'comparison') {
@@ -993,8 +1014,12 @@ export class ApiStack extends SimtjStack {
     }
 
     // `membership` and `allowlist-admin` resolve Cognito users, so they need the
-    // user pool id. `membership` also queries the MemberIndex.
-    if (id === 'membership' || id === 'allowlist-admin') {
+    // user pool id. `project` is wired through the same `createProjectComponentDeps`,
+    // which requires `USER_POOL_ID` at construction even though `project` never calls
+    // Cognito (its role holds no `cognito-idp` action). Without it every `project`
+    // invoke fails with "missing environment variable USER_POOL_ID" (HTTP 500).
+    // `membership` also queries the MemberIndex.
+    if (id === 'membership' || id === 'allowlist-admin' || id === 'project') {
       env['USER_POOL_ID'] = props.userPool.userPoolId;
     }
     if (id === 'membership' || id === 'project') {
@@ -1007,6 +1032,10 @@ export class ApiStack extends SimtjStack {
     if (id === 'area') {
       env['NETWORK_PREP_STATE_MACHINE_ARN'] = props.jobStateMachineArns.networkPrep;
       env['MAX_STUDY_AREA_KM2_PARAM'] = this.limitParameterName('maxStudyAreaKm2');
+    }
+    // `default-demand` (D-15) only starts DemandBuild; it reads no limit.
+    if (id === 'default-demand') {
+      env['DEMAND_BUILD_STATE_MACHINE_ARN'] = props.jobStateMachineArns.demandBuild;
     }
     if (id === 'demand-input') {
       env['DEMAND_BUILD_STATE_MACHINE_ARN'] = props.jobStateMachineArns.demandBuild;
@@ -1082,8 +1111,9 @@ export class ApiStack extends SimtjStack {
    * asynchronous work (`<AGENT>_WORKER_FUNCTION`); its `lambda:InvokeFunction`
    * grant on the worker comes from `PERMISSIONS`, resolving through the same
    * name-built ARN (`SimTJ-<Env>-<agent>-worker`). An AI worker additionally
-   * carries its runtime ARN and id (`AGENT_RUNTIME_ARN` / `AGENT_RUNTIME_ID`,
-   * from `props.agents`) and its own API-base-URL parameter PATH; the
+   * carries its runtime ARN (`<AGENT>_RUNTIME_ARN`, from `props.agents`); the
+   * evaluation functions also carry their API-base-URL parameter PATH and the
+   * worker the model id; the
    * `bedrock-agentcore:InvokeAgentRuntime` grant on exactly that runtime comes
    * from `PERMISSIONS` (13.9).
    */
@@ -1094,22 +1124,30 @@ export class ApiStack extends SimtjStack {
       ARTIFACT_BUCKET: props.artifactBucket.bucketName,
     };
 
+    const workerName = `${this.config.envPrefix}${agent}-worker`;
+    const apiBaseUrlParameter = `/simtj/${this.config.env}/${agent}/apiBaseUrl`;
     if ((AI_API_IDS as readonly ComponentId[]).includes(id)) {
-      // The worker function NAME to invoke. `ComponentFunction` sets the worker's
-      // physical name to `SimTJ-<Env>-<agent>-worker`, the exact name the
-      // `ArnContext.functionName` accessor builds for the `lambda:InvokeFunction`
-      // ARN, so the env var and the IAM grant agree on one physical name.
-      env['AI_WORKER_FUNCTION'] = `${this.config.envPrefix}${agent}-worker`;
+      // The worker function NAME to invoke, under the exact variable the Python
+      // handler reads (`PLANNING_WORKER_FUNCTION` / `EVALUATION_WORKER_FUNCTION`).
+      // `ComponentFunction` sets the worker's physical name to
+      // `SimTJ-<Env>-<agent>-worker`, the name the IAM grant is built from.
+      env[`${agent.toUpperCase()}_WORKER_FUNCTION`] = workerName;
+      if (agent === 'planning') {
+        // The planning API reads `maxAiRequestsPerUserPerDay` under this prefix.
+        env['LIMITS_PARAMETER_PREFIX'] = `/simtj/${this.config.env}/limits`;
+      } else {
+        env['API_BASE_URL_PARAMETER'] = apiBaseUrlParameter;
+      }
     } else {
-      // The worker invokes its own AgentCore runtime; it carries the runtime ARN
-      // and id (deploy-time tokens) and the SSM path of its API base URL. The
-      // `bedrock-agentcore:InvokeAgentRuntime` grant on this runtime comes from
-      // `PERMISSIONS` and resolves against the same runtime id (13.9).
-      env['AGENT_RUNTIME_ARN'] = props.agents[agent].arn;
-      env['AGENT_RUNTIME_ID'] = props.agents[agent].id;
-      env['API_BASE_URL_PARAMETER'] = `/simtj/${this.config.env}/${agent}/apiBaseUrl`;
+      // The worker invokes its own AgentCore runtime by ARN
+      // (`<AGENT>_RUNTIME_ARN`, a deploy-time token); the `InvokeAgentRuntime`
+      // grant on that runtime comes from `PERMISSIONS` (13.9).
+      env[`${agent.toUpperCase()}_RUNTIME_ARN`] = props.agents[agent].arn;
+      if (agent === 'evaluation') {
+        env['API_BASE_URL_PARAMETER'] = apiBaseUrlParameter;
+        env['BEDROCK_MODEL_ID'] = this.config.bedrock.inferenceProfileId;
+      }
     }
-
     return env;
   }
 
@@ -1148,7 +1186,7 @@ export class ApiStack extends SimtjStack {
       (AI_WORKER_IDS as readonly ComponentId[]).includes(id)
     ) {
       const agent = agentOf(id as AiFunctionId);
-      return `../../services/agents/${agent}/dist/${id}`;
+      return `../../services/agents/${agent}/dist/${id}.zip`;
     }
     const service = id === 'comparison' ? 'comparison' : 'api';
     return `../../services/${service}/dist/${id}`;

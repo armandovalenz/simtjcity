@@ -14,6 +14,7 @@ describe('Route_Permission_Table', () => {
         tab: 'simulate',
       },
       live: { path: '/projects/:projectId/runs/:runId/live', permission: 'run.replay' },
+      runs: { path: '/projects/:projectId/runs', permission: 'project.view' },
       comparison: {
         path: '/projects/:projectId/comparison',
         permission: 'comparison.view',

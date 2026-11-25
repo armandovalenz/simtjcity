@@ -8,6 +8,7 @@
 // assumptions drawn from OSM tags, never observed data.
 
 import {
+  BASE_ROUTE_ID_PATTERN,
   ID_SCHEMAS,
   MAX_INDEX_EDGES,
   MAX_INDEX_JUNCTIONS,
@@ -23,11 +24,17 @@ import {
 } from '@simtj/contracts';
 import { z } from 'zod';
 
-/** Pattern of a base transit route id: `osm-route-<relationId>` (GP-24). */
-export const BASE_TRANSIT_ROUTE_ID_PATTERN = /^osm-route-[0-9]+$/;
+/**
+ * Pattern of a base transit route id: `osm-route-<relationId>` (GP-24) or, from roads schema
+ * 1.1.0, `catalog-route-<catalogRouteId>` (DC-48). It is the contract's `BASE_ROUTE_ID_PATTERN`.
+ */
+export const BASE_TRANSIT_ROUTE_ID_PATTERN = BASE_ROUTE_ID_PATTERN;
 
-/** Reader version of the `roads.geojson` document: accepts 1.0.x. */
-export const ROADS_SCHEMA_VERSION_PATTERN = readerVersionPattern('1.0.0');
+/**
+ * Reader version of the `roads.geojson` document: accepts 1.0.x and 1.1.x. 1.1.0 (DC-48) adds
+ * catalog base routes; the writer emits it only when a transit catalog was injected.
+ */
+export const ROADS_SCHEMA_VERSION_PATTERN = readerVersionPattern('1.1.0');
 
 const PointGeometrySchema = z.strictObject({
   type: z.literal('Point'),

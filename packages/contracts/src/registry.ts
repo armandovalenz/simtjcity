@@ -9,6 +9,7 @@ import {
   CreateComparisonRequestSchema,
 } from './comparison/comparison-requests.js';
 import { EdgeMetricItemSchema, EdgeMetricsSchema } from './run/edge-metrics.js';
+import { SignalStateChunkSchema } from './run/signal-state-chunk.js';
 import type { z } from 'zod';
 import {
   AllowlistUserSchema,
@@ -46,6 +47,7 @@ import {
   PerClassCountsSchema,
 } from './demand/demand-builds.js';
 import { DemandPointerSchema } from './demand/demand-pointer.js';
+import { DefaultDemandInputsSchema, DefaultDemandSchema } from './demand/default-demand.js';
 import { PatchSetSchema } from './scenario/patch-set.js';
 import {
   CreateScenarioVersionRequestSchema,
@@ -91,8 +93,12 @@ import {
   ProjectPageSchema,
   RunPageSchema,
   ScenarioPageSchema,
+  StudyAreaPageSchema,
+  ZoneSetPageSchema,
+  DemandRevisionPageSchema,
   ZoneSetQuerySchema,
 } from './api/page.js';
+import { CreateScenarioResponseSchema, ZoneSetWithManifestSchema } from './api/scenario-zone-views.js';
 import {
   CreateEvaluationRequestSchema,
   EvaluationRequestAcceptedSchema,
@@ -124,7 +130,13 @@ import {
 import { ZoneSetPointerSchema } from './demand/zone-set-pointer.js';
 import { ConversionSettingsSchema } from './network/conversion-settings.js';
 import { FeatureIndexSchema } from './network/feature-index.js';
+import { SidewalksFeatureCollectionSchema } from './network/sidewalks.js';
+import {
+  TransitStopCatalogManifestSchema,
+  TransitStopCatalogStopsSchema,
+} from './network/transit-stop-catalog.js';
 import { IdMappingSchema } from './network/id-mapping.js';
+import { NetworkGeometrySchema } from './network/network-geometry.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -476,6 +488,16 @@ export const CONTRACTS = Object.freeze({
     kind: 'view',
     currentVersion: null,
   }),
+  DefaultDemandInputs: Object.freeze({
+    schema: DefaultDemandInputsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DefaultDemandInputs,
+  }),
+  DefaultDemand: Object.freeze({
+    schema: DefaultDemandSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
   PresignedArtifact: Object.freeze({
     schema: PresignedArtifactSchema,
     kind: 'view',
@@ -581,7 +603,62 @@ export const CONTRACTS = Object.freeze({
     kind: 'view',
     currentVersion: null,
   }),
-  // AI Helper chat and memory (DC-35), appended last.
+  // 2d-editor G-03 (DC-36), appended last so earlier corpora keep their seeds.
+  CreateScenarioResponse: Object.freeze({
+    schema: CreateScenarioResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  StudyAreaPage: Object.freeze({
+    schema: StudyAreaPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ZoneSetPage: Object.freeze({
+    schema: ZoneSetPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ZoneSetWithManifest: Object.freeze({
+    schema: ZoneSetWithManifestSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  DemandRevisionPage: Object.freeze({
+    schema: DemandRevisionPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  // contracts-network-geometry (DC-41). Appended last so earlier corpora keep their seeds.
+  NetworkGeometry: Object.freeze({
+    schema: NetworkGeometrySchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.NetworkGeometry,
+  }),
+  // 3d-sumo-scene Requirement 5 (DC-44). Appended last so earlier corpora keep their seeds.
+  SignalStateChunk: Object.freeze({
+    schema: SignalStateChunkSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.SignalStateChunk,
+  }),
+  // sidewalk-geometry proposal C-1 (DC-46). Appended last so earlier corpora keep their seeds.
+  SidewalksFeatureCollection: Object.freeze({
+    schema: SidewalksFeatureCollectionSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.SidewalksFeatureCollection,
+  }),
+  // transit stop catalog (DC-48). Appended last so earlier corpora keep their seeds.
+  TransitStopCatalogManifest: Object.freeze({
+    schema: TransitStopCatalogManifestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.TransitStopCatalogManifest,
+  }),
+  TransitStopCatalogStops: Object.freeze({
+    schema: TransitStopCatalogStopsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.TransitStopCatalogStops,
+  }),
+  // AI Helper chat and memory (DC-49), appended last.
   HelperChatContext: Object.freeze({
     schema: HelperChatContextSchema,
     kind: 'embedded',

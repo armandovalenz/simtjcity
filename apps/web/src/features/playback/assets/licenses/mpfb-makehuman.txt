@@ -1,0 +1,10 @@
+Licence evidence: MPFB2 + MakeHuman system assets (retrieved 2026-11-21)
+Add-on: MPFB 2.0.18 from https://extensions.blender.org (GPL-3.0-or-later code; used only as a tool, no add-on code ships).
+mpfb2-LICENSE.md (copied verbatim, from https://github.com/makehumancommunity/mpfb2) section C:
+  "The assets are defined as any data contributing to the output from MPFB. This includes: The base mesh and proxies, Targets and modifiers, Textures, Clothes (any MHCLO-based asset), Rigs, poses and expressions ... These assets have been released under CC0 1.0 Universal."
+section D:
+  "It is the opinion of the MakeHuman team that no output from MPFB contains any trace of program logic ... what you get is a combination of assets and your own creative input. As the assets have been released under CC0, there is no limitation on what you can do with this combined output."
+  "the MakeHuman team makes no claim whatsoever over output such as: Exports to files (FBX, OBJ, DAE, MHX2...)"
+System assets pack used: makehuman_system_assets_cc0.zip (281 MB) from https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html ; every row of its asset table lists License = CC0.
+File-level evidence: clothes/male_casualsuit01.mhclo header: "This asset was explicitly released as CC0 in september 2020 ... Copyright (C) 2020 Data Collection AB, Joel Palmius, Jonas Hauquier".
+Caveat: 'CC0 ... output' in section D is the maintainers' stated opinion, not a legal guarantee. The asset-level CC0 grant is what carries the weight.

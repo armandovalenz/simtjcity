@@ -3,8 +3,9 @@
 // independently of the table, so a failed read leaves the table in place (10.4).
 import { MAX_LINEAGE_DEPTH, type ComparisonResult, type ScenarioVersion } from '@simtj/contracts';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { useApiClient, useT } from '../../../shared';
+import { Panel, useApiClient, useT } from '../../../shared';
 import { versionsGet } from '../api/endpoints';
+import { H3_CLASS, LIST_CLASS } from './styles';
 import { SourceDisclosure, type SourceDetail } from './SourceDisclosure';
 import {
   nearestSharedAncestor,
@@ -75,30 +76,38 @@ export function LineagePanel({ result, reader }: LineagePanelProps): ReactElemen
   if (chains === null) return <p role="status">{t('comparison.lineage.loading')}</p>;
   const baseline = chains.find((c) => c.runId === result.baselineRunId);
   return (
-    <section aria-labelledby="lineage-heading">
-      <h3 id="lineage-heading">{t('comparison.lineage.heading')}</h3>
+    <Panel aria-labelledby="lineage-heading" className="mt-4">
+      <h3 id="lineage-heading" className={`${H3_CLASS} mt-0`}>
+        {t('comparison.lineage.heading')}
+      </h3>
       {chains.map((entry) => {
         const isCandidate = entry.runId !== result.baselineRunId;
         const sameScenario = baseline !== undefined && baseline.scenarioId === entry.scenarioId;
         const shared =
           isCandidate && sameScenario ? nearestSharedAncestor(baseline.chain, entry.chain) : null;
         return (
-          <div key={entry.runId}>
-            <h4>{t('comparison.lineage.chain', { runId: entry.runId })}</h4>
-            <ol>
+          <div key={entry.runId} className="mb-4 last:mb-0">
+            <h4 className="mb-2 font-mono text-sm">
+              {t('comparison.lineage.chain', { runId: entry.runId })}
+            </h4>
+            <ol className={`${LIST_CLASS} border-l-2 border-line-strong pl-4`}>
               {entry.chain.versions.map((v) => (
-                <li key={v.versionId}>
+                <li key={v.versionId} className="font-mono text-sm">
                   {v.versionId}
                   {v.createdBy.kind === 'AI_APPROVED' ? (
-                    <strong>{t('comparison.lineage.aiApproved')}</strong>
+                    <strong className="ml-2 rounded-sm border border-line-strong px-1.5 text-xs uppercase">
+                      {t('comparison.lineage.aiApproved')}
+                    </strong>
                   ) : null}
                   <SourceDisclosure groups={[versionDetails(v, t)]} />
                 </li>
               ))}
             </ol>
-            {entry.chain.complete ? null : <p>{t('comparison.lineage.incomplete')}</p>}
+            {entry.chain.complete ? null : (
+              <p className="mb-0 mt-2 text-muted">{t('comparison.lineage.incomplete')}</p>
+            )}
             {isCandidate && sameScenario ? (
-              <p>
+              <p className="mb-0 mt-2 text-muted">
                 {shared === null
                   ? t('comparison.lineage.noSharedAncestor')
                   : t('comparison.lineage.sharedAncestor', { versionId: shared })}
@@ -107,6 +116,6 @@ export function LineagePanel({ result, reader }: LineagePanelProps): ReactElemen
           </div>
         );
       })}
-    </section>
+    </Panel>
   );
 }

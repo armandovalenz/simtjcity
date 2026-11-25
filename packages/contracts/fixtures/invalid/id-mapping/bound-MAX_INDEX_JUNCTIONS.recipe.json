@@ -2,7 +2,7 @@
   "recipeVersion": 1,
   "contract": "IdMapping",
   "seed": {
-    "schemaVersion": "1.0.1",
+    "schemaVersion": "1.1.1",
     "networkRevisionId": "net-001",
     "edges": [
       {
@@ -46,7 +46,11 @@
             "type": "node",
             "id": 30
           }
-        ]
+        ],
+        "catalogRef": {
+          "stopCatalogVersion": "transit-stops-0123456789ab",
+          "stopId": "cstop-r1-000"
+        }
       }
     ]
   },
@@ -61,5 +65,5 @@
     "params": {}
   },
   "targetSize": 50001,
-  "sha256": "bbbc5bf203ae83a0aad17e97fea35db9ef7dcecb8fb9379e429f53ad2070f487"
+  "sha256": "9f9c8878ca3608166b053ef9426f1feaab1801bae388ba8299ce243ad7489024"
 }

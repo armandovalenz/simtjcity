@@ -4,9 +4,11 @@
 //   serialize to at most MAX_METADATA_ITEM_BYTES (32,768), so each fits in one
 //   DynamoDB item (1.9).
 // - A maximum-size document of each RunEvent member serializes to at most
-//   MAX_MQTT_PAYLOAD_BYTES (65,536) of UTF-8 JSON (11.8). The measured byte
-//   counts are printed as DC-3 evidence: the MAX_TELEMETRY_VEHICLES cap of 200
-//   (not 300) is what keeps the telemetry event under the limit.
+//   MAX_MQTT_PAYLOAD_BYTES (131,072, the AWS IoT Core limit) of UTF-8 JSON
+//   (11.8). The measured byte counts are printed as DC-3 / DC-45 evidence: the
+//   MAX_TELEMETRY_VEHICLES_PER_PART cap of 260 is what keeps a telemetry part
+//   under ~120,000 bytes in the worst case (JSON-escaped ids, 23/24-character
+//   doubles, 32-character vehicleType).
 // - RUN_TRANSITIONS equals the expected list, in the documented order (10.2).
 //
 // Each maximal document is built here and parsed through its Contract, so the
@@ -26,7 +28,9 @@ import {
   MAX_NAME_LENGTH,
   MAX_S3_KEY_LENGTH,
   MAX_SUMO_ID_LENGTH,
-  MAX_TELEMETRY_VEHICLES,
+  MAX_TELEMETRY_PARTS,
+  MAX_TELEMETRY_VEHICLES_PER_PART,
+  MAX_ID_SUFFIX_LENGTH,
 } from '../constants/bounds.js';
 import { parseContract, type ContractName } from '../validate.js';
 import { RUN_TRANSITIONS } from './lifecycle.js';
@@ -56,7 +60,6 @@ function sizeOf(name: ContractName, doc: unknown): number {
 const MAX_KEY = `projects/${repeat('k', MAX_S3_KEY_LENGTH - 'projects/'.length)}`;
 const MAX_ARN = `arn:${repeat('a', MAX_ARN_LENGTH - 'arn:'.length)}`;
 const MAX_NAME = repeat('n', MAX_NAME_LENGTH);
-const MAX_SUMO_ID = repeat('v', MAX_SUMO_ID_LENGTH);
 const MAX_IDEM = repeat('i', MAX_IDEMPOTENCY_KEY_LENGTH);
 
 describe('Run sizes and lifecycle (1.9, 10.2, 11.8)', () => {
@@ -208,22 +211,33 @@ describe('Run sizes and lifecycle (1.9, 10.2, 11.8)', () => {
     const stage = { ...common(2), type: 'run.stage', fromStatus: 'RUNNING', toStatus: 'FINALIZING' };
     const warning = { ...common(3), type: 'run.warning', code: repeat('C', MAX_CODE_LENGTH), message: repeat('m', MAX_MESSAGE_LENGTH) };
     const completed = { ...common(4), type: 'run.completed', status: 'SUCCEEDED', resultManifestS3Key: MAX_KEY };
-    // A maximum-size telemetry event: MAX_TELEMETRY_VEHICLES vehicles, each with a
-    // full-length vehicleId and full-precision doubles.
+    // A maximum-size telemetry part (DC-45): MAX_TELEMETRY_VEHICLES_PER_PART
+    // vehicles at their worst-case serialized width. A vehicleId of 128 `"`
+    // characters is valid (pattern `[!-.0-~]`) and JSON-escapes to 256 bytes; the
+    // doubles use the longest JS shortest-round-trip form, which is 23 characters
+    // for a non-negative value and 24 for a negative one (1.2345678901234567e-100).
+    const tiny = 1.2345678901234567e-100;
     const telemetry = {
-      ...common(5),
+      schemaVersion: '1.0.0',
+      eventId: `ev-${repeat('e', MAX_ID_SUFFIX_LENGTH)}`,
+      runId: `run-${repeat('r', MAX_ID_SUFFIX_LENGTH)}`,
+      sequence: Number.MAX_SAFE_INTEGER,
+      occurredAt: TS,
+      correlationId: UUID,
       type: 'run.telemetry',
       sample: {
-        simTimeSeconds: 12_345.6789,
-        vehicles: Array.from({ length: MAX_TELEMETRY_VEHICLES }, (_v, i) => ({
-          vehicleId: `${repeat('v', MAX_SUMO_ID_LENGTH - 4)}${String(i).padStart(4, '0')}`,
-          position: [-117.123456, 32.654321],
-          speedMps: 29.345678,
-          headingDeg: 359.987654,
+        simTimeSeconds: tiny,
+        part: MAX_TELEMETRY_PARTS,
+        partCount: MAX_TELEMETRY_PARTS,
+        vehicles: Array.from({ length: MAX_TELEMETRY_VEHICLES_PER_PART }, () => ({
+          vehicleId: repeat('"', MAX_SUMO_ID_LENGTH),
+          position: [-tiny, -tiny],
+          speedMps: tiny,
+          headingDeg: tiny,
+          vehicleType: repeat('v', 32),
         })),
       },
     };
-
     const sizes: Record<string, number> = {
       'run.progress': sizeOf('RunEvent', progress),
       'run.stage': sizeOf('RunEvent', stage),
@@ -237,7 +251,9 @@ describe('Run sizes and lifecycle (1.9, 10.2, 11.8)', () => {
       console.log(`DC-3 MQTT payload bytes — ${type}: ${String(bytes)} / ${String(MAX_MQTT_PAYLOAD_BYTES)}`);
       expect(bytes).toBeLessThanOrEqual(MAX_MQTT_PAYLOAD_BYTES);
     }
-    expect(MAX_SUMO_ID).toHaveLength(MAX_SUMO_ID_LENGTH);
+    // DC-45: a worst-case telemetry part stays at or under ~120,000 bytes, leaving
+    // about 11 KB of headroom under the 131,072-byte IoT Core limit.
+    expect(sizes['run.telemetry']).toBeLessThanOrEqual(120_000);
   });
 
   it('RUN_TRANSITIONS equals the expected lifecycle edge list (10.2)', () => {

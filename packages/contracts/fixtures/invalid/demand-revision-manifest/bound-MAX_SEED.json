@@ -37,8 +37,35 @@
         1
       ]
     },
-    "sumoVersion": "1.20.0"
+    "sumoVersion": "1.20.0",
+    "defaultProfile": {
+      "ratePerLaneVehiclesPerHour": {
+        "primary": 400,
+        "secondary": 300,
+        "tertiary": 200,
+        "other": 100
+      },
+      "gatewayEdgeCapVehiclesPerHour": 1200,
+      "vehicleClassSplit": {
+        "passenger": 0.92,
+        "truck": 0.08
+      },
+      "throughTrafficShare": 0.3,
+      "intrazonalShare": 0.15,
+      "tripBudget": 5000,
+      "gatewayEdgeCount": 1,
+      "excludedGatewayEdges": 0,
+      "budgetScale": 1,
+      "gatewayCapacities": [
+        {
+          "edgeId": "edge-0",
+          "capacityVehiclesPerHour": 400
+        }
+      ]
+    }
   },
+  "origin": "DEFAULT",
+  "assumptionsVersion": "default-demand-1.0.0",
   "routability": {
     "requestedTrips": 8,
     "routedTrips": 8,

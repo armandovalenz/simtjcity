@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.0.0",
+  "settingsVersion": "1.3.0",
+  "projection": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs",
+  "bufferMeters": 300,
+  "highwayTypes": [
+    "primary",
+    "secondary",
+    "residential"
+  ],
+  "includeTransit": true,
+  "maxUnreachableEdgeShare": 0,
+  "vehiclePermittedClass": "passenger",
+  "netconvertVersion": "1.20.0",
+  "netconvertOptions": [
+    {
+      "name": "--proj",
+      "value": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs"
+    },
+    {
+      "name": "--junctions.join",
+      "value": "true"
+    }
+  ],
+  "transitRouteTypes": [
+    "bus"
+  ],
+  "defaultHeadwayMinutes": 15,
+  "transitRouteHeadwaySources": [
+    {
+      "routeId": "osm-route-1001",
+      "source": "OSM_INTERVAL"
+    },
+    {
+      "routeId": "osm-route-1002",
+      "source": "DEFAULT"
+    }
+  ],
+  "excludedTransitRoutes": [
+    {
+      "osmRelationId": 1003,
+      "reason": "TOO_FEW_MAPPED_STOPS"
+    }
+  ],
+  "qualityGates": {
+    "maxVehicleComponents": 0,
+    "maxDeadEndShare": 0.15,
+    "minNameCoverage": 0.5,
+    "maxServiceEdgeShare": 0.1,
+    "maxExtentToBoxDiagonalRatio": 3
+  },
+  "extractRules": {
+    "clipWaysToBufferPlusNodes": true,
+    "excludedServiceValues": [
+      "parking_aisle",
+      "driveway"
+    ],
+    "roadGapBoundMeters": 60
+  }
+}

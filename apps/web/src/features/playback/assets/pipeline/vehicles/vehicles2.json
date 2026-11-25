@@ -1,0 +1,1648 @@
+{
+  "generated": "2026-11-22",
+  "status": "DRAFT, vehicle search round 2, candidates only, not integrated",
+  "reference": "Kenney sedan scaled to 5 m is 2.55 m wide and 2.94 m high (width/length 0.59, native values from candidates.json); Kenney is itself stubby, so only values above that are flagged.",
+  "candidates": [
+    {
+      "id": "rgsdev-hatchback",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/rgsdev-hatchback.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Hatchback/Hatchback.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 88276,
+      "triangles": 1382,
+      "colourSlots": "body dark yellow (also body black/white trim slots)",
+      "materials": {
+        "body dark yellow": "#db8f14",
+        "body black": "#030000",
+        "body white": "#fff9ff",
+        "windows": "#576078",
+        "rear lights": "#9a0620",
+        "headlights": "#d4cfe6",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 5.106,
+      "uniformScaleToSumoLength": 0.9792,
+      "scaledToSumoLwhMeters": [5, 2.76, 1.97],
+      "widthOverLength": 0.55,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney: flat colours, chunky",
+      "role": "compact hatchback",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-sedan",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/rgsdev-sedan.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Sedan/Sedan.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 92248,
+      "triangles": 1472,
+      "colourSlots": "body grey",
+      "materials": {
+        "body grey": "#a1afc8",
+        "body white": "#fff9ff",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "body black": "#030000",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 5.233,
+      "uniformScaleToSumoLength": 0.9555,
+      "scaledToSumoLwhMeters": [5, 2.69, 1.92],
+      "widthOverLength": 0.54,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney",
+      "role": "sedan",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-suv",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/rgsdev-suv.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "SUV/SUV.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 109352,
+      "triangles": 1752,
+      "colourSlots": "body dark purple",
+      "materials": {
+        "body dark purple": "#3a0e19",
+        "body black": "#030000",
+        "body white": "#fff9ff",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 5.039,
+      "uniformScaleToSumoLength": 0.9923,
+      "scaledToSumoLwhMeters": [5, 2.79, 2.28],
+      "widthOverLength": 0.56,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney",
+      "role": "crossover/SUV",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-pickup",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/rgsdev-pickup.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Pickup/Pickup.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 104336,
+      "triangles": 1662,
+      "colourSlots": "body dark green",
+      "materials": {
+        "body dark green": "#005926",
+        "body white": "#fff9ff",
+        "body black": "#030000",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 5.039,
+      "uniformScaleToSumoLength": 0.9923,
+      "scaledToSumoLwhMeters": [5, 2.79, 2.19],
+      "widthOverLength": 0.56,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney",
+      "role": "pickup truck",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-sports",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/rgsdev-sports.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Sports/Sports.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 92780,
+      "triangles": 1378,
+      "colourSlots": "body red",
+      "materials": {
+        "body red": "#c6261c",
+        "body black": "#030000",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "body white": "#fff9ff",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 5.728,
+      "uniformScaleToSumoLength": 0.8729,
+      "scaledToSumoLwhMeters": [5, 2.3, 1.61],
+      "widthOverLength": 0.46,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney; open-top roadster look",
+      "role": "sports car (convertible)",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-muscle",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/rgsdev-muscle.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Muscle/Muscle.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 115064,
+      "triangles": 1736,
+      "colourSlots": "body light yellow",
+      "materials": {
+        "body light yellow": "#fffd30",
+        "tires": "#030000",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "body white": "#fff9ff",
+        "body black": "#030000",
+        "rear lights": "#9a0620",
+        "wheels": "#d4cfe6"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 6.055,
+      "uniformScaleToSumoLength": 0.8258,
+      "scaledToSumoLwhMeters": [5, 2.32, 1.58],
+      "widthOverLength": 0.46,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney; native 6.05 units long, scaled down to 5.0 m",
+      "role": "older coupe / muscle car",
+      "recommended": false
+    },
+    {
+      "id": "rgsdev-taxi",
+      "sumoClass": "taxi",
+      "file": "candidates/vehicles2/rgsdev-taxi.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Taxi/Taxi.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 94496,
+      "triangles": 1520,
+      "colourSlots": "body yellow",
+      "materials": {
+        "body yellow": "#ffce3d",
+        "body black": "#030000",
+        "body white": "#fff9ff",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 5.233,
+      "uniformScaleToSumoLength": 0.9555,
+      "scaledToSumoLwhMeters": [5, 2.69, 2.22],
+      "widthOverLength": 0.54,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney",
+      "role": "second taxi style (sedan with roof sign)",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-bus",
+      "sumoClass": "coach",
+      "file": "candidates/vehicles2/rgsdev-bus.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Bus/Bus.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 108676,
+      "triangles": 1706,
+      "colourSlots": "body light blue",
+      "materials": {
+        "body light blue": "#058ad1",
+        "body black": "#030000",
+        "body white": "#fff9ff",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 14,
+      "nativeLengthUnits": 13.699,
+      "uniformScaleToSumoLength": 1.022,
+      "scaledToSumoLwhMeters": [14, 3.9, 4.37],
+      "widthOverLength": 0.28,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney",
+      "role": "coach at 14 m; also usable as second city bus at 12 m (width 3.34 m, height 3.74 m)",
+      "recommended": true
+    },
+    {
+      "id": "rgsdev-truck-with-trailer",
+      "sumoClass": "trailer",
+      "file": "candidates/vehicles2/rgsdev-truck-with-trailer.glb",
+      "pack": "free-low-poly-vehicles-pack",
+      "author": "Raphael Goncalves (Rgsdev)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/free-low-poly-vehicles-pack",
+      "originalFile": "Truck with trailer/Truck with trailer.fbx",
+      "licenceEvidenceFiles": "rgsdev-free-low-poly-vehicles-pack-License.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 194588,
+      "triangles": 3300,
+      "colourSlots": "body dark yellow (box), body dark blue (cab)",
+      "materials": {
+        "body black": "#030000",
+        "body dark blue": "#000e4e",
+        "body white": "#fff9ff",
+        "windows": "#576078",
+        "headlights": "#d4cfe6",
+        "rear lights": "#9a0620",
+        "body dark yellow": "#db8f14",
+        "wheels": "#d4cfe6",
+        "tires": "#030000"
+      },
+      "sumoLengthMeters": 16.5,
+      "nativeLengthUnits": 13.421,
+      "uniformScaleToSumoLength": 1.2294,
+      "scaledToSumoLwhMeters": [16.5, 4.2, 4.97],
+      "widthOverLength": 0.25,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "close to Kenney; stubby at 16.5 m (4.2 m wide, 5.0 m high)",
+      "role": "tractor-trailer, one rigid mesh (no separate trailer)",
+      "recommended": true
+    },
+    {
+      "id": "eracoon-hatchback",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/eracoon-hatchback.glb",
+      "pack": "vehicles-assets-v1 (silver variant)",
+      "author": "eracoon (racoon-media.nl)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/vehicles-assets-pt1",
+      "originalFile": "car-hatchback-silver.obj",
+      "licenceEvidenceFiles": "eracoon-vehicles-assets-v1-license.txt",
+      "convertedWith": "Blender 5.2.2 OBJ to GLB; one of 6 colour variants shipped, silver chosen as tint-neutral",
+      "bytes": 45372,
+      "triangles": 1124,
+      "colourSlots": "carmaterial_silver",
+      "materials": {
+        "carmaterial_silver": "#6e7986",
+        "windows": "#82b3d1",
+        "lights": "#d1d0bd",
+        "metal": "#a1a1a1",
+        "tires": "#272727",
+        "lights.red": "#e71117",
+        "lights.orange": "#e78815"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 1.806,
+      "uniformScaleToSumoLength": 2.7685,
+      "scaledToSumoLwhMeters": [5, 2.47, 2.28],
+      "widthOverLength": 0.49,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "flat but slightly more realistic proportions than Kenney; all body-grey",
+      "role": "compact hatchback",
+      "recommended": false
+    },
+    {
+      "id": "eracoon-micro",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/eracoon-micro.glb",
+      "pack": "vehicles-assets-v1 (silver variant)",
+      "author": "eracoon (racoon-media.nl)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/vehicles-assets-pt1",
+      "originalFile": "car-micro-silver.obj",
+      "licenceEvidenceFiles": "eracoon-vehicles-assets-v1-license.txt",
+      "convertedWith": "Blender 5.2.2 OBJ to GLB",
+      "bytes": 44944,
+      "triangles": 1086,
+      "colourSlots": "carmaterial_silver",
+      "materials": {
+        "carmaterial_silver": "#6e7986",
+        "windows": "#82b3d1",
+        "lights": "#d1d0bd",
+        "metal": "#a1a1a1",
+        "tires": "#272727",
+        "lights.red": "#e71117",
+        "lights.orange": "#e78815"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 1.421,
+      "uniformScaleToSumoLength": 3.5186,
+      "scaledToSumoLwhMeters": [5, 2.93, 2.8],
+      "widthOverLength": 0.59,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "native 1.42 units long, very short: scaled up to 5.0 m it is 2.9 m wide and 2.8 m high (stubby microcar)",
+      "role": "microcar",
+      "recommended": false
+    },
+    {
+      "id": "eracoon-mpv",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/eracoon-mpv.glb",
+      "pack": "vehicles-assets-v1 (silver variant)",
+      "author": "eracoon (racoon-media.nl)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/vehicles-assets-pt1",
+      "originalFile": "car-mpv-silver.obj",
+      "licenceEvidenceFiles": "eracoon-vehicles-assets-v1-license.txt",
+      "convertedWith": "Blender 5.2.2 OBJ to GLB",
+      "bytes": 47928,
+      "triangles": 1144,
+      "colourSlots": "carmaterial_silver",
+      "materials": {
+        "carmaterial_silver": "#6e7986",
+        "windows": "#82b3d1",
+        "lights": "#d1d0bd",
+        "metal": "#a1a1a1",
+        "tires": "#272727",
+        "lights.red": "#e71117",
+        "lights.orange": "#e78815"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 1.999,
+      "uniformScaleToSumoLength": 2.5013,
+      "scaledToSumoLwhMeters": [5, 2.14, 2.25],
+      "widthOverLength": 0.43,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "flat, lighter than Kenney",
+      "role": "minivan",
+      "recommended": true
+    },
+    {
+      "id": "eracoon-station",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/eracoon-station.glb",
+      "pack": "vehicles-assets-v1 (silver variant)",
+      "author": "eracoon (racoon-media.nl)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/vehicles-assets-pt1",
+      "originalFile": "car-station-silver.obj",
+      "licenceEvidenceFiles": "eracoon-vehicles-assets-v1-license.txt",
+      "convertedWith": "Blender 5.2.2 OBJ to GLB",
+      "bytes": 47920,
+      "triangles": 1134,
+      "colourSlots": "carmaterial_silver",
+      "materials": {
+        "carmaterial_silver": "#6e7986",
+        "windows": "#82b3d1",
+        "lights": "#d1d0bd",
+        "metal": "#a1a1a1",
+        "tires": "#272727",
+        "lights.red": "#e71117",
+        "lights.orange": "#e78815"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 2.097,
+      "uniformScaleToSumoLength": 2.3844,
+      "scaledToSumoLwhMeters": [5, 2.04, 2.02],
+      "widthOverLength": 0.41,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "flat, lighter than Kenney",
+      "role": "station wagon",
+      "recommended": true
+    },
+    {
+      "id": "eracoon-coupe",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/eracoon-coupe.glb",
+      "pack": "vehicles-assets-v1 (silver variant)",
+      "author": "eracoon (racoon-media.nl)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/vehicles-assets-pt1",
+      "originalFile": "car-coupe-silver.obj",
+      "licenceEvidenceFiles": "eracoon-vehicles-assets-v1-license.txt",
+      "convertedWith": "Blender 5.2.2 OBJ to GLB",
+      "bytes": 43440,
+      "triangles": 1118,
+      "colourSlots": "carmaterial_silver",
+      "materials": {
+        "carmaterial_silver": "#6e7986",
+        "windows": "#82b3d1",
+        "lights": "#d1d0bd",
+        "metal": "#a1a1a1",
+        "tires": "#272727",
+        "lights.red": "#e71117",
+        "lights.orange": "#e78815"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 1.987,
+      "uniformScaleToSumoLength": 2.5164,
+      "scaledToSumoLwhMeters": [5, 2.15, 1.71],
+      "widthOverLength": 0.43,
+      "forwardAxisNative": "-Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "flat",
+      "role": "coupe",
+      "recommended": false
+    },
+    {
+      "id": "eracoon-pickup",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/eracoon-pickup.glb",
+      "pack": "vehicles-assets-v1 (silver variant)",
+      "author": "eracoon (racoon-media.nl)",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/vehicles-assets-pt1",
+      "originalFile": "car-pickup-silver.obj",
+      "licenceEvidenceFiles": "eracoon-vehicles-assets-v1-license.txt",
+      "convertedWith": "Blender 5.2.2 OBJ to GLB",
+      "bytes": 48444,
+      "triangles": 1192,
+      "colourSlots": "carmaterial_silver",
+      "materials": {
+        "carmaterial_silver": "#6e7986",
+        "windows": "#82b3d1",
+        "lights": "#d1d0bd",
+        "metal": "#a1a1a1",
+        "tires": "#272727",
+        "lights.red": "#e71117",
+        "lights.orange": "#e78815"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 1.973,
+      "uniformScaleToSumoLength": 2.5342,
+      "scaledToSumoLwhMeters": [5, 2.26, 2.34],
+      "widthOverLength": 0.45,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "flat",
+      "role": "pickup truck (alt to rgsdev-pickup)",
+      "recommended": false
+    },
+    {
+      "id": "kaylousberg-hatchback",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/kaylousberg-hatchback.glb",
+      "pack": "City Builder Bits",
+      "author": "Kay Lousberg",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/BG0KAhmGDt",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "kaylousberg-city-builder-bits-itch.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 82232,
+      "triangles": 1194,
+      "colourSlots": "none: single texture atlas (citybits_texture); a tint multiplies the whole car",
+      "materials": {
+        "citybits_texture": "tex"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 0.806,
+      "uniformScaleToSumoLength": 6.2035,
+      "scaledToSumoLwhMeters": [5, 2.6, 2.29],
+      "widthOverLength": 0.52,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "boxy, very close to Kenney",
+      "role": "compact hatchback",
+      "recommended": true
+    },
+    {
+      "id": "kaylousberg-stationwagon",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/kaylousberg-stationwagon.glb",
+      "pack": "City Builder Bits",
+      "author": "Kay Lousberg",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/vTTTjDoxhV",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "kaylousberg-city-builder-bits-itch.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 84872,
+      "triangles": 1234,
+      "colourSlots": "none: single texture atlas",
+      "materials": {
+        "citybits_texture": "tex"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 0.938,
+      "uniformScaleToSumoLength": 5.3305,
+      "scaledToSumoLwhMeters": [5, 2.23, 1.97],
+      "widthOverLength": 0.45,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "boxy, very close to Kenney",
+      "role": "station wagon",
+      "recommended": true
+    },
+    {
+      "id": "kaylousberg-taxi",
+      "sumoClass": "taxi",
+      "file": "candidates/vehicles2/kaylousberg-taxi.glb",
+      "pack": "City Builder Bits",
+      "author": "Kay Lousberg",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/u5PhZQ35XG",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "kaylousberg-city-builder-bits-itch.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 86464,
+      "triangles": 1256,
+      "colourSlots": "none: single texture atlas (brown-yellow, weathered)",
+      "materials": {
+        "citybits_texture": "tex"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 0.938,
+      "uniformScaleToSumoLength": 5.3305,
+      "scaledToSumoLwhMeters": [5, 2.23, 2.31],
+      "widthOverLength": 0.45,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "boxy, close to Kenney; texture looks worn",
+      "role": "second taxi style (older boxy cab)",
+      "recommended": true
+    },
+    {
+      "id": "quaternius-car",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/quaternius-car.glb",
+      "pack": "Quaternius Cars",
+      "author": "Quaternius",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/Cz6yDaUcM9",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "quaternius-cars-pack-page.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 164752,
+      "triangles": 2954,
+      "colourSlots": "Blue",
+      "materials": {
+        "Blue": "#90b0d1",
+        "Windows": "#2f2f2f",
+        "Black": "#1b1b1b",
+        "Grey": "#707070",
+        "Headlights": "#d1955a",
+        "TailLights": "#d14d45"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 4.221,
+      "uniformScaleToSumoLength": 1.1846,
+      "scaledToSumoLwhMeters": [5, 2.14, 1.39],
+      "widthOverLength": 0.43,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "SMOOTHER and sleeker than Kenney (mismatch)",
+      "role": "sedan",
+      "recommended": false
+    },
+    {
+      "id": "quaternius-suv",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/quaternius-suv.glb",
+      "pack": "Quaternius Cars",
+      "author": "Quaternius",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/xsMtZhBkxL",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "quaternius-cars-pack-page.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 181608,
+      "triangles": 3294,
+      "colourSlots": "White",
+      "materials": {
+        "White": "#c5c5c5",
+        "Windows": "#2f2f2f",
+        "Black": "#1b1b1b",
+        "Grey": "#707070",
+        "Headlights": "#d1955a",
+        "TailLights": "#d14d45"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 4.209,
+      "uniformScaleToSumoLength": 1.1879,
+      "scaledToSumoLwhMeters": [5, 2.51, 1.82],
+      "widthOverLength": 0.5,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "smoother than Kenney (mismatch)",
+      "role": "crossover/SUV",
+      "recommended": false
+    },
+    {
+      "id": "quaternius-sports-car",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/quaternius-sports-car.glb",
+      "pack": "Quaternius Cars",
+      "author": "Quaternius",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/OyqKvX9xNh",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "quaternius-cars-pack-page.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 171300,
+      "triangles": 3066,
+      "colourSlots": "Orange, DarkOrange",
+      "materials": {
+        "Orange": "#d18d53",
+        "DarkOrange": "#c5854e",
+        "Windows": "#2f2f2f",
+        "Grey": "#707070",
+        "Headlights": "#d1b968",
+        "TailLights": "#d14d45",
+        "Black": "#1b1b1b"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 3.969,
+      "uniformScaleToSumoLength": 1.2598,
+      "scaledToSumoLwhMeters": [5, 2.27, 1.46],
+      "widthOverLength": 0.45,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "smoother than Kenney (mismatch)",
+      "role": "sports car",
+      "recommended": false
+    },
+    {
+      "id": "quaternius-taxi",
+      "sumoClass": "taxi",
+      "file": "candidates/vehicles2/quaternius-taxi.glb",
+      "pack": "Quaternius Cars",
+      "author": "Quaternius",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/x43lOScTpN",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "quaternius-cars-pack-page.txt; polypizza-pages.txt",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 181084,
+      "triangles": 3278,
+      "colourSlots": "Yellow",
+      "materials": {
+        "Yellow": "#d1b63c",
+        "Windows": "#2f2f2f",
+        "Black": "#1b1b1b",
+        "Grey": "#707070",
+        "Headlights": "#d1955a",
+        "TailLights": "#d14d45"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 4.221,
+      "uniformScaleToSumoLength": 1.1846,
+      "scaledToSumoLwhMeters": [5, 2.14, 1.55],
+      "widthOverLength": 0.43,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "smoother than Kenney (mismatch)",
+      "role": "third taxi style",
+      "recommended": false
+    },
+    {
+      "id": "egore911-fiat-topolino",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/egore911-fiat-topolino.glb",
+      "pack": "Fiat Topolino 1936",
+      "author": "egore911",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/fiat-topolino-1936",
+      "originalFile": "topolino1936.blend",
+      "licenceEvidenceFiles": "egore911-fiat-topolino-oga-page.txt",
+      "convertedWith": "Blender 5.2.2 .blend to GLB; shader nodes rebuilt as Principled so colours survive",
+      "bytes": 43124,
+      "triangles": 1681,
+      "colourSlots": "Material (body, orange); Material.001 magenta, detail",
+      "materials": {
+        "Material.003": "#525252",
+        "Material.001": "#ffa3f0",
+        "Material.002": "#ffffff",
+        "(unnamed)": "#ffffff",
+        "Material": "#e8ac71"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 6.534,
+      "uniformScaleToSumoLength": 0.7652,
+      "scaledToSumoLwhMeters": [5, 1.9, 2.14],
+      "widthOverLength": 0.38,
+      "forwardAxisNative": "-X (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "round 1930s classic, smooth and organic: strong mismatch with Kenney. Closest CC0 to a Beetle-like silhouette",
+      "role": "old classic car; native 6.5 units long, scaled to 5.0 m though the real car is ~3.3 m",
+      "recommended": false
+    },
+    {
+      "id": "egore911-mercedes-w136",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/egore911-mercedes-w136.glb",
+      "pack": "Mercedes W136",
+      "author": "egore911",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/mercedes-w136",
+      "originalFile": "w136.blend",
+      "licenceEvidenceFiles": "egore911-mercedes-w136-oga-page.txt",
+      "convertedWith": "Blender 5.2.2 .blend to GLB; shader nodes rebuilt as Principled",
+      "bytes": 38948,
+      "triangles": 965,
+      "colourSlots": "Material (yellow body)",
+      "materials": {
+        "Material.001": "#ffffff",
+        "Material": "#ffcf00",
+        "Material.004": "#5f5f5f",
+        "Material.005": "#e2c000",
+        "Material.006": "#e7e7e7"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 7.025,
+      "uniformScaleToSumoLength": 0.7117,
+      "scaledToSumoLwhMeters": [5, 1.81, 1.57],
+      "widthOverLength": 0.36,
+      "forwardAxisNative": "+X (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "round 1950s sedan, smooth: mismatch",
+      "role": "old sedan",
+      "recommended": false
+    },
+    {
+      "id": "mehozavr-uaz452-van",
+      "sumoClass": "passenger",
+      "file": "candidates/vehicles2/mehozavr-uaz452-van.glb",
+      "pack": "UAZ-452 utility van",
+      "author": "Mehozavr",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/uaz-452-utility-van-lowpoly",
+      "originalFile": "uaz_452.fbx",
+      "licenceEvidenceFiles": "mehozavr-uaz452-oga-page.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB",
+      "bytes": 150608,
+      "triangles": 1014,
+      "colourSlots": "none: textured (UazMat, pixelated)",
+      "materials": {
+        "UazMat": "tex",
+        "Pixelly": "tex",
+        "LicensePlateUaz": "#ffffff",
+        "WheelMat": "tex"
+      },
+      "sumoLengthMeters": 5,
+      "nativeLengthUnits": 4.37,
+      "uniformScaleToSumoLength": 1.1442,
+      "scaledToSumoLwhMeters": [5, 2.61, 2.33],
+      "widthOverLength": 0.52,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "pixel-textured, worn: mismatch. Reads like a \"combi\" microbus",
+      "role": "minibus/combi; 4.4 m native",
+      "recommended": false
+    },
+    {
+      "id": "alicecassie-motorcycle",
+      "sumoClass": "motorcycle",
+      "file": "candidates/vehicles2/alicecassie-motorcycle.glb",
+      "pack": "Cartoony Purple Motorcycle",
+      "author": "AliceCassie",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://poly.pizza/m/j20srJUjpB",
+      "originalFile": "poly.pizza GLB, unmodified",
+      "licenceEvidenceFiles": "polypizza-pages.txt (poly.pizza page only: no pack file or second source)",
+      "convertedWith": "none (poly.pizza GLB)",
+      "bytes": 91144,
+      "triangles": 1500,
+      "colourSlots": "LightPurple, DarkPurple, Yellow",
+      "materials": {
+        "DarkPurple": "#574368",
+        "LightPurple": "#8488d3",
+        "Yellow": "#f8c868"
+      },
+      "sumoLengthMeters": 2.2,
+      "nativeLengthUnits": 1.039,
+      "uniformScaleToSumoLength": 2.1174,
+      "scaledToSumoLwhMeters": [2.2, 0.44, 1.03],
+      "widthOverLength": 0.2,
+      "forwardAxisNative": "-Z (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "chunky low-poly, fits Kenney; no rider",
+      "role": "motorcycle (only CC0 one found)",
+      "recommended": true
+    },
+    {
+      "id": "ajanhallinta-coach",
+      "sumoClass": "coach",
+      "file": "candidates/vehicles2/ajanhallinta-coach.glb",
+      "pack": "3D Bus",
+      "author": "ajanhallinta",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/3d-bus",
+      "originalFile": "FBX/BUS.fbx",
+      "licenceEvidenceFiles": "ajanhallinta-3d-bus-README.txt; ajanhallinta-3d-bus-oga-page.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB; body decimated to 30% (14,507 to 4,343 triangles); origin not at ground (bbox min y -2.76), normalise by bbox",
+      "bytes": 118048,
+      "triangles": 4343,
+      "colourSlots": "Body (white)",
+      "materials": {
+        "Body": "#e7e7e7",
+        "Windows": "#47b4e7",
+        "karmi": "#464646",
+        "RearLights": "#e72225",
+        "FrontLights": "#e7bc2c",
+        "Indicators": "#e7903d",
+        "Metal": "#e7e7e7",
+        "Tire": "#444444",
+        "Bolt": "#5a5a5a"
+      },
+      "sumoLengthMeters": 14,
+      "nativeLengthUnits": 9.543,
+      "uniformScaleToSumoLength": 1.467,
+      "scaledToSumoLwhMeters": [14, 3.1, 3.45],
+      "widthOverLength": 0.22,
+      "forwardAxisNative": "+X (glTF Y-up)",
+      "forwardAxisMethod": "headlight material centroid",
+      "styleVsKenney": "realistic proportions, smoother than Kenney",
+      "role": "intercity coach, correct proportions (3.1 m wide, 3.45 m high at 14 m); original 14.5k tris",
+      "recommended": false
+    },
+    {
+      "id": "danielquevedo-bus",
+      "sumoClass": "bus",
+      "file": "candidates/vehicles2/danielquevedo-bus.glb",
+      "pack": "Low Poly Vehicles Pack (Daniel Quevedo)",
+      "author": "Daniel Quevedo",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/low-poly-vehicles-pack",
+      "originalFile": "VehiclesFBXformat/Bus.fbx",
+      "licenceEvidenceFiles": "danielquevedo-low-poly-vehicles-pack-oga-page.txt",
+      "convertedWith": "Blender 5.2.2 FBX to GLB; material alpha 0 in the FBX forced to 1",
+      "bytes": 25304,
+      "triangles": 532,
+      "colourSlots": "BaseColor (green)",
+      "materials": {
+        "BaseColor": "#6ae700",
+        "GlassColor": "#b9efff",
+        "Tires": "#272727",
+        "Wheel": "#d6d6d6"
+      },
+      "sumoLengthMeters": 12,
+      "nativeLengthUnits": 16.014,
+      "uniformScaleToSumoLength": 0.7493,
+      "scaledToSumoLwhMeters": [12, 3.83, 3.84],
+      "widthOverLength": 0.32,
+      "forwardAxisNative": "+Z (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "crude, 532 triangles, no window detail, stubby (3.8 m wide and high at 12 m)",
+      "role": "second city bus candidate; weak",
+      "recommended": false
+    },
+    {
+      "id": "tehbucket-semi-trailer",
+      "sumoClass": "trailer",
+      "file": "candidates/vehicles2/tehbucket-semi-trailer.glb",
+      "pack": "Semi-Trailer Truck (lowpoly)",
+      "author": "Teh_Bucket",
+      "licence": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/semi-trailer-truck-lowpoly",
+      "originalFile": "18 Wheeler.blend",
+      "licenceEvidenceFiles": "tehbucket-18-wheeler-oga-page.txt",
+      "convertedWith": "Blender 5.2.2 .blend to GLB; shader nodes rebuilt as Principled",
+      "bytes": 19636,
+      "triangles": 450,
+      "colourSlots": "truck.cab (red), truck.trailer (white)",
+      "materials": {
+        "truck.wheels": "#474747",
+        "truck.trailer": "#e7e7e7",
+        "truck.cab": "#e7151e",
+        "truck.windshield": "#3a3a3a"
+      },
+      "sumoLengthMeters": 16.5,
+      "nativeLengthUnits": 23.409,
+      "uniformScaleToSumoLength": 0.7049,
+      "scaledToSumoLwhMeters": [16.5, 2.82, 4.15],
+      "widthOverLength": 0.17,
+      "forwardAxisNative": "-X (glTF Y-up)",
+      "forwardAxisMethod": "visual check in line-up render (no headlight material)",
+      "styleVsKenney": "very simple (450 triangles, 19 KB), good proportions, plain; tractor and trailer are one rigid mesh",
+      "role": "tractor-trailer alternative; native 23.4 units long",
+      "recommended": false
+    }
+  ],
+  "recommendedSet": {
+    "ids": [
+      "rgsdev-hatchback",
+      "rgsdev-sedan",
+      "rgsdev-suv",
+      "rgsdev-pickup",
+      "rgsdev-sports",
+      "rgsdev-taxi",
+      "rgsdev-bus",
+      "rgsdev-truck-with-trailer",
+      "eracoon-mpv",
+      "eracoon-station",
+      "kaylousberg-hatchback",
+      "kaylousberg-stationwagon",
+      "kaylousberg-taxi",
+      "alicecassie-motorcycle"
+    ],
+    "note": "rgsdev-bus is one mesh used twice (coach at 14 m, second city bus at 12 m), counted once",
+    "totalBytes": 1325312,
+    "count": 14
+  },
+  "totalBytesAllCandidates": 2716988,
+  "previews": [
+    "/tmp/simtj-models/vehicles2/a-new-cars-lineup.png",
+    "/tmp/simtj-models/vehicles2/b-gap-fillers-lineup.png",
+    "/tmp/simtj-models/vehicles2/c-street-traffic-mock.png"
+  ],
+  "rejected": [
+    {
+      "id": "kenney-racing-kit",
+      "reason": "CC0 but only 4 race cars"
+    },
+    {
+      "id": "kenney-toy-car-kit",
+      "reason": "CC0 but toy racers, monster truck, track pieces"
+    },
+    {
+      "id": "cartoon-vehicles-pack-1 (Divinux)",
+      "reason": "CC0 (COPYING.txt is the CC0 1.0 legal text, OGA badge CC0). 8 vehicles incl. pickup, estate, transporter, truck, but each is one grey material \"Mat\" (textures shipped are UV guides only): no body/window/tyre colour slots. FBX is version 6100 (Blender 5 cannot read it); converted from DAE through three.js to check; not kept."
+    },
+    {
+      "id": "3d-vehicles-pack (mehrasaur)",
+      "reason": "CC0; 14 vehicles incl. bus, 5 trucks, jeeps, but untextured single white material and 2.2k-3.8k triangles each; not kept. mehr-bus would be 4.8 m wide at 12 m."
+    },
+    {
+      "id": "psx-style-cars (ggbotnet)",
+      "reason": "CC0; low-res dirty PSX textures, style mismatch"
+    },
+    {
+      "id": "quaternius OGA Cars Pack and Car Pack",
+      "reason": "already dropped in round 1 (no colour in zip); the poly.pizza Quaternius cars are kept instead"
+    },
+    {
+      "id": "willi-semi (poly.pizza WilliWam)",
+      "reason": "CC0 but tractor only, with spikes"
+    },
+    {
+      "id": "kay space trucks (poly.pizza)",
+      "reason": "CC0 but sci-fi"
+    },
+    {
+      "id": "hatmyguy-car, scaranto-racing, q-sports-a/c, q-car-b, q-pickup, q-truck, q-sushi-truck",
+      "reason": "CC0, checked, not kept: duplicate silhouettes, atlas textures at 6k-15k triangles, novelty"
+    },
+    {
+      "id": "Half-finished Chopper (ouren)",
+      "reason": "CC0 but is a helicopter, not a motorcycle"
+    },
+    {
+      "id": "OGA bike-0 / coach",
+      "reason": "CC0 but a bicycle and a couch"
+    },
+    {
+      "id": "Ford Model T, rohezal VW Corradon, creomoto Mac truck / car, sam Cars, itsky low-poly car, FSTruck",
+      "reason": "CC0; looked at or converted in triage: heavy (38k-67k triangles), untidy scale/units or low appeal; not kept"
+    },
+    {
+      "id": "itch.io CC0 3D tag",
+      "reason": "itch.io returned HTTP 403 to scripted requests; not searched. Only the KayKit page (already known) was reachable."
+    }
+  ],
+  "gapsRemaining": [
+    "scooter / moped (no CC0 found)",
+    "tractor and separate trailer (only a one-piece tractor-trailer exists)",
+    "a true Beetle (no CC0 VW Beetle found; Topolino is the nearest classic)",
+    "a second city bus with window detail (only the crude danielquevedo-bus or reuse of rgsdev-bus)",
+    "motorcycle rider"
+  ],
+  "ccByForDecision": {
+    "note": "poly.pizza lists these as Creative Commons Attribution (CC-BY 3.0 link). Not downloaded. Relevant vehicle titles from the search queries, 98 entries; some are false hits by name.",
+    "items": [
+      {
+        "id": "7tPSW5UYD20",
+        "title": "80s Car",
+        "author": "Nick Ladd",
+        "url": "https://poly.pizza/m/7tPSW5UYD20"
+      },
+      {
+        "id": "b0E0vZHZrKi",
+        "title": "Axe / Hatchet",
+        "author": "Lewis Gardner",
+        "url": "https://poly.pizza/m/b0E0vZHZrKi"
+      },
+      {
+        "id": "6jGuvmwkDly",
+        "title": "Blocks Trailer Map",
+        "author": "Danni Bittman",
+        "url": "https://poly.pizza/m/6jGuvmwkDly"
+      },
+      {
+        "id": "foCrNyhZh7h",
+        "title": "Blocks Truck",
+        "author": "Chris Ross",
+        "url": "https://poly.pizza/m/foCrNyhZh7h"
+      },
+      {
+        "id": "4CPpvEmrMoF",
+        "title": "Bus",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/4CPpvEmrMoF"
+      },
+      {
+        "id": "bsvS0E1eo4R",
+        "title": "Bus",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/bsvS0E1eo4R"
+      },
+      {
+        "id": "9Rj7a89ypPQ",
+        "title": "Bus",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/9Rj7a89ypPQ"
+      },
+      {
+        "id": "6DwWBry79EW",
+        "title": "Bus",
+        "author": "Piyanat P.",
+        "url": "https://poly.pizza/m/6DwWBry79EW"
+      },
+      {
+        "id": "UclsJc5I0P",
+        "title": "Bus",
+        "author": "Google Data Arts Team",
+        "url": "https://poly.pizza/m/UclsJc5I0P"
+      },
+      {
+        "id": "1cViRrLkTIk",
+        "title": "Cable Car",
+        "author": "Bruno Oliveira",
+        "url": "https://poly.pizza/m/1cViRrLkTIk"
+      },
+      {
+        "id": "75h3mi6uHuC",
+        "title": "Car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/75h3mi6uHuC"
+      },
+      {
+        "id": "HQ0hvRM2XR",
+        "title": "Car",
+        "author": "Quaternius",
+        "url": "https://poly.pizza/m/HQ0hvRM2XR"
+      },
+      {
+        "id": "8Zit7wVngW",
+        "title": "Car",
+        "author": "Username12",
+        "url": "https://poly.pizza/m/8Zit7wVngW"
+      },
+      {
+        "id": "e9mZ3KfkO6l",
+        "title": "Car",
+        "author": "Ray Alez",
+        "url": "https://poly.pizza/m/e9mZ3KfkO6l"
+      },
+      {
+        "id": "bTcqWpYqeeM",
+        "title": "Car",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/bTcqWpYqeeM"
+      },
+      {
+        "id": "eRu2kPYOCa7",
+        "title": "Car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/eRu2kPYOCa7"
+      },
+      {
+        "id": "csi46jKTLGH",
+        "title": "Car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/csi46jKTLGH"
+      },
+      {
+        "id": "Uap8uBrkU8",
+        "title": "Car",
+        "author": "iloem",
+        "url": "https://poly.pizza/m/Uap8uBrkU8"
+      },
+      {
+        "id": "cvKjiD6ysLh",
+        "title": "Car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/cvKjiD6ysLh"
+      },
+      {
+        "id": "t8njpnyrxg",
+        "title": "Car",
+        "author": "theking1322",
+        "url": "https://poly.pizza/m/t8njpnyrxg"
+      },
+      {
+        "id": "ahCuv0DsGO",
+        "title": "Car",
+        "author": "Google Data Arts Team",
+        "url": "https://poly.pizza/m/ahCuv0DsGO"
+      },
+      {
+        "id": "5zUWP5UsLg-",
+        "title": "CAR Model",
+        "author": "Ignition Labs",
+        "url": "https://poly.pizza/m/5zUWP5UsLg-"
+      },
+      {
+        "id": "77t77GQMubf",
+        "title": "Caravan",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/77t77GQMubf"
+      },
+      {
+        "id": "aiDmjN8uOmA",
+        "title": "Caravan",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/aiDmjN8uOmA"
+      },
+      {
+        "id": "j2u0dWIebu",
+        "title": "Cardboard Box",
+        "author": "Nick Slough",
+        "url": "https://poly.pizza/m/j2u0dWIebu"
+      },
+      {
+        "id": "pMdXdrUHvX",
+        "title": "Cardboard Boxes",
+        "author": "Nick Slough",
+        "url": "https://poly.pizza/m/pMdXdrUHvX"
+      },
+      {
+        "id": "Fy3WI3uXNQ",
+        "title": "Cargo Truck",
+        "author": "J-Toastie",
+        "url": "https://poly.pizza/m/Fy3WI3uXNQ"
+      },
+      {
+        "id": "8YPlI6aoZvP",
+        "title": "Chicken Truck",
+        "author": "John Ingram",
+        "url": "https://poly.pizza/m/8YPlI6aoZvP"
+      },
+      {
+        "id": "dggOiBLYyuR",
+        "title": "Convertible",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/dggOiBLYyuR"
+      },
+      {
+        "id": "8ACz9InIO0c",
+        "title": "Convertible",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/8ACz9InIO0c"
+      },
+      {
+        "id": "bKbYpEwLXDv",
+        "title": "Convertible",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/bKbYpEwLXDv"
+      },
+      {
+        "id": "4P4buLkUIjH",
+        "title": "Convertible",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/4P4buLkUIjH"
+      },
+      {
+        "id": "BbRojf2v3H",
+        "title": "Generic Van",
+        "author": "PuKkBuMXDD",
+        "url": "https://poly.pizza/m/BbRojf2v3H"
+      },
+      {
+        "id": "AcSdGGrgYP",
+        "title": "Jeep",
+        "author": "Zsky",
+        "url": "https://poly.pizza/m/AcSdGGrgYP"
+      },
+      {
+        "id": "bSUF7N6ZGmn",
+        "title": "Jeep",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/bSUF7N6ZGmn"
+      },
+      {
+        "id": "4gOfX6DR4yG",
+        "title": "Jeep",
+        "author": "Alex Safayan",
+        "url": "https://poly.pizza/m/4gOfX6DR4yG"
+      },
+      {
+        "id": "etWba3RYzmi",
+        "title": "Jeep",
+        "author": "Gilang Romadhan",
+        "url": "https://poly.pizza/m/etWba3RYzmi"
+      },
+      {
+        "id": "QxZGVmiuGG",
+        "title": "Lagos Danfo Bus",
+        "author": "Mobolaji",
+        "url": "https://poly.pizza/m/QxZGVmiuGG"
+      },
+      {
+        "id": "2fwnYnnxB9d",
+        "title": "Loaded Wagon",
+        "author": "Eric Wilson",
+        "url": "https://poly.pizza/m/2fwnYnnxB9d"
+      },
+      {
+        "id": "awXCP7LUcz6",
+        "title": "low poly scooter",
+        "author": "Thomas Saint Pierre (s1pierro)",
+        "url": "https://poly.pizza/m/awXCP7LUcz6"
+      },
+      {
+        "id": "y8lBpvMlim",
+        "title": "M939 Truck",
+        "author": "J-Toastie",
+        "url": "https://poly.pizza/m/y8lBpvMlim"
+      },
+      {
+        "id": "eNH2gURnsVB",
+        "title": "Mini Car !",
+        "author": "Romain Revert",
+        "url": "https://poly.pizza/m/eNH2gURnsVB"
+      },
+      {
+        "id": "fFCCghvRImG",
+        "title": "Montreal Bus",
+        "author": "Nick Ladd",
+        "url": "https://poly.pizza/m/fFCCghvRImG"
+      },
+      {
+        "id": "dse64pqMKAR",
+        "title": "Motorcycle",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/dse64pqMKAR"
+      },
+      {
+        "id": "5_MTCnqfUTr",
+        "title": "Motorcycle",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/5_MTCnqfUTr"
+      },
+      {
+        "id": "cFvmALDjMKw",
+        "title": "Motorcycle",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/cFvmALDjMKw"
+      },
+      {
+        "id": "0lBe-ApqJs4",
+        "title": "Motorcycle",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/0lBe-ApqJs4"
+      },
+      {
+        "id": "bBbozwADWnS",
+        "title": "Motorcycle",
+        "author": "Corentin Fatus",
+        "url": "https://poly.pizza/m/bBbozwADWnS"
+      },
+      {
+        "id": "1yfyze7uGxS",
+        "title": "Motorcycle, Suzuki SV650",
+        "author": "Paul Spooner",
+        "url": "https://poly.pizza/m/1yfyze7uGxS"
+      },
+      {
+        "id": "3knnxGlixiJ",
+        "title": "Old Car",
+        "author": "Attila Dob\u00e1k",
+        "url": "https://poly.pizza/m/3knnxGlixiJ"
+      },
+      {
+        "id": "bkSACPrC0Ej",
+        "title": "Old Truck",
+        "author": "Don Carson",
+        "url": "https://poly.pizza/m/bkSACPrC0Ej"
+      },
+      {
+        "id": "a9BBXYUpw2g",
+        "title": "Open Truck",
+        "author": "yang leo",
+        "url": "https://poly.pizza/m/a9BBXYUpw2g"
+      },
+      {
+        "id": "0-j0ksmXXtz",
+        "title": "Police car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/0-j0ksmXXtz"
+      },
+      {
+        "id": "edxXN7Fah1m",
+        "title": "Police Car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/edxXN7Fah1m"
+      },
+      {
+        "id": "TaH6bzuxoj",
+        "title": "Police Car",
+        "author": "J-Toastie",
+        "url": "https://poly.pizza/m/TaH6bzuxoj"
+      },
+      {
+        "id": "3oBDp9Z3OFH",
+        "title": "Police car",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/3oBDp9Z3OFH"
+      },
+      {
+        "id": "fNV37KgzlMC",
+        "title": "Policecar",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/fNV37KgzlMC"
+      },
+      {
+        "id": "4OGoVJSG-zr",
+        "title": "Railway car",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/4OGoVJSG-zr"
+      },
+      {
+        "id": "dVLJ5CjB0h",
+        "title": "Red Car",
+        "author": "J-Toastie",
+        "url": "https://poly.pizza/m/dVLJ5CjB0h"
+      },
+      {
+        "id": "7h-gfgCLPVO",
+        "title": "Red Car",
+        "author": "Jarlan Perez",
+        "url": "https://poly.pizza/m/7h-gfgCLPVO"
+      },
+      {
+        "id": "coSYdjhglCZ",
+        "title": "Retro car",
+        "author": "Mark Joseph Sabaco",
+        "url": "https://poly.pizza/m/coSYdjhglCZ"
+      },
+      {
+        "id": "zrqfTP5xNh",
+        "title": "RV",
+        "author": "madtrollstudio",
+        "url": "https://poly.pizza/m/zrqfTP5xNh"
+      },
+      {
+        "id": "2_1dZHNPJqJ",
+        "title": "SCHOOL BUS",
+        "author": "Kyle Li",
+        "url": "https://poly.pizza/m/2_1dZHNPJqJ"
+      },
+      {
+        "id": "8xacyNqdJ3t",
+        "title": "Schoolbus",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/8xacyNqdJ3t"
+      },
+      {
+        "id": "eHdEFPwUfCt",
+        "title": "Scooter",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/eHdEFPwUfCt"
+      },
+      {
+        "id": "aQ_Us04oiz1",
+        "title": "Scooter",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/aQ_Us04oiz1"
+      },
+      {
+        "id": "fPLXByG4Vx5",
+        "title": "Scooter",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/fPLXByG4Vx5"
+      },
+      {
+        "id": "9RqkkBOPNtd",
+        "title": "Scooter",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/9RqkkBOPNtd"
+      },
+      {
+        "id": "5FDNl4MP9H3",
+        "title": "Scooter",
+        "author": "Julien Savoie",
+        "url": "https://poly.pizza/m/5FDNl4MP9H3"
+      },
+      {
+        "id": "3vLV1QtLFP",
+        "title": "Scooter",
+        "author": "MiniPoly",
+        "url": "https://poly.pizza/m/3vLV1QtLFP"
+      },
+      {
+        "id": "DobtD8JyoW",
+        "title": "Sports Hatchback",
+        "author": "ReppenThe303",
+        "url": "https://poly.pizza/m/DobtD8JyoW"
+      },
+      {
+        "id": "kI1DWCUxVU",
+        "title": "Station Wagon",
+        "author": "Google Data Arts Team",
+        "url": "https://poly.pizza/m/kI1DWCUxVU"
+      },
+      {
+        "id": "fet47VieV0L",
+        "title": "Taxi",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/fet47VieV0L"
+      },
+      {
+        "id": "2Me_E4PMM5J",
+        "title": "Taxi",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/2Me_E4PMM5J"
+      },
+      {
+        "id": "40_vZove67z",
+        "title": "Taxi",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/40_vZove67z"
+      },
+      {
+        "id": "0E4xSZb9kgj",
+        "title": "Taxi",
+        "author": "Jarlan Perez",
+        "url": "https://poly.pizza/m/0E4xSZb9kgj"
+      },
+      {
+        "id": "cgbyoqkeKFC",
+        "title": "Taxi",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/cgbyoqkeKFC"
+      },
+      {
+        "id": "coQbjlCqWY9",
+        "title": "Taxi",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/coQbjlCqWY9"
+      },
+      {
+        "id": "5MkVP7YFca",
+        "title": "Taxi Vehicle",
+        "author": "J-Toastie",
+        "url": "https://poly.pizza/m/5MkVP7YFca"
+      },
+      {
+        "id": "fbDxapxkwY9",
+        "title": "Truck",
+        "author": "sugamo",
+        "url": "https://poly.pizza/m/fbDxapxkwY9"
+      },
+      {
+        "id": "cPVFA5uTr9l",
+        "title": "Truck",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/cPVFA5uTr9l"
+      },
+      {
+        "id": "EWp0hGvZPV",
+        "title": "Truck",
+        "author": "Zsky",
+        "url": "https://poly.pizza/m/EWp0hGvZPV"
+      },
+      {
+        "id": "edJLxRGWFzS",
+        "title": "Truck",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/edJLxRGWFzS"
+      },
+      {
+        "id": "36sY8cTSgKL",
+        "title": "Truck",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/36sY8cTSgKL"
+      },
+      {
+        "id": "52I-lZ_Kbgg",
+        "title": "Truck",
+        "author": "Alex Safayan",
+        "url": "https://poly.pizza/m/52I-lZ_Kbgg"
+      },
+      {
+        "id": "41Rsh7ds1om",
+        "title": "Truck",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/41Rsh7ds1om"
+      },
+      {
+        "id": "fv2QPJ3DJOY",
+        "title": "Truck",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/fv2QPJ3DJOY"
+      },
+      {
+        "id": "2GuaLHL6p5g",
+        "title": "Truck Tire",
+        "author": "Jarlan Perez",
+        "url": "https://poly.pizza/m/2GuaLHL6p5g"
+      },
+      {
+        "id": "jHwRymyg2C",
+        "title": "Truckk",
+        "author": "KolosStudios",
+        "url": "https://poly.pizza/m/jHwRymyg2C"
+      },
+      {
+        "id": "aT_24cDaW1a",
+        "title": "Van",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/aT_24cDaW1a"
+      },
+      {
+        "id": "9hUUD2DWk1v",
+        "title": "Van",
+        "author": "jeremy",
+        "url": "https://poly.pizza/m/9hUUD2DWk1v"
+      },
+      {
+        "id": "akcsFuPMt3b",
+        "title": "Van",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/akcsFuPMt3b"
+      },
+      {
+        "id": "blGLclvvdEM",
+        "title": "Vespa",
+        "author": "Jasmine Roberts",
+        "url": "https://poly.pizza/m/blGLclvvdEM"
+      },
+      {
+        "id": "9J0ma6qneqK",
+        "title": "Wagon",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/9J0ma6qneqK"
+      },
+      {
+        "id": "136bU5GesHs",
+        "title": "Wagon",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/136bU5GesHs"
+      },
+      {
+        "id": "8HnKzYQeRYD",
+        "title": "Wagon",
+        "author": "Poly by Google",
+        "url": "https://poly.pizza/m/8HnKzYQeRYD"
+      },
+      {
+        "id": "7PGwjkWbUrS",
+        "title": "wagon",
+        "author": "konta johanna",
+        "url": "https://poly.pizza/m/7PGwjkWbUrS"
+      },
+      {
+        "id": "HHoAlVSuZF",
+        "title": "Wrecked Car 2",
+        "author": "Google Data Arts Team",
+        "url": "https://poly.pizza/m/HHoAlVSuZF"
+      }
+    ]
+  }
+}

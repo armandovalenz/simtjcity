@@ -9,7 +9,9 @@ import { useEffect, useRef } from 'react';
 import {
   announce,
   claimSimulatedLabel,
+  Banner,
   ErrorMessage,
+  Panel,
   formatNumber,
   formatPercent,
   useCurrentRole,
@@ -29,6 +31,8 @@ import { decideLiveAccess } from '../model/live-access';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { OutcomeCopy } from './OutcomeCopy';
 import { ReplayLink } from './ReplayLink';
+import { RunStepper } from './RunStepper';
+import { DT_CLASS, H1_CLASS, NOTE_CLASS, PAGE_CLASS, PROGRESS_CLASS } from './styles';
 import { StoredRunView } from './StoredRunView';
 import { useRunState } from './useRunState';
 
@@ -47,9 +51,11 @@ export function RunStatusPanel({ runId }: RunStatusPanelProps): ReactElement {
 
   if (runId === undefined) {
     return (
-      <div>
-        <h1 tabIndex={-1}>{t('realtime.title')}</h1>
-        <p role="status">{t('realtime.liveNotConnected')}</p>
+      <div className={PAGE_CLASS}>
+        <h1 tabIndex={-1} className={H1_CLASS}>
+          {t('realtime.title')}
+        </h1>
+        <Banner>{t('realtime.liveNotConnected')}</Banner>
       </div>
     );
   }
@@ -141,8 +147,10 @@ function LiveRunView({ snapshot }: { snapshot: RunStateSnapshot }): ReactElement
 
   if (d.phase === 'loadFailed' && d.error !== null) {
     return (
-      <div>
-        <h1 tabIndex={-1}>{t('realtime.title')}</h1>
+      <div className={PAGE_CLASS}>
+        <h1 tabIndex={-1} className={H1_CLASS}>
+          {t('realtime.title')}
+        </h1>
         <ErrorMessage
           error={{
             envelope: {
@@ -170,57 +178,76 @@ function LiveRunView({ snapshot }: { snapshot: RunStateSnapshot }): ReactElement
   const progressLabelId = `realtime-progress-${runId}`;
 
   return (
-    <div>
-      <h1 tabIndex={-1}>{t('realtime.title')}</h1>
-      <dl>
-        <dt>{t('realtime.title')}</dt>
-        <dd>{d.status === null ? t('common.loading') : t(`realtime.status.${d.status}`)}</dd>
-        {d.progressPercent !== null ? (
-          <>
-            <dt id={progressLabelId}>{t('realtime.progressLabel')}</dt>
-            <dd>
-              <progress
-                max={100}
-                value={d.progressPercent}
-                aria-labelledby={progressLabelId}
-                aria-valuetext={formatPercent(locale, d.progressPercent / 100)}
-              />
+    <div className={PAGE_CLASS}>
+      <h1 tabIndex={-1} className={H1_CLASS}>
+        {t('realtime.title')}
+      </h1>
+      <Panel as="div">
+        <dl className="m-0 grid gap-4">
+          <div className="grid gap-2">
+            <dt className={DT_CLASS}>{t('realtime.title')}</dt>
+            <dd className="m-0">
+              {d.status === null ? t('common.loading') : <RunStepper status={d.status} />}
             </dd>
-          </>
-        ) : null}
-        {!isFinal ? (
-          <>
-            <dt>{t('realtime.connectionLabel')}</dt>
-            <dd>
-              <ConnectionIndicator runId={runId} connection={connection} />
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      {notLive ? <p>{t('realtime.lastKnownNotLive')}</p> : null}
-      {d.stale && !isFinal ? <p>{t('realtime.staleNoUpdates')}</p> : null}
+          </div>
+          {d.progressPercent !== null ? (
+            <div className="grid gap-2">
+              <dt id={progressLabelId} className={DT_CLASS}>
+                {t('realtime.progressLabel')}
+              </dt>
+              <dd className="m-0 flex items-center gap-3">
+                <progress
+                  max={100}
+                  value={d.progressPercent}
+                  aria-labelledby={progressLabelId}
+                  aria-valuetext={formatPercent(locale, d.progressPercent / 100)}
+                  className={PROGRESS_CLASS}
+                />
+                <span aria-hidden="true" className="w-12 text-end font-mono text-sm tabular-nums">
+                  {formatPercent(locale, d.progressPercent / 100)}
+                </span>
+              </dd>
+            </div>
+          ) : null}
+          {!isFinal ? (
+            <div className="grid gap-2">
+              <dt className={DT_CLASS}>{t('realtime.connectionLabel')}</dt>
+              <dd className="m-0">
+                <ConnectionIndicator runId={runId} connection={connection} />
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+      </Panel>
+      {notLive ? <Banner>{t('realtime.lastKnownNotLive')}</Banner> : null}
+      {d.stale && !isFinal ? <Banner>{t('realtime.staleNoUpdates')}</Banner> : null}
       {d.latestTelemetry !== null && d.phase === 'live' ? (
-        <p>
+        <p className={NOTE_CLASS}>
           {t('realtime.telemetrySampled', {
             n: formatNumber(locale, d.latestTelemetry.vehicles.length),
           })}
         </p>
       ) : null}
       {d.warnings.length > 0 ? (
-        <section>
-          <h2>{t('realtime.warningsLabel')}</h2>
-          <ul>
+        <Panel>
+          <h2 className="m-0 mb-2 text-base">{t('realtime.warningsLabel')}</h2>
+          <ul className="m-0 grid list-none gap-2 p-0">
             {d.warnings.map((w) => (
-              <li key={w.sequence}>{w.message}</li>
+              <li
+                key={w.sequence}
+                className="border-s-4 border-line-strong bg-sunken px-3 py-2 text-sm"
+              >
+                {w.message}
+              </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       ) : null}
       {d.outcome?.kind === 'replayReady' ? (
-        <section>
-          <p>{t('realtime.replayHandoffVerified')}</p>
+        <Panel className="grid gap-3">
+          <p className="m-0">{t('realtime.replayHandoffVerified')}</p>
           <ReplayLink projectId={d.outcome.projectId} runId={runId} />
-        </section>
+        </Panel>
       ) : null}
       {d.outcome?.kind === 'failed' ? (
         <OutcomeCopy
@@ -230,7 +257,7 @@ function LiveRunView({ snapshot }: { snapshot: RunStateSnapshot }): ReactElement
         />
       ) : null}
       {d.outcome?.kind === 'cancelled' ? <OutcomeCopy kind="cancelled" /> : null}
-      <p>{t('realtime.simulationOutputNote')}</p>
+      <p className={NOTE_CLASS}>{t('realtime.simulationOutputNote')}</p>
     </div>
   );
 }

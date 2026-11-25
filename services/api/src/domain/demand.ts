@@ -203,8 +203,14 @@ export async function getDemandBuild(
   return fromItem('DemandBuild', item);
 }
 
-/** The Demand_Pointer item as the view of 27.13 and 27.20; demand is always synthetic. */
+/**
+ * The Demand_Pointer item as the view of 27.13 and 27.20; demand is always synthetic. `origin` and
+ * `assumptionsVersion` (D-15) are carried only when the item has them: an item without `origin`
+ * (a legacy or user demand) yields a view without them, and the contract checks the pair.
+ */
 function toPointerView(item: Item): DemandPointerView {
+  const origin = item['origin'];
+  const assumptionsVersion = item['assumptionsVersion'];
   const parsed = parseContract('DemandPointerView', {
     demandRevisionId: item['demandRevisionId'],
     networkRevisionId: item['networkRevisionId'],
@@ -212,6 +218,8 @@ function toPointerView(item: Item): DemandPointerView {
     synthetic: true,
     dataLabel: SYNTHETIC_DEMAND,
     createdAt: item['createdAt'],
+    ...(origin === undefined ? {} : { origin }),
+    ...(assumptionsVersion === undefined ? {} : { assumptionsVersion }),
   });
   if (!parsed.ok) throw new DomainError('INTERNAL_ERROR');
   return parsed.value;

@@ -876,13 +876,753 @@ touched.
   `planning-agent`: decide whether `plnreq-` is needed and request `rejectionCounts`
   vocabulary.
 
-### DC-35 — AI Helper chat and memory contracts (ai-planning-agent extension)
+### DC-34 — Contracts wave 6: product-agent prerequisites (ai-planning-agent A-06, A-14, G-12; ai-evaluation-agent A-02, X-02, X-08)
+
+Closes the contract-side items that `test_contract_prerequisites.py` of both product agents
+named. No `schemaVersion` moves (the DC-26, DC-31 and DC-33 precedent).
+
+- **`evaluationReportKey` / `evaluation_report_key`** (A-02) is in the Key_Builder in both
+  languages: `projects/{projectId}/ai/evaluations/{reportId}/report.json`, `projectId` with
+  `prj-`, `reportId` with `rep-`. It is covered by the argument-rejection property, the
+  TS/Python parity corpus and `keys-evaluation-report.test.ts`. **It is deliberately not an
+  `S3KeyKind` yet.** A kind needs a readers/writers row in the infrastructure key-ownership map
+  (`infrastructure/cdk/test/properties/p12-key-builder-coverage.test.ts` is exhaustive over
+  `S3KeyKind`), and that row is an IAM decision for `infra-agent`; adding the kind here broke
+  `pnpm typecheck` in `infrastructure/cdk` and the only way to fix it from this package would have
+  been to guess the owners. So `parseKey` does not recognise the key and the round-trip property
+  does not cover it. Follow-up for `infra-agent`: promote it to an `S3KeyKind`
+  (`KEY_TEMPLATES.evaluationReport`, from `EVALUATION_REPORT_KEY_TEMPLATE`) in the same PR as its
+  ownership row, with `evaluation-worker` as writer. `evaluations` is not a `req-` ID, so the
+  key cannot be read as `aiResult`. `docs/DATA_MODEL.md` (not a `packages/contracts` path) still
+  lists only `ai/{requestId}/result.json`; its owner should add the line.
+- **`PLANNING_FAILURE_CATEGORIES` and `EVALUATION_FAILURE_CATEGORIES`** (A-06, A-02) are
+  constants in `constants/ai-requests.ts`, generated to Python and re-exported from
+  `simtj_contracts`. The values are the design lists in design order. They reverse the
+  DC-33 "not added" decision; the reason is that both agents now carry a hand-copied tuple
+  with a note to replace it. They stay a vocabulary: no wire shape embeds a category, so no
+  schema, Pydantic model or fixture depends on them. The log-only members
+  (`STRANDED_ARTIFACT`; for evaluation also `DUPLICATE_EVENT` and `PROJECT_DELETING`) are in
+  the list so a log line can be validated against one set.
+- **`rejectionCounts` stays not added.** `PlanningRequestView.rejectionCounts` needs a
+  `{ reason: int }` map, and the generator has no dynamic-key objects (DC-33). The alternative,
+  an array `[{ reason, count }]`, would need a shared reason vocabulary, and the contract has none:
+  the planning and evaluation guards each define their own reason set in code. The planning
+  worker already logs its rejection reasons. It can be added later as an optional field of
+  `PlanningRequestView` with a named reason constant, in one contracts PR, when a reader needs
+  it; adding an optional field is not a breaking change.
+- **`req-` stays the one AI request prefix.** `plnreq-` is **not** added. Same reason as DC-33
+  (`docs/DATA_MODEL.md` has one `req-` prefix, a second one needs its own ID-schema row and
+  parity work), and the planning agent's `contract_refs.PLANNING_REQUEST_ID_PATTERN` already
+  maps to `ID_PATTERNS["req"]`. The planning and evaluation request items live in different
+  DynamoDB item types, so the shared prefix does not collide. This closes the open question
+  DC-33 left to `planning-agent`.
+- **`simtj_contracts.strategies`** (A-02, data-contracts 25) is a Hypothesis module for tests.
+  It is not imported by the package `__init__`, so runtime code never needs `hypothesis`. It
+  yields **wire documents** (camelCase dicts that `parse_contract` accepts), not model
+  instances: `ids(prefix)`, `sumo_ids()`, `version_ids()`, `operations()`, `patch_sets()`,
+  `network_id_indexes()`, `planning_proposals()`, `runs()`, `result_manifests()` and
+  `comparison_results(comparable=None, kind=None)`. `test_strategies.py` parses every
+  generated document with the real Contract, at the default budget. `runs()` covers
+  `CREATED`, `RUNNING`, `SUCCEEDED` and `FAILED`; `result_manifests()` yields `SUCCEEDED`
+  manifests only.
+- **`fixtures/wording/banned-wording.json`** (A-14, X-08) is `{ "en-US": [...], "es-MX": [...] }`
+  with no private keys, so both agents' loaders compare it with `==`. It holds the eight
+  phrases per locale of the planning requirements and the evaluation packaged copy.
+  **Known divergence, not fixed here:** `apps/web/src/shared/i18n/banned-wording.ts` also has
+  `will cut` in `en-US`. The fixture does not, because `simtj_evaluation_agent`'s packaged copy
+  must equal it and sits outside this package. The fix is one phrase in the fixture, one in
+  the evaluation packaged copy and a web test that reads the fixture, in one coordinated
+  change; until then the web list is stricter than the agents'.
+- **`fixtures/network/ed1-twin-pairs.json`** (G-12, ED-1) holds a `NetworkIdIndex`, the edges'
+  junctions and `expected` canonical edge, twin and base direction for each edge. It covers a
+  pair, a pair with a `#` suffix, a lone edge, a lone `-E` edge, a `-E` that is not a twin
+  (same direction), and `X`, `-X`, `--X`. Both languages re-derive `expected` from the rule in
+  `shared-fixtures.test.ts` and `test_shared_fixtures.py`. It was not run through
+  `buildNetworkContext` (`packages/contracts` cannot import `scenario-engine`); the
+  `map-editor-agent` and `planning-agent` tests that consume it do that.
+- **`report-outcome-wrong.json`** (X-03) already existed from DC-33 at
+  `fixtures/evaluation/invalid/report-outcome-wrong.json`; nothing to add.
+
+### DC-35 — A missing required enum is `REQUIRED` in both languages
+
+The DC-33 "known parity gap": a missing required enum was `INVALID_ENUM` in TypeScript and
+`REQUIRED` in Python. **Decision: `REQUIRED`.** An absent key is the same defect whatever the
+field's type, and Zod reports an absent key with `reportInput: true` as an issue whose input
+is `undefined`, which the adapter can tell from an unknown value. An unknown value stays
+`INVALID_ENUM`. A missing or unknown **discriminator** stays `INVALID_ENUM` at
+`<element>/type` in both languages (4.7). Changes: `mapIssue` in `errors/adapter.ts`; the one
+existing TypeScript test that asserted the old code (`IdMapping` `GENERATED` without
+`reason`) now expects `REQUIRED`, which the Python twin already did. New fixtures
+`create-planning-request/missing-locale` and `missing-goal` (and the same two under
+`fixtures/evaluation/invalid/`, listed in `index.json`) pass both runners, which the gap had
+prevented. **Behavior change for a consumer** that matched on `INVALID_ENUM` for a missing
+enum; none was found in this repository.
+
+### DC-36 — 2d-editor G-03: five field codes, five view contracts
+
+- **`FIELD_ERROR_CODES`** gains `SIGNAL_CYCLE_OUT_OF_RANGE`, `TRANSIT_ROUTE_UNROUTABLE`,
+  `TOPOLOGY_DEAD_END`, `INVALID_OPERATION_TARGET` and `TRIPS_MAY_REROUTE`, all
+  `retryable: false`, each with a fixed message (user wording: "road segment",
+  "intersection"). `INVALID_OPERATION_TARGET` is **not** a top-level `ERROR_CODES` member and
+  is not added there. Severity (`ERROR` or `WARNING`) is the editor's, not the contract's.
+- **`CreateScenarioResponse`** `{ scenario: Scenario, version: ScenarioVersion }`,
+  **`ZoneSetWithManifest`** `{ pointer: ZoneSetPointer, manifest: ZoneSetManifest }`,
+  **`StudyAreaPage`**, **`ZoneSetPage`** and **`DemandRevisionPage`**
+  (`{ items, nextCursor }` over `StudyArea`, `ZoneSetPointer` and `DemandPointerView`) follow
+  the geospatial-persistence design table. None has `schemaVersion` (DC-9); they are `view`
+  kind and registered last so earlier corpora keep their seeds. Nested documents keep
+  their own refinements, reported under `/items/{k}`, `/version` and `/manifest`, in both
+  languages. The contract does not tie `scenario.headVersionId` to `version.versionId`: the
+  route guarantees it (`v000001`), and a cross-document rule would not hold for a stored
+  scenario read later.
+- **Schema walk.** `CreateScenarioResponse.version` embeds a `ScenarioVersion`, whose primary
+  key is `versionId`, and the walk rejected `versionId` outside the `ScenarioVersion` `$defs`
+  entry (19.3). The embed is titled `ScenarioVersion` (`.meta({ title })`) and the walk accepts
+  `versionId` in an object with that title. An untitled object or one with another title is
+  still rejected; the walk's own tests assert both.
+- **Editor sentinels flipped.** `apps/web/src/features/editor/contract-prerequisites.test.ts`
+  asserted the absence of these names and codes; this PR turns them into presence tests, the
+  step that file's own comment asked for. That file is outside `packages/contracts`;
+  `map-editor-agent` still has to declare the endpoints in `endpoints.ts` (`PENDING_ENDPOINTS`
+  keeps its rows, including the two artifact routes, which need no contract).
+### DC-37 — Contracts wave 7: `evaluationReport` is an `S3KeyKind`
+- **`evaluationReport`** joins `S3KeyKind` and `KEY_TEMPLATES`
+  (`projects/{projectId}/ai/evaluations/{reportId}/report.json`). `parseKey` returns
+  `{ kind: 'evaluationReport', args: { projectId, reportId } }`; the round-trip property and the
+  key-kind table cover it, and `EVALUATION_REPORT_KEY_TEMPLATE` stays exported as an alias of
+  `KEY_TEMPLATES.evaluationReport`. `evaluationReportKey` is unchanged (DC-34), so the TS/Python
+  parity corpus is unchanged. `evaluations` is not a `req-` ID, so the key never parses as `aiResult`.
+- **Readers and writers are not contract metadata.** They live in
+  `infrastructure/cdk/test/properties/p12-key-builder-coverage.test.ts`, which is `infra-agent`'s;
+  this package carries none. **`infra-agent` must**, in `p12-key-builder-coverage.test.ts`: add
+  `evaluationReport: EVALUATION_REPORT_OWNERSHIP` to `OWNERSHIP` (line 215, the typecheck error
+  TS2741) and `evaluationReport: fc.record({ projectId: projectIdArbitrary, reportId: reportIdArbitrary }).map(evaluationReportKey)`
+  to `KEY_ARBS` (line 477, TS2741), add `evaluationReport: ['evaluation-worker']` to
+  `SELF_CLEANUP_DELETER`, then drop the special-cased "evaluation report key" describe block (the
+  generic loops now cover it). In `lib/s3-prefixes.test.ts` the kind-group table (`ai: ['aiResult']`)
+  needs `'evaluationReport'` added, and `lib/s3-prefixes.ts` can derive `EVALUATION_REPORT_TEMPLATE`
+  from `KEY_TEMPLATES`. Until that PR lands `pnpm --filter infrastructure typecheck` reports the
+  two TS2741 errors above (verified); the kind was requested, so this is the DC-34 trade made
+  deliberately and not a surprise.
+### DC-38 — Public Python constants
+`simtj_contracts` re-exports from `_generated.constants` every `MAX_*` and `MIN_*` bound,
+`PLANNING_*`, `ID_PATTERNS`, `PERMISSIONS`, `PERMISSION_MATRIX`, `PERMISSION_KIND`, `ROLES`,
+`ROLE_RANK`, `D02_METRICS` and `CURRENT_SCHEMA_VERSION`, all in `__all__`. They are the same
+objects (`test_public_constants.py`). `services/agents/planning` `contract_refs.py` can import
+from `simtj_contracts` and drop the `_generated` import (planning-agent).
+### DC-39 — Idempotency request-hash parity fixture; banned wording; AI error vocabulary
+- **`fixtures/idempotency/request-hash.json`**: nine cases (`name`, `routeKey`, `pathParams`,
+  `bodyBase64` as the raw bytes, `expectedRequestHash`) covering unsorted params, empty body,
+  significant whitespace, non-ASCII and non-UTF-8 bodies, UTF-16 versus code-point parameter
+  order (U+FF5E against U+1F600) and escaped characters. The formula is that of
+  `services/api/src/idempotency/gate.ts`; both `shared-fixtures` suites recompute every hash.
+  **planning-agent:** a test in `api/idempotency.py`'s package must assert
+  `request_hash(routeKey, pathParams, b64decode(bodyBase64)) == expectedRequestHash` per case.
+- **Banned wording:** `will cut` is added to `en-US` in `fixtures/wording/banned-wording.json`,
+  so it equals the web `BANNED_WORDING` (`apps/web/src/shared/i18n/banned-wording.ts`, which
+  already has it). The packaged-copy equality tests are **not** in this package.
+  **evaluation-agent:** overwrite `services/agents/evaluation/src/simtj_evaluation_agent/guard/banned-wording.json`
+  with the fixture bytes (`cp`), so its equality test passes; **planning-agent:** its package
+  copies the fixture at build (`build.py`), so only the test-double list in
+  `testing/guard_support.py` needs `will cut` added.
+- **`AI_OUTPUT_INVALID` (A-09): not added.** Both specs make it optional ("decide in the contracts
+  PR"). A new `ERROR_CODES` member is not additive for consumers: `apps/web/src/shared/i18n/catalog-check.ts`
+  iterates `ERROR_CODES` and requires a catalog message per code, so it would break
+  `web-shell-agent`'s suite for a change both product agents already handle with
+  `INTERNAL_ERROR`. Revisit when a user-visible message for it is specified.
+- **`INVOKE_FAILED`: not added.** It is in no spec; only planning's `REQUESTS.md` asks. It would be
+  additive to the constant, but `PLANNING_FAILURE_CATEGORIES` is asserted equal to planning's own
+  `FailureCategory` literal (`worker/test_policy.py`), so adding it needs planning-agent's change in
+  the same step. Say so and it is a one-line constant plus fixtures.
+
+### DC-40 — Winner_Wording_List fixture (integrated-e2e R-EV-2)
+- **`fixtures/wording/winner-wording.json`**: the ranking phrases forbidden when a comparison is
+  not comparable, in the same shape as `banned-wording.json` (`{"en-US": [...], "es-MX": [...]}`,
+  six phrases each, as defined in `ai-evaluation-agent` requirements). Values equal
+  `WINNER_WORDING` in `services/agents/evaluation/.../guard/wording.py`. Both `shared-fixtures`
+  suites assert the exact lists. No schema or constant is added; no `schemaVersion` moves.
+- **evaluation-agent:** optional; package the fixture like `banned-wording.json` and assert equality
+  with `WINNER_WORDING`. **integration-owner:** loads this file in `tests/e2e` wording helpers.
+- No other contracts-owned request (R-CON-*) exists in the integrated-e2e spec.
+### DC-41 — `NetworkGeometry`: the network as SUMO understands it (requirement 28)
+`roads.geojson` is one LineString per edge, clipped at the junction polygon, with no lanes, junction
+shapes or internal lanes (`/tmp/simtj-netdiag/REPORT.md`, 1.2). The 2D editor must show the network as
+SUMO sees it, so a new per-revision artifact `network-geometry.json` carries it. Additive: a new
+contract, a new `S3KeyKind`, a new optional manifest role. No `schemaVersion` moves (the DC-25, DC-33
+precedent: 1.0.0 is unreleased).
+- **Shape.** `schemaVersion`, `networkRevisionId`, `sumoVersion`, `generatedFrom` (`sha256:` of
+  `network.net.xml`), `counts {edges, lanes, connections, junctions}`, `bboxWgs84`, `lanes[]`,
+  `connections[]`, `junctions[]` (fields in `src/network/network-geometry.ts`). WGS84
+  `[longitude, latitude]`, 7 decimals, ids are `SumoIdSchema` (1 to 128 characters). Not carried: SUMO x/y.
+- **Added beyond the request.** `connections[].junctionId` (the via lane id `:<junction>_…` does not
+  reliably encode the junction when SUMO joins junctions into clusters) and `junctions[].position`
+  (always present, see below).
+- **Junction `shape`: `Polygon | null`, plus `position`.** SUMO emits open rings of 2 or more points;
+  the producer closes a ring of at least 3 distinct vertices and writes it. A shape with fewer (no area)
+  is `null`, and the reader draws `position`. A Point fallback inside a union would give readers two
+  shapes to handle for one concept, so the Point is `position`. Measured: 526 junctions, shapes of 2 to
+  30 vertices.
+- **`allow`: a closed enum of 33 canonical SUMO vClasses** (`SUMO_VEHICLE_CLASSES`), not the 8
+  `VEHICLE_CLASSES` of demand (those exclude `pedestrian`, `bus`, `tram`, the `rail*` classes and others a
+  lane really allows). The deprecated aliases (`public_emergency`,
+  `public_authority`, `public_army`, `public_transport`, `transport`, `lightrail`, `cityrail`,
+  `rail_slow`) are not members. **Gotcha for the producer:** sumolib `lane.getPermissions()` returns
+  those aliases (measured: all 917 car lanes list 28 names, 8 of them deprecated). Resolve `allow` from the
+  `allow` / `disallow` lane attributes of the net.xml (netconvert 1.28 writes only canonical names,
+  including `rail_fast`) or filter the aliases out.
+- **`junctions[].type`** is the 12 SUMO node types of a non-internal junction; `internal` (151 in the real
+  net, type `internal`) and `district` are rejected, so internal nodes are not listed. `direction` is
+  `s l r t L R`. `state` is SUMO's `LinkState` (`M m = s w Z - O o G g r u Y y`); the real net uses `M`,
+  `m`, `=`, `O` and `o`.
+- **Connections.** One per turn movement, drawn along the internal lane. `id` is unique; producers use
+  `viaLaneId`. `tlsId` and `tlsLinkIndex` are both set or both `null` (`INVARIANT_VIOLATED` at `tlsId`);
+  `signalized` equals `tlsId !== null` (`INVARIANT_VIOLATED` at `signalized`); ids of lanes,
+  connections and junctions are unique (`DUPLICATE`). Python twin: `refinements.check_network_geometry`.
+- **Not enforced (the FeatureIndex precedent, DC-25):** `laneId === edgeId_index`, `counts` equal to the
+  array lengths, connection `fromLaneId`/`toLaneId`/`junctionId` resolving inside the document, the
+  7-decimal rounding and `MAX_NETWORK_GEOMETRY_BYTES`. Each needs a cross-array check that the
+  one-defect bound-fixture generator cannot grow, or has no JSON Schema form. The producer guarantees
+  them; readers treat the arrays as authoritative and check the byte ceiling before `JSON.parse`.
+- **Bounds, from the measured real dev network** (net-01m7png2vjecj53f7n9jnfjv2m, netconvert 1.28, all
+  edge types, before the planned vclass filter): 1,590 lanes of normal edges, 3,118 connections, 526
+  junctions, 2,014,220 bytes of compact JSON (a prototype with sumolib and pyproj, host: this
+  development machine). Constants: `MAX_NETWORK_GEOMETRY_LANES` 20,000 (12.6x),
+  `MAX_NETWORK_GEOMETRY_CONNECTIONS` 40,000 (12.8x), `MAX_NETWORK_GEOMETRY_JUNCTIONS` 10,000 (19x),
+  `MAX_NETWORK_GEOMETRY_BYTES` 33,554,432 (32 MiB, 16x), `MAX_LANES_PER_EDGE` 32,
+  `MAX_LANE_WIDTH_METERS` 100, `MAX_LANE_LENGTH_METERS` 100,000 (the real net has a 10.85 km edge),
+  `MAX_SUMO_VCLASSES` 33, `MAX_TLS_LINK_INDEX` 1,023. All starting values under A-09 (loosening is MINOR).
+  The 4 km² study-area cap keeps real networks near the measured size, so the document stays **one
+  artifact**; there is no split. If a future cap exceeds 32 MiB, split by chunked artifacts in a MAJOR
+  contract change, not by raising the bound silently. The recorded 2.0 MB is a measurement of this one
+  network, not a guarantee for other areas.
+- **Key and manifest.** `networkGeometry` joins `S3KeyKind` and `KEY_TEMPLATES`
+  (`projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/network-geometry.json`);
+  `networkGeometryKey` / `network_geometry_key`; `parseKey` round-trips. `networkGeometry` joins
+  `NETWORK_ARTIFACT_ROLES` (optional: the manifest does not require any role, so existing manifests stay
+  valid).
+- **Dependents must change.**
+  - **geo-agent** (`packages/geospatial/prep`, `services/api`): write `network-geometry.json` for each
+    new network revision with `networkGeometryKey`, checksum it, and list it in the manifest
+    `artifacts` with role `networkGeometry`. Build it from the net.xml, read with
+    `withInternal=True`: lanes of normal edges, one connection per `<connection>` with its `via` lane
+    shape, non-internal junctions with closed polygons. Project every point with the recorded projection
+    and round to 7 decimals. Resolve `allow` from the attributes (see the gotcha above). Expose it
+    through the network-artifact presign route (`PresignedArtifact.role` is any camelCase name,
+    so `networkGeometry` is already accepted; the route's own role allowlist is geo-agent's) and apply the vclass filter
+    before building so counts match `roads.geojson`.
+  - **infra-agent** (`infrastructure/cdk`): add `networkGeometry` to the artifact role allowlist and to
+    the writer and reader IAM of the prep worker and the presign Lambda. `p12-key-builder-coverage.test.ts`
+    needs the new kind in `OWNERSHIP`, `KEY_ARBS` and the key-kind group tables (the DC-37 pattern;
+    `pnpm --filter infrastructure typecheck` reports TS2741 until then) and `lib/s3-prefixes.ts` the new
+    template.
+  - **map-editor-agent** (`apps/web/src/features/editor`): fetch the artifact, check its size against
+    `MAX_NETWORK_GEOMETRY_BYTES` before parsing, validate with `parseContract('NetworkGeometry', …)`, draw
+    lanes (width, `allow`), junction polygons (or `position` when `shape` is `null`) and connections
+    along `shape`, and mark `tlsId !== null` connections as signal controlled.
+
+### DC-42 — Network quality gates, extract rules and measured quality (settings 1.3.0)
+geo-agent's settings 1.3.0 added quality gates and extract rules, and measures the built network, but
+the strict `ConversionSettings` and `NetworkRevisionManifest` had no field for them. Additive and
+optional, so every existing revision stays valid; no `schemaVersion` moves (the DC-25, DC-41
+precedent: 1.0.0 is unreleased).
+- **`ConversionSettings.qualityGates?`** (all fields optional; absent = that gate is off, matching
+  geo's `None`): `maxVehicleComponents` int 1..`MAX_QUALITY_COMPONENTS` (1,000; geo default 1),
+  `maxDeadEndShare`, `minNameCoverage`, `maxServiceEdgeShare` each in [0, `MAX_EDGE_SHARE`] (geo
+  defaults 0.15, 0.5, 0.1), `maxExtentToBoxDiagonalRatio` in (0, `MAX_QUALITY_RATIO`] (1,000; geo
+  default 3.0, measured 1.06 on the dev network, 7.52 before).
+- **`ConversionSettings.extractRules?`**: `clipWaysToBufferPlusNodes` (boolean, required inside the
+  block), `excludedServiceValues[]` (`service=*` values of `highway=service` ways that are not
+  extracted; geo default `parking_aisle`, `driveway`; up to `MAX_ARTIFACTS`), `roadGapBoundMeters?` in
+  [0, `MAX_ROAD_GAP_METERS`] (1,000; geo default 60, measured max gap 40.25 m; absent = SUMO shape
+  drawn as is).
+- **`NetworkRevisionManifest.quality?`**: `vehicleComponents` int, `deadEndShare`,
+  `serviceEdgeShare` shares in [0, 1], `nameCoverageStudy?` share (absent when no vehicle edge is in
+  the study area, geo's `None`), `nameCoverageAll?` share (geo does not compute it yet, so optional),
+  `extentRatio` in [0, `MAX_QUALITY_RATIO`], `edges` int ≤ `MAX_INDEX_EDGES`, `lengthKm` in
+  [0, `MAX_NETWORK_LENGTH_KM`] (100,000; a 4 km² area is orders of magnitude below). Metrics are the
+  `QualityMetrics` numbers the gates judged, so a reader sees why a revision passed.
+- **Bounds** are starting values under A-09 (loosening is MINOR).
+- **Dependents.** geo-agent writes the blocks from `ConversionSettings` and `QualityMetrics`
+  (`lengthKm` and `nameCoverageAll` need computing; `lengthKm` is required inside `quality`).
+  No other consumer changes.
+
+### DC-43 — Default synthetic demand contracts (D-15, requirement 29)
+D-15 gives every READY network revision a system-built default zone set and default demand revision.
+`synthetic-demand` A-15 asked for the contract side. Additive and backward compatible: no
+`schemaVersion` moves and every document written before D-15 parses unchanged (DC-25, DC-41, DC-42
+precedent: 1.0.0 is unreleased).
+- **`origin` is optional, absent means `USER`.** `ZoneSetManifest`, `ZoneSetPointer`, `DemandBuild`,
+  `DemandPointer`, `DemandPointerView` and `DemandRevisionManifest` gain `origin` (`DEFAULT` | `USER`)
+  and `assumptionsVersion`. A required `origin` would invalidate every stored item and fixture, which
+  A-15 rules out. Readers treat an absent `origin` as `USER`; writers that create a `USER` document
+  may omit it or write `USER`. `CreateZoneSetRequest` and `CreateDemandBuildRequest` are strict and
+  still reject `origin`, `assumptionsVersion` and `createdBy`, so a user cannot claim a default.
+- **`assumptionsVersion`** matches `^default-demand-[0-9]+\.[0-9]+\.[0-9]+$` (at most
+  `MAX_VERSION_STRING_LENGTH`). The pattern, not the constant, is the contract: a later version
+  `default-demand-1.1.0` is valid, because the assumptions table changes without a contracts release.
+  `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is `default-demand-1.0.0`, the version the product owner approved
+  as written on 2026-11-18. Any change to any assumption value needs a new version string (D-15).
+  Zone set carriers carry `assumptionsVersion` too (A-15 names only `origin` for them). Without it a
+  reader could not tell which assumptions produced a default zone set, and the "at most one default per
+  network revision and version" invariant of geospatial-persistence Requirement 30 criterion 14 could
+  not be checked from the zone set items.
+- **RF-37, the coupling.** `DEFAULT` requires `assumptionsVersion`; on a carrier with `createdBy` it
+  also requires the system actor. A document that is not `DEFAULT` has neither. A missing field is
+  reported at its own path, a surplus one once at `/origin`, so deleting any single field of a valid
+  document names the deleted pointer (the Property 1 rule).
+- **The system actor is a reserved id, not a union.** `createdBy` stays a UUID on the zone set manifest,
+  the zone set pointer and the demand build. The system actor is `SYSTEM_ACTOR_ID`, the nil UUID
+  `00000000-0000-0000-0000-000000000000`. Rejected alternative: a discriminated
+  `{kind: 'SYSTEM', reason: 'DEFAULT_DEMAND'}` like `ScenarioVersion.createdBy`. It would change the type
+  of existing fields, break every stored item and every consumer that reads `createdBy` as a UUID
+  (audit views, the project deletion cascade), and a stored UUID cannot be told from a user `sub` by
+  type anyway. The nil UUID is never a Cognito `sub`, passes `UuidSchema` and needs no migration. The
+  cost is that "system" is a convention on a value, so RF-37 makes it mechanical: only a `DEFAULT`
+  document may hold it, and a `DEFAULT` document may hold nothing else. `createdBy` stays an audit field
+  and grants nothing. The `zones.manage` bypass of geospatial-persistence Requirement 30 criterion 8 is
+  the API's check on the caller, and no caller has this identity.
+- **`DemandRevisionManifest.assumptions.defaultProfile`** (RF-38) carries every value of the assumptions
+  table a build used: `ratePerLaneVehiclesPerHour` (`primary`, `secondary`, `tertiary`, `other`),
+  `gatewayEdgeCapVehiclesPerHour`, `vehicleClassSplit` (`passenger`, `truck`, sum 1 within
+  `SLICE_SHARE_SUM_TOLERANCE`), `throughTrafficShare`, `intrazonalShare`, `tripBudget`, plus what the
+  build computed: `gatewayEdgeCount` (edges supplied), `excludedGatewayEdges` (a count),
+  `gatewayCapacities` (one `{edgeId, capacityVehiclesPerHour}` per used edge, so used plus excluded
+  equals supplied) and `budgetScale` (1 when unscaled, else in (0, 1)). The time profile and `seed` of
+  the table are the manifest's own `assumptions.timeProfile` and `seed`; repeating them could let two
+  copies disagree. Present exactly when `origin` is `DEFAULT`. Bounds reuse
+  `MAX_VEHICLES_PER_HOUR_PER_CELL` (a rate or capacity is a vehicles-per-hour value), `MAX_TRAFFIC_INPUTS`
+  (one Traffic_Input per used Gateway_Edge, so at most 200) and `MAX_SLICE_SHARE`, so no new bound.
+- **`DefaultDemandInputs`** (RF-39) is the stored inputs object of a `DEFAULT` demand build, written at
+  the existing `demand-builds/{demandBuildId}/inputs.json` key (no new key kind, so the infra key
+  coverage test is unchanged). It holds the Default_Zone_Set_Builder's gateway list and no volume.
+  Directions are `IN`, `OUT`, `BOTH` (the zone builder's vocabulary), which the demand builder maps to
+  SOURCE, SINK, BOTH. A repeated edge or a gateway in the internal zone is rejected.
+- **`StudyArea.defaultDemand`** is the optional `DefaultDemand` view (RF-40), the same object that
+  `POST .../default-demand` returns. `status` is `PENDING` | `BUILDING` | `READY` | `FAILED`;
+  `zoneSetRevisionId` and `demandRevisionId` are required when READY and optional otherwise ("once
+  known"); `failure` is `{code, retryable}`, present exactly when FAILED, with `retryable` from the code
+  table. It is valid only while the study area is READY, matching the trigger in Requirement 30
+  criterion 1; a study area that became READY before D-15 has none (A-41). A FAILED default never changes
+  the study area `status`.
+- **Error codes.** `DEFAULT_DEMAND_NO_GATEWAYS` (422, not retryable: the network has no usable gateway,
+  a retry gives the same result) and `DEFAULT_ZONE_SET_INVALID` (500, not retryable: the builder's own
+  output failed the validator, a defect). The other failures named by Requirement 30 criterion 11
+  (`DEMAND_UNROUTABLE_THRESHOLD`, `DEMAND_BUILD_TIMEOUT`, `SERVICE_UNAVAILABLE`) already exist.
+  `NETWORK_NOT_READY` and `FORBIDDEN` exist too.
+- **Constants and key.** `DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED` (42),
+  `DEMAND_ORIGINS`, `DEFAULT_DEMAND_STATUSES`, `GATEWAY_DIRECTIONS`, `SYSTEM_ACTOR_ID`,
+  `ASSUMPTIONS_VERSION_PATTERN`, in TS and (generated) Python. `defaultDemandIdempotencyKey` /
+  `default_demand_idempotency_key` build `default-demand:{networkRevisionId}:{assumptionsVersion}`. It
+  lives beside the `DefaultDemand` Contract, not in `storage/keys.ts`, because it is not an S3 key or a
+  DynamoDB key; the key-builder parity corpus and the infra `p12` coverage test do not see it. It is an
+  internal deduplication key and does not match the client `Idempotency-Key` pattern (`:` and `.`).
+  Shared fixture `fixtures/idempotency/default-demand-key.json`.
+- **Input_Fingerprint is not a contract field.** A-15 item 2 asks that `origin` and `assumptionsVersion`
+  enter the Demand_Request fingerprint and that `USER` leaves every existing fingerprint unchanged. The
+  fingerprint is a SHA-256 computed inside `packages/demand` and stored as the opaque
+  `inputFingerprint` checksum, so the contract change is only the stored fields above; the hashing rule is
+  synthetic-demand's.
+- **Dependents must change.**
+  - **synthetic-demand / geo-agent** (`packages/demand`, `packages/geospatial`, `services/api`): write
+    `origin: 'DEFAULT'`, `assumptionsVersion`, `createdBy: SYSTEM_ACTOR_ID` and the `defaultProfile` as
+    specified; write `DefaultDemandInputs` at the build inputs key; set `StudyArea.defaultDemand` and
+    return it from `POST .../default-demand` (HTTP 202 or 200). `fieldErrors` codes are unchanged.
+    `docs/DATA_MODEL.md` and `docs/CONTRACT_EXAMPLES.md` (outside this package) should name the new
+    fields.
+  - **infra-agent** (`infrastructure/cdk`): none for keys. The two new error codes are in the
+    `ERROR_CODES` list, so any exhaustive map over it needs them.
+  - **web-shell-agent / map-editor-agent** (`apps/web`): the Message_Catalog needs entries for
+    `DEFAULT_DEMAND_NO_GATEWAYS` and `DEFAULT_ZONE_SET_INVALID` in en-US and es-MX (the web catalog
+    parity test enumerates `ERROR_CODES`). Read an absent `origin` as `USER`.
+
+### DC-44 — 3d-sumo-scene Requirements 5 and 14.2: `SignalStateChunk`, manifest signal fields, `default-demand-1.1.0`
+Closes the contract half of `.kiro/specs/3d-sumo-scene` tasks 1.1 to 1.4 (X-02). Everything is new or
+optional, so every existing document and fixture stays valid and no existing `schemaVersion` moves
+(the DC-32 precedent). `SignalStateChunk` is a new document contract at `1.0.0`.
+
+- **`SignalStateChunk`** (`src/run/signal-state-chunk.ts`). The design shape, kept exactly:
+  `schemaVersion`, `runId`, `networkRevisionId`, `chunkIndex`, `startSeconds`, `endSeconds`,
+  `signals[]` of `{ tlsId, linkCount, initial, changes[] of { t, state } }`. A state is
+  `initial` until the first change; the state at time `t` is the last change with `change.t <= t`.
+  Refinements, TS and Python (`check_signal_state_chunk`), in field order, one issue per defect, a
+  value outside its own base bound left to that bound (R-01): `endSeconds > startSeconds`
+  (`INVARIANT_VIOLATED` at `/endSeconds`); `tlsId` unique (`DUPLICATE` at the later
+  `/signals/{i}/tlsId`); `initial` and each change `state` have `linkCount` characters
+  (`INVARIANT_VIOLATED` at `.../initial` and `.../changes/{c}/state`); a change `state` differs from the
+  state before it (same path and code); each `t` is in `(startSeconds, endSeconds]` (`OUT_OF_RANGE` at
+  `.../changes/{c}/t`) and strictly increasing (`INVARIANT_VIOLATED`, same path).
+- **Deviation from Requirement 5.3: `INVALID_FORMAT`, not `INVALID_VALUE`.** A state character outside
+  `CONNECTION_STATES` fails the state pattern `^[Mm=swZ\-OoGgruYy]+$` (built from `CONNECTION_STATES`)
+  with the generic `INVALID_FORMAT`. `INVALID_VALUE` is not in `FIELD_ERROR_ENTRY_CODES`, and adding a code
+  would change the closed vocabulary that every consumer enumerates, for no behavioral gain.
+  `CONNECTION_STATES` is now also a Python constant (`simtj_contracts._generated.constants`), so the
+  strategy and any consumer share one alphabet.
+- **`MAX_TLS_LINK_COUNT` (new, derived).** `MAX_TLS_LINK_INDEX + 1` = 1,024, the bound of `linkCount` and of a
+  state string's length. The design wrote `MAX_TLS_LINK_INDEX_PLUS_ONE`; a bound used as a maximum must be
+  a named `BOUNDS` entry, and this is the same value.
+- **Signal constants (A-04), hypotheses until measured.** `src/constants/signals.ts` (no imports, so
+  `bounds.ts` can import it): `SIGNAL_CHUNK_SECONDS` 600 and `DEFAULT_SIGNAL_HEAD_LIMIT` 4,096 (exported
+  to Python by `python-constants.ts`, parity-tested; they bound no field), and `MAX_SIGNAL_STATE_KEYS` 100,
+  `MAX_SIGNALS_PER_CHUNK` 2,000, `MAX_SIGNAL_CHANGES_PER_CHUNK` 20,000 and `MAX_SIGNAL_CHUNK_BYTES`
+  8,388,608 (8 MiB), all four in `BOUNDS`. Reasoning, not measurement: `MAX_RUN_DURATION_SECONDS /
+  SIGNAL_CHUNK_SECONDS` is 12 chunks, so 100 leaves room for a 10x smaller chunk period;
+  the Zona Río dev network has 526 junctions (DC-41) and a signalized subset, so 2,000 per chunk is
+  about 4x the whole junction count; 20,000 changes is one change every 30 ms of a 600 s chunk and far
+  above a 90 s cycle; `MAX_SIGNAL_CHUNK_BYTES` is a reader and producer ceiling that no schema can
+  enforce, like `MAX_NETWORK_GEOMETRY_BYTES`. **The final values wait for the measured size of the Zona
+  Río fixture signal output (X-03); none of these is a measured number.** `MAX_SIGNAL_CHANGES_PER_CHUNK`
+  caps each Signal_Change_List's `changes`, as the design places it; the whole chunk is bounded by
+  `MAX_SIGNALS_PER_CHUNK` times that and by `MAX_SIGNAL_CHUNK_BYTES`.
+- **`ResultManifest` additions (all optional).** `signalStateKeys`, `signalStateChunks` (items titled
+  `SignalStateChunkRange`, so the generated Pydantic class does not collide with the document) and
+  `inputSummary` (`InputSummary`: `transitRouteCount` 0 to `MAX_OPERATIONS_PER_PATCH_SET`,
+  `signalizedJunctionCount` 0 to `MAX_NETWORK_GEOMETRY_JUNCTIONS`). **Absent versus empty:** an
+  absent `signalStateKeys` means signal states were not recorded for the run (a run from before
+  `3d-sumo-scene`, or a Runner that does not export them); an empty `signalStateKeys: []` means they
+  were exported and the network has no signalized junction. A reader shows "no signals recorded" for the
+  first and draws no signal heads, without a notice, for the second. Refinements (`refineSignalStates`,
+  `check_signal_state_keys`): unique keys (`DUPLICATE` at `/signalStateKeys/{k}`); `signalStateChunks`
+  needs a key list and one entry per key (`INVARIANT_VIOLATED` at `/signalStateChunks`); `chunkIndex` is
+  position + 1; `start < end`; `end <= durationSeconds` (`OUT_OF_RANGE`); ordered and non-overlapping
+  (touching is allowed). On a SUCCEEDED manifest every signal key needs an `artifactChecksums` entry
+  (`INVARIANT_VIOLATED` at `/artifactChecksums`, the metrics, trajectory and edge-metrics rule).
+- **`artifactChecksums` bound.** It was `MAX_TRAJECTORY_KEYS` (9,999) and could not hold the trajectory
+  and signal checksums together. New derived `MAX_ARTIFACT_CHECKSUMS` = `MAX_RESULT_URLS`, one entry per
+  presignable key. Loosening a maximum is compatible. It also gives `artifactChecksums` its own bound
+  fixture (`bound-MAX_ARTIFACT_CHECKSUMS`), which the old shared bound never produced.
+- **`RunResultsView`.** Shape unchanged. Every `signalStateKeys` entry is one more `urls` entry (its
+  `s3Key` equals the key). `MAX_RESULT_URLS` rises from 10,001 to 10,101 (`MAX_TRAJECTORY_KEYS +
+  MAX_SIGNAL_STATE_KEYS + 2`: every trajectory chunk, every signal chunk, metrics, edge metrics).
+  There is no schema rule tying `urls` to the manifest, as before; `services/simulation` builds the list.
+- **Key_Builder `signalStateChunkKey` / `signal_state_chunk_key`.** Takes `{ projectId, runId,
+  chunkIndex }`, not `(runId, chunkIndex)` as the task text says, because every key lives under
+  `projects/{projectId}/runs/{runId}/outputs/`, like `runTrajectoryKey`. Result:
+  `.../outputs/signal-states-{NNNN}.json.gz`, `chunkIndex` 1 to 9,999 and 4 digits (the key range is
+  wider than the 100 the schema allows, as for trajectories). `parseKey` inverts it (kind
+  `runSignalState`). `runOutputKey` now also rejects the names `signal-states-NNNN.json.gz`, so one key
+  has one builder; no earlier valid name is a signal state name.
+- **Default demand `1.1.0`: named, not yet the default.** `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` stays
+  `default-demand-1.0.0`, and the new `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT` is `default-demand-1.1.0`
+  (TS and Python). Task 1.3 asked for the switch, but this repository's producers read the constant
+  and have no `1.1.0` table: `packages/demand` labels its single `1.0.0` table with the constant,
+  `services/api` stamps new builds with it, and `packages/geospatial` writes it into the committed
+  default-zones fixture. Switching it first would label `1.0.0` volumes as `1.1.0` (a mislabeled
+  hypothesis) and break `packages/demand` (`test_default_assumptions.py::test_table_hash_is_pinned_to_its_version`,
+  `test_default_fixture_rebuild.py::test_default_fixture_rebuilds_with_identical_checksums`),
+  `packages/geospatial` (`zona-rio-default-zones.test.ts` "regenerates the committed files
+  byte-for-byte") and `tests/e2e/default-demand/default-demand.spec.ts` (four literal `1.0.0`
+  expectations). `ASSUMPTIONS_VERSION_PATTERN` already accepts both versions, so every `1.0.0`
+  document stays valid and a `1.1.0` document is valid today (new fixture
+  `valid/default-demand-inputs/1.0.0/example-assumptions-1.1.0.json`). **Follow-up, one line:** when
+  `3d-sumo-scene` task 5 (`packages/demand` `1.1.0` table, 87/5/8) and its dependents land, a
+  contracts-only PR sets `DEFAULT_DEMAND_ASSUMPTIONS_VERSION = DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
+  (and drops the `_NEXT` constant or keeps it as an alias), moving the pinned hash, the rebuilt fixture
+  and the e2e literals in the same sequence.
+- **Growth rule `append-signal-changes`** (`src/tools/growth-rules.ts`, `simtj_contracts/fixtures.py`, a
+  committed vector in `fixtures/growth-rules/vectors.json`). The 20,001-change bound fixture is a
+  recipe, and no earlier rule keeps `t` strictly increasing and every state different from the one
+  before, so one rule was added to both registries in this PR (the DC-23 rule).
+- **Arbitraries.** `signalStateChunkArbitrary` and the Hypothesis strategy `signal_state_chunks()`;
+  `resultManifestWithChunksArbitrary` and `result_manifests()` now draw the signal fields (absent,
+  `[]`, one or two aligned chunks) and an optional `inputSummary`.
+- **Dependents.** `containers/sumo-runner` writes the chunks, `signalStateKeys`, `signalStateChunks` and
+  `inputSummary`; `services/simulation` validates and presigns them; `packages/demand` and
+  `services/api` take the `1.1.0` table (tasks 3 to 6 of `3d-sumo-scene`); `docs/DATA_MODEL.md` and
+  `docs/CONTRACT_EXAMPLES.md` (outside this package, no agent owner) should name the new fields.
+
+#### DC-44 addendum — `DefaultProfile` motorcycle share and rate (geo-agent blocker, 3d-sumo-scene task 5.3)
+The `default-demand-1.1.0` table (87/5/8) has a motorcycle share, but `DefaultProfile.vehicleClassSplit`
+was strict `{passenger, truck}`, so a `1.1.0` `DemandRevisionManifest` could not be written. Widened
+additively; every existing document and fixture stays valid and no `schemaVersion` moves.
+- **`vehicleClassSplit.motorcycle`** (optional share in `[0, 1]`). Absent counts as 0. The RF-38 sum
+  check is now `passenger + truck + (motorcycle ?? 0) = 1` within `SLICE_SHARE_SUM_TOLERANCE` (TS
+  `DefaultProfileSchema`, Python `check_default_profile(motorcycle_share=...)`). Still no other class (`bus`
+  stays `UNDECLARED_PROPERTY`).
+- **`motorcycleVehiclesPerHour`** (optional, `0..MAX_VEHICLES_PER_HOUR_PER_CELL`, an integer like the other
+  rates).
+- **Version tie, on the manifest.** The profile does not carry the version, so the check sits in the
+  `DemandRevisionManifest` refinement (RF-38): a motorcycle share or rate with an `assumptionsVersion`
+  below `default-demand-1.1.0` is `INVARIANT_VIOLATED` at the motorcycle field's own path
+  (`/assumptions/defaultProfile/vehicleClassSplit/motorcycle` or `.../motorcycleVehiclesPerHour`). Versions
+  compare numerically (`1.10.0` > `1.9.0`). Skipped when the version is absent (`refineOrigin` already
+  reports that). TS `assumptionsVersionAtLeast110`, Python `assumptions_version_at_least_1_1_0` and
+  `check_default_profile_motorcycle_version`. A `1.1.0` manifest without motorcycle fields is still valid.
+- **Fixtures.** Valid `demand-revision-manifest/1.0.0/default-assumptions-1.1.0-motorcycle.json`. Invalid
+  `profile-motorcycle-share-on-1-0-0`, `profile-motorcycle-rate-on-1-0-0`,
+  `profile-split-with-motorcycle-not-one`, `profile-motorcycle-rate-negative`.
+- `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is unchanged (`default-demand-1.0.0`).
+
+### DC-45 — Live telemetry carries every vehicle (ADR-013): `part`/`partCount`, `vehicleType`, per-part cap
+
+**Chosen.** The per-sample vehicle cap of DC-3 (200) is removed as a product
+limit. One telemetry sample taken at one simulation time may be split into
+`partCount` parts. Every part is its own `run.telemetry` event carrying the same
+`simTimeSeconds`. Parts of one sample do **not** share the event `sequence`:
+`isNewerEvent` (11.9) accepts an event only when its `sequence` is strictly
+greater than the last one seen, so parts with an equal `sequence` would be
+dropped as stale. Each part gets the next `sequence`; the parts of one sample are
+consecutive, carry equal `simTimeSeconds`, and numbers `part` 1..`partCount`. A
+consumer starts a new sample when it sees `part` 1 and treats the sample as
+complete when it has seen `partCount` parts. New and changed names:
+
+- `TelemetrySample.part` (int, 1..`MAX_TELEMETRY_PARTS`) and
+  `TelemetrySample.partCount` (int, 1..`MAX_TELEMETRY_PARTS`), both required.
+  RF-41: `part` ≤ `partCount`, one `INVARIANT_VIOLATED` at `/part` (nested as
+  `/sample/part` on a `run.telemetry` event). The Python twin is
+  `check_telemetry_sample` and the refined `TelemetrySample` / `RunTelemetryEvent`.
+- `TelemetryVehicle.vehicleType`, optional, the open pattern
+  `^[a-z][a-z0-9_]{0,31}$` of `TrajectoryChunk` (`VehicleTypeSchema`), so the
+  browser can draw a type icon and falls back to a generic marker for an unknown
+  or absent type.
+- `MAX_TELEMETRY_VEHICLES` is **removed** (not aliased). An alias would have to
+  keep 200 or silently change meaning; a removal makes every consumer fail to
+  compile or import, which is the signal we want.
+- `MAX_TELEMETRY_VEHICLES_PER_PART` = **260**, `MAX_TELEMETRY_PARTS` = **80**
+  (safety ceiling: 80 × 260 = 20,800 vehicles ≥ 20,000).
+- `MAX_MQTT_PAYLOAD_BYTES` 65,536 → **131,072**, the AWS IoT Core hard limit per
+  message. Raising a bound is MINOR. DC-3 chose 65,536 only to fit 200 vehicles.
+
+**Arithmetic (worst case, UTF-8 JSON).** The bound is derived from the widest
+value each field can serialize to, not from typical data:
+
+| Field | Worst case | Bytes |
+|---|---|---|
+| `{"vehicleId":"` | fixed | 14 |
+| `vehicleId` | 128 × `"` (valid per `[!-.0-~]`), each JSON-escaped to `\"` | 256 |
+| `","position":[` | fixed | 14 |
+| longitude, latitude | `-1.2345678901234567e-100` (24 chars each) + `,` | 49 |
+| `],"speedMps":` | fixed | 13 |
+| `speedMps` | `1.2345678901234567e-100` | 23 |
+| `,"headingDeg":` | fixed | 14 |
+| `headingDeg` | same form | 23 |
+| `,"vehicleType":"` | fixed | 16 |
+| `vehicleType` | 32 chars | 32 |
+| `"}` | fixed | 2 |
+| **one vehicle** | | **456** |
+
+One part: envelope and sample header (ids at `MAX_ID_SUFFIX_LENGTH` 48,
+`sequence` 2^53−1, `part`/`partCount` 80) = 389 bytes, plus 260 × 456 plus 259
+commas = **119,208 bytes** (measured in `sizes-and-lifecycle.test.ts`, which
+builds that exact document, parses it through the contract and asserts
+≤ 120,000). That leaves about 11.9 KB under 131,072. 261 vehicles would also fit
+(119,665); 262 would not (120,122), so 260 is a round value under the ~120 KB
+budget, not an edge.
+
+**Consequence the producer must know.** 260 is the *schema* ceiling for a
+pathological part. Typical vehicles are about 150 bytes (short ids, 6-decimal
+numbers), so a producer that fills a part by serialized bytes fits roughly 800
+per part and sends far fewer messages than `ceil(n / 260)`. The contract only
+guarantees that any part with ≤ 260 vehicles fits; it does not require the
+runner to send exactly 260. A producer that splits by bytes must still never
+exceed 260 per part and 80 parts per sample, and must report a sample that would
+exceed 80 parts as a failure rather than truncate silently.
+
+**Compatibility.** Not a `schemaVersion` bump (1.0.0 is unreleased, see the
+CHANGELOG). Required `part`/`partCount` make a message from a runner built
+before DC-45 fail validation in a consumer built after it, and the reverse
+direction fails on the unknown keys (`strictObject`). Telemetry is transient (not
+persisted, one run at a time), so runner, realtime service and web are released
+together. `vehicleType` is optional, so an old document with no type still
+parses. A single-part sample is `part: 1, partCount: 1`.
+
+**Losing alternatives.** (1) Make `part`/`partCount` optional with an implied 1/1
+default: rejected because it makes "absent" and "1 of 1" two spellings of one
+state and weakens the `part ≤ partCount` check. (2) Keep `MAX_TELEMETRY_VEHICLES`
+as a deprecated alias at 200: rejected, see above. (3) Pack telemetry in a
+compact array form to fit more per message: rejected here, it changes the whole
+telemetry shape and is a separate measurable optimization once real payload
+bytes exist.
+
+### DC-44 follow-up — `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is `default-demand-1.1.0`
+The user approved activating the `1.1.0` table (87/5/8 passenger/motorcycle/truck, a synthetic hypothesis).
+`DEFAULT_DEMAND_ASSUMPTIONS_VERSION` now equals `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT` (`default-demand-1.1.0`)
+in TS and Python; `_NEXT` stays as an alias so no importer breaks. `ASSUMPTIONS_VERSION_PATTERN` is unchanged,
+so every `default-demand-1.0.0` document and fixture stays valid, and no fixture needed a new value (the
+committed contract fixtures carry literal versions, not the constant). Dependents that must move in the same
+sequence: `packages/demand` (pinned table hash, rebuilt fixture, strict xfail), `packages/geospatial`
+(`zona-rio-default-zones` fixture regeneration), `tests/e2e/default-demand` literals, and `apps/web` editor
+fixtures. Note: rebuilding on a clean checkout rewrites `fixtures/parity/py/*ProjectDeletionRecord*` gzip
+files even without this change, so they were left as committed.
+
+### DC-46 — Sidewalk geometry: `SidewalksFeatureCollection` and manifest role `sidewalks` (sidewalk-geometry proposal C-1)
+
+Source: `docs/proposals/sidewalk-geometry.md`, approved by the human, who decided that
+**contracts owns the sidewalks shape** (the proposal's open question; `geospatial` owns the
+roads shape, gap X-06, so this is a deliberate difference). Scope is the contract only.
+Producers (`geo-agent` G-2, G-3) and the consumer (`3d-agent` P-1) come later.
+
+**Chosen.**
+- **Manifest.** `NetworkArtifactRole` gains a tenth member, `sidewalks`, after `networkGeometry` (DC-41), and
+  `NetworkRevisionManifest` moves from `1.0.0` to `1.1.0`. The reader pattern accepts
+  `1.0.x` and `1.1.x`, so a manifest written before this change still parses. A manifest with
+  no `sidewalks` entry means the revision has no sidewalk data; a reader falls back and does
+  not treat it as an error. A `1.2.0` manifest is rejected with `UNSUPPORTED_SCHEMA_VERSION`.
+  `CURRENT_SCHEMA_VERSION` takes the raised value from one override table in
+  `primitives/schema-version.ts`.
+- **Key.** `networkSidewalksKey` (Python `network_sidewalks_key`) builds
+  `projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/sidewalks.geojson`, and
+  `parseKey` returns kind `networkSidewalks`. `docs/DATA_MODEL.md` lists it.
+- **Document.** `SidewalksFeatureCollection` (kebab dir `sidewalks-feature-collection`), a
+  document contract at `1.0.0`: `{ type: "FeatureCollection", schemaVersion, networkRevisionId,
+  visualOnly, dataLabel, features }`.
+  - `visualOnly` is the literal `true`. `false` is rejected at `/visualOnly`.
+  - **`dataLabel` (the proposal's "to confirm") is the literal `DECORATIVE_SIDEWALKS`**, as the
+    proposal suggested. A UI shows it beside the geometry. The losing candidate was a free
+    enum; one literal leaves no way to label sidewalk geometry as observed.
+  - `features` is bounded by `MAX_SIDEWALK_FEATURES` = `2 * MAX_INDEX_EDGES +
+    MAX_INDEX_JUNCTIONS` = 150,000: at most one line per side per edge, plus one feature per
+    junction for crossings. **`MAX_ROADS_FEATURES` is not in contracts** (it lives in
+    `packages/geospatial`, 105,000), so the new constant stands on its own in `bounds.ts` next
+    to the other X-06 geometry bounds. It is an upper bound, not a measurement.
+  - Feature shapes, with the proposal's names:
+    - `source` is `DERIVED_OFFSET`, `OSM_SIDEWALK_TAG`, `OSM_FOOTWAY` (lines) or `OSM_NODE`
+      (crossings only).
+    - Hosted line (`DERIVED_OFFSET`, `OSM_SIDEWALK_TAG`): id `sw:<hostEdgeId>:<L|R>`, LineString,
+      requires `side` (`LEFT`|`RIGHT`), `hostEdgeId`, `osmWayIds` and `offsetMeters`; optional
+      `highwayClass`.
+    - Footway (`OSM_FOOTWAY`): id `fw:<osmWayId>:<seq>`, LineString, requires `osmWayIds` with at
+      least one entry; no `side`, `hostEdgeId` or `offsetMeters`; optional `highwayClass`.
+    - Crossing (`OSM_NODE`): id `cr:<osmNodeId>`, Point, requires `osmNodeId`; optional
+      `crossing` (the OSM tag value, any lowercase word, so an unknown value never fails a
+      build). A crossing cannot have a derived source: inventing a crossing is fabrication.
+  - Coordinates are WGS84 `[longitude, latitude]` (the shared `PositionSchema`); a swapped
+    position fails `OUT_OF_RANGE` at that position. A LineString has at least 2 positions.
+- **Deviation from the proposal, recorded.** The proposal said `offsetMeters` is "present only
+  for DERIVED_OFFSET". `OSM_SIDEWALK_TAG` also says its position is derived by offset, so the
+  contract requires `offsetMeters` for both hosted sources and forbids it on `OSM_FOOTWAY`.
+
+**Why a flat `properties` and a refinement, not a union of shapes.** A plain Zod union reports
+a bound failure inside a member at the feature path (`/features/0 INVALID_TYPE`) and Pydantic
+reports it under a member name, so TypeScript and Python disagreed and the bound fixture
+generator rejected it. A discriminator must be a top-level key of each member, and the proposal
+puts `kind` and `source` inside `properties`. So `properties` is one strict object with the
+source-dependent fields optional, `geometry` is a union discriminated on `type` (a real
+top-level key), and one refinement, `checkSidewalksFeature` (TS) and `check_sidewalks_feature`
+(Python), enforces the per-source table: `kind` agrees with `source`, then geometry type, then
+ID prefix, then each governed property is required, optional or foreign. Issues use `REQUIRED`,
+`TOO_FEW_ITEMS` and `INVARIANT_VIOLATED`, at the same paths in both languages.
+
+**Not enforced by the contract** (the reader in `@simtj/geospatial`, G-3, checks them):
+that an `sw:` ID embeds the feature's own `hostEdgeId` and `side`, that feature IDs are
+unique, and that `hostEdgeId` resolves in the revision's `NetworkIdIndex`. A `sidewalks` role
+inside a manifest whose `schemaVersion` is `1.0.x` is also not rejected.
+
+**Known parity gap, reused.** A *missing* required literal is `INVALID_ENUM` in TypeScript and
+`REQUIRED` in Python (the gap recorded in DC-33). There is no fixture for a missing
+`visualOnly`; the wrong-value fixtures cover both languages.
+
+**Fixtures and tests.** `fixtures/valid/sidewalks-feature-collection/1.0.0/` (`mixed`, `empty`),
+`fixtures/valid/network-revision-manifest/1.1.0/with-sidewalks.json` (the `1.0.0/full.json`
+stays as the old-manifest case), `fixtures/invalid/sidewalks-feature-collection/` (hand-written
+cases plus the generated bound cases) and `unknown-artifact-role` for the manifest. Properties
+S-1 to S-5 are in `src/network/sidewalks.property.test.ts` (fast-check) and
+`test_sidewalks_property.py` (hypothesis, over the TS-written corpus).
+
+**Compatibility.** `NetworkRevisionManifest` `1.0.0` to `1.1.0` is MINOR (new optional enum
+member). A reader built before this change rejects a manifest that lists `sidewalks` as
+`INVALID_ENUM` on the role, so producers must not write the role until consumers are rebuilt
+against this contract. `SidewalksFeatureCollection` is new at `1.0.0`. No existing contract
+changed shape, and no existing checksum changed.
+
+### DC-47 — Citywide transit catalog S3 keys (`catalogVersion`, three display keys)
+Additive. Adds the first S3 keys that are not project-scoped, for the read-only "transit
+routes" map layer. No `schemaVersion` moves and no existing key changes.
+- **Version id.** `catalogVersion` matches `TRANSIT_CATALOG_VERSION_PATTERN`
+  (`^transit-catalog-[0-9a-f]{12}$`, `src/constants/transit-catalog.ts`, mirrored to Python
+  through the generated constants). It is a content-hash prefix: no `latest`, no date. It is a
+  new template segment kind (`catalogVersion`), not an `ID_PATTERNS` prefix, because it is
+  not a generated `prefix-<slug>` id.
+- **Keys.** `transit/catalogs/{catalogVersion}/manifest.json` (`transitCatalogManifest`),
+  `.../display/routes.geojson` (`transitCatalogRoutesDisplay`) and
+  `.../display/terminals.geojson` (`transitCatalogTerminalsDisplay`). Display files only, fixed
+  names. Builders: `transitCatalogManifestKey`, `transitCatalogRoutesDisplayKey`,
+  `transitCatalogTerminalsDisplayKey` and the kind-driven `transitCatalogKey(kind, { catalogVersion })`
+  (Python: `transit_catalog_*_key(catalog_version=...)`). All derive from `KEY_TEMPLATES`, so
+  `parseKey` inverts them. `parseKey` stays unambiguous because every project template starts
+  with `projects/` and every catalog template with `transit/catalogs/`, and the segment
+  pattern rejects anything but the hash form.
+- **Why global keys.** The catalog is one citywide dataset shared by every project. Copying it
+  under `projects/{projectId}/` would duplicate third-party data per project and make a
+  catalog update a per-project migration. The version is content-addressed and immutable, so a
+  project can cite one exactly. It is third-party data (Ruta 664, no stated license) plus
+  ODbL-derived data, kept only in the private artifact bucket and served by presigned URL.
+- **Why display GeoJSON is separate from the catalog's `routes.json`.** `routes.json` is the
+  catalog's analytical record. The display files are simplified, bounded renderings for the map
+  layer. Keeping them as separate fixed-name keys lets the web app load only what it draws,
+  and lets the display format change without touching the catalog's record.
+- **Access is role-only.** Any authenticated role may read these keys, like
+  `GET /fixture-boundary`. There is no project membership check because the data belongs to no
+  project. The license status is recorded in the catalog manifest, not enforced per request.
+- **`PresignedArtifact`: no change.** `role` is a free `ARTIFACT_ROLE_PATTERN` string
+  (`^[a-z][A-Za-z0-9]{0,63}$`), not an enum, so `transitRoutes` and `transitTerminals` already
+  validate. The role names are a convention for the API handler and the web client.
+- **Parity corpus not regenerated.** The committed `keys.jsonl.gz` is unchanged, so the
+  Python parity test does not cover the new builders. Property 59 to 61 (TS and Python) cover them
+  instead. Adding them to the corpus is a follow-up.
+
+### DC-48 — Transit stop catalog: original route lines, synthetic stops, catalog provenance
+Additive. Lets the 85 Ruta 664 catalog routes (DC-47) become real BASE transit routes of a
+network revision, built from their original drawn coordinates, with stops held in a separate
+catalog. `geo-agent` injects them into `roads.geojson` during study-area preparation; this
+decision fixes only the shared shapes.
+
+- **Keys.** `transit/catalogs/{catalogVersion}/original/routes.geojson`
+  (`transitCatalogOriginalRoutes`), `transit/stop-catalogs/{stopCatalogVersion}/manifest.json`
+  (`transitStopCatalogManifest`) and `.../stops.geojson` (`transitStopCatalogStops`). Builders
+  `transitCatalogOriginalRoutesKey`, `transitStopCatalogManifestKey`,
+  `transitStopCatalogStopsKey`, kind-driven `transitStopCatalogKey`; Python
+  `transit_catalog_original_routes_key`, `transit_stop_catalog_manifest_key`,
+  `transit_stop_catalog_stops_key`. All derive from `KEY_TEMPLATES`, so `parseKey` inverts
+  them. The stop catalog has its own prefix (`transit/stop-catalogs/`) and its own version
+  segment kind, so a stop catalog key never parses as a route catalog key.
+- **Version id.** `TRANSIT_STOP_CATALOG_VERSION_PATTERN` = `^transit-stops-[0-9a-f]{12}$`, a
+  content-hash prefix like DC-47. No `latest`, no date.
+- **Separate catalog.** The route catalog says where a route is drawn. The stop catalog says
+  where this tool put stops (every `spacingMeters`, 100 to 2000, along the original line).
+  The source has no stop list, so every stop is an assumption: `dataLabel: SYNTHETIC_STOPS`
+  (product.md rule 1). The stop catalog manifest carries `routeCatalogVersion`, so a stop
+  catalog is always traceable to the exact route catalog, plus the source attribution and the
+  license status (`drawnRoutes`, `osmDerived`, `redistribution`) of the third-party drawn map.
+- **`TransitStopCatalogStops`.** Point features, WGS84 `[longitude, latitude]`. `stopId` is
+  `cstop-<routeKey>-<nnn>` (`CATALOG_STOP_ID_PATTERN`; letters, digits, `_`, `-`, so it is SUMO
+  id safe). Not enforced by the contract: that `stopId` embeds its own `routeId` and
+  `sequence`, that `distanceAlongMeters` rises with `sequence`, that exactly the first and last
+  stop of a route are `terminal`, and that manifest `counts` equal the features. The producer
+  and reader check those.
+- **`ConversionSettings` 1.1.0.** Optional `transitCatalog { catalogVersion, stopCatalogVersion,
+  spacingMeters }`. Headway source `CATALOG_DEFAULT` (the catalog has no headway, so
+  `defaultHeadwayMinutes` applies; an assumption like `DEFAULT`). A base `routeId` may be
+  `catalog-route-<catalogRouteId>` as well as `osm-route-<relationId>`
+  (`BASE_ROUTE_ID_PATTERN`). Catalog routes dropped at preparation go in a new optional list
+  `excludedCatalogRoutes [{ catalogRouteId, reason }]` with reasons `CATALOG_ROUTE_UNROUTABLE`,
+  `CATALOG_ROUTE_TOO_FEW_STOPS`, `CATALOG_ROUTE_TOO_MANY_STOPS`, `CATALOG_STOP_UNSNAPPABLE`.
+  A separate list rather than widening `excludedTransitRoutes`, because that list is keyed by a
+  numeric `osmRelationId` and its reason enum is OSM-specific; widening either would change
+  the type of an existing field. The `routeId` patterns accepted in `transitRouteHeadwaySources`
+  widen (a MINOR change).
+- **`IdMapping` 1.1.0.** A transit stop may carry `catalogRef { stopCatalogVersion, stopId }`.
+  Rule (RF, `checkIdMappingStops` / `check_id_mapping_stops`): at schemaVersion 1.1.0 or later a
+  stop with empty `osmRefs` must have a `catalogRef`, reported as `REQUIRED` at
+  `/transitStops/{k}/catalogRef`. 1.0.x documents are exempt: 1.0.x writers emitted
+  `osmRefs: []` for stops whose id is not an OSM id, and tightening that would make stored
+  documents unreadable. A stop with a `catalogRef` may have empty or non-empty `osmRefs`.
+- **Compatibility.** Both bumps are MINOR. A reader built before this change rejects the new
+  enum member and the new fields (`UNDECLARED_PROPERTY`, `INVALID_ENUM`), so producers must not
+  write them until consumers are rebuilt against this contract. No existing key, field or
+  checksum changed. All 1.0.0 `ConversionSettings` and `IdMapping` fixtures still parse.
+- **Bounds.** `MIN_STOP_SPACING_METERS` 100, `MAX_STOP_SPACING_METERS` 2000,
+  `MAX_STOP_CATALOG_ROUTES` 1000, `MAX_STOP_CATALOG_STOPS` 20000,
+  `MAX_STOP_CATALOG_STOP_ID_LENGTH` 77, `MAX_CATALOG_ROUTE_ID_LENGTH` 64,
+  `MAX_CATALOG_LINE_METERS` 200000.
+- **Properties.** 62 and 63 (keys), 64 (stop catalog documents), 65 (`IdMapping` rule), in TS
+  and Python.
+### DC-49 — AI Helper chat and memory contracts (ai-planning-agent extension)
 The AI Helper is a chat extension of the **existing** planning product agent: no third agent,
 no new service, no new ADR. Slice 1 is read-only (explain SUMO terms and the current 2D map
 setup, highlight public transit routes in the editor). Signal synchronization proposals and
 demand zone criteria updates are later slices. Everything here is additive: eight new
 contracts and sixteen new constants, no existing contract changes, no `schemaVersion` moves.
-(Numbered DC-35 because DC-34, the transit catalog keys, is open on another branch.)
+(Numbered DC-49: DC-35 to DC-48 were taken on main while this branch was open.)
 
 - **Contracts.** `HelperChatRequest` (request), `HelperChatResponse` (view),
   `HelperChatContext` (embedded), `HelperMemoryRecord` (embedded),

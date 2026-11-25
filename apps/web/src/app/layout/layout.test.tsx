@@ -65,7 +65,11 @@ function Counter(): ReactElement {
   );
 }
 
-function Harness(props: { onSignOut?: () => void; noRole?: boolean }): ReactElement {
+function Harness(props: {
+  onSignOut?: () => void;
+  noRole?: boolean;
+  fullHeight?: boolean;
+}): ReactElement {
   const { pathname } = useLocation();
   const routeId: TitleRouteId = pathname.endsWith('/members') ? 'members' : 'overview';
   return (
@@ -74,6 +78,7 @@ function Harness(props: { onSignOut?: () => void; noRole?: boolean }): ReactElem
       fallbackMode="off"
       onSignOut={props.onSignOut ?? (() => undefined)}
       {...(props.noRole ? { noRole: true } : {})}
+      {...(props.fullHeight ? { fullHeight: true } : {})}
     >
       <Counter />
     </LayoutShell>
@@ -171,7 +176,7 @@ describe('noRole variant', () => {
     setup(null);
     renderShell('en-US', { noRole: true });
     expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Language:/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
     expect(screen.getByText('No role')).toBeTruthy();
   });
@@ -184,23 +189,63 @@ describe('LanguageSwitcher', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'count 0' }));
     expect(screen.getByRole('button', { name: 'count 1' })).toBeTruthy();
-
-    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Idioma' });
-    expect(select.value).toBe('es-MX');
-    expect(screen.getByRole('option', { name: 'Español' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'English' })).toBeTruthy();
-
-    await user.selectOptions(select, 'en-US');
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Language' }).value).toBe(
-      'en-US',
-    );
+    await user.click(screen.getByRole('button', { name: 'Idioma: Español (México)' }));
+    expect(screen.getByRole('option', { name: 'Español (México)' })).toBeTruthy();
+    await user.click(screen.getByRole('option', { name: 'English (US)' }));
+    expect(screen.getByRole('button', { name: 'Language: English (US)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Members' })).toBeTruthy();
     // The stateful child kept its state, so it was not remounted.
     expect(screen.getByRole('button', { name: 'count 1' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('en-US');
   });
+  it('works from the keyboard: arrows, Enter, Escape, with aria-expanded and activedescendant', async () => {
+    setup('simtj-admin');
+    renderShell('es-MX');
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Idioma: Español (México)' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const list = screen.getByRole('listbox', { name: 'Idioma' });
+    expect(document.activeElement).toBe(list);
+    const options = screen.getAllByRole('option');
+    expect(list.getAttribute('aria-activedescendant')).toBe(options[0]?.id);
+    await user.keyboard('{ArrowDown}');
+    expect(list.getAttribute('aria-activedescendant')).toBe(options[1]?.id);
+    await user.keyboard('{Escape}');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(screen.getByRole('button', { name: 'Language: English (US)' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Language/ }));
+  });
+  it('shows the flag next to the name and keeps flags decorative', () => {
+    setup('simtj-admin');
+    renderShell('en-US');
+    const trigger = screen.getByRole('button', { name: 'Language: English (US)' });
+    expect(trigger.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
 });
-
+describe('Brand home link', () => {
+  it('is a link named "SimTJ City, home" that goes to the project list', async () => {
+    setup('simtj-admin');
+    renderShell('en-US');
+    const home = screen.getByRole('link', { name: 'SimTJ City, home' });
+    expect(home.getAttribute('href')).toBe('/projects');
+    const user = userEvent.setup();
+    await user.hover(home);
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip').textContent).toBe('Home');
+    });
+  });
+  it('is localized', () => {
+    setup('simtj-admin');
+    renderShell('es-MX');
+    expect(screen.getByRole('link', { name: 'SimTJ City, inicio' })).toBeTruthy();
+  });
+});
 describe('NarrowNotice', () => {
   function stubMatchMedia(initial: boolean): (matches: boolean) => void {
     const listeners = new Set<(event: MediaQueryListEvent) => void>();
@@ -274,5 +319,43 @@ describe('Live_Region and route focus', () => {
     expect(main.getAttribute('tabindex')).toBe('-1');
     const skip = screen.getByRole('link', { name: 'Skip to main content' });
     expect(skip.getAttribute('href')).toBe('#main');
+  });
+});
+describe('Header and page layout (design 01/02)', () => {
+  it('shows the project selector as a link to the project list, and no search box', () => {
+    setup('simtj-player');
+    renderShell();
+    const link = screen.getByRole('link', { name: /Change project/ });
+    expect(link.getAttribute('href')).toBe('/projects');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+  it('keeps the account button name and adds a decorative avatar', () => {
+    setup('simtj-player');
+    renderShell();
+    expect(screen.getByRole('button', { name: /Account menu/ })).toBeTruthy();
+  });
+  it('fullHeight fills the viewport and moves the Label_Bar to the bottom visually only', () => {
+    setup('simtj-player');
+    const { container } = renderShell('en-US', { fullHeight: true });
+    const root = container.querySelector('[data-shell-layout]');
+    expect(root?.getAttribute('data-shell-layout')).toBe('full-height');
+    expect(root?.className).toContain('h-dvh');
+    const main = container.querySelector('main');
+    expect(main?.className).toContain('min-h-0');
+    // DOM order is unchanged: Label_Bar before main.
+    const labelBar = container.querySelector('[data-label-id]')?.closest('[role="region"]');
+    expect(
+      labelBar !== null &&
+        labelBar !== undefined &&
+        main !== null &&
+        (labelBar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    ).toBe(true);
+  });
+  it('defaults to the page layout', () => {
+    setup('simtj-player');
+    const { container } = renderShell();
+    expect(container.querySelector('[data-shell-layout]')?.getAttribute('data-shell-layout')).toBe(
+      'page',
+    );
   });
 });

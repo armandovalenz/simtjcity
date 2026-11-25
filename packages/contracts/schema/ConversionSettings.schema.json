@@ -14,6 +14,37 @@
       "type": "integer",
       "x-simtj-bound": "MAX_HEADWAY_MINUTES"
     },
+    "excludedCatalogRoutes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogRouteId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_CATALOG_ROUTE_ID_LENGTH"
+          },
+          "reason": {
+            "enum": [
+              "CATALOG_ROUTE_UNROUTABLE",
+              "CATALOG_ROUTE_TOO_FEW_STOPS",
+              "CATALOG_ROUTE_TOO_MANY_STOPS",
+              "CATALOG_STOP_UNSNAPPABLE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalogRouteId",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "maxItems": 1000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_TRANSIT_ROUTES"
+    },
     "excludedTransitRoutes": {
       "items": {
         "additionalProperties": false,
@@ -40,6 +71,36 @@
       "maxItems": 1000,
       "type": "array",
       "x-simtj-bound": "MAX_INDEX_TRANSIT_ROUTES"
+    },
+    "extractRules": {
+      "additionalProperties": false,
+      "properties": {
+        "clipWaysToBufferPlusNodes": {
+          "type": "boolean"
+        },
+        "excludedServiceValues": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 32,
+          "type": "array",
+          "x-simtj-bound": "MAX_ARTIFACTS"
+        },
+        "roadGapBoundMeters": {
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_ROAD_GAP_METERS"
+        }
+      },
+      "required": [
+        "clipWaysToBufferPlusNodes",
+        "excludedServiceValues"
+      ],
+      "type": "object"
     },
     "highwayTypes": {
       "items": {
@@ -99,9 +160,45 @@
       "type": "string",
       "x-simtj-bound": "MAX_PROJECTION_LENGTH"
     },
+    "qualityGates": {
+      "additionalProperties": false,
+      "properties": {
+        "maxDeadEndShare": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "maxExtentToBoxDiagonalRatio": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "type": "number",
+          "x-simtj-bound": "MAX_QUALITY_RATIO"
+        },
+        "maxServiceEdgeShare": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "maxVehicleComponents": {
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_QUALITY_COMPONENTS"
+        },
+        "minNameCoverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        }
+      },
+      "type": "object"
+    },
     "schemaVersion": {
       "maxLength": 32,
-      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
     },
@@ -112,6 +209,37 @@
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
     },
+    "transitCatalog": {
+      "additionalProperties": false,
+      "properties": {
+        "catalogVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^transit-catalog-[0-9a-f]{12}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "spacingMeters": {
+          "maximum": 2000,
+          "minimum": 100,
+          "type": "integer",
+          "x-simtj-bound": "MAX_STOP_SPACING_METERS"
+        },
+        "stopCatalogVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^transit-stops-[0-9a-f]{12}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        }
+      },
+      "required": [
+        "catalogVersion",
+        "stopCatalogVersion",
+        "spacingMeters"
+      ],
+      "type": "object"
+    },
     "transitRouteHeadwaySources": {
       "items": {
         "additionalProperties": false,
@@ -119,14 +247,15 @@
           "routeId": {
             "maxLength": 128,
             "minLength": 1,
-            "pattern": "^osm-route-[0-9]{1,18}$",
+            "pattern": "^(osm-route-[0-9]{1,18}|catalog-route-[A-Za-z0-9][A-Za-z0-9_-]{0,63})$",
             "type": "string",
             "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
           },
           "source": {
             "enum": [
               "OSM_INTERVAL",
-              "DEFAULT"
+              "DEFAULT",
+              "CATALOG_DEFAULT"
             ],
             "type": "string"
           }

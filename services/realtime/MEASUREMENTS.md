@@ -12,10 +12,10 @@ Lambda and not Fargate.
 
 | What | Value | Command | Notes |
 |---|---|---|---|
-| Authorizer handler, in process, "cold" (new handler and verifier per run, n = 50) | p50 0.058 ms, p95 0.312 ms, max 3.267 ms | `pnpm --filter @simtj/realtime measure:authorizer` | **Local handler timing, not criterion 1.11.** Local JWKS preloaded, memory lookups, no network, no DynamoDB, no Lambda init. "Cold" only means a fresh verifier object. |
-| Authorizer handler, in process, warm (one handler, n = 50) | p50 0.030 ms, p95 0.038 ms, max 0.039 ms | same | Same limits as above. |
-| `run.telemetry` payload, 200 vehicles, `vehicleId` 8 characters, 16-digit doubles | 26,987 bytes | same | Limit `MAX_MQTT_PAYLOAD_BYTES` 65,536. Sized with the real `preparePublish`, so the event also passed contract validation. |
-| `run.telemetry` payload, 200 vehicles, `vehicleId` 128 characters | 50,987 bytes | same | Same limit and method. This is the 6.1 worst case I constructed, not an observed run. |
+| Authorizer handler, in process, "cold" (new handler and verifier per run, n = 50) | p50 0.072 ms, p95 2.242 ms, max 23.995 ms | `pnpm --filter @simtj/realtime measure:authorizer` | **Local handler timing, not criterion 1.11.** Re-measured 2026-11-20 (Node v24.22.2, Apple M5, 16 GiB, macOS arm64). Local JWKS preloaded, memory lookups, no network, no DynamoDB, no Lambda init. "Cold" only means a fresh verifier object. |
+| Authorizer handler, in process, warm (one handler, n = 50) | p50 0.031 ms, p95 0.360 ms, max 14.265 ms | same | Same limits and date as above. |
+| `run.telemetry` part, 260 vehicles (`MAX_TELEMETRY_VEHICLES_PER_PART`), `vehicleId` 8 characters, `vehicleType` set, 16-digit doubles | 42,819 bytes | same | Limit `MAX_MQTT_PAYLOAD_BYTES` 131,072 (ADR-013). Sized with the real `preparePublish`, so the part also passed contract validation. Measured 2026-11-20, same machine. |
+| `run.telemetry` part, 260 vehicles, `vehicleId` 128 characters, `vehicleType` set | 74,019 bytes | same | Same limit, method and date. Worst case I constructed, not an observed run. A full sample is `partCount` such parts (at most 80). |
 | `realtime` chunk size | 356,453 bytes raw, 106,508 bytes gzip (Vite reports 107.68 kB) | `pnpm --filter @simtj/web build`, then `gzip -c apps/web/dist/assets/realtime-*.js \| wc -c` | Includes `mqtt` and the Run_Status_Panel. `check-bundle` passed on this build. |
 | Property 10 test (`reducer-order.property.test.ts`) | 13 ms | `pnpm --filter @simtj/web exec vitest run src/features/realtime/model/reducer-order.property.test.ts src/features/realtime/client/g4-local.test.ts --reporter=verbose` | Vitest-reported test duration, 100 runs (default budget). |
 | Local G4 test (`g4-local.test.ts`) | 254 ms | same | One test, real publisher, local `aedes` broker, real mqtt.js (MQTT 3.1.1), real controller. |

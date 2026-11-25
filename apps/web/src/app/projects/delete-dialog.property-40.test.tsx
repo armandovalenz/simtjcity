@@ -33,51 +33,56 @@ afterEach(() => {
 // measurement, so it absorbs CPU contention without hiding a real hang.
 const PROPERTY_40_TIMEOUT_MS = 20_000;
 describe('Property 40: the typed project name never leaves the dialog', () => {
-  it('is absent from the logger, bus, storage and every request', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.stringMatching(/^zq[A-Za-z0-9]{8,24}$/), async (name) => {
-        const s = renderScreen(
-          <Routes>
-            <Route
-              path="/projects/:projectId"
-              element={
-                <ProjectScope>
-                  <ProjectOverview />
-                </ProjectScope>
-              }
-            />
-            <Route path="/projects" element={<p />} />
-          </Routes>,
-          {
-            path: '/projects/prj-one',
-            responder: createRouter({
-              'GET /projects/:projectId': () => jsonResponse(200, projectFixture('prj-one', name)),
-              'DELETE /projects/:projectId': () =>
-                jsonResponse(200, deletionFixture('prj-one', 'DELETED')),
-            }),
-          },
-        );
-        await screen.findByRole('heading', { name });
-        fireEvent.click(screen.getByRole('button', { name: 'Delete project' }));
-        const dialog = screen.getByRole('alertdialog');
-        fireEvent.change(within(dialog).getByLabelText('Type the project name to confirm'), {
-          target: { value: name },
-        });
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete project' }));
-        await waitFor(() => {
-          expect(s.location()).toBe('/projects');
-        });
-        const leaked = JSON.stringify({
-          log: s.logger.entries,
-          bus: [s.bus.get('project.active'), s.bus.get('labels.dataMode'), s.bus.get('map.view')],
-          session: s.reader.getSnapshot().activeProjectId,
-          local: Object.entries(localStorage),
-          session_: Object.entries(sessionStorage),
-          calls: s.fake.calls,
-        });
-        expect(leaked).not.toContain(name);
-        cleanup();
-      }),
-    );
-  }, PROPERTY_40_TIMEOUT_MS);
+  it(
+    'is absent from the logger, bus, storage and every request',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(fc.stringMatching(/^zq[A-Za-z0-9]{8,24}$/), async (name) => {
+          const s = renderScreen(
+            <Routes>
+              <Route
+                path="/projects/:projectId"
+                element={
+                  <ProjectScope>
+                    <ProjectOverview />
+                  </ProjectScope>
+                }
+              />
+              <Route path="/projects" element={<p />} />
+            </Routes>,
+            {
+              path: '/projects/prj-one',
+              responder: createRouter({
+                'GET /projects/:projectId': () =>
+                  jsonResponse(200, projectFixture('prj-one', name)),
+                'DELETE /projects/:projectId': () =>
+                  jsonResponse(200, deletionFixture('prj-one', 'DELETED')),
+              }),
+            },
+          );
+          await screen.findByRole('heading', { name });
+          fireEvent.click(screen.getByRole('button', { name: 'Delete project' }));
+          const dialog = screen.getByRole('alertdialog');
+          fireEvent.change(within(dialog).getByLabelText('Type the project name to confirm'), {
+            target: { value: name },
+          });
+          fireEvent.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+          await waitFor(() => {
+            expect(s.location()).toBe('/projects');
+          });
+          const leaked = JSON.stringify({
+            log: s.logger.entries,
+            bus: [s.bus.get('project.active'), s.bus.get('labels.dataMode'), s.bus.get('map.view')],
+            session: s.reader.getSnapshot().activeProjectId,
+            local: Object.entries(localStorage),
+            session_: Object.entries(sessionStorage),
+            calls: s.fake.calls,
+          });
+          expect(leaked).not.toContain(name);
+          cleanup();
+        }),
+      );
+    },
+    PROPERTY_40_TIMEOUT_MS,
+  );
 });

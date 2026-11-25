@@ -108,7 +108,7 @@ class Env:
         return prepare_network(
             job,
             PrepPorts(self.blob, self.db, self.params),
-            ConversionSettings(),
+            ConversionSettings().without_quality_gates(),  # tiny synthetic OSM
             clock or StepClock(),
             limits_prefix=LIMITS,
         )
@@ -258,7 +258,48 @@ def test_every_log_line_has_correlation_id_and_steps_have_duration(
     assert all(isinstance(s["durationMs"], int) for s in steps)
 
 
-def test_main_reads_the_environment_and_returns_the_exit_code(env: Env) -> None:
+def test_failed_quality_gates_are_logged_at_error_with_reason_count_and_ids(
+    env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Requirement 9.10/18: the failing gate is in the log, not only in the DynamoDB item."""
+    outcome = prepare_network(
+        PrepJob(PROJECT, AREA, "corr-1", INPUT_KEY, env.fixture, env.work),
+        PrepPorts(env.blob, env.db, env.params),
+        ConversionSettings(),  # production gates; the tiny synthetic OSM has no street names
+        StepClock(),
+        limits_prefix=LIMITS,
+    )
+    assert_failed(env, outcome, "TOPOLOGY_INVALID")
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    errors = [x for x in lines if x["level"] == "error" and "reason" in x]
+    stored = env.item["failure"]["reasons"]
+    assert [(x["reason"], x["count"], x["ids"]) for x in errors] == [
+        (r["reason"], r["count"], ",".join(r["ids"][:20])) for r in stored
+    ]
+    assert "LOW_NAME_COVERAGE" in {x["reason"] for x in errors}
+    metrics = [x for x in lines if x["message"] == "network quality metrics"]
+    assert len(metrics) == 1 and "name_coverage=0.0000" in metrics[0]["metrics"]
+    assert env.blob.puts == []
+
+
+def test_gate_failure_log_lists_at_most_twenty_ids_and_the_full_count(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = task._Run(PrepJob(PROJECT, AREA, "corr-1", INPUT_KEY, Path("."), Path(".")), StepClock())
+    ids = tuple(f"e{i:03d}" for i in range(50))
+    task.log_gate_failures(run, [task.GateFailure("ORPHAN_EDGE", ids, 120)])
+    line = json.loads(capsys.readouterr().out)
+    assert (line["level"], line["reason"], line["count"]) == ("error", "ORPHAN_EDGE", 120)
+    assert line["ids"].split(",") == list(ids[:20])
+
+
+def test_main_reads_the_environment_and_returns_the_exit_code(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # main() builds production settings; the synthetic OSM here is too small for the 1.3.0 gates.
+    monkeypatch.setattr(
+        task, "ConversionSettings", lambda: ConversionSettings().without_quality_gates()
+    )
     environ = {
         "PROJECT_ID": PROJECT,
         "CORRELATION_ID": "corr-1",
@@ -349,3 +390,59 @@ def test_property_limits_prefix_never_defaults_to_dev_outside_local_mode(
         assert got == "/simtj/dev/limits"
     else:
         assert got is None
+
+
+# --- sidewalks (sidewalk-geometry proposal G-2) -----------------------------------------------
+def _stored(env: Env) -> dict[str, bytes]:
+    return dict(env.blob.objects)
+
+
+def test_sidewalks_are_stored_and_listed_in_a_1_1_0_manifest(env: Env) -> None:
+    assert env.run().outcome == "READY"
+    keys = artifact_keys(PROJECT, AREA, REVISION)
+    manifest = json.loads(
+        env.blob.objects[keys["boundary"].replace("boundary.geojson", "manifest.json")]
+    )
+    assert manifest["schemaVersion"] == "1.1.0"
+    (entry,) = [a for a in manifest["artifacts"] if a["role"] == "sidewalks"]
+    assert entry["s3Key"] == keys["sidewalks"]
+    document = json.loads(env.blob.objects[keys["sidewalks"]])
+    assert document["visualOnly"] is True and document["dataLabel"] == "DECORATIVE_SIDEWALKS"
+    assert document["features"], "the synthetic crossing has tertiary roads, so lines are derived"
+    assert {f["properties"]["source"] for f in document["features"]} == {"DERIVED_OFFSET"}
+    assert not [f for f in document["features"] if f["id"].startswith("cr:")]  # none mapped
+
+
+def test_sidewalks_do_not_change_the_network_or_id_mapping_bytes(
+    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert env.run().outcome == "READY"
+    with_sidewalks = _stored(env)
+
+    def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("sidewalks disabled for this comparison")
+
+    monkeypatch.setattr(task, "build_sidewalks", boom)
+    other = Env(tmp_path / "other")
+    assert other.run().outcome == "READY"
+    without = _stored(other)
+    keys = artifact_keys(PROJECT, AREA, REVISION)
+    assert keys["sidewalks"] in with_sidewalks and keys["sidewalks"] not in without
+    for role in ("network", "idMapping", "roads", "networkIdIndex", "featureIndex", "sourceOsm"):
+        assert with_sidewalks[keys[role]] == without[keys[role]], role
+
+
+def test_a_failed_sidewalks_build_leaves_the_revision_ready_without_the_role(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(task, "build_sidewalks", boom)
+    assert env.run().outcome == "READY"
+    keys = artifact_keys(PROJECT, AREA, REVISION)
+    assert keys["sidewalks"] not in env.blob.objects
+    manifest = json.loads(
+        env.blob.objects[keys["boundary"].replace("boundary.geojson", "manifest.json")]
+    )
+    assert "sidewalks" not in [a["role"] for a in manifest["artifacts"]]

@@ -19,6 +19,10 @@ for (const id of componentIds) {
     target: 'node24',
     format: 'esm',
     sourcemap: true,
+    // CJS dependencies (e.g. @smithy/node-http-handler) call require() on node builtins.
+    banner: {
+      js: "import { createRequire as __simtjCreateRequire } from 'node:module'; const require = __simtjCreateRequire(import.meta.url);",
+    },
     // Lambda's nodejs24.x runtime provides AWS SDK v3, but a bundled copy keeps versions pinned.
     logLevel: 'warning',
   });

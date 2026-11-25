@@ -7,6 +7,7 @@ import { handler as allowlistAdmin } from '../src/handlers/allowlist-admin.js';
 import { handler as approval } from '../src/handlers/approval.js';
 import { handler as area } from '../src/handlers/area.js';
 import { handler as artifactAccess } from '../src/handlers/artifact-access.js';
+import { handler as defaultDemand } from '../src/handlers/default-demand.js';
 import { handler as demandInput } from '../src/handlers/demand-input.js';
 import { handler as membership } from '../src/handlers/membership.js';
 import { handler as projectDeleteApi } from '../src/handlers/project-delete-api.js';
@@ -51,10 +52,12 @@ const ROUTE_TABLE: readonly Expected[] = [
   row('area', `GET ${A}`, 'project.view'),
   row('artifact-access', `GET ${A}/revisions/{networkRevisionId}/feature-index`, 'project.view'),
   row('artifact-access', `GET ${A}/revisions/{networkRevisionId}/artifacts/{role}`, 'project.view'),
+  row('artifact-access', 'GET /transit/catalog/artifacts/{role}', 'ROLE_ONLY'),
   row('zone-set', `POST ${A}/zone-sets`, 'zones.manage', true),
   row('zone-set', `GET ${A}/zone-sets`, 'project.view'),
   row('zone-set', `GET ${A}/zone-sets/{zoneSetRevisionId}`, 'project.view'),
   row('artifact-access', `GET ${A}/zone-sets/{zoneSetRevisionId}/artifacts/{role}`, 'project.view'),
+  row('default-demand', `POST ${A}/default-demand`, 'demand.edit', true),
   row('demand-input', `POST ${P}/demand-builds`, 'demand.edit', true),
   row('demand-input', `GET ${P}/demand-builds/{demandBuildId}`, 'project.view'),
   row('demand-input', `GET ${P}/demand-revisions`, 'project.view'),
@@ -91,6 +94,7 @@ const DISPATCHERS: Readonly<Record<string, object>> = {
   area,
   version,
   'zone-set': zoneSet,
+  'default-demand': defaultDemand,
   'demand-input': demandInput,
   approval,
   'artifact-access': artifactAccess,
@@ -251,6 +255,8 @@ describe('handler bundles (design Function map)', () => {
     'version',
     'zone-set',
     'demand-input',
+    'default-demand',
+    'default-demand-trigger',
     'approval',
     'artifact-access',
     'allowlist-admin',

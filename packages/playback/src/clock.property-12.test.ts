@@ -14,6 +14,8 @@ describe('Feature: 3d-playback', () => {
   it('Property 12: The clock matches its reference model (Validates: Requirements 4.2, 4.3, 4.4, 4.5, 4.6, 8.9)', () => {
     fc.assert(
       fc.property(arbClockOps, (ops) => {
+        // Property 12 covers a clock with Repeat off; Property 21 covers Repeat.
+        expect(ops.some((o) => o.op === 'setLoop')).toBe(false);
         const clock = createSimulationClock({
           durationSeconds: DURATION_SECONDS,
           sampleIntervalSeconds: SAMPLE_SECONDS,

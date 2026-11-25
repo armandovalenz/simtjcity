@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/connections/0/direction"
+  ],
+  "fieldCodes": {
+    "/connections/0/direction": "INVALID_ENUM"
+  },
+  "criteria": [
+    "28.3"
+  ],
+  "refinements": []
+}

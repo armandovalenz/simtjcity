@@ -68,6 +68,8 @@ function validBlock(env: EnvName): Record<string, unknown> {
     tileAttribution: '© MapTiler © OpenStreetMap contributors',
     iotLoggingOwner: 'demo',
     githubRepo: 'forkork/simtjcity',
+    githubOwnerId: 60020693,
+    githubRepoId: 1440599644,
   };
 }
 
@@ -108,7 +110,7 @@ describe('loadConfig example — committed cdk.json happy path', () => {
     expect(cfg.region).toBe('us-west-2');
     expect(cfg.web.hostedZoneId).toBe('UNSET');
     expect(cfg.tiles.apiKey).toBe('UNSET');
-    expect(cfg.ses.mode.kind).toBe('DOMAIN_EXISTING');
+    expect(cfg.ses.mode.kind).toBe('DOMAIN_CREATE');
   });
 
   it('loads demo with region via -c, UNSET hosted zone IDs and UNSET tileApiKey', () => {
@@ -404,6 +406,27 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
     );
   });
 
+  it('transitCatalogVersion — malformed value', () => {
+    expectError(
+      'dev',
+      { transitCatalogVersion: 'transit-catalog-XYZ' },
+      'SIMTJ_CONFIG_INVALID: transitCatalogVersion',
+    );
+  });
+  it('transitStopCatalogVersion — malformed value', () => {
+    expectError(
+      'dev',
+      { transitStopCatalogVersion: 'transit-stops-XYZ' },
+      'SIMTJ_CONFIG_INVALID: transitStopCatalogVersion',
+    );
+  });
+  it('transitStopCatalogVersion — set without transitCatalogVersion', () => {
+    expectError(
+      'demo',
+      { transitStopCatalogVersion: 'transit-stops-bfc0fedfb205' },
+      'SIMTJ_CONFIG_INVALID: transitStopCatalogVersion',
+    );
+  });
   it('githubRepo — malformed slug', () => {
     expectError('dev', { githubRepo: 'not-a-slug' }, 'SIMTJ_CONFIG_INVALID: githubRepo');
   });

@@ -5,17 +5,23 @@
 // A presigned URL is never logged (18.5).
 import {
   FIELD_ERROR_MESSAGES,
+  TRANSIT_CATALOG_VERSION_PATTERN,
+  demandManifestKey,
   demandOdInputsKey,
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   scenarioInterventionsKey,
+  transitCatalogRoutesDisplayKey,
+  transitCatalogTerminalsDisplayKey,
   zoneSetGeojsonKey,
   zoneSetTazKey,
   type FieldError,
@@ -46,6 +52,8 @@ export type NetworkArtifactRole =
   | 'idMapping'
   | 'networkIdIndex'
   | 'featureIndex'
+  | 'networkGeometry'
+  | 'sidewalks'
   | 'manifest';
 
 /** The fixed role allowlist of each artifact family (15.1, 15.8). */
@@ -59,10 +67,12 @@ export const ARTIFACT_ROLES: Readonly<Record<ArtifactKind, readonly string[]>> =
     'idMapping',
     'networkIdIndex',
     'featureIndex',
+    'networkGeometry',
+    'sidewalks',
     'manifest',
   ]),
   zoneSet: Object.freeze(['zonesGeojson', 'zonesTaz']),
-  demand: Object.freeze(['odInputs']),
+  demand: Object.freeze(['odInputs', 'manifest']),
   scenarioVersion: Object.freeze(['interventions']),
 });
 
@@ -81,13 +91,18 @@ const KEY_BUILDERS: Readonly<Record<ArtifactKind, Readonly<Record<string, KeyFn>
       idMapping: (i: Ids) => networkIdMappingKey(i as never),
       networkIdIndex: (i: Ids) => networkIdIndexKey(i as never),
       featureIndex: (i: Ids) => networkFeatureIndexKey(i as never),
+      networkGeometry: (i: Ids) => networkGeometryKey(i as never),
+      sidewalks: (i: Ids) => networkSidewalksKey(i as never),
       manifest: (i: Ids) => networkManifestKey(i as never),
     }),
     zoneSet: Object.freeze({
       zonesGeojson: (i: Ids) => zoneSetGeojsonKey(i as never),
       zonesTaz: (i: Ids) => zoneSetTazKey(i as never),
     }),
-    demand: Object.freeze({ odInputs: (i: Ids) => demandOdInputsKey(i as never) }),
+    demand: Object.freeze({
+      odInputs: (i: Ids) => demandOdInputsKey(i as never),
+      manifest: (i: Ids) => demandManifestKey(i as never),
+    }),
     scenarioVersion: Object.freeze({
       interventions: (i: Ids) => scenarioInterventionsKey(i as never),
     }),
@@ -233,6 +248,58 @@ export async function issueArtifactUrl(
   const resolved = resolveArtifactKey(kind, pathIds, role);
   if (!resolved.ok) throw artifactValidationError(resolved.path);
   await assertParentExists(deps.db, kind, pathIds);
+  if ((await deps.blob.head(resolved.key)) === null) throw new DomainError('NOT_FOUND');
+  const url = await deps.blob.presignGet(resolved.key, ARTIFACT_URL_EXPIRY_SECONDS);
+  const expiresAt = new Date(
+    deps.clock.now().getTime() + ARTIFACT_URL_EXPIRY_SECONDS * 1000,
+  ).toISOString();
+  return { role, url, expiresAt };
+}
+
+/** The fixed role allowlist of the citywide transit catalog display artifacts (DC-47). */
+export const TRANSIT_CATALOG_ROLES = Object.freeze(['transitRoutes', 'transitTerminals'] as const);
+export type TransitCatalogRole = (typeof TRANSIT_CATALOG_ROLES)[number];
+
+export type ResolvedTransitCatalogKey =
+  | { readonly ok: true; readonly key: string }
+  | { readonly ok: false; readonly code: 'VALIDATION_ERROR' | 'SERVICE_UNAVAILABLE' };
+
+/**
+ * Pure role to key mapping for the catalog named by `catalogVersion` (the
+ * `TRANSIT_CATALOG_VERSION` environment value). An unknown role is
+ * `VALIDATION_ERROR`; a missing or malformed version is `SERVICE_UNAVAILABLE`,
+ * so the response never reveals the configured value.
+ */
+export function resolveTransitCatalogKey(
+  catalogVersion: string | undefined,
+  role: string,
+): ResolvedTransitCatalogKey {
+  if (typeof role !== 'string' || !(TRANSIT_CATALOG_ROLES as readonly string[]).includes(role))
+    return { ok: false, code: 'VALIDATION_ERROR' };
+  if (typeof catalogVersion !== 'string' || !TRANSIT_CATALOG_VERSION_PATTERN.test(catalogVersion))
+    return { ok: false, code: 'SERVICE_UNAVAILABLE' };
+  const key =
+    role === 'transitRoutes'
+      ? transitCatalogRoutesDisplayKey({ catalogVersion })
+      : transitCatalogTerminalsDisplayKey({ catalogVersion });
+  return { ok: true, key };
+}
+
+/**
+ * Presigns a 900 s GET of a catalog display artifact. Reads no project item.
+ * Throws `DomainError`: 400 for an unknown role, 503 for a missing or invalid
+ * catalog version, 404 when the object does not exist.
+ */
+export async function issueTransitCatalogUrl(
+  deps: ArtifactDeps,
+  catalogVersion: string | undefined,
+  role: string,
+): Promise<PresignedArtifact> {
+  const resolved = resolveTransitCatalogKey(catalogVersion, role);
+  if (!resolved.ok) {
+    if (resolved.code === 'VALIDATION_ERROR') throw artifactValidationError('/path/role');
+    throw new DomainError('SERVICE_UNAVAILABLE');
+  }
   if ((await deps.blob.head(resolved.key)) === null) throw new DomainError('NOT_FOUND');
   const url = await deps.blob.presignGet(resolved.key, ARTIFACT_URL_EXPIRY_SECONDS);
   const expiresAt = new Date(

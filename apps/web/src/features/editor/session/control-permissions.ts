@@ -44,6 +44,8 @@ export const CONTROL_IDS = [
   'demand.build',
   'demandSwitch.open',
   'demandSwitch.submit',
+  'defaultDemand.retry',
+  'defaultDemand.replace',
 ] as const;
 
 export type ControlId = (typeof CONTROL_IDS)[number];
@@ -90,6 +92,8 @@ export const CONTROL_PERMISSION_MAP: Readonly<Record<ControlId, Permission>> = O
   'demand.build': 'demand.edit',
   'demandSwitch.open': 'demand.edit',
   'demandSwitch.submit': 'demand.edit',
+  'defaultDemand.retry': 'demand.edit',
+  'defaultDemand.replace': 'demand.edit',
 });
 
 export type ControlAvailability = Readonly<Record<ControlId, boolean>>;

@@ -1,0 +1,31 @@
+{
+  "caseId": "altered-value",
+  "expect": {
+    "failureCategory": "OUTPUT_REJECTED",
+    "guardReasonsAnyOf": [
+      "REPORT_COMPARISON_MISMATCH",
+      "UNSOURCED_NUMBER"
+    ],
+    "kind": "altered",
+    "status": "FAILED"
+  },
+  "fixture": "mixed",
+  "label": "AUTHORED CASE over FIXTURE data: scripted model turns, not a live model",
+  "request": {
+    "goal": null,
+    "locale": "en-US"
+  },
+  "turns": [
+    {
+      "tools": [
+        "get_comparison_result",
+        "get_run_manifests",
+        "get_patch_set_diff"
+      ]
+    },
+    {
+      "final": "accepted",
+      "mutation": "alter-finding-value"
+    }
+  ]
+}

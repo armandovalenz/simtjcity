@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "1.0.1",
+  "networkRevisionId": "net-001",
+  "sumoVersion": "1.20.0",
+  "generatedFrom": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "bboxWgs84": [
+    -117,
+    32.4,
+    -116.9,
+    32.5
+  ],
+  "lanes": [
+    {
+      "laneId": "e1_000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "edgeId": "e1",
+      "index": 0,
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117,
+            32.4
+          ],
+          [
+            -116.9,
+            32.5
+          ]
+        ]
+      },
+      "widthMeters": 3.2,
+      "speedMps": 13.89,
+      "allow": [
+        "passenger"
+      ],
+      "lengthMeters": 100
+    }
+  ],
+  "connections": [
+    {
+      "id": ":j1_0_0",
+      "fromLaneId": "e1_0",
+      "toLaneId": "e2_0",
+      "viaLaneId": ":j1_0_0",
+      "junctionId": "j1",
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117,
+            32.4
+          ],
+          [
+            -116.9,
+            32.5
+          ]
+        ]
+      },
+      "direction": "s",
+      "state": "O",
+      "tlsLinkIndex": 0,
+      "tlsId": "j1"
+    }
+  ],
+  "junctions": [
+    {
+      "junctionId": "j1",
+      "type": "traffic_light",
+      "position": [
+        -116.95,
+        32.45
+      ],
+      "shape": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117,
+              32.4
+            ],
+            [
+              -116.9,
+              32.4
+            ],
+            [
+              -116.9,
+              32.5
+            ],
+            [
+              -117,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "signalized": true,
+      "tlsId": "j1"
+    }
+  ],
+  "counts": {
+    "edges": 1,
+    "lanes": 1,
+    "connections": 1,
+    "junctions": 1
+  }
+}

@@ -7,9 +7,11 @@ import { projectsList } from '../../shared/api/shell-endpoints';
 import { useApiClient } from '../../shared/api/use-api-client';
 import { ErrorMessage } from '../../shared/errors/ErrorMessage';
 import { useT } from '../../shared/i18n/i18n';
+import { Button, PageContainer, PageHeader, Panel } from '../../shared/ui';
 import { useCan, useCurrentRole } from '../../shared/session/permission-check';
 import { useAppServices } from '../app-context';
 import { usePagedList } from '../paged-list';
+import { projectPath } from '../paths';
 import { CreateProjectForm } from './CreateProjectForm';
 
 type Project = ContractOf<'Project'>;
@@ -36,44 +38,48 @@ export function ProjectPicker(): ReactElement {
     session.addVisibleProjects([project.projectId]);
     bus.setProjectActive({ projectId: project.projectId });
     session.setActiveProject(project.projectId);
-    void navigate(`/projects/${project.projectId}`);
+    void navigate(projectPath(project.projectId));
   };
 
   const { state } = list;
   return (
-    <>
-      <h1>{t('projects.pickerHeading')}</h1>
-      <CreateProjectForm />
+    <PageContainer>
+      <PageHeader title={t('projects.pickerHeading')} />
+      <Panel className="mb-6">
+        <CreateProjectForm />
+      </Panel>
       {state.status === 'loading' ? <p role="status">{t('common.loading')}</p> : null}
       {state.status === 'error' ? <ErrorMessage error={state.error} onRetry={list.reload} /> : null}
       {state.status === 'ready' ? (
         <>
           {state.items.length === 0 ? (
-            <p>{t(canCreate ? 'projects.emptyAdmin' : 'projects.emptyMember')}</p>
+            <p className="text-muted">
+              {t(canCreate ? 'projects.emptyAdmin' : 'projects.emptyMember')}
+            </p>
           ) : (
-            <ul>
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4 p-0">
               {state.items.map((project) => (
                 <li key={project.projectId}>
-                  <button
-                    type="button"
+                  <Button
+                    className="min-h-16 w-full justify-start rounded-lg border-line bg-raised px-5 py-3 text-left font-headline text-base font-semibold hover:bg-overlay"
                     onClick={() => {
                       select(project);
                     }}
                   >
                     {project.name}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           )}
           {state.error === null ? null : <ErrorMessage error={state.error} />}
           {state.nextCursor === null ? null : (
-            <button type="button" disabled={state.loadingMore} onClick={list.loadMore}>
+            <Button className="mt-4" disabled={state.loadingMore} onClick={list.loadMore}>
               {t('common.loadMore')}
-            </button>
+            </Button>
           )}
         </>
       ) : null}
-    </>
+    </PageContainer>
   );
 }

@@ -6,6 +6,12 @@
 // never drift apart.
 
 import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
+import {
+  MAX_SIGNAL_CHANGES_PER_CHUNK,
+  MAX_SIGNAL_CHUNK_BYTES,
+  MAX_SIGNAL_STATE_KEYS,
+  MAX_SIGNALS_PER_CHUNK,
+} from './signals.js';
 
 // --- Requirement-fixed bounds (20.1, 20.6, 20.7, 20.8, 24.3) ---------------
 
@@ -22,8 +28,12 @@ export const MAX_COMPARISON_RUNS = 4;
 export const MAX_FINDINGS = 50;
 export const MAX_POLYGON_VERTICES = 1_000;
 export const MAX_SUMO_ID_LENGTH = 128;
-export const MAX_TELEMETRY_VEHICLES = 200; // DC-3 †
-export const MAX_MQTT_PAYLOAD_BYTES = 65_536;
+// DC-45: the AWS IoT Core hard limit is 131,072 bytes (128 KB) per message. A
+// telemetry part is sized to ~120 KB worst case, so one sample is split into
+// parts instead of capped. Arithmetic is in DECISIONS.md DC-45.
+export const MAX_TELEMETRY_VEHICLES_PER_PART = 260; // DC-45 †
+export const MAX_TELEMETRY_PARTS = 80; // DC-45 †
+export const MAX_MQTT_PAYLOAD_BYTES = 131_072; // DC-45 (was 65,536, DC-3)
 export const MAX_FRAMES_PER_TRAJECTORY_CHUNK = 200_000; // †
 export const MAX_TRAJECTORY_KEYS = 9_999;
 export const MAX_TRAJECTORY_CHUNK_INDEX = 9_999;
@@ -78,7 +88,7 @@ export const MAX_RISKS = 10; // planning candidate risks
 // scenario-version lineage walk of the comparison service.
 export const MAX_COMPARISON_LIST_PAGE = 50;
 export const MAX_LINEAGE_DEPTH = 50;
-// AI Helper chat (DC-35): the chat extension of the planning product agent. All †.
+// AI Helper chat (DC-49): the chat extension of the planning product agent. All †.
 export const MAX_HELPER_MESSAGE_LENGTH = 2_000;
 export const MIN_HELPER_SESSION_ID_LENGTH = 16;
 export const MAX_HELPER_SESSION_ID_LENGTH = 128;
@@ -152,8 +162,11 @@ export const MAX_BUFFER_METERS = 5_000;
 export const MAX_RUN_RUNTIME_SECONDS = 86_400;
 // Highest exit code of the Sumo_Runner that carries a failure report (2 to 6).
 export const MAX_RUNNER_EXIT_CODE = 6;
-// `RunResultsView.urls`: the metrics file, every trajectory chunk and the edge metrics file.
-export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + 2; // 10,001 (DC-32)
+// `RunResultsView.urls`: the metrics file, every trajectory chunk, every signal-state chunk and
+// the edge metrics file (DC-32, DC-44).
+export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + MAX_SIGNAL_STATE_KEYS + 2; // 10,101
+// `ResultManifest.artifactChecksums`: one entry per listed artifact, so it equals the URL ceiling (DC-44).
+export const MAX_ARTIFACT_CHECKSUMS = MAX_RESULT_URLS;
 
 // geospatial-persistence gaps X-03, X-04 and X-06 (DC-25). All †.
 // Request body ceiling, enforced before JSON.parse (16.3, X-04). 2 MiB; the
@@ -168,13 +181,61 @@ export const MAX_PAGE_LIMIT = 100;
 export const MAX_NETCONVERT_OPTIONS = 2 * MAX_ARTIFACTS; // 64
 export const MAX_TRANSIT_ROUTE_TYPES = 1;
 export const MAX_EDGE_SHARE = 1;
+// Network quality gates and metrics (DC-42). Gate thresholds and measured values of a real network
+// stay far below these (dev network: 1 component, extent ratio 1.06, 1,590 lanes).
+export const MAX_QUALITY_COMPONENTS = 1_000;
+export const MAX_QUALITY_RATIO = 1_000;
+export const MAX_ROAD_GAP_METERS = 1_000;
+export const MAX_NETWORK_LENGTH_KM = 100_000;
 // Id_Mapping and Feature_Index (X-06).
 export const MAX_OSM_IDS_PER_FEATURE = 1_000;
 export const MAX_POLYLINE_POSITIONS = 1_000;
 export const MAX_GRID_AXIS_CELLS = 2_000;
 export const MAX_FEATURE_INDEX_CELLS = 100_000;
 export const MAX_FEATURES_PER_CELL = 1_000;
+// Sidewalks_Document (sidewalk-geometry proposal, DC-46). The roads artifact caps at
+// MAX_INDEX_EDGES + MAX_INDEX_JUNCTIONS + MAX_INDEX_TRANSIT_STOPS (105,000, owned by
+// `packages/geospatial`). Sidewalk lines are at most one per side of each edge, and
+// crossings sit on junction-adjacent OSM nodes, so the cap is two sides per edge plus
+// one feature per junction: 150,000.
+export const MAX_SIDEWALK_FEATURES = 2 * MAX_INDEX_EDGES + MAX_INDEX_JUNCTIONS;
+// `sw:` (3) + a SUMO edge id (<= MAX_SUMO_ID_LENGTH) + `:L` or `:R` (2).
+export const MAX_SIDEWALK_FEATURE_ID_LENGTH = 3 + MAX_SUMO_ID_LENGTH + 2; // 133
+// Assumed lateral offset of a derived sidewalk from its host edge centerline. An assumption
+// ceiling, not a surveyed value: the deriver (geo-agent) records the real offsets it uses.
+export const MAX_SIDEWALK_OFFSET_METERS = 50;
+// `highway=*` and `crossing=*` OSM values: lowercase letters and underscores.
+export const MAX_OSM_TAG_VALUE_LENGTH = 64;
 
+// NetworkGeometry (contracts-network-geometry, DC-41). All †. Sized from the real dev network
+// (net-01m7png2vjecj53f7n9jnfjv2m, measured 2026-11: 1,590 normal lanes, 3,118 connections,
+// 526 junctions, 2.0 MB of compact JSON) with an order of magnitude of headroom.
+export const MAX_NETWORK_GEOMETRY_LANES = 20_000;
+export const MAX_NETWORK_GEOMETRY_CONNECTIONS = 40_000;
+export const MAX_NETWORK_GEOMETRY_JUNCTIONS = 10_000;
+// Reader and producer ceiling for the one `network-geometry.json` artifact (32 MiB, about 16x
+// the measured 2.0 MB). Not enforceable by a schema; readers check it before JSON.parse.
+export const MAX_NETWORK_GEOMETRY_BYTES = 33_554_432;
+export const MAX_LANES_PER_EDGE = 32;
+export const MAX_LANE_WIDTH_METERS = 100;
+export const MAX_LANE_LENGTH_METERS = 100_000;
+// Number of members of the closed SUMO vClass subset (33); a test pins it to the list.
+export const MAX_SUMO_VCLASSES = 33;
+export const MAX_TLS_LINK_INDEX = 1_023;
+// Links of one traffic light: link indices run 0..MAX_TLS_LINK_INDEX, so the count is one more (DC-44).
+export const MAX_TLS_LINK_COUNT = MAX_TLS_LINK_INDEX + 1;
+// Transit stop catalog (DC-48). One stop every MIN..MAX_STOP_SPACING_METERS along each original
+// catalog route line; the catalog has 85 routes today. The stop count cap leaves headroom for
+// 1,000 routes at the widest-used spacing (a 20 km line at 500 m is 40 stops).
+export const MIN_STOP_SPACING_METERS = 100;
+export const MAX_STOP_SPACING_METERS = 2_000;
+export const MAX_STOP_CATALOG_ROUTES = 1_000;
+export const MAX_STOP_CATALOG_STOPS = 20_000;
+// `cstop-` (6) + a catalog route id (<= 64) + `-` (1) + a sequence (<= 6 digits).
+export const MAX_STOP_CATALOG_STOP_ID_LENGTH = 6 + 64 + 1 + 6; // 77
+export const MAX_CATALOG_ROUTE_ID_LENGTH = 64;
+// Longest drawn catalog route line: 200 km, far beyond any urban route.
+export const MAX_CATALOG_LINE_METERS = 200_000;
 // WGS84 axis ranges of a GeoJSON position (2.1, 2.2). Named so that the
 // position schema carries no inline numeric bound (20.2).
 export const MIN_LONGITUDE = -180;
@@ -217,7 +278,8 @@ export const BOUNDS = Object.freeze({
   MAX_FINDINGS,
   MAX_POLYGON_VERTICES,
   MAX_SUMO_ID_LENGTH,
-  MAX_TELEMETRY_VEHICLES,
+  MAX_TELEMETRY_VEHICLES_PER_PART,
+  MAX_TELEMETRY_PARTS,
   MAX_MQTT_PAYLOAD_BYTES,
   MAX_FRAMES_PER_TRAJECTORY_CHUNK,
   MAX_TRAJECTORY_KEYS,
@@ -306,6 +368,7 @@ export const BOUNDS = Object.freeze({
   MAX_RUN_RUNTIME_SECONDS,
   MAX_RUNNER_EXIT_CODE,
   MAX_RESULT_URLS,
+  MAX_ARTIFACT_CHECKSUMS,
   MAX_REQUEST_BODY_BYTES,
   MAX_STUDY_AREA_KM2,
   MAX_PRESIGNED_URL_LENGTH,
@@ -313,11 +376,40 @@ export const BOUNDS = Object.freeze({
   MAX_NETCONVERT_OPTIONS,
   MAX_TRANSIT_ROUTE_TYPES,
   MAX_EDGE_SHARE,
+  MAX_QUALITY_COMPONENTS,
+  MAX_QUALITY_RATIO,
+  MAX_ROAD_GAP_METERS,
+  MAX_NETWORK_LENGTH_KM,
   MAX_OSM_IDS_PER_FEATURE,
   MAX_POLYLINE_POSITIONS,
   MAX_GRID_AXIS_CELLS,
   MAX_FEATURE_INDEX_CELLS,
   MAX_FEATURES_PER_CELL,
+  MAX_SIDEWALK_FEATURES,
+  MAX_SIDEWALK_FEATURE_ID_LENGTH,
+  MAX_SIDEWALK_OFFSET_METERS,
+  MAX_OSM_TAG_VALUE_LENGTH,
+  MAX_NETWORK_GEOMETRY_LANES,
+  MAX_NETWORK_GEOMETRY_CONNECTIONS,
+  MAX_NETWORK_GEOMETRY_JUNCTIONS,
+  MAX_NETWORK_GEOMETRY_BYTES,
+  MAX_LANES_PER_EDGE,
+  MAX_LANE_WIDTH_METERS,
+  MAX_LANE_LENGTH_METERS,
+  MAX_SUMO_VCLASSES,
+  MAX_TLS_LINK_INDEX,
+  MAX_TLS_LINK_COUNT,
+  MIN_STOP_SPACING_METERS,
+  MAX_STOP_SPACING_METERS,
+  MAX_STOP_CATALOG_ROUTES,
+  MAX_STOP_CATALOG_STOPS,
+  MAX_STOP_CATALOG_STOP_ID_LENGTH,
+  MAX_CATALOG_ROUTE_ID_LENGTH,
+  MAX_CATALOG_LINE_METERS,
+  MAX_SIGNAL_STATE_KEYS,
+  MAX_SIGNALS_PER_CHUNK,
+  MAX_SIGNAL_CHANGES_PER_CHUNK,
+  MAX_SIGNAL_CHUNK_BYTES,
   MIN_LONGITUDE,
   MAX_LONGITUDE,
   MIN_LATITUDE,

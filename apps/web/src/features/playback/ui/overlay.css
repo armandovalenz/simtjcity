@@ -1,0 +1,29 @@
+/* Motion of the 3D replay overlays. A stylesheet, not an inline <style> or style attribute: the
+   production Content-Security-Policy is `style-src 'self'`. The components add these classes only
+   when the user has not asked for reduced motion; the media query below is a second guard. */
+@keyframes simtj-snack-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.simtj-snack-in {
+  animation: simtj-snack-in 0.18s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .simtj-snack-in {
+    animation: none;
+  }
+}
+/* Map cards go opaque for users who ask for less transparency (Requirement 29.2). */
+@media (prefers-reduced-transparency: reduce) {
+  .simtj-map-card {
+    background-color: var(--color-map-overlay);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

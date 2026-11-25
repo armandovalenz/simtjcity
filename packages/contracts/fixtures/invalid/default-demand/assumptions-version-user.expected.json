@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/assumptionsVersion"
+  ],
+  "fieldCodes": {
+    "/assumptionsVersion": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "29.6"
+  ],
+  "refinements": []
+}

@@ -22,3 +22,5 @@ export default function EditorEntry(props: EditorEntryProps): ReactElement {
     </EditorStoreProvider>
   );
 }
+
+export { SumoNetworkView, type SumoNetworkViewProps } from './live/SumoNetworkView';

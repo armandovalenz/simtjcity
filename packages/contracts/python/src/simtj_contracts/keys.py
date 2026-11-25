@@ -16,12 +16,19 @@ The template segments contain no ``latest``, date or other mutable segment (22.7
 
 import re
 
-from simtj_contracts._generated.constants import ID_PATTERNS
+from simtj_contracts._generated.constants import (
+    ASSUMPTIONS_VERSION_PATTERN,
+    ID_PATTERNS,
+    TRANSIT_CATALOG_VERSION_PATTERN,
+    TRANSIT_STOP_CATALOG_VERSION_PATTERN,
+)
 
 _ID_PATTERNS: dict[str, re.Pattern[str]] = {
     prefix: re.compile(pattern) for prefix, pattern in ID_PATTERNS.items()
 }
 
+_TRANSIT_CATALOG_VERSION_RE = re.compile(TRANSIT_CATALOG_VERSION_PATTERN)
+_TRANSIT_STOP_CATALOG_VERSION_RE = re.compile(TRANSIT_STOP_CATALOG_VERSION_PATTERN)
 # `v` followed by exactly 6 digits, never `v000000` (19.2, RF-27).
 _SCENARIO_VERSION_ID_PATTERN = re.compile(r"^v[0-9]{6}$")
 _FIRST_VERSION_ID_FLOOR = "v000000"
@@ -72,6 +79,26 @@ def _assert_scenario_version_id(argument: str, value: object) -> str:
     return value
 
 
+def _assert_catalog_version(argument: str, value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or _has_forbidden_chars(value)
+        or _TRANSIT_CATALOG_VERSION_RE.match(value) is None
+    ):
+        raise KeyBuilderError(argument)
+    return value
+
+
+def _assert_stop_catalog_version(argument: str, value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or _has_forbidden_chars(value)
+        or _TRANSIT_STOP_CATALOG_VERSION_RE.match(value) is None
+    ):
+        raise KeyBuilderError(argument)
+    return value
+
+
 def _assert_run_input_name(value: object) -> str:
     if (
         not isinstance(value, str)
@@ -86,6 +113,8 @@ def _assert_run_input_name(value: object) -> str:
 # their own builder (`manifest.json`, `metrics.json`, `trajectories-*`).
 _RESERVED_OUTPUT_NAMES = frozenset({"manifest.json", "metrics.json"})
 _RESERVED_OUTPUT_PREFIX = "trajectories-"
+# `signal-states-NNNN.json.gz` has its own builder (`signal_state_chunk_key`, DC-44).
+_RESERVED_SIGNAL_STATE_NAME = re.compile(r"^signal-states-[0-9]{4}\.json\.gz\Z")
 
 
 def _assert_run_output_name(value: object) -> str:
@@ -95,6 +124,7 @@ def _assert_run_output_name(value: object) -> str:
         or _RUN_INPUT_NAME_PATTERN.match(value) is None
         or value in _RESERVED_OUTPUT_NAMES
         or value.startswith(_RESERVED_OUTPUT_PREFIX)
+        or _RESERVED_SIGNAL_STATE_NAME.match(value) is not None
     ):
         raise KeyBuilderError("name")
     return value
@@ -153,6 +183,14 @@ def network_id_index_key(*, project_id: str, area_id: str, network_revision_id: 
 
 def network_feature_index_key(*, project_id: str, area_id: str, network_revision_id: str) -> str:
     return _network_revision_key(project_id, area_id, network_revision_id, "feature-index.json")
+
+
+def network_geometry_key(*, project_id: str, area_id: str, network_revision_id: str) -> str:
+    return _network_revision_key(project_id, area_id, network_revision_id, "network-geometry.json")
+
+
+def network_sidewalks_key(*, project_id: str, area_id: str, network_revision_id: str) -> str:
+    return _network_revision_key(project_id, area_id, network_revision_id, "sidewalks.geojson")
 
 
 def _network_revision_key(
@@ -215,6 +253,14 @@ def run_trajectory_key(*, project_id: str, run_id: str, chunk_index: int) -> str
     return f"projects/{pid}/runs/{rid}/outputs/trajectories-{chunk}.json.gz"
 
 
+def signal_state_chunk_key(*, project_id: str, run_id: str, chunk_index: int) -> str:
+    """``projects/{projectId}/runs/{runId}/outputs/signal-states-{NNNN}.json.gz`` (DC-44)."""
+    pid = _assert_id("projectId", project_id, "prj")
+    rid = _assert_id("runId", run_id, "run")
+    chunk = _format_chunk_index(chunk_index)
+    return f"projects/{pid}/runs/{rid}/outputs/signal-states-{chunk}.json.gz"
+
+
 def _run_output_key(project_id: str, run_id: str, leaf: str) -> str:
     pid = _assert_id("projectId", project_id, "prj")
     rid = _assert_id("runId", run_id, "run")
@@ -225,6 +271,12 @@ def ai_result_key(*, project_id: str, request_id: str) -> str:
     pid = _assert_id("projectId", project_id, "prj")
     qid = _assert_id("requestId", request_id, "req")
     return f"projects/{pid}/ai/{qid}/result.json"
+
+
+def evaluation_report_key(*, project_id: str, report_id: str) -> str:
+    pid = _assert_id("projectId", project_id, "prj")
+    rid = _assert_id("reportId", report_id, "rep")
+    return f"projects/{pid}/ai/evaluations/{rid}/report.json"
 
 
 def demand_manifest_key(*, project_id: str, demand_revision_id: str) -> str:
@@ -284,6 +336,42 @@ def comparison_result_key(*, project_id: str, comparison_id: str) -> str:
     return f"projects/{pid}/comparisons/{cid}/result.json"
 
 
+# --- Transit catalog keys: citywide, not project-scoped (DC-47) ---------------
+def _transit_catalog_key(catalog_version: str, leaf: str) -> str:
+    cv = _assert_catalog_version("catalogVersion", catalog_version)
+    return f"transit/catalogs/{cv}/{leaf}"
+
+
+def transit_catalog_manifest_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "manifest.json")
+
+
+def transit_catalog_routes_display_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "display/routes.geojson")
+
+
+def transit_catalog_terminals_display_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "display/terminals.geojson")
+
+
+def transit_catalog_original_routes_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "original/routes.geojson")
+
+
+# --- Transit stop catalog keys: citywide, not project-scoped (DC-48) ----------
+def _transit_stop_catalog_key(stop_catalog_version: str, leaf: str) -> str:
+    sv = _assert_stop_catalog_version("stopCatalogVersion", stop_catalog_version)
+    return f"transit/stop-catalogs/{sv}/{leaf}"
+
+
+def transit_stop_catalog_manifest_key(*, stop_catalog_version: str) -> str:
+    return _transit_stop_catalog_key(stop_catalog_version, "manifest.json")
+
+
+def transit_stop_catalog_stops_key(*, stop_catalog_version: str) -> str:
+    return _transit_stop_catalog_key(stop_catalog_version, "stops.geojson")
+
+
 # --- DynamoDB key values (Requirement 26, DC-19) ----------------------------
 #
 # Same module, same argument checks and same KeyBuilderError, different return type.
@@ -308,3 +396,23 @@ def project_items_partition_value(*, project_id: str) -> str:
     """The Project_Items_Partition_Value ``PROJECTITEMS#<projectId>`` (26.15)."""
     pid = _assert_id("projectId", project_id, "prj")
     return f"{PROJECT_ITEMS_PK_PREFIX}{pid}"
+
+
+_ASSUMPTIONS_VERSION_RE = re.compile(ASSUMPTIONS_VERSION_PATTERN)
+
+
+def default_demand_idempotency_key(*, network_revision_id: str, assumptions_version: str) -> str:
+    """``default-demand:{networkRevisionId}:{assumptionsVersion}`` (D-15, DC-43).
+
+    The idempotency key of a Default_Demand_Job (geospatial-persistence Requirement 30
+    criterion 1). It is an internal deduplication key, not a client ``Idempotency-Key`` header
+    value: it contains ``:`` and ``.``. The twin of TS ``defaultDemandIdempotencyKey``; an
+    argument that fails its pattern raises ``KeyBuilderError`` naming the argument.
+    """
+    net = _assert_id("networkRevisionId", network_revision_id, "net")
+    if (
+        not isinstance(assumptions_version, str)
+        or _ASSUMPTIONS_VERSION_RE.fullmatch(assumptions_version) is None
+    ):
+        raise KeyBuilderError("assumptionsVersion")
+    return f"default-demand:{net}:{assumptions_version}"

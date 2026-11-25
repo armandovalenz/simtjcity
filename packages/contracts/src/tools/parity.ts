@@ -41,6 +41,7 @@ import { mergeCandidateOperations, operationTargetKey } from '../scenario/operat
 import { computeRunFingerprint, type RunFingerprintInputs } from '../run/fingerprint.js';
 import {
   aiResultKey,
+  evaluationReportKey,
   comparisonResultKey,
   demandBuildInputsKey,
   demandManifestKey,
@@ -51,11 +52,13 @@ import {
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   projectDeletionRecordKey,
   projectItemsPartitionValue,
@@ -64,6 +67,7 @@ import {
   runOutputKey,
   runResultManifestKey,
   runTrajectoryKey,
+  signalStateChunkKey,
   scenarioInterventionsKey,
   scenarioManifestKey,
   zoneSetGeojsonKey,
@@ -83,6 +87,11 @@ import {
   planningRequestViewArbitrary,
   runPageArbitrary,
   scenarioPageArbitrary,
+  createScenarioResponseArbitrary,
+  demandRevisionPageArbitrary,
+  studyAreaPageArbitrary,
+  zoneSetPageArbitrary,
+  zoneSetWithManifestArbitrary,
 } from '../testing/ai-arbitraries.js';
 import {
   helperChatContextArbitrary,
@@ -161,6 +170,13 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  sidewalksFeatureCollectionArbitrary,
+  transitStopCatalogManifestArbitrary,
+  transitStopCatalogStopsArbitrary,
+  networkGeometryArbitrary,
+  signalStateChunkArbitrary,
+  defaultDemandArbitrary,
+  defaultDemandInputsArbitrary,
 } from '../testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -556,6 +572,8 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     args: networkArgs,
     build: (a) => networkFeatureIndexKey(a as never),
   },
+  { fn: 'networkSidewalksKey', args: networkArgs, build: (a) => networkSidewalksKey(a as never) },
+  { fn: 'networkGeometryKey', args: networkArgs, build: (a) => networkGeometryKey(a as never) },
   {
     fn: 'scenarioInterventionsKey',
     args: scenarioVersionArgs,
@@ -589,6 +607,11 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     build: (a) => runTrajectoryKey(a as never),
   },
   {
+    fn: 'signalStateChunkKey',
+    args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), chunkIndex: chunkIndexArb }),
+    build: (a) => signalStateChunkKey(a as never),
+  },
+  {
     fn: 'aiResultKey',
     args: fc.record({ projectId: idArb('prj'), requestId: idArb('req') }),
     build: (a) => aiResultKey(a as never),
@@ -607,6 +630,11 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     fn: 'demandVtypesKey',
     args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
     build: (a) => demandVtypesKey(a as never),
+  },
+  {
+    fn: 'evaluationReportKey',
+    args: fc.record({ projectId: idArb('prj'), reportId: idArb('rep') }),
+    build: (a) => evaluationReportKey(a as never),
   },
   {
     fn: 'demandTripsKey',
@@ -864,7 +892,25 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   EvaluationRequestView: evaluationRequestViewArbitrary,
   PlanningRequestAccepted: planningRequestAcceptedArbitrary,
   PlanningRequestView: planningRequestViewArbitrary,
-  // AI Helper chat and memory (DC-35), appended last.
+  // 2d-editor G-03 (DC-36), appended last.
+  CreateScenarioResponse: createScenarioResponseArbitrary,
+  StudyAreaPage: studyAreaPageArbitrary,
+  ZoneSetPage: zoneSetPageArbitrary,
+  ZoneSetWithManifest: zoneSetWithManifestArbitrary,
+  DemandRevisionPage: demandRevisionPageArbitrary,
+  // contracts-network-geometry (DC-41), appended last.
+  NetworkGeometry: networkGeometryArbitrary,
+  // contracts-default-demand (DC-43), appended last.
+  DefaultDemandInputs: defaultDemandInputsArbitrary,
+  DefaultDemand: defaultDemandArbitrary,
+  // 3d-sumo-scene Requirement 5 (DC-44), appended last.
+  SignalStateChunk: signalStateChunkArbitrary,
+  // sidewalk-geometry proposal C-1 (DC-46), appended last.
+  SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
+  // DC-48, appended last.
+  TransitStopCatalogManifest: transitStopCatalogManifestArbitrary,
+  TransitStopCatalogStops: transitStopCatalogStopsArbitrary,
+  // AI Helper chat and memory (DC-49), appended last.
   HelperChatContext: helperChatContextArbitrary,
   HelperChatRequest: helperChatRequestArbitrary,
   HelperChatResponse: helperChatResponseArbitrary,

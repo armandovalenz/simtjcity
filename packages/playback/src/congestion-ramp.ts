@@ -1,81 +1,76 @@
-// Congestion color ramp (Requirement 5, P1; per-edge data is the EdgeMetrics document of the
-// result manifest, X-02). The function that colors an edge is the function that draws it:
-// the Congestion_Layer writes `colorForValue` into the roads GeoJSON (5.6).
-
-export interface ColorStop {
-  /** Strictly increasing across a ramp. */
-  value: number;
+// Congestion levels (Requirement 5 amended, Requirement 28, P1; per-edge data is the EdgeMetrics
+// document of the result manifest, X-02). The function that colors an edge is the function that
+// draws it: the Congestion_Layer writes `colorForValue` and `opacityForValue` into the roads
+// GeoJSON (5.6). The scale is DISCRETE: four traffic levels with no interpolation between them.
+export interface CongestionLevel {
+  /** Stable id used for the legend label key. */
+  id: string;
+  /** Inclusive lower bound of the level. Strictly increasing across a scale. */
+  from: number;
   color: `#${string}`;
+  /** Line opacity of the level, in (0, 1). */
+  opacity: number;
 }
 export interface ColorRamp {
   metric: string;
-  /** At least 2 stops. */
-  stops: readonly ColorStop[];
+  /** At least 2 levels, ordered from the least to the most congested. */
+  levels: readonly CongestionLevel[];
   noDataColor: '#9E9E9E';
+  /** Line opacity of "No data", lower than every level so missing data stays in the background. */
+  noDataOpacity: number;
 }
-
 /**
- * Viridis sequential scale on `occupancyPercent`, a WHOLE-RUN average per edge, not a peak.
- * Breakpoints are hypotheses (A-12), set after measuring the real baseline: of 645 edges the
- * median is 0.04 %, the 95th percentile 0.86 %, the 99th 6.77 % and the maximum 37.54 %. The first
- * hypothesis (0, 10, 25, 50, 75) painted 99 % of those edges within one segment of yellow.
+ * Four traffic levels on `occupancyPercent`, a WHOLE-RUN average per edge, not a peak and not a
+ * live reading. Breakpoints are hypotheses (A-18), set after measuring the real baseline: of 645
+ * edges the median is 0.04 %, the 95th percentile 0.86 %, the 99th 6.77 % and the maximum 37.54 %.
+ * On that run 628 edges are Free-flowing, 10 Moderate, 4 Heavy and 3 Congested.
+ *
+ * Colors are muted, in the family of navigation apps. Their WCAG relative luminance strictly
+ * decreases from Free-flowing to Congested (0.565, 0.519, 0.383, 0.202), so the order survives
+ * red/green color-vision deficiencies; the legend also names every level in text.
  */
 export const DEFAULT_CONGESTION_RAMP: ColorRamp = Object.freeze({
   metric: 'occupancyPercent',
-  stops: Object.freeze([
-    { value: 0, color: '#FDE725' },
-    { value: 0.5, color: '#5EC962' },
-    { value: 2, color: '#21918C' },
-    { value: 10, color: '#3B528B' },
-    { value: 30, color: '#440154' },
+  levels: Object.freeze([
+    { id: 'free', from: 0, color: '#84D89E', opacity: 0.55 },
+    { id: 'moderate', from: 2, color: '#E8B84A', opacity: 0.62 },
+    { id: 'heavy', from: 10, color: '#EE8F45', opacity: 0.68 },
+    { id: 'congested', from: 25, color: '#D94A4F', opacity: 0.7 },
   ] as const),
   noDataColor: '#9E9E9E',
+  noDataOpacity: 0.25,
 });
-
 /**
- * Position of `value` on the ramp in stop-index units: clamped to [0, n−1] and
- * linear inside each segment. Non-decreasing in `value`.
+ * Index of the level that holds `value`: the last level whose `from` is at or below it, and 0 for
+ * a value below the first `from`. `undefined` for a missing or non-finite value (no data, 5.4).
+ * Non-decreasing in `value`.
  */
-export function rampPosition(r: ColorRamp, value: number): number {
-  const stops = r.stops;
-  const last = stops.length - 1;
-  const first = stops[0];
-  const end = stops[last];
-  if (first === undefined || end === undefined || Number.isNaN(value)) return 0;
-  if (value <= first.value) return 0;
-  if (value >= end.value) return last;
-  for (let i = 0; i < last; i += 1) {
-    const a = stops[i] as ColorStop;
-    const b = stops[i + 1] as ColorStop;
-    if (value <= b.value) {
-      if (value === b.value) return i + 1;
-      return i + (value - a.value) / (b.value - a.value);
-    }
+export function levelForValue(r: ColorRamp, value: number | undefined): number | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  let index = 0;
+  for (let i = 1; i < r.levels.length; i += 1) {
+    const level = r.levels[i];
+    if (level !== undefined && value >= level.from) index = i;
   }
-  return last;
+  return index;
 }
-
-function channels(hex: string): [number, number, number] {
-  return [
-    Number.parseInt(hex.slice(1, 3), 16),
-    Number.parseInt(hex.slice(3, 5), 16),
-    Number.parseInt(hex.slice(5, 7), 16),
-  ];
-}
-
-const hex2 = (n: number): string => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
-
-/** `noDataColor` for `undefined` or a non-finite value (5.4); a breakpoint returns its stop color exactly (5.7). */
+/** `noDataColor` for `undefined` or a non-finite value (5.4); a breakpoint returns its level color exactly (5.7). */
 export function colorForValue(r: ColorRamp, value: number | undefined): `#${string}` {
-  if (value === undefined || !Number.isFinite(value)) return r.noDataColor;
-  const p = rampPosition(r, value);
-  const i = Math.floor(p);
-  const lower = r.stops[i];
-  if (lower === undefined) return r.noDataColor;
-  const f = p - i;
-  const upper = r.stops[i + 1];
-  if (f === 0 || upper === undefined) return lower.color;
-  const [r0, g0, b0] = channels(lower.color);
-  const [r1, g1, b1] = channels(upper.color);
-  return `#${hex2(r0 + f * (r1 - r0))}${hex2(g0 + f * (g1 - g0))}${hex2(b0 + f * (b1 - b0))}`;
+  const index = levelForValue(r, value);
+  if (index === undefined) return r.noDataColor;
+  return r.levels[index]?.color ?? r.noDataColor;
+}
+/** The line opacity of the level that holds `value`, or `noDataOpacity` for missing data. */
+export function opacityForValue(r: ColorRamp, value: number | undefined): number {
+  const index = levelForValue(r, value);
+  if (index === undefined) return r.noDataOpacity;
+  return r.levels[index]?.opacity ?? r.noDataOpacity;
+}
+/** WCAG relative luminance of a `#RRGGBB` color, in [0, 1]. */
+export function relativeLuminance(hex: string): number {
+  const lin = (i: number): number => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
 }

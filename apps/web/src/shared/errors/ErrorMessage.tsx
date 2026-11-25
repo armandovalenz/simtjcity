@@ -2,6 +2,8 @@
 import { useMemo, type ReactElement } from 'react';
 import type { ClientError } from '../api/types';
 import { useT } from '../i18n/i18n';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
 import { presentError } from './present-error';
 
 const NO_PATHS: ReadonlySet<string> = new Set();
@@ -24,22 +26,24 @@ export function ErrorMessage({
     [error.envelope, knownFieldPaths],
   );
   return (
-    <div role="alert">
-      <p>{t(presented.messageKey)}</p>
+    <Banner tone="danger" className="my-3">
+      <p className="m-0 font-medium">{t(presented.messageKey)}</p>
       {presented.unplacedFieldErrors.length > 0 ? (
-        <ul>
+        <ul className="my-2 list-disc pl-5">
           {presented.unplacedFieldErrors.map((fe, i) => (
             <li key={`${fe.path}:${String(i)}`}>{t(fe.messageKey)}</li>
           ))}
         </ul>
       ) : null}
-      <p>{t('errors.reference', { correlationId: presented.correlationId })}</p>
+      <p className="m-0 mt-2 font-mono text-xs text-muted">
+        {t('errors.reference', { correlationId: presented.correlationId })}
+      </p>
       {presented.retry ? (
-        <button type="button" onClick={onRetry}>
+        <Button className="mt-3" onClick={onRetry}>
           {t('common.tryAgain')}
-        </button>
+        </Button>
       ) : null}
-    </div>
+    </Banner>
   );
 }
 
@@ -56,7 +60,7 @@ export function FieldErrorText({ error, path, id }: FieldErrorTextProps): ReactE
   const presented = presentError(error.envelope, new Set([path]));
   if (presented.placedFieldErrors.length === 0) return null;
   return (
-    <span id={id}>
+    <span id={id} className="text-xs text-danger-text">
       {presented.placedFieldErrors.map((fe, i) => (
         <span key={`${fe.path}:${String(i)}`}>{t(fe.messageKey)}</span>
       ))}

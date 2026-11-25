@@ -3,7 +3,8 @@ import type { Permission } from '@simtj/contracts';
 
 export type TabId = 'overview' | 'plan' | 'simulate' | 'compare' | 'members';
 
-export type ShellRouteId = 'overview' | 'editor' | 'playback' | 'live' | 'comparison' | 'members';
+export type ShellRouteId =
+  'overview' | 'editor' | 'playback' | 'live' | 'runs' | 'comparison' | 'members';
 
 export interface RoutePermission {
   path: string;
@@ -16,6 +17,9 @@ export const ROUTE_PERMISSION_TABLE: Readonly<Record<ShellRouteId, RoutePermissi
   editor: { path: '/projects/:projectId/editor', permission: 'project.view', tab: 'plan' },
   playback: { path: '/projects/:projectId/playback', permission: 'run.replay', tab: 'simulate' },
   live: { path: '/projects/:projectId/runs/:runId/live', permission: 'run.replay' },
+  // The project's runs list. Reading it needs `project.view` (like the overview); every action on
+  // a row (watch, replay, details) is hidden without `run.replay`.
+  runs: { path: '/projects/:projectId/runs', permission: 'project.view' },
   comparison: {
     path: '/projects/:projectId/comparison',
     permission: 'comparison.view',

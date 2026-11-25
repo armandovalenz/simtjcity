@@ -3,6 +3,7 @@
 // drapes the extrusions itself: no per-building terrain offset is computed here (14.14).
 import type { StyleSpecification } from 'maplibre-gl';
 import { LAYER_IDS } from './layer-ids';
+import { tolerateRemovedMap } from './map-removed';
 
 export interface BuildingSpec {
   source: string;
@@ -76,10 +77,12 @@ export function mountBuildingLayer(map: BuildingMap, spec: BuildingSpec): () => 
     before,
   );
   return () => {
-    if (map.getLayer(LAYER_IDS.buildings) !== undefined) map.removeLayer(LAYER_IDS.buildings);
-    for (const [id, previous] of hidden) {
-      if (map.getLayer(id) !== undefined)
-        map.setLayoutProperty(id, 'visibility', previous ?? 'visible');
-    }
+    tolerateRemovedMap(() => {
+      if (map.getLayer(LAYER_IDS.buildings) !== undefined) map.removeLayer(LAYER_IDS.buildings);
+      for (const [id, previous] of hidden) {
+        if (map.getLayer(id) !== undefined)
+          map.setLayoutProperty(id, 'visibility', previous ?? 'visible');
+      }
+    });
   };
 }

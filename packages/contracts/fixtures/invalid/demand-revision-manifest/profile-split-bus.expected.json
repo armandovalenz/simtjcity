@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/assumptions/defaultProfile/vehicleClassSplit/bus"
+  ],
+  "fieldCodes": {
+    "/assumptions/defaultProfile/vehicleClassSplit/bus": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "29.4"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,10 @@
+{
+  "status": "READY",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "demandRevisionId": "demand-0001",
+  "failure": {
+    "code": "DEMAND_EMPTY",
+    "retryable": false
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/assumptions/defaultProfile/budgetScale"
+  ],
+  "fieldCodes": {
+    "/assumptions/defaultProfile/budgetScale": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "29.4"
+  ],
+  "refinements": []
+}

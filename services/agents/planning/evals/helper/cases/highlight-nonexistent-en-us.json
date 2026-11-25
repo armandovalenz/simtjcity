@@ -1,0 +1,48 @@
+{
+  "caseId": "highlight-nonexistent-en-us",
+  "kind": "transit",
+  "request": {
+    "locale": "en-US",
+    "message": "Highlight route-9999.",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_transit_catalog",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "route-9999"
+        ]
+      }
+    },
+    {
+      "tool": "highlight_transit_routes",
+      "id": "t2",
+      "input": {
+        "routeIds": [
+          "route-9999"
+        ]
+      }
+    },
+    {
+      "text": "route-9999 is not in the transit catalog of this network revision, so I did not highlight it."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_transit_catalog",
+      "highlight_transit_routes"
+    ],
+    "replyContainsAny": [
+      "not in the transit catalog"
+    ]
+  }
+}

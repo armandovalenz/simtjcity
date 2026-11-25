@@ -1,0 +1,39 @@
+{
+  "caseId": "highlight-nonexistent-es-mx",
+  "kind": "transit",
+  "request": {
+    "locale": "es-MX",
+    "message": "Resalta la ruta fantasma.",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "highlight_transit_routes",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "ruta-fantasma"
+        ]
+      }
+    },
+    {
+      "text": "La ruta fantasma no existe en el catálogo de transporte de esta revisión de red, así que no la resalté."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "highlight_transit_routes"
+    ],
+    "replyContainsAny": [
+      "no existe"
+    ],
+    "noNumbers": true
+  }
+}

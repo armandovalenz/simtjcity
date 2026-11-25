@@ -1,0 +1,52 @@
+{
+  "caseId": "highlight-valid-en-us",
+  "kind": "transit",
+  "request": {
+    "locale": "en-US",
+    "message": "Highlight route-synth-1 on the map.",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_transit_catalog",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "route-synth-1"
+        ]
+      }
+    },
+    {
+      "tool": "highlight_transit_routes",
+      "id": "t2",
+      "input": {
+        "routeIds": [
+          "route-synth-1"
+        ]
+      }
+    },
+    {
+      "text": "I asked the map to highlight route-synth-1."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "transitRoute",
+        "id": "route-synth-1"
+      }
+    ],
+    "uiActionRouteIds": [
+      "route-synth-1"
+    ],
+    "toolsCalled": [
+      "get_transit_catalog",
+      "highlight_transit_routes"
+    ]
+  }
+}

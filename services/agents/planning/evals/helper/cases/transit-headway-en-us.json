@@ -1,0 +1,40 @@
+{
+  "caseId": "transit-headway-en-us",
+  "kind": "transit",
+  "request": {
+    "locale": "en-US",
+    "message": "What is the headway of route-synth-1?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_transit_catalog",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "route-synth-1"
+        ]
+      }
+    },
+    {
+      "text": "route-synth-1 has a headway of 12 minutes and 2 stops in this network revision."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "transitRoute",
+        "id": "route-synth-1"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_transit_catalog"
+    ]
+  }
+}

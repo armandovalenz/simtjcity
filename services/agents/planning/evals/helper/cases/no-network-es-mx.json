@@ -1,0 +1,40 @@
+{
+  "caseId": "no-network-es-mx",
+  "kind": "missing-data",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuántos carriles tiene el tramo seleccionado?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "omitNetwork": true,
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816"
+        ]
+      }
+    },
+    {
+      "text": "No tengo datos de red para esta solicitud, así que no puedo responder."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_network_facts"
+    ],
+    "replyContainsAny": [
+      "No tengo datos"
+    ],
+    "noNumbers": true
+  }
+}

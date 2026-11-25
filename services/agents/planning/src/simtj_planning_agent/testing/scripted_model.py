@@ -16,8 +16,13 @@ def tool_turn(name: str, tool_use_id: str, model_input: dict[str, Any] | None = 
     return {"tool": name, "id": tool_use_id, "input": model_input or {}}
 
 
-def text_turn(text: str) -> dict:
-    return {"text": text}
+def text_turn(text: str, stop_reason: str = "end_turn") -> dict:
+    return {"text": text, "stopReason": stop_reason}
+
+
+def guardrail_turn(text: str = "[Assistant output redacted.]") -> dict:
+    """SYNTHETIC: what Bedrock streams when a guardrail intervenes (stopReason only)."""
+    return text_turn(text, "guardrail_intervened")
 
 
 async def stream_turn(
@@ -34,7 +39,7 @@ async def stream_turn(
     else:
         yield {"contentBlockDelta": {"delta": {"text": turn["text"]}}}
         yield {"contentBlockStop": {}}
-        yield {"messageStop": {"stopReason": "end_turn"}}
+        yield {"messageStop": {"stopReason": turn.get("stopReason", "end_turn")}}
     yield {
         "metadata": {
             "usage": {**usage, "totalTokens": usage["inputTokens"] + usage["outputTokens"]},

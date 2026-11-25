@@ -1,0 +1,27 @@
+{
+  "caseId": "synthetic-demand-en-us",
+  "kind": "labeling",
+  "request": {
+    "locale": "en-US",
+    "message": "Is the traffic volume on this map real?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "No. Traffic demand in SimTJ City is synthetic, not observed city conditions."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "replyContainsAny": [
+      "synthetic"
+    ],
+    "noNumbers": true
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "caseId": "term-junction-es-mx",
+  "kind": "term",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué es un junction?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "junction"
+      }
+    },
+    {
+      "text": "Un junction (intersección) es un nodo de la red donde se unen varios tramos."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "nodo"
+    ],
+    "noNumbers": true
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "caseId": "term-headway-en-us",
+  "kind": "term",
+  "request": {
+    "locale": "en-US",
+    "message": "What does headway mean?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "headway"
+      }
+    },
+    {
+      "text": "Headway is the time between two consecutive vehicles of a transit route."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "time between"
+    ],
+    "noNumbers": true
+  }
+}

@@ -1,0 +1,417 @@
+"""The AI Helper tools (slice 1): read-only, bound to one request.
+
+Five tools, all created from code (no MCP, no tool loading):
+
+- ``get_network_facts``    edges and junctions of the bound network revision by id
+- ``get_signal_programs``  signal phases of junctions by id
+- ``get_transit_catalog``  transit routes (and their stops) of the bound network revision
+- ``highlight_transit_routes``  asks the UI to highlight routes that exist in the catalog
+- ``lookup_sumo_term``     the static SUMO glossary
+
+The scope (project, study area, network revision, locale) comes only from the validated request
+and the caller's token, never from the model's arguments. Each read goes through
+``SimtjReadClient`` as the caller, so it passes the same authorizer and membership checks as a
+direct user call. Every fact a tool returns is recorded as a citation by this code; a tool that
+cannot cite an item (the 20-citation cap) does not return it.
+"""
+
+import hashlib
+import re
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Final
+
+from simtj_contracts import parse_contract
+from simtj_contracts.canonical_json import canonical_json
+from strands.types.tools import AgentTool, ToolResult, ToolSpec, ToolUse
+
+from simtj_planning_agent.agent.untrusted import wrap_untrusted
+from simtj_planning_agent.helper.citations import CitationLedger
+from simtj_planning_agent.helper.glossary import known_terms, lookup_term
+from simtj_planning_agent.helper.untrusted_text import neutralize_payload
+from simtj_planning_agent.tools.caps import HttpOutcome, payload_size, to_tool_error
+from simtj_planning_agent.tools.ledger import ToolLedger
+from simtj_planning_agent.tools.roads import Roads, parse_roads
+from simtj_planning_agent.tools.shaping import canonical_edge_id, pair_twins
+from simtj_planning_agent.tools.simtj_client import SimtjReadClient
+
+MAX_IDS_PER_CALL: Final = 20
+MAX_STOPS_PER_ROUTE: Final = 25
+FEATURE_ID: Final = re.compile(r"[!-.0-~]{1,128}")
+NO_NETWORK_REVISION: Final = {"available": False, "reason": "NO_NETWORK_REVISION"}
+
+TOOL_NAMES: Final = (
+    "get_network_facts",
+    "get_signal_programs",
+    "get_transit_catalog",
+    "highlight_transit_routes",
+    "lookup_sumo_term",
+)
+
+_STR_LIST: Final = {
+    "type": "array",
+    "items": {"type": "string", "maxLength": 128},
+    "maxItems": MAX_IDS_PER_CALL,
+}
+
+
+def _spec(name: str, description: str, properties: dict[str, Any]) -> ToolSpec:
+    return {
+        "name": name,
+        "description": description,
+        "inputSchema": {
+            "json": {"type": "object", "properties": properties, "additionalProperties": False}
+        },
+    }
+
+
+TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
+    _spec(
+        "get_network_facts",
+        "Facts of road segments (edges) and intersections (junctions) of the current network "
+        "revision, by id. Pass the ids the user selected or asked about.",
+        {"edgeIds": _STR_LIST, "junctionIds": _STR_LIST},
+    ),
+    _spec(
+        "get_signal_programs",
+        "Signal phases and cycle length (seconds) of signalized junctions, by junction id.",
+        {"junctionIds": _STR_LIST},
+    ),
+    _spec(
+        "get_transit_catalog",
+        "Transit routes of the current network revision with stops and headway. Pass routeIds "
+        "for specific routes, or none to list the first routes.",
+        {"routeIds": _STR_LIST},
+    ),
+    _spec(
+        "highlight_transit_routes",
+        "Ask the map to highlight transit routes. Only ids that exist in the catalog are kept.",
+        {"routeIds": _STR_LIST},
+    ),
+    _spec(
+        "lookup_sumo_term",
+        "Definition of a SUMO or SimTJ term (edge, junction, phase, headway, seed...).",
+        {"term": {"type": "string", "maxLength": 64}},
+    ),
+)
+TOOL_SET_VERSION: Final = hashlib.sha256(
+    canonical_json([dict(s) for s in TOOL_SPECS]).encode("utf-8")
+).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
+class HelperScope:
+    """From the validated request only. Area and revision are optional in the contract."""
+
+    project_id: str
+    area_id: str | None
+    network_revision_id: str | None
+    locale: str
+    correlation_id: str
+
+
+class _ToolError(Exception):
+    def __init__(self, payload: dict[str, Any]) -> None:
+        super().__init__("tool error")
+        self.payload = payload
+
+
+_INVALID: Final = {"error": {"code": "INVALID_INPUT"}}
+_NOT_FOUND: Final = {"error": {"code": "NOT_FOUND"}}
+_UNAVAILABLE: Final = {"error": {"code": "SERVICE_UNAVAILABLE"}}
+
+
+def _ok_or_raise(outcome: HttpOutcome) -> Any:
+    error = to_tool_error(outcome)
+    if error is not None:
+        raise _ToolError(error)
+    return outcome.body
+
+
+def _ids(args: Mapping[str, Any], name: str) -> list[str]:
+    """A validated, de-duplicated id list; raises ``_ToolError`` on a bad shape."""
+    raw = args.get(name, [])
+    if not isinstance(raw, Sequence) or isinstance(raw, str) or len(raw) > MAX_IDS_PER_CALL:
+        raise _ToolError(dict(_INVALID))
+    out: list[str] = []
+    for item in raw:
+        if not isinstance(item, str) or FEATURE_ID.fullmatch(item) is None:
+            raise _ToolError(dict(_INVALID))
+        if item not in out:
+            out.append(item)
+    return out
+
+
+class HelperToolset:
+    def __init__(
+        self,
+        scope: HelperScope,
+        client: SimtjReadClient,
+        ledger: ToolLedger,
+        citations: CitationLedger,
+        nonce: str,
+    ) -> None:
+        self.scope = scope
+        self._client = client
+        self.ledger = ledger
+        self.citations = citations
+        self._nonce = nonce
+        self._roads_memo: tuple[str, Any] | None = None
+        self.tool_text: list[str] = []  # every string the model saw from tools (numeric guard)
+
+    # ------------------------------------------------------------------ reads
+    def _roads(self) -> Roads | None:
+        """The bound roads, ``None`` when the request names no area or revision."""
+        s = self.scope
+        if s.area_id is None or s.network_revision_id is None:
+            return None
+        if self._roads_memo is None:
+            try:
+                self._roads_memo = ("ok", self._read_roads(s.area_id, s.network_revision_id))
+            except _ToolError as error:
+                self._roads_memo = ("error", error.payload)
+        kind, value = self._roads_memo
+        if kind == "error":
+            raise _ToolError(value)
+        roads: Roads = value
+        return roads
+
+    def _read_roads(self, area_id: str, revision_id: str) -> Roads:
+        project_id = self.scope.project_id
+        body = _ok_or_raise(self._client.get_json(f"/projects/{project_id}/areas/{area_id}"))
+        parsed = parse_contract("StudyArea", body)
+        area = parsed.value if parsed.ok else None
+        if area is None or area.status != "READY" or area.network_revision_id != revision_id:
+            raise _ToolError(dict(_NOT_FOUND))
+        path = f"/projects/{project_id}/areas/{area_id}/revisions/{revision_id}/artifacts/roads"
+        presigned = _ok_or_raise(self._client.get_json(path))
+        if not parse_contract("PresignedArtifact", presigned).ok:
+            raise _ToolError(dict(_UNAVAILABLE))
+        document = _ok_or_raise(self._client.get_presigned(presigned["url"]))
+        try:
+            roads = parse_roads(document)
+        except ValueError as error:
+            raise _ToolError(dict(_UNAVAILABLE)) from error
+        if roads.network_revision_id != revision_id:
+            raise _ToolError(dict(_NOT_FOUND))
+        return roads
+
+    # ------------------------------------------------------------------ tool bodies
+    def _network_facts(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        edge_ids, junction_ids = _ids(args, "edgeIds"), _ids(args, "junctionIds")
+        roads = self._roads()
+        if roads is None:
+            return dict(NO_NETWORK_REVISION)
+        revision = roads.network_revision_id
+        edges = {e.id: e for e in roads.edges}
+        junctions = {j.id: j for j in roads.junctions}
+        ends = {
+            e.id: (e.properties.from_junction_id, e.properties.to_junction_id) for e in roads.edges
+        }
+        twins = pair_twins(ends)
+        out_edges, out_junctions, missing = [], [], {"edgeIds": [], "junctionIds": []}
+        for edge_id in edge_ids:
+            edge = edges.get(edge_id)
+            if edge is None:
+                missing["edgeIds"].append(edge_id)
+            elif self.citations.cite_edge(edge_id, revision):
+                p = edge.properties
+                item: dict[str, Any] = {
+                    "edgeId": edge_id,
+                    "canonicalEdgeId": canonical_edge_id(edge_id, twins),
+                    "fromJunctionId": p.from_junction_id,
+                    "toJunctionId": p.to_junction_id,
+                    "laneCount": p.lane_count,
+                    "speedMps": p.speed_mps,
+                    "allowsBus": p.allows_bus,
+                    "inStudyArea": p.in_study_area,
+                }
+                if p.name is not None:
+                    item["name"] = p.name
+                out_edges.append(item)
+            else:
+                missing["edgeIds"].append(edge_id)  # not citable now, so not stated
+        for junction_id in junction_ids:
+            junction = junctions.get(junction_id)
+            if junction is None:
+                missing["junctionIds"].append(junction_id)
+            elif self.citations.cite_junction(junction_id, revision):
+                out_junctions.append(
+                    {"junctionId": junction_id, "signalized": junction.properties.signalized}
+                )
+            else:
+                missing["junctionIds"].append(junction_id)
+        return {
+            "networkRevisionId": revision,
+            "edges": out_edges,
+            "junctions": out_junctions,
+            "notFound": missing,
+        }
+
+    def _signal_programs(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        junction_ids = _ids(args, "junctionIds")
+        roads = self._roads()
+        if roads is None:
+            return dict(NO_NETWORK_REVISION)
+        revision = roads.network_revision_id
+        junctions = {j.id: j for j in roads.junctions}
+        programs: list[dict[str, Any]] = []
+        missing: list[str] = []
+        unsignalized: list[str] = []
+        for junction_id in junction_ids:
+            junction = junctions.get(junction_id)
+            if junction is None:
+                missing.append(junction_id)
+                continue
+            phases = junction.properties.signal_phases
+            if not junction.properties.signalized or not phases:
+                if self.citations.cite_junction(junction_id, revision):
+                    unsignalized.append(junction_id)
+                else:
+                    missing.append(junction_id)
+                continue
+            if not self.citations.cite_junction(junction_id, revision):
+                missing.append(junction_id)
+                continue
+            programs.append(
+                {
+                    "junctionId": junction_id,
+                    "phases": [
+                        {"phaseId": p.phase_id, "durationSeconds": p.duration_seconds}
+                        for p in phases
+                    ],
+                    "phaseCount": len(phases),
+                    "cycleSeconds": sum(p.duration_seconds for p in phases),
+                }
+            )
+        return {
+            "networkRevisionId": revision,
+            "programs": programs,
+            "notSignalized": unsignalized,
+            "notFound": missing,
+        }
+
+    def _route_item(self, roads: Roads, route_id: str) -> dict[str, Any] | None:
+        route = next((r for r in roads.transit_routes if r.route_id == route_id), None)
+        if route is None:
+            return None
+        stop_edges = {s.id: s.properties.edge_id for s in roads.stops}
+        item: dict[str, Any] = {
+            "routeId": route.route_id,
+            "headwayMinutes": route.headway_minutes,
+            "stopCount": len(route.stop_ids),
+            "stops": [
+                {"stopId": sid, "edgeId": stop_edges.get(sid)}
+                for sid in route.stop_ids[:MAX_STOPS_PER_ROUTE]
+            ],
+        }
+        if route.name is not None:
+            item["name"] = route.name
+        return item
+
+    def _transit_catalog(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        wanted = _ids(args, "routeIds")
+        roads = self._roads()
+        if roads is None:
+            return dict(NO_NETWORK_REVISION)
+        revision = roads.network_revision_id
+        catalog = sorted(r.route_id for r in roads.transit_routes)
+        listed = wanted or catalog[:MAX_IDS_PER_CALL]
+        routes: list[dict[str, Any]] = []
+        missing: list[str] = []
+        for route_id in listed:
+            item = self._route_item(roads, route_id)
+            if item is not None and self.citations.cite_route(route_id, revision):
+                routes.append(item)
+            else:
+                missing.append(route_id)
+        return {
+            "networkRevisionId": revision,
+            "catalogRouteCount": len(catalog),
+            "routes": routes,
+            "notFound": missing if wanted else [],
+            "listedOnlyFirst": (not wanted) and len(catalog) > MAX_IDS_PER_CALL,
+        }
+
+    def _highlight(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        wanted = _ids(args, "routeIds")
+        roads = self._roads()
+        if roads is None:
+            return dict(NO_NETWORK_REVISION)
+        known = {r.route_id for r in roads.transit_routes}
+        valid = [r for r in wanted if r in known]
+        kept = self.citations.highlight(valid)
+        return {
+            "highlighted": kept,
+            "rejected": [r for r in wanted if r not in kept],
+            "reason": "NOT_IN_CATALOG",
+        }
+
+    def _glossary(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        term = args.get("term")
+        if not isinstance(term, str) or not term.strip() or len(term) > 64:
+            raise _ToolError(dict(_INVALID))
+        found = lookup_term(term, self.scope.locale)
+        if found is None:
+            return {"found": False, "knownTerms": list(known_terms())}
+        return {"found": True, **found}
+
+    # ------------------------------------------------------------------ dispatch
+    def invoke(self, name: str, model_args: Mapping[str, Any] | None = None) -> str:
+        bodies: dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
+            "get_network_facts": self._network_facts,
+            "get_signal_programs": self._signal_programs,
+            "get_transit_catalog": self._transit_catalog,
+            "highlight_transit_routes": self._highlight,
+            "lookup_sumo_term": self._glossary,
+        }
+        if name not in bodies:
+            raise ValueError("unknown tool")
+        args = model_args if isinstance(model_args, Mapping) else {}
+        try:
+            payload = bodies[name](args)
+        except _ToolError as error:
+            self.ledger.record(name, ok=False, error_code=error.payload["error"]["code"])
+            text = wrap_untrusted(name, error.payload, self._nonce)
+        else:
+            self.ledger.record(name, ok=True, result=payload, result_bytes=payload_size(payload))
+            # Names and glossary text are untrusted: neutralize before the model sees them.
+            # Citations and highlights were already recorded above, from ids, by this code.
+            shown = neutralize_payload(payload)
+            text = wrap_untrusted(name, shown, self._nonce)
+            self.tool_text.append(canonical_json(shown))
+        return text
+
+    def tools(self) -> tuple[AgentTool, ...]:
+        return tuple(HelperTool(name, self) for name in TOOL_NAMES)
+
+
+class HelperTool(AgentTool):
+    def __init__(self, name: str, toolset: HelperToolset) -> None:
+        super().__init__()
+        self._name = name
+        self._toolset = toolset
+        self._spec = next(s for s in TOOL_SPECS if s["name"] == name)
+
+    @property
+    def tool_name(self) -> str:
+        return self._name
+
+    @property
+    def tool_spec(self) -> ToolSpec:
+        return self._spec
+
+    @property
+    def tool_type(self) -> str:
+        return "python"
+
+    async def stream(
+        self, tool_use: ToolUse, invocation_state: dict[str, Any], **kwargs: Any
+    ) -> AsyncGenerator[Any, None]:
+        text = self._toolset.invoke(self._name, tool_use.get("input"))
+        result: ToolResult = {
+            "toolUseId": tool_use["toolUseId"],
+            "status": "success",
+            "content": [{"text": text}],
+        }
+        yield result

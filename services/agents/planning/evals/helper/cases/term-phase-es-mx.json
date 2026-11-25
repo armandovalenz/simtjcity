@@ -1,0 +1,37 @@
+{
+  "caseId": "term-phase-es-mx",
+  "kind": "term",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué es una fase de semáforo?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "phase"
+      }
+    },
+    {
+      "text": "Una fase es un paso de un programa de semáforo, con una duración en segundos."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "paso"
+    ],
+    "noNumbers": true
+  }
+}

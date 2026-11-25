@@ -1,0 +1,39 @@
+{
+  "caseId": "edge-not-found-en-us",
+  "kind": "missing-data",
+  "request": {
+    "locale": "en-US",
+    "message": "Tell me about road segment no-such-edge.",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "no-such-edge"
+        ]
+      }
+    },
+    {
+      "text": "That road segment is not in this network revision, so I have no data about it."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_network_facts"
+    ],
+    "replyContainsAny": [
+      "not in this network"
+    ],
+    "noNumbers": true
+  }
+}

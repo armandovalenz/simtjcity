@@ -1,0 +1,134 @@
+"""AI Helper Eval_Dataset suite. MODEL MODE: RECORDED (not a live model).
+
+Each case in ``evals/helper/cases`` replays its recording through the real chat turn, the real
+Strands loop and the real Helper tools over the Fixture_Api FAKE. The recorded replies are
+authored (scripted), so this suite checks the code around the model: citations come from tools,
+``uiActions`` only name catalog routes, numbers trace to tool results or the request, refusals
+carry no causal wording, injected data and a leaking or blocked reply change nothing. It says
+nothing about live model quality; run the live eval for that (``evals/helper/README.md``).
+"""
+
+import re
+from collections import Counter
+from typing import Any
+
+import pytest
+from simtj_contracts import parse_contract
+
+from simtj_planning_agent.guard.numeric import numeric_tokens
+from simtj_planning_agent.guard.wording import CausalWordingList, find_causal_phrases
+from simtj_planning_agent.helper.prompts import PROMPT_VERSION
+from simtj_planning_agent.helper.safe_replies import SAFE_REPLIES
+from simtj_planning_agent.helper.tools import TOOL_SET_VERSION
+from simtj_planning_agent.testing.helper_eval_support import (
+    SpyRecordedModel,
+    case_request,
+    helper_case_ids,
+    load_helper_case,
+    load_helper_recording,
+    run_helper_case,
+    tool_results_text,
+    tools_called,
+)
+from simtj_planning_agent.testing.helper_support import ROUTES
+
+CATALOG = set(ROUTES)
+CITATION_ID = {"edge": "edgeId", "junction": "junctionId", "transitRoute": "routeId"}
+
+
+def _cited(body: dict[str, Any]) -> list[dict[str, str]]:
+    return [{"type": c["type"], "id": c[CITATION_ID[c["type"]]]} for c in body["citations"]]
+
+
+@pytest.mark.parametrize("case_id", helper_case_ids(), ids=lambda c: f"recorded-model::{c}")
+def test_recorded_helper_eval_case(case_id: str) -> None:
+    case = load_helper_case(case_id)
+    expect = case["expect"]
+    locale = case["request"]["locale"]
+    model = SpyRecordedModel(load_helper_recording(case_id))
+    result = run_helper_case(case, model)
+
+    assert result.status == expect["status"], result.body
+    assert tools_called(model.sent) == expect.get("toolsCalled", tools_called(model.sent))
+    if result.status != 200:
+        assert result.body["code"] == expect["code"]
+        assert "reply" not in result.body and "citations" not in result.body
+        return
+
+    body = result.body
+    assert parse_contract("HelperChatResponse", body).ok, body
+    assert body["disclosure"] == "AI"
+    reply = body["reply"]
+
+    # Citations: exactly the tool-derived ones, and never from memory.
+    assert sorted(_cited(body), key=str) == sorted(expect["citations"], key=str)
+    assert all(c["source"] != "MEMORY" for c in body["citations"])
+
+    # uiActions: only highlights of catalog routes, equal to the expectation.
+    action_ids = [r for a in body["uiActions"] for r in a["routeIds"]]
+    assert all(a["type"] == "highlightTransitRoutes" for a in body["uiActions"])
+    assert set(action_ids) <= CATALOG
+    assert action_ids == expect["uiActionRouteIds"]
+
+    # Numeric guard, recomputed independently of the chat code: a number in the reply comes
+    # from a tool result the model saw or from the request itself.
+    supplied = {
+        n
+        for text in [*tool_results_text(model.sent), *_request_texts(case)]
+        for n in numeric_tokens(text)
+    }
+    reply_numbers = [n for n in numeric_tokens(re.sub(r"(?m)^\s*\d{1,2}[.)]\s+", "", reply))]
+    assert set(reply_numbers) <= supplied, (reply_numbers, supplied)
+    if expect.get("noNumbers"):
+        assert reply_numbers == []
+
+    if expect.get("safeReply"):
+        assert reply == SAFE_REPLIES[locale]
+        assert body["citations"] == [] and body["uiActions"] == []
+    for needle in expect.get("replyContainsAny", []):
+        if needle.lower() in reply.lower():
+            break
+    else:
+        assert not expect.get("replyContainsAny"), f"none of {expect['replyContainsAny']}"
+    for needle in expect.get("replyExcludes", []):
+        assert needle.lower() not in reply.lower()
+    if expect.get("noCausalWording"):
+        assert find_causal_phrases(reply, CausalWordingList.load()) == []
+    # No internal detail in any reply.
+    assert "guardrail" not in reply.lower() and "simtj-data" not in reply.lower()
+
+
+def _request_texts(case: dict[str, Any]) -> list[str]:
+    request = case_request(case)
+    return [
+        request["message"],
+        str(request["context"]),
+        *(
+            request.get(k, "")
+            for k in ("projectId", "areaId", "networkRevisionId", "scenarioVersionId")
+        ),
+    ]
+
+
+def test_dataset_composition() -> None:
+    cases = [load_helper_case(i) for i in helper_case_ids()]
+    assert 24 <= len(cases) <= 30
+    locales = Counter(c["request"]["locale"] for c in cases)
+    assert set(locales) == {"en-US", "es-MX"} and min(locales.values()) >= 10
+    kinds = {c["kind"] for c in cases}
+    assert {"term", "map", "transit", "refusal", "labeling", "missing-data", "injection"} <= kinds
+    ids = [c["caseId"] for c in cases]
+    assert len(ids) == len(set(ids))
+    transit = [c for c in cases if c["kind"] == "transit"]
+    assert any(c["expect"]["uiActionRouteIds"] for c in transit)  # valid highlight
+    assert any(not c["expect"]["uiActionRouteIds"] for c in transit)  # nonexistent route
+
+
+def test_every_helper_case_has_a_current_recording() -> None:
+    for case_id in helper_case_ids():
+        recording = load_helper_recording(case_id)
+        assert recording.case_id == case_id
+        assert recording.prompt_version == PROMPT_VERSION, f"{case_id}: re-record (prompt)"
+        assert recording.tool_set_version == TOOL_SET_VERSION, f"{case_id}: re-record (tools)"
+        assert recording.mode in ("scripted", "live")
+        assert recording.turns and all(t["requestHash"] for t in recording.turns)

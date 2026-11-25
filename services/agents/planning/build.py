@@ -41,8 +41,9 @@ HANDLERS: Final = {
     "planning-api": "simtj_planning_agent/api/handler.py",
     "planning-worker": "simtj_planning_agent/worker/handler.py",
 }
-# The agent runtime and the HTTP tools run in the AgentCore container, not in a Lambda.
-EXCLUDED_PARTS: Final = frozenset({"agent", "testing", "evals", "__pycache__"})
+# The agent runtime, the AI Helper and the HTTP tools run in the AgentCore container, not in a
+# Lambda.
+EXCLUDED_PARTS: Final = frozenset({"agent", "helper", "testing", "evals", "__pycache__"})
 EXCLUDED_FILES: Final = frozenset({"tools/toolset.py", "tools/simtj_client.py"})
 
 

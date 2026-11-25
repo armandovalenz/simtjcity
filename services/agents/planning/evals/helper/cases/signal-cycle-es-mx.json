@@ -1,0 +1,40 @@
+{
+  "caseId": "signal-cycle-es-mx",
+  "kind": "map",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuánto dura el ciclo del semáforo en el junction 14073401563?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {
+        "junctionIds": [
+          "14073401563"
+        ]
+      }
+    },
+    {
+      "text": "El semáforo de esta intersección tiene 4 fases y un ciclo de 90 segundos."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "junction",
+        "id": "14073401563"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_signal_programs"
+    ]
+  }
+}

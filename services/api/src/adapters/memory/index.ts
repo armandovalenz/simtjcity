@@ -12,6 +12,7 @@ export * from './clock.js';
 export * from './cognito.js';
 export * from './db.js';
 export * from './faults.js';
+export * from './helper-agent.js';
 export * from './ids.js';
 export * from './invoker.js';
 export * from './jobs.js';

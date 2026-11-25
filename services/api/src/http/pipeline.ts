@@ -113,6 +113,11 @@ export interface RouteSpec<P> {
    */
   readonly normalizeBody?: (raw: unknown) => unknown;
   readonly query?: ContractName;
+  /**
+   * Runs on the coerced query and the parsed path before the `query` contract check, for a
+   * query contract that also names a path parameter (such as `projectId`).
+   */
+  normalizeQuery?(raw: Record<string, unknown>, path: P): unknown;
   readonly path: PathParamSpec<P>;
   /** Validated before return (16.2). */
   readonly response: ContractName | ResponseSpec;
@@ -145,6 +150,8 @@ export interface RequestContext<B, Q, P> {
   readonly query: Q;
   readonly body: B;
   readonly rawBody: Uint8Array;
+  /** Request headers as received. A handler that forwards credentials reads `authorization`. */
+  readonly headers: Readonly<Record<string, string | undefined>>;
   readonly idempotency: IdempotencyContext | null;
   readonly deps: Deps;
 }
@@ -259,7 +266,13 @@ async function run<B, Q, P>(
     allowRoleField: spec.allowRoleField === true,
   });
   if (identity.length > 0) throw new DomainError('VALIDATION_ERROR', identity);
-  const parsedQuery = spec.query === undefined ? undefined : parseOrThrow(spec.query, query);
+  const parsedQuery =
+    spec.query === undefined
+      ? undefined
+      : parseOrThrow(
+          spec.query,
+          spec.normalizeQuery === undefined ? query : spec.normalizeQuery(query, path),
+        );
   const parsedBody =
     spec.body === undefined
       ? undefined
@@ -312,6 +325,7 @@ async function run<B, Q, P>(
     query: parsedQuery as Q,
     body: parsedBody as B,
     rawBody,
+    headers: event.headers ?? {},
     idempotency,
     deps,
   });

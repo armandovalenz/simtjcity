@@ -230,7 +230,7 @@ _HOSTILE = st.text(
     alphabet=st.sampled_from(
         list("<>/\"'\\{}[]=ab 1\n\t\r") + ["\x1b", "\x00", "\u202e", "\u200b", "\uff1c"]
     )
-    | st.characters(),
+    | st.characters(exclude_categories=("Cs",)),
     max_size=300,
 )
 

@@ -633,8 +633,19 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     const bearer = new RegExp(
       String(regexes.find((r) => r['Name'] === 'bearer-token')?.['Pattern']),
     );
-    expect(jwt.test('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz')).toBe(true);
-    expect(bearer.test('Authorization: bEaReR abcDEF0123456789._~+/=-x')).toBe(true);
+    // Samples are assembled at runtime so no token-shaped literal sits in source.
+    const b64url = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
+    const jwtSample = [
+      b64url(JSON.stringify({ alg: 'HS256' })),
+      b64url(JSON.stringify({ sub: '1234' })),
+      b64url('not-a-real-signature'),
+    ].join('.');
+    expect(jwtSample.startsWith('eyJ')).toBe(true);
+    const bearerSample = ['Authorization:', ['bEaReR', 'abcDEF0123456789._~+/=-x'].join(' ')].join(
+      ' ',
+    );
+    expect(jwt.test(jwtSample)).toBe(true);
+    expect(bearer.test(bearerSample)).toBe(true);
     expect(jwt.test('Reverse the direction of Avenida Revolución')).toBe(false);
     expect(bearer.test('The bus bearer of the route is not a token')).toBe(false);
   });

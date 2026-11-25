@@ -34,8 +34,8 @@ const T0 = '2026-01-01T00:00:00.000Z';
 const P1 = 'prj-01aaaa';
 const P2 = 'prj-01bbbb';
 const TOKEN = 'opaque-access-token-1';
-const SESSION = 'session-0123456789abcdef';
-const KEY = 'idem-0123456789abcdef';
+const SESSION = 'session-helper-chat-one';
+const KEY = 'idem-helper-chat-one';
 
 function setup() {
   const h = harness();
@@ -157,7 +157,7 @@ describe('POST /projects/{projectId}/ai/helper/chat', () => {
     await seed(h);
     const res = await chat(
       asA({
-        headers: headers('idem-other-0123456789'),
+        headers: headers('idem-helper-chat-other'),
         path: { projectId: P1 },
         body: chatBody(),
       }),
@@ -206,7 +206,7 @@ describe('POST /projects/{projectId}/ai/helper/chat', () => {
     );
     expect(noKey.statusCode).toBe(400);
     const noToken = await chat(
-      asA({ headers: idem(), path: { projectId: P1 }, body: chatBody() }),
+      asA({ headers: idem(KEY), path: { projectId: P1 }, body: chatBody() }),
       h.deps,
     );
     expect(noToken.statusCode).toBe(401);
@@ -300,7 +300,7 @@ describe('POST /projects/{projectId}/ai/helper/chat', () => {
       if (reply !== undefined) return reply;
       if (name === 'a wrong correlationId')
         return { ...good, correlationId: '66666666-6666-4666-8666-666666666666' };
-      if (name === 'a wrong session') return { ...good, sessionId: 'another-session-0123456789' };
+      if (name === 'a wrong session') return { ...good, sessionId: 'session-helper-chat-other' };
       return { ...good, patchSet: { operations: [] } };
     };
     const res = await chat(
@@ -323,9 +323,9 @@ describe('POST /projects/{projectId}/ai/helper/chat', () => {
     agent.failure = 'TIMEOUT';
     await chat(
       asA({
-        headers: headers('idem-second-0123456789'),
+        headers: headers('idem-helper-chat-two'),
         path: { projectId: P1 },
-        body: chatBody({ message: secret, idempotencyKey: 'idem-second-0123456789' }),
+        body: chatBody({ message: secret, idempotencyKey: 'idem-helper-chat-two' }),
       }),
       h.deps,
     );
@@ -431,12 +431,12 @@ describe('POST /projects/{projectId}/ai/helper/memory/clear', () => {
     expect(json(all)['deletedCount']).toBe(2);
     const sel = await clear(
       asA({
-        headers: headers('idem-second-0123456789'),
+        headers: headers('idem-helper-chat-two'),
         path: { projectId: P1 },
         body: clearBody({
           scope: 'SELECTED',
           recordIds: ['m1'],
-          idempotencyKey: 'idem-second-0123456789',
+          idempotencyKey: 'idem-helper-chat-two',
         }),
       }),
       h.deps,
@@ -471,9 +471,9 @@ describe('POST /projects/{projectId}/ai/helper/memory/clear', () => {
     expect(bad.statusCode).toBe(400);
     const ev = () =>
       asA({
-        headers: headers('idem-clear-0123456789ab'),
+        headers: headers('idem-helper-clear-one'),
         path: { projectId: P1 },
-        body: clearBody({ idempotencyKey: 'idem-clear-0123456789ab' }),
+        body: clearBody({ idempotencyKey: 'idem-helper-clear-one' }),
       });
     await clear(ev(), h.deps);
     await clear(ev(), h.deps);
@@ -544,9 +544,9 @@ describe('properties (100 runs each)', () => {
         });
         const bad = await chat(
           asA({
-            headers: headers('idem-second-0123456789'),
+            headers: headers('idem-helper-chat-two'),
             path: { projectId: P1 },
-            body: chatBody({ idempotencyKey: 'idem-second-0123456789' }),
+            body: chatBody({ idempotencyKey: 'idem-helper-chat-two' }),
           }),
           h.deps,
         );
@@ -592,9 +592,9 @@ describe('properties (100 runs each)', () => {
           });
           const wrong = await clear(
             asA({
-              headers: headers('idem-second-0123456789'),
+              headers: headers('idem-helper-chat-two'),
               path: { projectId: P1 },
-              body: { projectId: P1, scope: 'ALL', idempotencyKey: 'idem-second-0123456789' },
+              body: { projectId: P1, scope: 'ALL', idempotencyKey: 'idem-helper-chat-two' },
             }),
             h.deps,
           );
@@ -616,9 +616,9 @@ describe('authorization by role (helper.use, DC-50)', () => {
       chat: f({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
       list: f({ headers: { authorization: `Bearer ${TOKEN}` }, path: { projectId: P1 } }),
       clear: f({
-        headers: headers('idem-clear-0123456789'),
+        headers: headers('idem-helper-clear-two'),
         path: { projectId: P1 },
-        body: { projectId: P1, scope: 'ALL', idempotencyKey: 'idem-clear-0123456789' },
+        body: { projectId: P1, scope: 'ALL', idempotencyKey: 'idem-helper-clear-two' },
       }),
     };
   };

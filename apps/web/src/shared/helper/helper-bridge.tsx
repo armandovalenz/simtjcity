@@ -1,0 +1,125 @@
+// Helper bridge: how Feature_Modules talk to the AI Helper without the shell importing them.
+// - A feature registers what the user is looking at with `useHelperContext`.
+// - A feature reacts to the Helper's `uiActions` with `useHelperUiActions`.
+// The bridge is a plain object behind a React context. Without a provider both hooks do nothing,
+// so a feature renders the same in isolation and in tests.
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import type { HelperUiAction } from './helper-endpoints';
+
+export type HelperActiveTool = 'SELECT' | 'DIRECTION' | 'SIGNAL' | 'TRANSIT';
+
+/** What the editor tells the Helper. Every field is optional; IDs are SUMO IDs of `networkRevisionId`. */
+export interface HelperContextValue {
+  networkRevisionId?: string | undefined;
+  areaId?: string | undefined;
+  scenarioVersionId?: string | undefined;
+  selectedEdgeIds?: readonly string[] | undefined;
+  selectedJunctionIds?: readonly string[] | undefined;
+  selectedTransitRouteIds?: readonly string[] | undefined;
+  activeTool?: HelperActiveTool | undefined;
+}
+
+export type HelperUiActionListener = (action: HelperUiAction) => void;
+
+export interface HelperBridge {
+  /** Sets or replaces the registration `token` holds. Returns nothing; call `unregister` to drop it. */
+  register(token: symbol, value: HelperContextValue): void;
+  unregister(token: symbol): void;
+  /** The merged context: registrations in order, a later defined field wins. */
+  snapshot(): HelperContextValue;
+  subscribeUiActions(listener: HelperUiActionListener): () => void;
+  dispatchUiActions(actions: readonly HelperUiAction[]): void;
+}
+
+const FIELDS = [
+  'networkRevisionId',
+  'areaId',
+  'scenarioVersionId',
+  'selectedEdgeIds',
+  'selectedJunctionIds',
+  'selectedTransitRouteIds',
+  'activeTool',
+] as const satisfies readonly (keyof HelperContextValue)[];
+
+export function createHelperBridge(): HelperBridge {
+  const registrations = new Map<symbol, HelperContextValue>();
+  const listeners = new Set<HelperUiActionListener>();
+  return {
+    register(token, value) {
+      registrations.delete(token);
+      registrations.set(token, value);
+    },
+    unregister(token) {
+      registrations.delete(token);
+    },
+    snapshot() {
+      let merged: HelperContextValue = {};
+      for (const value of registrations.values()) {
+        for (const field of FIELDS) {
+          if (value[field] !== undefined) merged = { ...merged, [field]: value[field] };
+        }
+      }
+      return merged;
+    },
+    subscribeUiActions(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    dispatchUiActions(actions) {
+      for (const action of actions) {
+        for (const listener of [...listeners]) listener(action);
+      }
+    },
+  };
+}
+
+const HelperBridgeContext = createContext<HelperBridge | null>(null);
+
+export function HelperBridgeProvider(props: {
+  readonly bridge?: HelperBridge;
+  readonly children?: ReactNode;
+}): ReactNode {
+  const own = useMemo(() => props.bridge ?? createHelperBridge(), [props.bridge]);
+  return <HelperBridgeContext.Provider value={own}>{props.children}</HelperBridgeContext.Provider>;
+}
+
+/** The bridge, or `null` outside a provider. */
+export function useOptionalHelperBridge(): HelperBridge | null {
+  return useContext(HelperBridgeContext);
+}
+
+/**
+ * Register what the user is looking at. Call it from the feature that owns the selection; the
+ * registration is dropped when the component unmounts. The value may change on every render:
+ * it is compared by content, so a fresh object or array with the same IDs does not re-register.
+ */
+export function useHelperContext(value: HelperContextValue): void {
+  const bridge = useOptionalHelperBridge();
+  const token = useRef<symbol>(Symbol('helper-context'));
+  const key = JSON.stringify(FIELDS.map((field) => value[field] ?? null));
+  const latest = useRef(value);
+  latest.current = value;
+  useEffect(() => {
+    if (bridge === null) return;
+    const current = token.current;
+    bridge.register(current, latest.current);
+    return () => {
+      bridge.unregister(current);
+    };
+  }, [bridge, key]);
+}
+
+/** Run `handler` for every UI action a Helper reply returns. Only `highlightTransitRoutes` exists in slice 1. */
+export function useHelperUiActions(handler: HelperUiActionListener): void {
+  const bridge = useOptionalHelperBridge();
+  const latest = useRef(handler);
+  latest.current = handler;
+  useEffect(() => {
+    if (bridge === null) return;
+    return bridge.subscribeUiActions((action) => {
+      latest.current(action);
+    });
+  }, [bridge]);
+}

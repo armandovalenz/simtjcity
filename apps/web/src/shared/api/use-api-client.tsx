@@ -18,3 +18,8 @@ export function useApiClient(): ApiClient {
   if (client === null) throw new Error('useApiClient must be used inside ApiClientProvider');
   return client;
 }
+
+/** The client, or `null` outside the provider; for shared chrome that must also render without one. */
+export function useOptionalApiClient(): ApiClient | null {
+  return useContext(ApiClientContext);
+}

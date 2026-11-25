@@ -40,7 +40,6 @@ describe('Feature: data-contracts (transit stop catalog properties, DC-48)', () 
           ]);
         },
       ),
-      { numRuns: 100 },
     );
   });
   it('Property 65: empty osmRefs is valid at 1.1.x only with a catalogRef', () => {
@@ -64,7 +63,6 @@ describe('Feature: data-contracts (transit stop catalog properties, DC-48)', () 
           expect(paths('IdMapping', { ...stripped, schemaVersion: '1.0.0' })).toEqual([]);
         });
       }),
-      { numRuns: 100 },
     );
   });
 });

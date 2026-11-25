@@ -79,7 +79,6 @@ describe('Feature: data-contracts (transit stop catalog keys, DC-48)', () => {
           expect(parseKey(key)).toEqual({ kind, args: { stopCatalogVersion } });
         }
       }),
-      { numRuns: 100 },
     );
   });
   it('Property 63: bad versions are rejected and key families never collide (Validates: Requirements 22.4, 22.7)', () => {
@@ -114,7 +113,6 @@ describe('Feature: data-contracts (transit stop catalog keys, DC-48)', () => {
           expect(parseKey(projectKey)?.kind).toBe('networkManifest');
         },
       ),
-      { numRuns: 100 },
     );
   });
   it('keeps every key template free of mutable segments', () => {

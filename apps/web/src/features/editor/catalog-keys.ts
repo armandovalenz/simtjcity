@@ -465,6 +465,8 @@ export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
   'editor.v2.transit.stopAdded',
   'editor.v2.transit.catalogRoute',
   'editor.v2.transit.stopsOnRoute',
+  'editor.helper.routesShown',
+  'editor.helper.routesClear',
   'editor.v2.hint.directions',
   'editor.v2.hint.signals',
   'editor.v2.hint.notSignalized',

@@ -36,6 +36,9 @@ import { LatestRunChip } from './run/LatestRunChip';
 import { SimulateControl } from './run/SimulateControl';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { ToolRail } from './panels/ToolRail';
+import { EditorHelperBridge } from './helper/shell-adapter';
+import { RouteHighlightProvider } from './helper/route-highlight-store';
+import { RouteHighlightNotice } from './helper/RouteHighlightNotice';
 import { ToolProvider, toolForKey, useTool } from './panels/tool-context';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
 import { useDispatch, useEditorState } from './session/store';
@@ -77,7 +80,10 @@ function isTextTarget(target: EventTarget | null): boolean {
 export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): ReactElement {
   return (
     <ToolProvider>
-      <EditorViewBody {...props} />
+      <RouteHighlightProvider>
+        <EditorHelperBridge />
+        <EditorViewBody {...props} />
+      </RouteHighlightProvider>
     </ToolProvider>
   );
 }
@@ -197,6 +203,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
           <ToolRail />
           <div className={`${SIDE_COLUMN} ${SIDE_SCROLL}`} data-testid="editor-side-column">
             <ReadOnlyBanner />
+            <RouteHighlightNotice />
             <SetupPanel />
             {showLayers ? <NetworkViewPanel /> : null}
             {showLayers ? <MapFocusMenu /> : null}

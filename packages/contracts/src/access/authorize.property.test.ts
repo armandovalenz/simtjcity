@@ -1,12 +1,12 @@
 // Property 29 (design "Correctness Properties"; Requirement 23.11–23.15):
 // `authorize` follows the five-step decision order of the Authorizer for every
-// one of the 440 inputs in its finite domain:
+// one of the 460 inputs in its finite domain:
 //
 //   role ∈ ROLES ∪ {null}     (5)
-//   permission ∈ PERMISSIONS  (22)
+//   permission ∈ PERMISSIONS  (23)
 //   isProjectMember ∈ {t, f}  (2)
 //   isRunCreator ∈ {t, f}     (2)
-//   → 5 × 22 × 2 × 2 = 440
+//   → 5 × 23 × 2 × 2 = 460
 //
 // The expected result is computed from reference rules written independently
 // below, re-derived from `docs/ACCESS_CONTROL.md` and the five-step order, not
@@ -54,6 +54,7 @@ const REFERENCE_MATRIX: Readonly<Record<Role, Readonly<Record<Permission, Grant>
     'comparison.view': 'ALLOW',
     'evaluation.request': 'ALLOW',
     'evaluation.view': 'ALLOW',
+    'helper.use': 'ALLOW',
     'admin.limits': 'ALLOW',
     'admin.fallbackFlag': 'ALLOW',
     'admin.users.manage': 'ALLOW',
@@ -78,6 +79,7 @@ const REFERENCE_MATRIX: Readonly<Record<Role, Readonly<Record<Permission, Grant>
     'comparison.view': 'ALLOW',
     'evaluation.request': 'ALLOW',
     'evaluation.view': 'ALLOW',
+    'helper.use': 'ALLOW',
     'admin.limits': 'DENY',
     'admin.fallbackFlag': 'DENY',
     'admin.users.manage': 'DENY',
@@ -102,6 +104,7 @@ const REFERENCE_MATRIX: Readonly<Record<Role, Readonly<Record<Permission, Grant>
     'comparison.view': 'ALLOW',
     'evaluation.request': 'DENY',
     'evaluation.view': 'ALLOW',
+    'helper.use': 'DENY',
     'admin.limits': 'DENY',
     'admin.fallbackFlag': 'DENY',
     'admin.users.manage': 'DENY',
@@ -126,6 +129,7 @@ const REFERENCE_MATRIX: Readonly<Record<Role, Readonly<Record<Permission, Grant>
     'comparison.view': 'ALLOW',
     'evaluation.request': 'DENY',
     'evaluation.view': 'ALLOW',
+    'helper.use': 'DENY',
     'admin.limits': 'DENY',
     'admin.fallbackFlag': 'DENY',
     'admin.users.manage': 'DENY',

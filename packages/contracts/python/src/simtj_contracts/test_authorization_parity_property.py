@@ -4,7 +4,7 @@ The Python end of the authorization parity contract. The TypeScript parity write
 (``src/tools/parity.ts``, task 16.1) records its ``authorize`` and ``resolveRole``
 outputs exhaustively (design "Parity artifacts"):
 
-- ``fixtures/parity/ts/authorize.jsonl.gz`` — the 440 ``{ input, result }`` records,
+- ``fixtures/parity/ts/authorize.jsonl.gz`` — the 460 ``{ input, result }`` records,
   one per combination of ``role`` (the four Roles and ``null``), the 22 Permission
   values, ``isProjectMember`` and ``isRunCreator`` (23.20).
 - ``fixtures/parity/ts/resolve-role.jsonl.gz`` — the 32 ``{ groups, result }`` records,
@@ -76,11 +76,11 @@ def test_parity_artifacts_are_exhaustive() -> None:
     """The committed corpora hold exactly the exhaustive case counts (23.20, 23.21).
 
     Guards against a truncated or empty artifact silently turning Property 31 into fewer
-    assertions than the exhaustive enumeration the requirements fix: 440 ``authorize``
+    assertions than the exhaustive enumeration the requirements fix: 460 ``authorize``
     inputs and 32 ``resolveRole`` inputs.
     """
-    assert len(_AUTHORIZE_CASES) == 440, (
-        f"expected 440 authorize records, found {len(_AUTHORIZE_CASES)}"
+    assert len(_AUTHORIZE_CASES) == 460, (
+        f"expected 460 authorize records, found {len(_AUTHORIZE_CASES)}"
     )
     assert len(_RESOLVE_ROLE_CASES) == 32, (
         f"expected 32 resolve-role records, found {len(_RESOLVE_ROLE_CASES)}"

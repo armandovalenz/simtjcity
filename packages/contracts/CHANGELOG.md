@@ -368,3 +368,10 @@ MINOR or MAJOR change to a published version.
   `HELPER_UI_ACTION_TYPES`, `HELPER_CITATION_SOURCES`, `HELPER_CITATION_TYPES`,
   `HELPER_MEMORY_KINDS`, `HELPER_MEMORY_CLEAR_SCOPES`. Arbitraries in
   `@simtj/contracts/testing`. Additive: no existing contract changes, no `schemaVersion` moves.
+
+### Access: `helper.use` permission (DC-50)
+
+No `schemaVersion` change. `PERMISSIONS` gains `helper.use` (23 permissions), a
+Write_Permission granted to `simtj-admin` and `simtj-scenario-admin` only. It gates AI Helper
+chat and memory list and clear. MINOR for consumers that enumerate permissions: an exhaustive
+`Record<Permission, ...>` needs the new key.

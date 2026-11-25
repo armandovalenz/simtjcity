@@ -1700,3 +1700,24 @@ contracts and sixteen new constants, no existing contract changes, no `schemaVer
   a separate contracts PR) and AgentCore Memory wiring. `map-editor-agent`: consume
   `highlightTransitRoutes`. The access matrix has no `ai:helper` permission yet; this PR
   does not add one.
+
+### DC-50 — `helper.use` permission for the AI Helper (chat, memory list, memory clear)
+
+- **Decision.** The access matrix gains a 23rd permission, `helper.use`, a Write_Permission
+  (clearing memory mutates state). Grants follow `proposal.request` and `evaluation.request`:
+  `simtj-admin` and `simtj-scenario-admin` `ALLOW`; `simtj-scenario-runner` and `simtj-player`
+  `DENY`. Reason: AI request permissions are withheld from Runner and Player to bound Bedrock
+  cost (`docs/ACCESS_CONTROL.md`).
+- **One permission, three routes.** Helper chat, memory list and memory clear (DC-49) all
+  require `helper.use`. There is no separate `helper.memory.*` permission: a caller who may
+  chat may read and clear its own memory, and a caller who may not chat has no memory.
+  Memory stays behind the caller's identity (DC-49); the permission does not widen it.
+- **Placement.** Inserted after `evaluation.view` in `PERMISSIONS`. The order is not
+  load-bearing for authorization, but the generated Python tuple and the parity fixture
+  `fixtures/parity/py/constants.json` follow it.
+- **Doc.** `docs/ACCESS_CONTROL.md` gains the `helper.use` row; `access.test.ts` and
+  `test_authz.py` parse that table cell by cell, so doc and matrix cannot drift.
+- **Follow-ups (owned elsewhere).** `geo-agent` / `infra-agent`: route authorization for the
+  three Helper routes calls `authorize(role, 'helper.use', ...)`. `web-shell-agent` /
+  `map-editor-agent`: any exhaustive `Record<Permission, ...>` in `apps/web` needs the new
+  key (see the PR description for the files that fail typecheck, if any).

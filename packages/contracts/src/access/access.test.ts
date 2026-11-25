@@ -94,6 +94,7 @@ const DESIGN_TABLE: Record<Permission, [Grant, Grant, Grant, Grant]> = {
   'comparison.view': ['ALLOW', 'ALLOW', 'ALLOW', 'ALLOW'],
   'evaluation.request': ['ALLOW', 'ALLOW', 'DENY', 'DENY'],
   'evaluation.view': ['ALLOW', 'ALLOW', 'ALLOW', 'ALLOW'],
+  'helper.use': ['ALLOW', 'ALLOW', 'DENY', 'DENY'],
   'admin.limits': ['ALLOW', 'DENY', 'DENY', 'DENY'],
   'admin.fallbackFlag': ['ALLOW', 'DENY', 'DENY', 'DENY'],
   'admin.users.manage': ['ALLOW', 'DENY', 'DENY', 'DENY'],

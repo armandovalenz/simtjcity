@@ -9,6 +9,8 @@ export interface FeatureFlags {
   readonly selected: boolean;
   readonly issue: boolean;
   readonly hover?: boolean;
+  /** A transit route the AI Helper asked to show (view only). */
+  readonly helper?: boolean;
 }
 
 /** Keyed by `${source}|${id}`. */
@@ -17,7 +19,7 @@ export type StateMap = ReadonlyMap<string, FeatureFlags>;
 export interface StateOp {
   readonly source: string;
   readonly id: string;
-  readonly key: 'selected' | 'issue' | 'hover';
+  readonly key: 'selected' | 'issue' | 'hover' | 'helper';
 }
 
 const keyOf = (source: string, id: string): string => `${source}|${id}`;
@@ -39,14 +41,19 @@ export function desiredFeatureState(
   highlight: readonly string[],
   geometry: GeometryIndex | null = null,
   hoveredId: string | null = null,
+  helperRouteIds: readonly string[] = [],
 ): StateMap {
   const out = new Map<string, FeatureFlags>();
-  const put = (source: string, id: string, flag: 'selected' | 'issue' | 'hover'): void => {
+  const put = (
+    source: string,
+    id: string,
+    flag: 'selected' | 'issue' | 'hover' | 'helper',
+  ): void => {
     const key = keyOf(source, id);
     const current = out.get(key) ?? { source, id, selected: false, issue: false };
     out.set(key, { ...current, [flag]: true });
   };
-  const mark = (id: string, flag: 'selected' | 'issue' | 'hover'): void => {
+  const mark = (id: string, flag: 'selected' | 'issue' | 'hover' | 'helper'): void => {
     const source = sourceOf(ctx, id);
     if (source === null) return;
     put(source, id, flag);
@@ -70,6 +77,7 @@ export function desiredFeatureState(
   }
   for (const id of highlight) mark(id, 'issue');
   if (hoveredId !== null && hoveredId !== selection?.id) mark(hoveredId, 'hover');
+  for (const id of helperRouteIds) put(SRC.routes, id, 'helper');
   return out;
 }
 
@@ -80,7 +88,12 @@ export function featureStateDiff(
 ): { set: StateOp[]; clear: StateOp[] } {
   const set: StateOp[] = [];
   const clear: StateOp[] = [];
-  const keys: Array<'selected' | 'issue' | 'hover'> = ['selected', 'issue', 'hover'];
+  const keys: Array<'selected' | 'issue' | 'hover' | 'helper'> = [
+    'selected',
+    'issue',
+    'hover',
+    'helper',
+  ];
   const all = new Set([...prev.keys(), ...next.keys()]);
   for (const k of all) {
     const before = prev.get(k);

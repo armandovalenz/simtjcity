@@ -814,3 +814,117 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     }
   });
 });
+// ===========================================================================
+// Scoped checks — scoped-checks.yml.
+//
+// A manual, per-area subset of the CI gate. It must stay dispatch-only, hold no
+// credentials, run the secrets scan in every scope, and must not have weakened
+// ci.yml, which remains the only gate for pull requests into main.
+// ===========================================================================
+describe('Feature: infrastructure-security — scoped checks (scoped-checks.yml)', () => {
+  const scoped = workflow('scoped-checks.yml');
+  const jobs = asRecord(scoped.doc['jobs'], 'jobs');
+  const SCOPES = ['contracts', 'api', 'planning', 'web', 'infra', 'editor-web'];
+  const jobSteps = (id: string): YamlValue[] =>
+    asArray(asRecord(jobs[id], `jobs.${id}`)['steps'], `jobs.${id}.steps`);
+
+  it('runs ONLY on workflow_dispatch with a required scope choice and an optional ref', () => {
+    const on = asRecord(scoped.doc['on'], 'on');
+    expect(Object.keys(on)).toEqual(['workflow_dispatch']);
+    const inputs = asRecord(
+      asRecord(on['workflow_dispatch'], 'workflow_dispatch')['inputs'],
+      'inputs',
+    );
+    const scope = asRecord(inputs['scope'], 'inputs.scope');
+    expect(scope['type']).toBe('choice');
+    expect(scope['required']).toBe(true);
+    expect(scope['options']).toEqual(SCOPES);
+    expect(asRecord(inputs['ref'], 'inputs.ref')['required']).toBe(false);
+    expect(scoped.text).not.toMatch(/^ {2}(push|pull_request|schedule):/m);
+  });
+  it('declares read-only permissions and has no id-token, AWS role or static key', () => {
+    expect(asRecord(scoped.doc['permissions'], 'permissions')).toEqual({ contents: 'read' });
+    expect(scoped.text).not.toMatch(/id-token|role-to-assume|configure-aws-credentials/);
+    expect(scoped.text).not.toMatch(/secrets\./);
+    expect(scoped.text).not.toMatch(/AWS_ACCESS_KEY_ID: (?!'')/);
+  });
+  it('cancels superseded runs and bounds every job with a timeout', () => {
+    const concurrency = asRecord(scoped.doc['concurrency'], 'concurrency');
+    expect(concurrency['cancel-in-progress']).toBe(true);
+    expect(String(concurrency['group'])).toContain('inputs.scope');
+    for (const id of SCOPES) {
+      const job = asRecord(jobs[id], id);
+      expect(job['runs-on']).toBe('ubuntu-latest');
+      expect(typeof job['timeout-minutes']).toBe('number');
+    }
+  });
+  it('has exactly one job per scope, each gated on that scope', () => {
+    expect(Object.keys(jobs)).toEqual(SCOPES);
+    for (const id of SCOPES) {
+      expect(asRecord(jobs[id], id)['if']).toBe(`inputs.scope == '${id}'`);
+    }
+  });
+  it('runs the secrets scan on the diff in every scope', () => {
+    for (const id of SCOPES) {
+      const runs = jobSteps(id).map(stepRun);
+      expect(runs.some((r) => r.includes('gitleaks git --log-opts "origin/main..HEAD"'))).toBe(
+        true,
+      );
+    }
+  });
+  it('uses .nvmrc, uv --locked and the CI build prerequisites where a scope needs them', () => {
+    for (const id of ['contracts', 'api', 'web', 'infra', 'editor-web']) {
+      expect(JSON.stringify(jobSteps(id))).toContain('.nvmrc');
+      expect(jobSteps(id).map(stepRun)).toContain('pnpm install --frozen-lockfile');
+    }
+    for (const id of SCOPES) {
+      expect(jobSteps(id).map(stepRun)).toContain('uv sync --all-packages --locked');
+    }
+    for (const id of ['api', 'web', 'editor-web']) {
+      expect(jobSteps(id).map(stepRun)).toContain('pnpm prebuild-deps');
+    }
+  });
+  it('never interpolates the ref or scope input into a script', () => {
+    // `${{ inputs.* }}` may appear in `with:`, `if:`, `group:` and `env:` only.
+    for (const wf of [scoped]) {
+      for (const id of SCOPES) {
+        for (const s of jobSteps(id)) {
+          expect(stepRun(s)).not.toMatch(/\$\{\{\s*(inputs|github\.event)/);
+        }
+      }
+      expect(wf.text).toMatch(/REF_INPUT: \$\{\{ inputs\.ref \}\}/);
+    }
+  });
+  it('leaves the ci.yml gate intact (jobs and gate steps unchanged in semantics)', () => {
+    const ci = workflow('ci.yml');
+    const ciJobs = asRecord(ci.doc['jobs'], 'jobs');
+    expect(Object.keys(ciJobs)).toEqual([
+      'checks',
+      'sumo-image',
+      'sumo',
+      'web-browser',
+      'integration',
+    ]);
+    const names = asArray(asRecord(ciJobs['checks'], 'checks')['steps'], 'steps').map(stepName);
+    for (const required of [
+      'Install dependencies',
+      'Build',
+      'Lint',
+      'Format check',
+      'Typecheck',
+      'Test',
+      'Pytest',
+      'Ruff check',
+      'Ruff format check',
+      'Contract drift check',
+      'Synth dev',
+      'Synth demo',
+      'Guard check (synthesized templates)',
+      'Guard rule tests',
+      'Secrets scan (diff)',
+      'Secrets scan (cdk.out)',
+    ]) {
+      expect(names).toContain(required);
+    }
+  });
+});

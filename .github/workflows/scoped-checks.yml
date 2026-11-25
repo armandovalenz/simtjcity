@@ -1,0 +1,397 @@
+name: Scoped checks
+# Manual, per-area subset of the CI gate. It exists so a development agent or
+# reviewer can get fast feedback on ONE area of the repository.
+#
+# It does NOT replace ci.yml. The CI gate (ci.yml) is the only check that
+# counts for a pull request into main; a green scoped run proves nothing about
+# the areas it did not run. See docs/runbooks/scoped-checks.md.
+#
+# Start a run: gh workflow run scoped-checks.yml -f scope=api --ref <branch>
+# A workflow_dispatch workflow is listed in the Actions tab only once this file
+# exists on the default branch; `gh workflow run` finds it the same way.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Area of the repository to check
+        type: choice
+        required: true
+        options:
+          - contracts
+          - api
+          - planning
+          - web
+          - infra
+          - editor-web
+      ref:
+        description: Branch, tag or commit to check (default is the ref the run was started on)
+        type: string
+        required: false
+        default: ''
+# Same least privilege as ci.yml: read-only contents, no OIDC token, no AWS role.
+permissions:
+  contents: read
+# One run per scope and ref; a newer dispatch for the same pair cancels the older.
+concurrency:
+  group: scoped-checks-${{ inputs.scope }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  # packages/contracts: build, generated-file drift, TS and Python tests.
+  contracts:
+    if: inputs.scope == 'contracts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # `ref` is user input. It is read through env (never interpolated into the
+      # script text) and must look like a git ref or commit before it is used.
+      - name: Validate ref input
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF_INPUT" ] && ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref input contains characters that are not allowed in a git ref"
+            exit 1
+          fi
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range.
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The contracts build runs Python codegen through uv, so sync first.
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      - name: Build contracts
+        run: pnpm --filter @simtj/contracts build
+      - name: Contract drift check
+        run: pnpm --filter @simtj/contracts check:generated
+      - name: Typecheck
+        run: pnpm --filter @simtj/contracts typecheck
+      # eslint on @simtj/contracts needs about 3 GB of V8 heap (see ci.yml).
+      - name: Lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm --filter @simtj/contracts lint
+      - name: Test
+        run: pnpm --filter @simtj/contracts test
+      - name: Pytest
+        run: uv run pytest packages/contracts
+      - name: Ruff check
+        run: uv run ruff check packages/contracts
+      - name: Ruff format check
+        run: uv run ruff format --check packages/contracts
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+
+  # services/api: typecheck, lint, unit tests (no emulators).
+  api:
+    if: inputs.scope == 'api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # `ref` is user input. It is read through env (never interpolated into the
+      # script text) and must look like a git ref or commit before it is used.
+      - name: Validate ref input
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF_INPUT" ] && ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref input contains characters that are not allowed in a git ref"
+            exit 1
+          fi
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range.
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The contracts build runs Python codegen through uv, so sync first.
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      # Workspace packages resolve through their dist folders.
+      - name: Build workspace packages
+        run: pnpm prebuild-deps
+      - name: Typecheck
+        run: pnpm --filter @simtj/api typecheck
+      - name: Lint
+        run: pnpm --filter @simtj/api lint
+      - name: Test
+        run: pnpm --filter @simtj/api test
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+
+  # services/agents/planning: ruff and pytest.
+  planning:
+    if: inputs.scope == 'planning'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # `ref` is user input. It is read through env (never interpolated into the
+      # script text) and must look like a git ref or commit before it is used.
+      - name: Validate ref input
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF_INPUT" ] && ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref input contains characters that are not allowed in a git ref"
+            exit 1
+          fi
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range.
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      # The contracts build runs Python codegen through uv, so sync first.
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      # The planning agent tests use no DynamoDB, so DynamoDB Local is not started.
+      # Tests marked sumo or ddb belong to other areas and run in ci.yml.
+      - name: Ruff check
+        run: uv run ruff check services/agents/planning
+      - name: Ruff format check
+        run: uv run ruff format --check services/agents/planning
+      - name: Pytest
+        run: uv run pytest services/agents/planning -m "not sumo and not ddb"
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+
+  # apps/web: typecheck, lint, unit tests, prettier on changed files.
+  web:
+    if: inputs.scope == 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # `ref` is user input. It is read through env (never interpolated into the
+      # script text) and must look like a git ref or commit before it is used.
+      - name: Validate ref input
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF_INPUT" ] && ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref input contains characters that are not allowed in a git ref"
+            exit 1
+          fi
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range.
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The contracts build runs Python codegen through uv, so sync first.
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      # Workspace packages resolve through their dist folders.
+      - name: Build workspace packages
+        run: pnpm prebuild-deps
+      - name: Typecheck
+        run: pnpm --filter @simtj/web typecheck
+      - name: Lint
+        run: pnpm --filter @simtj/web lint
+      - name: Test
+        run: pnpm --filter @simtj/web test
+      - name: Prettier check (changed files)
+        run: |
+          git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- apps/web \
+            | { grep -zE '\.(ts|tsx|js|mjs|cjs|json|css|html|md|ya?ml)$' || true; } \
+            | xargs -0 -r pnpm exec prettier --check
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+
+  # infrastructure/cdk: synth dev and demo, Guard, infrastructure tests.
+  infra:
+    if: inputs.scope == 'infra'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # `ref` is user input. It is read through env (never interpolated into the
+      # script text) and must look like a git ref or commit before it is used.
+      - name: Validate ref input
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF_INPUT" ] && ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref input contains characters that are not allowed in a git ref"
+            exit 1
+          fi
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range.
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The contracts build runs Python codegen through uv, so sync first.
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      # The infrastructure tests read built Lambda bundles, as in ci.yml.
+      - name: Build
+        run: pnpm build
+      - name: Install cfn-guard
+        run: scripts/ci/install-cfn-guard.sh
+      - name: Synth dev
+        env:
+          AWS_ACCESS_KEY_ID: ''
+          AWS_SECRET_ACCESS_KEY: ''
+          AWS_SESSION_TOKEN: ''
+          AWS_PROFILE: ''
+          CDK_DEFAULT_ACCOUNT: ''
+        run: pnpm --filter @simtj/infrastructure synth -c env=dev -c region=${{ vars.AWS_REGION }} --output ${{ github.workspace }}/cdk.out/dev
+      - name: Synth demo
+        env:
+          AWS_ACCESS_KEY_ID: ''
+          AWS_SECRET_ACCESS_KEY: ''
+          AWS_SESSION_TOKEN: ''
+          AWS_PROFILE: ''
+          CDK_DEFAULT_ACCOUNT: ''
+        run: pnpm --filter @simtj/infrastructure synth -c env=demo -c region=${{ vars.AWS_REGION }} --output ${{ github.workspace }}/cdk.out/demo
+      - name: Guard check (synthesized templates)
+        run: cfn-guard validate -r infrastructure/cdk/guard/rules -d cdk.out --show-summary fail
+      - name: Guard rule tests
+        run: scripts/ci/guard-rule-tests.sh
+      - name: Typecheck
+        run: pnpm --filter @simtj/infrastructure typecheck
+      - name: Lint
+        run: pnpm --filter @simtj/infrastructure lint
+      - name: Infrastructure tests
+        run: pnpm --filter @simtj/infrastructure test
+      - name: Format check
+        run: pnpm format:check
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+
+  # Editor feature only: apps/web/src/features/editor and packages/scenario-engine.
+  editor-web:
+    if: inputs.scope == 'editor-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # `ref` is user input. It is read through env (never interpolated into the
+      # script text) and must look like a git ref or commit before it is used.
+      - name: Validate ref input
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF_INPUT" ] && ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$'; then
+            echo "::error::ref input contains characters that are not allowed in a git ref"
+            exit 1
+          fi
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range.
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The contracts build runs Python codegen through uv, so sync first.
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      # Workspace packages resolve through their dist folders.
+      - name: Build workspace packages
+        run: pnpm prebuild-deps
+      - name: Typecheck
+        run: pnpm --filter @simtj/web typecheck
+      - name: Lint
+        run: pnpm --filter @simtj/web lint
+      - name: Test editor feature
+        run: pnpm --filter @simtj/web exec vitest run src/features/editor
+      - name: Test scenario-engine
+        run: pnpm --filter @simtj/scenario-engine test
+      - name: Prettier check (changed files)
+        run: |
+          git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- apps/web/src/features/editor packages/scenario-engine \
+            | { grep -zE '\.(ts|tsx|js|mjs|cjs|json|css|html|md|ya?ml)$' || true; } \
+            | xargs -0 -r pnpm exec prettier --check
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml

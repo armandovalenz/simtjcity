@@ -881,7 +881,7 @@ describe('Feature: infrastructure-security — scoped checks (scoped-checks.yml)
     }
   });
   it('uses .nvmrc, uv --locked and the CI build prerequisites where a scope needs them', () => {
-    for (const id of ['contracts', 'api', 'web', 'infra', 'editor-web']) {
+    for (const id of ['contracts', 'api', 'planning', 'web', 'infra', 'editor-web']) {
       expect(JSON.stringify(jobSteps(id))).toContain('.nvmrc');
       expect(jobSteps(id).map(stepRun)).toContain('pnpm install --frozen-lockfile');
     }
@@ -891,6 +891,13 @@ describe('Feature: infrastructure-security — scoped checks (scoped-checks.yml)
     for (const id of ['api', 'web', 'editor-web']) {
       expect(jobSteps(id).map(stepRun)).toContain('pnpm prebuild-deps');
     }
+    // planning builds only the scenario-engine its evals call, after install.
+    const planning = jobSteps('planning').map(stepRun);
+    const build = planning.indexOf('pnpm --filter "@simtj/scenario-engine..." build');
+    expect(build).toBeGreaterThan(planning.indexOf('pnpm install --frozen-lockfile'));
+    expect(build).toBeLessThan(
+      planning.indexOf('uv run pytest services/agents/planning -m "not sumo and not ddb"'),
+    );
   });
   it('never interpolates the ref or scope input into a script', () => {
     // `${{ inputs.* }}` may appear in `with:`, `if:`, `group:` and `env:` only.

@@ -1,0 +1,49 @@
+import type {
+  HelperChatRequest,
+  HelperMemoryClearRequest,
+  HelperMemoryListRequest,
+} from '@simtj/contracts';
+
+/**
+ * Why a call to the planning product agent failed. The kinds are a closed set so the API
+ * maps each to one error code and logs it without reading the underlying error message.
+ */
+export const HELPER_AGENT_FAILURES = [
+  'THROTTLED',
+  'TIMEOUT',
+  'UNAVAILABLE',
+  'INVALID_RESPONSE',
+] as const;
+export type HelperAgentFailure = (typeof HELPER_AGENT_FAILURES)[number];
+
+/** Thrown by a `HelperAgent`. It carries a kind only: never the runtime's message or body. */
+export class HelperAgentError extends Error {
+  override readonly name = 'HelperAgentError';
+  constructor(readonly kind: HelperAgentFailure) {
+    super(kind);
+  }
+}
+
+/**
+ * Who is asking and for which request. `callerSub` comes from the authorizer claims and
+ * `accessToken` from the Authorization header; neither comes from a request body.
+ */
+export interface HelperAgentCall {
+  readonly projectId: string;
+  readonly callerSub: string;
+  readonly accessToken: string;
+  readonly correlationId: string;
+  readonly requestId: string;
+  /** AgentCore `runtimeSessionId`: 33 to 100 characters, derived, never client supplied. */
+  readonly runtimeSessionId: string;
+}
+
+/**
+ * The planning product agent's Helper operations (DC-49). Each method returns the agent's
+ * parsed JSON, unvalidated: the API validates it against the response Contract.
+ */
+export interface HelperAgent {
+  chat(call: HelperAgentCall, request: HelperChatRequest): Promise<unknown>;
+  listMemory(call: HelperAgentCall, request: HelperMemoryListRequest): Promise<unknown>;
+  clearMemory(call: HelperAgentCall, request: HelperMemoryClearRequest): Promise<unknown>;
+}

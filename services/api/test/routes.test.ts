@@ -9,6 +9,7 @@ import { handler as area } from '../src/handlers/area.js';
 import { handler as artifactAccess } from '../src/handlers/artifact-access.js';
 import { handler as defaultDemand } from '../src/handlers/default-demand.js';
 import { handler as demandInput } from '../src/handlers/demand-input.js';
+import { handler as helper, HELPER_PERMISSION } from '../src/handlers/helper.js';
 import { handler as membership } from '../src/handlers/membership.js';
 import { handler as projectDeleteApi } from '../src/handlers/project-delete-api.js';
 import { handler as project } from '../src/handlers/project.js';
@@ -81,6 +82,9 @@ const ROUTE_TABLE: readonly Expected[] = [
     'proposal.approve',
     true,
   ),
+  row('helper', `POST ${P}/ai/helper/chat`, HELPER_PERMISSION, true),
+  row('helper', `GET ${P}/ai/helper/memory`, HELPER_PERMISSION),
+  row('helper', `POST ${P}/ai/helper/memory/clear`, HELPER_PERMISSION, true),
   row('allowlist-admin', 'GET /admin/users', 'admin.users.manage'),
   row('allowlist-admin', 'POST /admin/users', 'admin.users.manage', true),
   row('allowlist-admin', 'PUT /admin/users/{userSub}/role', 'admin.users.manage'),
@@ -97,6 +101,7 @@ const DISPATCHERS: Readonly<Record<string, object>> = {
   'default-demand': defaultDemand,
   'demand-input': demandInput,
   approval,
+  helper,
   'artifact-access': artifactAccess,
   'allowlist-admin': allowlistAdmin,
   'project-delete-api': projectDeleteApi,
@@ -266,6 +271,7 @@ describe('handler bundles (design Function map)', () => {
     'demand-build-failure',
     'project-delete-api',
     'project-delete-worker',
+    'helper',
   ];
   const root = new URL('../', import.meta.url);
 

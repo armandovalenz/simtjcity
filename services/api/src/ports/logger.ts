@@ -17,6 +17,7 @@ export const LOG_MESSAGES = [
   'pre_token.completed',
   'stored_contract.invalid',
   'response_contract.invalid',
+  'helper_agent.failed',
 ] as const;
 
 export type LogMessage = (typeof LOG_MESSAGES)[number];

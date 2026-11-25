@@ -1,0 +1,222 @@
+// Component `helper`: the AI Helper chat and memory routes (DC-49). They forward to the
+// planning product agent on AgentCore Runtime and add no data of their own: the API
+// authorizes, binds the caller from the JWT, validates both directions and never stores
+// a prompt or a reply.
+import {
+  FIELD_ERROR_MESSAGES,
+  ID_SCHEMAS,
+  type FieldError,
+  type HelperChatRequest,
+  type HelperMemoryClearRequest,
+  type HelperMemoryListRequest,
+} from '@simtj/contracts';
+import { AgentCoreHelperAgent } from '../adapters/aws/helper-agent.js';
+import { createAgentCoreRuntimeClient } from '../adapters/aws/agentcore-client.js';
+import { requireEnv } from '../adapters/aws/index.js';
+import {
+  agentFailureCategory,
+  agentFailureCode,
+  bearerToken,
+  checkAgentReply,
+  chatRuntimeSessionId,
+  memoryRuntimeSessionId,
+} from '../domain/helper-chat.js';
+import { readIdempotencyKey } from '../http/body.js';
+import { createDispatcher } from '../http/dispatch.js';
+import { DomainError } from '../http/errors.js';
+import { route, type RequestContext } from '../http/pipeline.js';
+import { createHelperComponentDeps } from '../runtime/deps.js';
+import { HelperAgentError, type HelperAgent, type HelperAgentCall } from '../ports/helper-agent.js';
+
+/** Route keys follow the DC-49 contract header (`…/ai/helper/…`). One place to change. */
+export const HELPER_CHAT_ROUTE = 'POST /projects/{projectId}/ai/helper/chat';
+export const HELPER_MEMORY_LIST_ROUTE = 'GET /projects/{projectId}/ai/helper/memory';
+export const HELPER_MEMORY_CLEAR_ROUTE = 'POST /projects/{projectId}/ai/helper/memory/clear';
+
+/**
+ * The permission the three Helper routes require. TODO: switch to `'helper.use'` once
+ * contracts-agent's permission lands and merges; the routeSpec tests assert through this
+ * constant, so this is the only line to change.
+ */
+export const HELPER_PERMISSION = 'project.view' as const;
+const PROJECT_PATH = { projectId: ID_SCHEMAS.prj };
+type ProjectPath = { projectId: string };
+
+function invariant(path: string): FieldError {
+  return { path, code: 'INVARIANT_VIOLATED', message: FIELD_ERROR_MESSAGES.INVARIANT_VIOLATED };
+}
+
+/** Path `projectId` and body `projectId` name one project, and the body key matches the header. */
+function checkBodyScope(
+  ctx: RequestContext<{ projectId: string; idempotencyKey: string }, unknown, ProjectPath>,
+): void {
+  const errors: FieldError[] = [];
+  if (ctx.body.projectId !== ctx.path.projectId) errors.push(invariant('/projectId'));
+  if (ctx.body.idempotencyKey !== readIdempotencyKey(ctx.headers)) {
+    errors.push(invariant('/idempotencyKey'));
+  }
+  if (errors.length > 0) throw new DomainError('VALIDATION_ERROR', errors);
+}
+
+function agentCall(
+  ctx: RequestContext<unknown, unknown, ProjectPath>,
+  runtimeSessionId: string,
+): HelperAgentCall {
+  return {
+    projectId: ctx.path.projectId,
+    callerSub: ctx.caller.sub,
+    accessToken: bearerToken(ctx.headers),
+    correlationId: ctx.correlationId,
+    requestId: ctx.requestId,
+    runtimeSessionId,
+  };
+}
+
+/**
+ * Runs one agent operation and maps any failure to a coded `DomainError`. The log line holds
+ * a failure category and the ids; never the runtime's message, the prompt or the reply.
+ */
+async function callAgent<T>(
+  ctx: RequestContext<unknown, unknown, ProjectPath>,
+  operation: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    const kind = error instanceof HelperAgentError ? error.kind : 'UNAVAILABLE';
+    ctx.deps.logger.log('warn', 'helper_agent.failed', {
+      requestId: ctx.requestId,
+      correlationId: ctx.correlationId,
+      projectId: ctx.path.projectId,
+      routeKey: ctx.routeKey,
+      errorCode: agentFailureCode(kind),
+      failureCategory: agentFailureCategory(kind),
+    });
+    throw new DomainError(agentFailureCode(kind));
+  }
+}
+
+/** `POST …/ai/helper/chat`: one user turn. The agent's reply is validated before it returns. */
+export function makeHelperChatRoute(agent: HelperAgent) {
+  return route<HelperChatRequest, undefined, ProjectPath>(
+    {
+      routeKey: HELPER_CHAT_ROUTE,
+      permission: HELPER_PERMISSION,
+      projectScoped: true,
+      idempotent: true,
+      body: 'HelperChatRequest',
+      path: PROJECT_PATH,
+      response: 'HelperChatResponse',
+    },
+    async (ctx) => {
+      checkBodyScope(ctx);
+      const { body, path, caller } = ctx;
+      const call = agentCall(ctx, chatRuntimeSessionId(path.projectId, body.sessionId, caller.sub));
+      const reply = await callAgent(ctx, async () =>
+        checkAgentReply('HelperChatResponse', await agent.chat(call, body), {
+          correlationId: ctx.correlationId,
+          projectId: path.projectId,
+          sessionId: body.sessionId,
+        }),
+      );
+      return { status: 200, body: reply };
+    },
+  );
+}
+
+/** `GET …/ai/helper/memory?kind&limit&cursor`: the caller's own records, newest first. */
+export function makeHelperMemoryListRoute(agent: HelperAgent) {
+  return route<undefined, HelperMemoryListRequest, ProjectPath>(
+    {
+      routeKey: HELPER_MEMORY_LIST_ROUTE,
+      permission: HELPER_PERMISSION,
+      projectScoped: true,
+      idempotent: false,
+      query: 'HelperMemoryListRequest',
+      normalizeQuery: (raw, path) => ({ projectId: path.projectId, ...raw }),
+      path: PROJECT_PATH,
+      response: 'HelperMemoryListResponse',
+    },
+    async (ctx) => {
+      if (ctx.query.projectId !== ctx.path.projectId) {
+        throw new DomainError('VALIDATION_ERROR', [invariant('/query/projectId')]);
+      }
+      const call = agentCall(ctx, memoryRuntimeSessionId(ctx.path.projectId, ctx.caller.sub));
+      const reply = await callAgent(ctx, async () =>
+        checkAgentReply('HelperMemoryListResponse', await agent.listMemory(call, ctx.query), {
+          correlationId: ctx.correlationId,
+          projectId: ctx.path.projectId,
+        }),
+      );
+      return { status: 200, body: reply };
+    },
+  );
+}
+
+/** `POST …/ai/helper/memory/clear`: deletes the caller's own records. */
+export function makeHelperMemoryClearRoute(agent: HelperAgent) {
+  return route<HelperMemoryClearRequest, undefined, ProjectPath>(
+    {
+      routeKey: HELPER_MEMORY_CLEAR_ROUTE,
+      permission: HELPER_PERMISSION,
+      projectScoped: true,
+      idempotent: true,
+      body: 'HelperMemoryClearRequest',
+      path: PROJECT_PATH,
+      response: 'HelperMemoryClearResponse',
+    },
+    async (ctx) => {
+      checkBodyScope(ctx);
+      const call = agentCall(ctx, memoryRuntimeSessionId(ctx.path.projectId, ctx.caller.sub));
+      const reply = await callAgent(ctx, async () =>
+        checkAgentReply('HelperMemoryClearResponse', await agent.clearMemory(call, ctx.body), {
+          correlationId: ctx.correlationId,
+          projectId: ctx.path.projectId,
+        }),
+      );
+      return { status: 200, body: reply };
+    },
+  );
+}
+
+const DEFAULT_TIMEOUT_MS = 25_000;
+const MIN_TIMEOUT_MS = 1_000;
+const MAX_TIMEOUT_MS = 28_000;
+
+/** Reads `PLANNING_RUNTIME_ARN` and `HELPER_AGENT_TIMEOUT_MS` on first use. */
+export function createHelperAgentFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): HelperAgent {
+  const raw = env['HELPER_AGENT_TIMEOUT_MS'];
+  const parsed = raw === undefined || raw === '' ? DEFAULT_TIMEOUT_MS : Number(raw);
+  const timeoutMs = Number.isInteger(parsed)
+    ? Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, parsed))
+    : DEFAULT_TIMEOUT_MS;
+  return new AgentCoreHelperAgent({
+    client: createAgentCoreRuntimeClient(),
+    runtimeArn: requireEnv(env, 'PLANNING_RUNTIME_ARN'),
+    timeoutMs,
+  });
+}
+
+let cached: HelperAgent | undefined;
+/** The agent is built on the first request, so importing the module needs no environment. */
+const lazyAgent: HelperAgent = {
+  chat: (call, request) => (cached ??= createHelperAgentFromEnv()).chat(call, request),
+  listMemory: (call, request) => (cached ??= createHelperAgentFromEnv()).listMemory(call, request),
+  clearMemory: (call, request) =>
+    (cached ??= createHelperAgentFromEnv()).clearMemory(call, request),
+};
+
+export const helperChatRoute = makeHelperChatRoute(lazyAgent);
+export const helperMemoryListRoute = makeHelperMemoryListRoute(lazyAgent);
+export const helperMemoryClearRoute = makeHelperMemoryClearRoute(lazyAgent);
+
+export const handler = createDispatcher(
+  {
+    [HELPER_CHAT_ROUTE]: helperChatRoute,
+    [HELPER_MEMORY_LIST_ROUTE]: helperMemoryListRoute,
+    [HELPER_MEMORY_CLEAR_ROUTE]: helperMemoryClearRoute,
+  },
+  createHelperComponentDeps,
+);

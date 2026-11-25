@@ -27,6 +27,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-agentcore": "catalog:",
     "@aws-sdk/client-cognito-identity-provider": "catalog:",
     "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-lambda": "catalog:",

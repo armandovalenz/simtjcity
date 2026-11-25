@@ -36,7 +36,13 @@ import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../../cdk.json' with { type: 'json' };
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
-import { ACCESS_TOKEN_HEADER, AgentsStack } from './agents-stack.js';
+import {
+  ACCESS_TOKEN_HEADER,
+  AgentsStack,
+  HELPER_MEMORY_EVENT_EXPIRY_DAYS,
+  HELPER_MEMORY_NAMESPACES,
+} from './agents-stack.js';
+import { HELPER_MEMORY_ACTIONS } from '../permissions.js';
 import { ImagesStack } from './images-stack.js';
 
 type Env = 'dev' | 'demo';
@@ -115,10 +121,21 @@ function resourceTexts(statement: { Resource?: unknown }): string[] {
   return [joinText(r)];
 }
 
+interface GuardrailProps {
+  Name: string;
+  BlockedInputMessaging: string;
+  BlockedOutputsMessaging: string;
+  ContentPolicyConfig: { FiltersConfig: Array<Record<string, string>> };
+  SensitiveInformationPolicyConfig: {
+    PiiEntitiesConfig: Array<Record<string, string>>;
+    RegexesConfig: Array<Record<string, string>>;
+  };
+}
 interface Statement {
   Action?: unknown;
   Resource?: unknown;
   Effect?: string;
+  Condition?: unknown;
 }
 
 interface PolicyResource {
@@ -325,13 +342,24 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
         expect(envVars['API_BASE_URL_PARAMETER']).toBe(`/simtj/${env}/${agent}/apiBaseUrl`);
         expect(envVars['SIMTJ_ENV_NAME']).toBe(env);
         expect(envVars['AWS_REGION']).toBe(cfg.region);
-        // Exactly these keys — never a table or bucket name (13.1, IS-16).
-        expect(Object.keys(envVars).sort()).toEqual([
-          'API_BASE_URL_PARAMETER',
-          'AWS_REGION',
-          'BEDROCK_MODEL_ID',
-          'SIMTJ_ENV_NAME',
-        ]);
+        // Exactly these keys — never a table or bucket name (13.1, IS-16). The planning
+        // runtime also carries the two AI Helper variables (IR-045).
+        expect(Object.keys(envVars).sort()).toEqual(
+          [
+            'API_BASE_URL_PARAMETER',
+            'AWS_REGION',
+            'BEDROCK_MODEL_ID',
+            'SIMTJ_ENV_NAME',
+            ...(agent === 'planning'
+              ? [
+                  'HELPER_GUARDRAIL_ID',
+                  'HELPER_GUARDRAIL_VERSION',
+                  'HELPER_MEMORY_ID',
+                  'HELPER_MODEL_ID',
+                ]
+              : []),
+          ].sort(),
+        );
         const serialized = JSON.stringify(envVars).toLowerCase();
         expect(serialized).not.toContain('table');
         expect(serialized).not.toContain('bucket');
@@ -351,15 +379,24 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
       const cfg = configFor(env);
       for (const agent of AGENTS) {
         const statements = runtimeRoleStatements(templateFor(env), env, agent);
-        const bedrock = only(
-          statements.filter((s) => actionsOf(s).some((a) => a.startsWith('bedrock:'))),
+        const invokes = statements.filter((s) =>
+          actionsOf(s).some((a) => a.startsWith('bedrock:')),
         );
-        expect(actionsOf(bedrock).sort()).toEqual([
+        // The planning runtime also holds the Helper statements: its model invoke (always a
+        // separate statement, because it carries the guardrail condition) and ApplyGuardrail.
+        expect(invokes).toHaveLength(agent === 'planning' ? 3 : 1);
+        const bedrock = invokes.find(
+          (s) =>
+            s.Condition === undefined &&
+            new Set(resourceTexts(s)).has(cfg.bedrock.modelArns[0] ?? ''),
+        );
+        expect(bedrock).toBeDefined();
+        expect(actionsOf(bedrock ?? {}).sort()).toEqual([
           'bedrock:InvokeModel',
           'bedrock:InvokeModelWithResponseStream',
         ]);
         // Exactly the configured model ARNs — same list for both runtimes (13.8).
-        expect(new Set(resourceTexts(bedrock))).toEqual(new Set(cfg.bedrock.modelArns));
+        expect(new Set(resourceTexts(bedrock ?? {}))).toEqual(new Set(cfg.bedrock.modelArns));
       }
     },
   );
@@ -500,6 +537,215 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
         expect(ref.id).toBeDefined();
         expect(ref.repository).toBeDefined();
         expect(ref.executionRole).toBeDefined();
+      }
+    },
+  );
+
+  // ---- AI Helper memory, model and runtime grants (IR-045) -------------------
+  it.each(ENVS)('creates one AgentCore Memory with expiry and three strategies in %s', (env) => {
+    const template = templateFor(env);
+    template.resourceCountIs('AWS::BedrockAgentCore::Memory', 1);
+    template.hasResourceProperties('AWS::BedrockAgentCore::Memory', {
+      Name: `simtj_${env}_helper_memory`,
+      EventExpiryDuration: HELPER_MEMORY_EVENT_EXPIRY_DAYS,
+      MemoryStrategies: [
+        {
+          SummaryMemoryStrategy: {
+            Name: 'helper_summary',
+            NamespaceTemplates: ['/simtj/helper/actors/{actorId}/summaries/{sessionId}/'],
+          },
+        },
+        {
+          SemanticMemoryStrategy: {
+            Name: 'helper_semantic',
+            NamespaceTemplates: ['/simtj/helper/actors/{actorId}/semantic/'],
+          },
+        },
+        {
+          UserPreferenceMemoryStrategy: {
+            Name: 'helper_preference',
+            NamespaceTemplates: ['/simtj/helper/actors/{actorId}/preferences/'],
+          },
+        },
+      ],
+    });
+    // The exported constants are the ones the template carries (and the Python agent mirrors).
+    expect(Object.values(HELPER_MEMORY_NAMESPACES)).toEqual([
+      '/simtj/helper/actors/{actorId}/summaries/{sessionId}/',
+      '/simtj/helper/actors/{actorId}/semantic/',
+      '/simtj/helper/actors/{actorId}/preferences/',
+    ]);
+  });
+  it.each(ENVS)(
+    'passes HELPER_MEMORY_ID and HELPER_MODEL_ID to the planning runtime only in %s',
+    (env) => {
+      const cfg = configFor(env);
+      const runtimes = runtimeProps(templateFor(env));
+      const planning = runtimes.planning['EnvironmentVariables'] as Record<string, unknown>;
+      expect(planning['HELPER_MODEL_ID']).toBe(cfg.bedrock.helperInferenceProfileId);
+      expect(JSON.stringify(planning['HELPER_MEMORY_ID'])).toContain('HelperMemory');
+      expect(planning['AWS_REGION']).toBe(cfg.region);
+      const evaluation = runtimes.evaluation['EnvironmentVariables'] as Record<string, unknown>;
+      expect(evaluation['HELPER_MEMORY_ID']).toBeUndefined();
+      expect(evaluation['HELPER_MODEL_ID']).toBeUndefined();
+      expect(evaluation['HELPER_GUARDRAIL_ID']).toBeUndefined();
+      expect(evaluation['HELPER_GUARDRAIL_VERSION']).toBeUndefined();
+    },
+  );
+  // ---- AI Helper guardrail (IR-045) ----------------------------------------
+  it.each(ENVS)('creates the Helper guardrail with the required filters in %s', (env) => {
+    const template = templateFor(env);
+    const guardrails = Object.values(template.findResources('AWS::Bedrock::Guardrail'));
+    expect(guardrails).toHaveLength(1);
+    const p = (guardrails[0] as { Properties: GuardrailProps }).Properties;
+    expect(p.Name).toBe(`SimTJ-${env === 'dev' ? 'Dev' : 'Demo'}-HelperGuardrail`);
+    // Neutral, bilingual blocked messages that name no rule, model or policy.
+    for (const text of [p.BlockedInputMessaging, p.BlockedOutputsMessaging]) {
+      expect(text).toContain(' / ');
+      expect(text.length).toBeLessThanOrEqual(500);
+      expect(text).not.toMatch(/guardrail|filter|policy|model|bedrock|arn:/i);
+    }
+    const filters = p.ContentPolicyConfig.FiltersConfig;
+    const attack = filters.find((f) => f['Type'] === 'PROMPT_ATTACK');
+    expect(attack).toEqual({
+      Type: 'PROMPT_ATTACK',
+      InputStrength: 'HIGH',
+      OutputStrength: 'NONE',
+    });
+    expect(filters.map((f) => f['Type']).sort()).toEqual(
+      ['HATE', 'INSULTS', 'MISCONDUCT', 'PROMPT_ATTACK', 'SEXUAL', 'VIOLENCE'].sort(),
+    );
+    const pii = p.SensitiveInformationPolicyConfig.PiiEntitiesConfig;
+    const action = (type: string): string | undefined =>
+      pii.find((e) => e['Type'] === type)?.['Action'];
+    expect(action('EMAIL')).toBe('ANONYMIZE');
+    expect(action('PHONE')).toBe('ANONYMIZE');
+    for (const type of ['AWS_ACCESS_KEY', 'AWS_SECRET_KEY', 'PASSWORD']) {
+      expect(action(type)).toBe('BLOCK');
+    }
+    const regexes = p.SensitiveInformationPolicyConfig.RegexesConfig;
+    expect(regexes.map((r) => r['Name']).sort()).toEqual(['bearer-token', 'jwt-like-token']);
+    expect(regexes.every((r) => r['Action'] === 'BLOCK')).toBe(true);
+    // A pattern that matches a JWT and a bearer header, and nothing in ordinary prose.
+    const jwt = new RegExp(
+      String(regexes.find((r) => r['Name'] === 'jwt-like-token')?.['Pattern']),
+    );
+    const bearer = new RegExp(
+      String(regexes.find((r) => r['Name'] === 'bearer-token')?.['Pattern']),
+    );
+    // Samples are assembled at runtime so no token-shaped literal sits in source.
+    const b64url = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
+    const jwtSample = [
+      b64url(JSON.stringify({ alg: 'HS256' })),
+      b64url(JSON.stringify({ sub: '1234' })),
+      b64url('not-a-real-signature'),
+    ].join('.');
+    expect(jwtSample.startsWith('eyJ')).toBe(true);
+    const bearerSample = ['Authorization:', ['bEaReR', 'abcDEF0123456789._~+/=-x'].join(' ')].join(
+      ' ',
+    );
+    expect(jwt.test(jwtSample)).toBe(true);
+    expect(bearer.test(bearerSample)).toBe(true);
+    expect(jwt.test('Reverse the direction of Avenida Revolución')).toBe(false);
+    expect(bearer.test('The bus bearer of the route is not a token')).toBe(false);
+  });
+  it.each(ENVS)(
+    'pins the Helper guardrail version and passes both ids to the runtime in %s',
+    (env) => {
+      const template = templateFor(env);
+      const versions = template.findResources('AWS::Bedrock::GuardrailVersion');
+      expect(Object.keys(versions)).toHaveLength(1);
+      const [versionId] = Object.keys(versions);
+      expect(versionId).toMatch(/^HelperGuardrailVersion[0-9a-f]{8}$/);
+      const props = (versions[versionId ?? ''] as { Properties: Record<string, unknown> })
+        .Properties;
+      expect(JSON.stringify(props['GuardrailIdentifier'])).toContain('HelperGuardrail');
+      const planning = runtimeProps(template).planning['EnvironmentVariables'] as Record<
+        string,
+        unknown
+      >;
+      expect(JSON.stringify(planning['HELPER_GUARDRAIL_ID'])).toContain('GuardrailId');
+      expect(JSON.stringify(planning['HELPER_GUARDRAIL_VERSION'])).toContain(versionId);
+      expect(JSON.stringify(planning['HELPER_GUARDRAIL_VERSION'])).toContain('Version');
+    },
+  );
+  it.each(ENVS)(
+    'scopes ApplyGuardrail to the guardrail ARN and conditions Helper model invoke on the pinned version in %s',
+    (env) => {
+      const cfg = configFor(env);
+      const planning = runtimeRoleStatements(templateFor(env), env, 'planning');
+      const apply = only(planning.filter((s) => actionsOf(s).includes('bedrock:ApplyGuardrail')));
+      expect(actionsOf(apply)).toEqual(['bedrock:ApplyGuardrail']);
+      const applyResource = JSON.stringify(apply.Resource);
+      expect(applyResource).toContain('HelperGuardrail');
+      expect(applyResource).not.toContain('*');
+      const model = planning.find(
+        (s) =>
+          s.Condition !== undefined &&
+          new Set(resourceTexts(s)).has(cfg.bedrock.helperModelArns?.[0] ?? ''),
+      );
+      expect(model).toBeDefined();
+      const condition = JSON.stringify(model?.Condition);
+      expect(condition).toContain('StringEquals');
+      expect(condition).toContain('bedrock:GuardrailIdentifier');
+      // The condition value is `<guardrail ARN>:<pinned version>`.
+      expect(condition).toContain('HelperGuardrail');
+      expect(condition).toContain('Version');
+      // The planner model grant stays unconditioned and the evaluation runtime has no guardrail grant.
+      const evaluation = runtimeRoleStatements(templateFor(env), env, 'evaluation');
+      expect(evaluation.some((s) => actionsOf(s).includes('bedrock:ApplyGuardrail'))).toBe(false);
+    },
+  );
+  it('defaults the dev Helper model to us.anthropic.claude-haiku-5-5 on exact ARNs', () => {
+    const cfg = configFor('dev');
+    expect(cfg.bedrock.helperInferenceProfileId).toBe('us.anthropic.claude-haiku-5-5');
+    expect(cfg.bedrock.helperModelArns).toEqual([
+      'arn:aws:bedrock:us-west-2:925307898120:inference-profile/us.anthropic.claude-haiku-5-5',
+      'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5',
+      'arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5',
+      'arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5',
+    ]);
+  });
+  it.each(ENVS)(
+    'grants the planning runtime the Helper model and Memory, exactly, in %s',
+    (env) => {
+      const cfg = configFor(env);
+      const planning = runtimeRoleStatements(templateFor(env), env, 'planning');
+      const model = planning.find(
+        (s) =>
+          s.Condition !== undefined &&
+          new Set(resourceTexts(s)).has(cfg.bedrock.helperModelArns?.[0] ?? ''),
+      );
+      expect(model).toBeDefined();
+      expect(actionsOf(model ?? {}).sort()).toEqual([
+        'bedrock:InvokeModel',
+        'bedrock:InvokeModelWithResponseStream',
+      ]);
+      expect(new Set(resourceTexts(model ?? {}))).toEqual(new Set(cfg.bedrock.helperModelArns));
+      const memory = only(
+        planning.filter((s) => actionsOf(s).includes('bedrock-agentcore:CreateEvent')),
+      );
+      expect(actionsOf(memory).sort()).toEqual([...HELPER_MEMORY_ACTIONS].sort());
+      const resources = resourceTexts(memory);
+      expect(resources).toHaveLength(1);
+      expect(resources[0]).not.toContain('*');
+      expect(JSON.stringify(memory.Resource)).toContain('HelperMemory');
+      // The evaluation runtime holds neither.
+      const evaluation = runtimeRoleStatements(templateFor(env), env, 'evaluation');
+      for (const statement of evaluation) {
+        expect(actionsOf(statement).some((a) => a.startsWith('bedrock-agentcore:'))).toBe(false);
+      }
+    },
+  );
+  it.each(ENVS)(
+    'keeps the planning runtime ssm:GetParameter and no S3 or DynamoDB in %s',
+    (env) => {
+      const planning = runtimeRoleStatements(templateFor(env), env, 'planning');
+      expect(planning.some((s) => actionsOf(s).includes('ssm:GetParameter'))).toBe(true);
+      for (const statement of planning) {
+        for (const action of actionsOf(statement)) {
+          expect(action.startsWith('s3:') || action.startsWith('dynamodb:')).toBe(false);
+        }
       }
     },
   );

@@ -231,6 +231,7 @@ const API_HANDLERS = [
   'artifact-access',
   'default-demand',
   'demand-input',
+  'helper',
   'membership',
   'project-delete-api',
   'project',

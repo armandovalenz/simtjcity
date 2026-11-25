@@ -92,6 +92,9 @@ export type ResourceRef =
   | { kind: 'iotTopic'; pattern: string }
   | { kind: 'iotClient'; prefix: string }
   | { kind: 'bedrockModels' }
+  | { kind: 'helperBedrockModels' }
+  | { kind: 'helperMemory' }
+  | { kind: 'helperGuardrail' }
   | { kind: 'ecsTaskDef'; job: JobId }
   | { kind: 'ecsTask'; cluster: 'sim' }
   | { kind: 'role'; of: RoleRef }
@@ -152,6 +155,24 @@ export interface ArnResourceNames {
   readonly ownLogGroupArn: string;
   /** The configured Bedrock model ARNs (`bedrock.modelArns`). */
   readonly bedrockModelArns: readonly string[];
+  /**
+   * The AI Helper model grant: inference-profile ARN plus the foundation-model ARNs it routes
+   * to (`bedrock.helperModelArns`). Only the Agents_Stack supplies real values; every other
+   * stack passes an inert sentinel, since only `planning-runtime` references it.
+   */
+  readonly helperBedrockModelArns: readonly string[];
+  /** The AI Helper AgentCore Memory ARN (`attrMemoryArn`, a deploy-time token). Agents_Stack only. */
+  readonly helperMemoryArn: string;
+  /**
+   * The AI Helper guardrail ARN without a version (`attrGuardrailArn`). `bedrock:ApplyGuardrail`
+   * is granted on it. Agents_Stack only; rendering a `helperGuardrail` ref without it throws.
+   */
+  readonly helperGuardrailArn?: string;
+  /**
+   * The pinned `<guardrail ARN>:<version>` the runtime must pass on every model call. It is the
+   * value of the `bedrock:GuardrailIdentifier` condition. Agents_Stack only.
+   */
+  readonly helperGuardrailVersionArn?: string;
 }
 
 /**
@@ -167,6 +188,17 @@ export interface ArnContext {
   readonly names: ArnResourceNames;
 }
 
+/** The AgentCore Memory data-plane actions the planning runtime holds on the Helper Memory. */
+export const HELPER_MEMORY_ACTIONS = [
+  'bedrock-agentcore:CreateEvent',
+  'bedrock-agentcore:ListEvents',
+  'bedrock-agentcore:GetEvent',
+  'bedrock-agentcore:ListSessions',
+  'bedrock-agentcore:RetrieveMemoryRecords',
+  'bedrock-agentcore:ListMemoryRecords',
+  'bedrock-agentcore:GetMemoryRecord',
+  'bedrock-agentcore:DeleteMemoryRecord',
+] as const;
 const SSM_LIMIT_PREFIX = 'limits';
 
 /** `arn:<partition>:<service>:<region>:<account>:<resource>`. */
@@ -237,6 +269,12 @@ function renderResource(ref: ResourceRef, ctx: ArnContext): string[] {
       return [arn(ctx, 'iot', `client/${renderIotPattern(ref.prefix, ctx)}`)];
     case 'bedrockModels':
       return [...n.bedrockModelArns];
+    case 'helperBedrockModels':
+      return [...n.helperBedrockModelArns];
+    case 'helperMemory':
+      return [n.helperMemoryArn];
+    case 'helperGuardrail':
+      return [requireName(n.helperGuardrailArn, 'helperGuardrailArn')];
     case 'ecsTaskDef':
       return [arn(ctx, 'ecs', `task-definition/${n.taskDefinitionFamily(ref.job)}:*`)];
     case 'ecsTask':
@@ -302,6 +340,18 @@ const S3_LIST_PREFIX_CONDITION: ConditionBlock = {
  */
 export const SIM_CLUSTER_ARN_SENTINEL = '${SIM_CLUSTER_ARN}' as const;
 
+/**
+ * Sentinel condition value that `toPolicyStatements` replaces with the pinned
+ * `<guardrail ARN>:<version>` of the AI Helper, for the `bedrock:GuardrailIdentifier` condition.
+ */
+export const HELPER_GUARDRAIL_VERSION_ARN_SENTINEL = '${HELPER_GUARDRAIL_VERSION_ARN}' as const;
+/** An `ArnResourceNames` field a rendered ref needs; a missing value is a synth error. */
+function requireName(value: string | undefined, field: string): string {
+  if (value === undefined) {
+    throw new Error(`ArnContext.names.${field} is required to render this permission entry`);
+  }
+  return value;
+}
 /** The sim-cluster ARN for `ctx` (`arn:…:ecs:…:cluster/<name>`). */
 function simClusterArn(ctx: ArnContext): string {
   return arn(ctx, 'ecs', `cluster/${ctx.names.simClusterName}`);
@@ -313,7 +363,12 @@ function resolveConditionSentinels(block: ConditionBlock, ctx: ArnContext): Cond
   for (const [op, keys] of Object.entries(block)) {
     const inner: Record<string, string | readonly string[]> = {};
     for (const [key, value] of Object.entries(keys)) {
-      inner[key] = value === SIM_CLUSTER_ARN_SENTINEL ? simClusterArn(ctx) : value;
+      inner[key] =
+        value === SIM_CLUSTER_ARN_SENTINEL
+          ? simClusterArn(ctx)
+          : value === HELPER_GUARDRAIL_VERSION_ARN_SENTINEL
+            ? requireName(ctx.names.helperGuardrailVersionArn, 'helperGuardrailVersionArn')
+            : value;
     }
     out[op] = inner;
   }
@@ -1412,6 +1467,18 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
 
   // AI ----------------------------------------------------------------------
+  // `helper` (IR-045): forwards to the planning runtime; no data of its own. The project-scoped
+  // access read is one BatchGetItem; chat and memory clear are idempotent routes.
+  pipelineAccessEntry('helper'),
+  idempotencyEntry('helper'),
+  {
+    component: 'helper',
+    actions: ['bedrock-agentcore:InvokeAgentRuntime'],
+    resources: [{ kind: 'agentRuntime', id: 'planning' }],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-045',
+    reason: 'Invoke the planning runtime and its endpoints only (3.9).',
+  },
   {
     component: 'planning-api',
     actions: [DDB.get, DDB.query, DDB.put, DDB.update],
@@ -1954,6 +2021,35 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'planning-runtime',
+    actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+    resources: [{ kind: 'helperBedrockModels' }],
+    // The call is allowed only when it names the pinned Helper guardrail version.
+    conditions: {
+      StringEquals: { 'bedrock:GuardrailIdentifier': HELPER_GUARDRAIL_VERSION_ARN_SENTINEL },
+    },
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-045',
+    reason:
+      'Invoke the AI Helper model: its inference profile and the foundation models it routes to. Allowed only with the pinned Helper guardrail version.',
+  },
+  {
+    component: 'planning-runtime',
+    actions: ['bedrock:ApplyGuardrail'],
+    resources: [{ kind: 'helperGuardrail' }],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-045',
+    reason: 'Apply the AI Helper guardrail; its ARN only.',
+  },
+  {
+    component: 'planning-runtime',
+    actions: [...HELPER_MEMORY_ACTIONS],
+    resources: [{ kind: 'helperMemory' }],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-045',
+    reason: 'Read and write the AI Helper conversation memory; the Memory ARN only.',
+  },
+  {
+    component: 'planning-runtime',
     actions: [...ECR_PULL],
     resources: [{ kind: 'ecrRepo', repo: 'planning' }],
     requestingSpec: 'ai-planning-agent',
@@ -2051,10 +2147,12 @@ const PROJECT_CONDITION_ROLES: ReadonlySet<RoleId> = new Set<RoleId>([
   'run-create',
 ]);
 
-/** The two AgentCore worker roles and the runtime each may invoke (3.9). */
+/** The AgentCore invoker roles (two workers and the Helper API) and the runtime each may invoke (3.9). */
 const AGENTCORE_WORKER_RUNTIME: Readonly<Record<string, 'planning' | 'evaluation'>> = {
   'planning-worker': 'planning',
   'evaluation-worker': 'evaluation',
+  // The AI Helper API forwards chat and memory calls to the planning runtime (IR-045).
+  helper: 'planning',
 };
 
 /** The read-only Cognito actions `membership` is allowed to hold (3.13, 14.33). */

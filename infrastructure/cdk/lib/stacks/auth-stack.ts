@@ -885,5 +885,7 @@ function buildArnResourceNames(
     // syntactically valid placeholder keeps the context complete.
     ownLogGroupArn: `arn:aws:logs:${config.region}:*:log-group:/aws/lambda/placeholder`,
     bedrockModelArns: config.bedrock.modelArns,
+    helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+    helperMemoryArn: 'UNUSED_HELPER_MEMORY',
   };
 }

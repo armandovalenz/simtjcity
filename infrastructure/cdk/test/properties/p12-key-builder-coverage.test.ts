@@ -110,6 +110,10 @@ function fixtureCtx(): ArnContext {
     simClusterName: 'simtj-dev-sim',
     ownLogGroupArn: 'arn:aws:logs:us-west-2:111111111111:log-group:/aws/lambda/x:*',
     bedrockModelArns: ['arn:aws:bedrock:us-west-2:111111111111:inference-profile/claude'],
+    helperBedrockModelArns: ['UNUSED_HELPER_MODEL'],
+    helperMemoryArn: 'UNUSED_HELPER_MEMORY',
+    helperGuardrailArn: 'UNUSED_HELPER_GUARDRAIL',
+    helperGuardrailVersionArn: 'UNUSED_HELPER_GUARDRAIL:1',
   };
   return { partition: 'aws', region: 'us-west-2', account: '111111111111', env: 'dev', names };
 }

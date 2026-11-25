@@ -93,6 +93,24 @@
     },
     {
       "method": "POST",
+      "path": "/projects/{projectId}/ai/helper/chat",
+      "component": "helper",
+      "agentThrottle": true
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/ai/helper/memory",
+      "component": "helper",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{projectId}/ai/helper/memory/clear",
+      "component": "helper",
+      "agentThrottle": false
+    },
+    {
+      "method": "POST",
       "path": "/projects/{projectId}/ai/planning-requests",
       "component": "planning-api",
       "agentThrottle": true

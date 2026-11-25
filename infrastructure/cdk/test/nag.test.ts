@@ -237,6 +237,7 @@ function assembleApp({ env, context }: NagCase, outdir: string): { app: App; sta
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     preTokenTrigger: auth.preTokenTrigger,
+    helperFunction: api.functionsById['helper'],
     sesConfigurationSetName: auth.configurationSetName,
     projectDeleteOnFailureQueue,
   });

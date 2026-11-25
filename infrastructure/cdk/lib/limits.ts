@@ -40,6 +40,7 @@ export type ComponentId =
   | 'allowlist-admin'
   | 'orphan-sweeper'
   | 'comparison'
+  | 'helper'
   | 'planning-api'
   | 'planning-worker'
   | 'evaluation-api'

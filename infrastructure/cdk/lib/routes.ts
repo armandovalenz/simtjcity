@@ -330,6 +330,26 @@ export const ROUTES: readonly RouteDefinition[] = [
     source: 'IR-015',
   },
 
+  // `helper` — IR-045 (AI Helper; forwards to the planning runtime)
+  {
+    methods: ['POST'],
+    path: '/projects/{projectId}/ai/helper/chat',
+    component: 'helper',
+    agentThrottle: true,
+    source: 'IR-045',
+  },
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/ai/helper/memory',
+    component: 'helper',
+    source: 'IR-045',
+  },
+  {
+    methods: ['POST'],
+    path: '/projects/{projectId}/ai/helper/memory/clear',
+    component: 'helper',
+    source: 'IR-045',
+  },
   // `evaluation-api` — IR-016 (POST request route throttled as an agent route)
   {
     methods: ['POST'],

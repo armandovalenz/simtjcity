@@ -17,6 +17,12 @@
           "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-5-5",
           "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-5-5"
         ],
+        "helperBedrockModelArns": [
+          "arn:aws:bedrock:us-west-2:925307898120:inference-profile/us.anthropic.claude-haiku-5-5",
+          "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5",
+          "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5",
+          "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5"
+        ],
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
@@ -36,6 +42,9 @@
         "monthlyBudgetUsd": 100,
         "alertEmails": ["alerts@forkork.com"],
         "bedrockModelArns": [
+          "arn:aws:bedrock:us-west-2:000000000000:inference-profile/PLACEHOLDER_SET_BEFORE_DEPLOY"
+        ],
+        "helperBedrockModelArns": [
           "arn:aws:bedrock:us-west-2:000000000000:inference-profile/PLACEHOLDER_SET_BEFORE_DEPLOY"
         ],
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",

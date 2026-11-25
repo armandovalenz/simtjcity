@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 from simtj_contracts import VEHICLE_CLASSES
 
@@ -176,7 +176,6 @@ def _writer(path: Path, text: str, pieces: list[int], done: threading.Event) -> 
 
 
 @given(steps=fcd_steps(), cuts=st.lists(st.integers(1, 4000), max_size=12))
-@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_property_37_tail_segments_parse_to_the_steps_of_the_whole_file(
     tmp_path_factory: pytest.TempPathFactory, steps: list[Step], cuts: list[int]
 ) -> None:
@@ -219,7 +218,6 @@ def test_a_missing_file_after_done_is_an_error(tmp_path: Path) -> None:
 
 
 @given(steps=fcd_steps(), caps=CAPS, cuts=st.lists(st.integers(1, 4000), max_size=8))
-@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_property_38_tailed_chunks_equal_the_sequential_objects_byte_for_byte(
     tmp_path_factory: pytest.TempPathFactory,
     steps: list[Step],

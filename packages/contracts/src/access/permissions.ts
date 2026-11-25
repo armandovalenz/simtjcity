@@ -5,7 +5,7 @@
 import { ROLES, type Role } from './roles.js';
 
 /**
- * The 22 permissions, in the order of Requirement 23.3 (one per action named in
+ * The 23 permissions, in the order of Requirement 23.3 (one per action named in
  * the permission matrix of `docs/ACCESS_CONTROL.md`).
  */
 export const PERMISSIONS = Object.freeze([
@@ -28,6 +28,7 @@ export const PERMISSIONS = Object.freeze([
   'comparison.view',
   'evaluation.request',
   'evaluation.view',
+  'helper.use',
   'admin.limits',
   'admin.fallbackFlag',
   'admin.users.manage',
@@ -84,6 +85,7 @@ const SCENARIO_ADMIN_ALLOW: readonly Permission[] = [
   'comparison.view',
   'evaluation.request',
   'evaluation.view',
+  'helper.use',
 ];
 const SCENARIO_RUNNER_ALLOW: readonly Permission[] = [
   'project.view',

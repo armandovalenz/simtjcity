@@ -1,0 +1,109 @@
+// Integration: the editor under the shell's real HelperBridgeProvider (an in-memory bridge from
+// `createHelperBridge`; no network). Selection and tool changes reach the registered context, and a
+// dispatched highlightTransitRoutes action highlights routes without dirtying the editor.
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHelperBridge } from '../../../shared/helper';
+import { hasUnsavedChanges } from '../session/editor-state';
+import { useEditorState } from '../session/store';
+import { captureAnnouncements, renderEditor } from '../testing/render';
+import { runHelperUiAction, toShellContext } from './shell-adapter';
+import { useRouteHighlight, type RouteHighlight } from './route-highlight-store';
+import { deriveHelperContext } from './helper-context';
+let capture: ReturnType<typeof captureAnnouncements>;
+beforeEach(() => {
+  capture = captureAnnouncements();
+});
+afterEach(() => {
+  capture.restore();
+});
+let handle: RouteHighlight | null = null;
+let dirty = (): boolean => true;
+function Probe(): null {
+  handle = useRouteHighlight();
+  const state = useEditorState();
+  dirty = () => hasUnsavedChanges(state);
+  return null;
+}
+describe('Feature: 2d-editor shell Helper adapter (pure)', () => {
+  it('maps the editor context to the shell value', () => {
+    const value = toShellContext({
+      networkRevisionId: 'net-1',
+      areaId: 'area-1',
+      scenarioVersionId: 'v000001',
+      context: {
+        selectedEdgeIds: ['e1'],
+        selectedJunctionIds: [],
+        selectedTransitRouteIds: ['r1'],
+        activeTool: 'SIGNAL',
+      },
+    });
+    expect(value).toEqual({
+      networkRevisionId: 'net-1',
+      areaId: 'area-1',
+      scenarioVersionId: 'v000001',
+      selectedEdgeIds: ['e1'],
+      selectedJunctionIds: [],
+      selectedTransitRouteIds: ['r1'],
+      activeTool: 'SIGNAL',
+    });
+  });
+  it('maps null to an empty registration', () => {
+    expect(toShellContext(null)).toEqual({});
+  });
+  it('keeps the editor schema validation: malformed actions are ignored', () => {
+    const show = vi.fn(() => 0);
+    runHelperUiAction({ type: 'deleteEverything', routeIds: ['r1'] }, show);
+    runHelperUiAction({ type: 'highlightTransitRoutes', routeIds: 'r1' }, show);
+    expect(show).not.toHaveBeenCalled();
+    runHelperUiAction({ type: 'highlightTransitRoutes', routeIds: ['r1'] }, show);
+    expect(show).toHaveBeenCalledWith(['r1']);
+  });
+  it('derives the same context the shell registers for an empty editor', () => {
+    const derived = deriveHelperContext({
+      state: { area: null, version: null, selection: null },
+      tool: 'pointer',
+      activeRouteId: null,
+    });
+    expect(toShellContext(derived).activeTool).toBe('SELECT');
+  });
+});
+describe('Feature: 2d-editor under the shell HelperBridgeProvider', () => {
+  it('registers selection and tool, and clears the registration on unmount', async () => {
+    const user = userEvent.setup();
+    const bridge = createHelperBridge();
+    const view = renderEditor({ helperBridge: bridge, mapChildren: <Probe /> }, capture.spoken);
+    await screen.findByRole('listbox');
+    await vi.waitFor(() => {
+      expect(bridge.snapshot().activeTool).toBe('SELECT');
+    });
+    expect(bridge.snapshot().networkRevisionId).toBeTruthy();
+    expect(bridge.snapshot().selectedEdgeIds).toEqual([]);
+    const edge = screen.getAllByRole('option').find((o) => /Road segment/.test(o.textContent));
+    await user.click(edge ?? screen.getByRole('listbox'));
+    await vi.waitFor(() => {
+      expect(bridge.snapshot().selectedEdgeIds?.length).toBe(1);
+    });
+    await user.click(document.querySelector<HTMLElement>('[data-tool="signals"]') as HTMLElement);
+    await vi.waitFor(() => {
+      expect(bridge.snapshot().activeTool).toBe('SIGNAL');
+    });
+    view.unmount();
+    expect(bridge.snapshot()).toEqual({});
+  });
+  it('highlights routes for a dispatched action and leaves the editor clean', async () => {
+    const bridge = createHelperBridge();
+    renderEditor({ helperBridge: bridge, mapChildren: <Probe /> }, capture.spoken);
+    await screen.findByRole('listbox');
+    act(() => {
+      bridge.dispatchUiActions([
+        { type: 'highlightTransitRoutes', routeIds: ['osm-route-1', 'does-not-exist'] },
+      ]);
+    });
+    expect(handle?.routeIds).toEqual(['osm-route-1']);
+    expect(screen.getByTestId('route-highlight-notice').textContent).toMatch(/highlighting/i);
+    expect(dirty()).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});

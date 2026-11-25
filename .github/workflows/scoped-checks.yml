@@ -154,7 +154,7 @@ jobs:
       - name: Secrets scan (diff)
         run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
 
-  # services/agents/planning: ruff and pytest.
+  # services/agents/planning: ruff and pytest (needs node and the built scenario-engine).
   planning:
     if: inputs.scope == 'planning'
     runs-on: ubuntu-latest
@@ -176,15 +176,29 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Set up Python
         uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
         with:
           python-version: '3.12'
       - name: Set up uv
         uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       # The contracts build runs Python codegen through uv, so sync first.
       - name: Sync Python dependencies
         run: uv sync --all-packages --locked
+      # The planning evals call the scenario engine through node and its dist
+      # folder (EngineUnavailable without them). Build only that package and
+      # its workspace dependencies, not the whole workspace.
+      - name: Build scenario-engine and its dependencies
+        run: pnpm --filter "@simtj/scenario-engine..." build
       # The planning agent tests use no DynamoDB, so DynamoDB Local is not started.
       # Tests marked sumo or ddb belong to other areas and run in ci.yml.
       - name: Ruff check

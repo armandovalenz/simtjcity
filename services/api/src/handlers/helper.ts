@@ -80,15 +80,17 @@ async function callAgent<T>(
     return await operation();
   } catch (error) {
     const kind = error instanceof HelperAgentError ? error.kind : 'UNAVAILABLE';
+    const agentErrorCode = error instanceof HelperAgentError ? error.agentErrorCode : undefined;
     ctx.deps.logger.log('warn', 'helper_agent.failed', {
       requestId: ctx.requestId,
       correlationId: ctx.correlationId,
       projectId: ctx.path.projectId,
       routeKey: ctx.routeKey,
-      errorCode: agentFailureCode(kind),
+      errorCode: agentFailureCode(kind, agentErrorCode),
       failureCategory: agentFailureCategory(kind),
+      ...(agentErrorCode === undefined ? {} : { agentErrorCode }),
     });
-    throw new DomainError(agentFailureCode(kind));
+    throw new DomainError(agentFailureCode(kind, agentErrorCode));
   }
 }
 

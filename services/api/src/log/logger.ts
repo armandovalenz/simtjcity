@@ -24,6 +24,7 @@ const STRING_FIELDS = [
   'errorCode',
   'step',
   'failureCategory',
+  'agentErrorCode',
   'errorName',
   'awsService',
   'awsOperation',

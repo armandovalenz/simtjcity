@@ -746,5 +746,7 @@
   "editor.runChip.stage.FINALIZING": "finalizing",
   "editor.runChip.stage.SUCCEEDED": "succeeded",
   "editor.runChip.stage.FAILED": "failed",
-  "editor.runChip.stage.CANCELLED": "cancelled"
+  "editor.runChip.stage.CANCELLED": "cancelled",
+  "editor.helper.routesShown": "AI Helper is highlighting bus routes on the map: {names}.",
+  "editor.helper.routesClear": "Clear highlight"
 }

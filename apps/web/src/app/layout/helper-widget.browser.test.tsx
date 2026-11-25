@@ -81,7 +81,7 @@ function mount(locale: Locale): void {
     {
       responder: createRouter({ 'GET /projects/:projectId/ai/helper/memory': () => memoryPage() }),
       locale,
-      role: 'simtj-player',
+      role: 'simtj-scenario-admin',
     },
   );
   act(() => {

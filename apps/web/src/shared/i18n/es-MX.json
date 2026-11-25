@@ -161,6 +161,7 @@
     "run.cancel": "Tu rol no puede cancelar corridas.",
     "comparison.create": "Tu rol no puede crear comparaciones.",
     "evaluation.request": "Tu rol no puede solicitar evaluaciones.",
+    "helper.use": "Tu rol no puede usar el Asistente de IA.",
     "admin.limits": "Tu rol no puede cambiar los límites.",
     "admin.fallbackFlag": "Tu rol no puede cambiar la configuración de respaldo.",
     "admin.users.manage": "Tu rol no puede administrar usuarios."

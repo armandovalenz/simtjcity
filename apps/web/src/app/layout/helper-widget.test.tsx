@@ -2,6 +2,7 @@
 // chat, disclosure, memory view and clear, locales and accessibility.
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Role } from '@simtj/contracts';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../shared/api/testing';
@@ -64,7 +65,7 @@ function mount(
   table: Parameters<typeof createRouter>[0],
   o: {
     member?: boolean;
-    role?: 'simtj-admin' | 'simtj-player';
+    role?: Role;
     locale?: 'en-US' | 'es-MX';
     bridge?: HelperBridge;
   } = {},
@@ -73,7 +74,11 @@ function mount(
     <HelperBridgeProvider bridge={o.bridge ?? createHelperBridge()}>
       <HelperWidgetMount projectId={PROJECT} />
     </HelperBridgeProvider>,
-    { responder: createRouter(table), locale: o.locale ?? 'en-US', role: o.role ?? 'simtj-player' },
+    {
+      responder: createRouter(table),
+      locale: o.locale ?? 'en-US',
+      role: o.role ?? 'simtj-scenario-admin',
+    },
   );
   if (o.member !== false) {
     act(() => {
@@ -87,10 +92,20 @@ function mount(
 const toggle = (name = 'AI Helper'): HTMLElement => screen.getByRole('button', { name });
 
 describe('gating', () => {
-  it('renders for a project member', () => {
-    mount({});
-    expect(toggle()).toBeTruthy();
-  });
+  it.each(['simtj-admin', 'simtj-scenario-admin'] as const)(
+    'renders for %s (helper.use)',
+    (role) => {
+      mount({}, { role });
+      expect(toggle()).toBeTruthy();
+    },
+  );
+  it.each(['simtj-scenario-runner', 'simtj-player'] as const)(
+    'does not render for %s even as a project member',
+    (role) => {
+      mount({}, { role });
+      expect(screen.queryByRole('button', { name: 'AI Helper' })).toBeNull();
+    },
+  );
   it('does not render without membership of the active project', () => {
     mount({}, { member: false });
     expect(screen.queryByRole('button', { name: 'AI Helper' })).toBeNull();
@@ -458,7 +473,7 @@ describe('Layout_Shell mounting', () => {
       <LayoutShell routeId="overview" fallbackMode="off" onSignOut={() => undefined}>
         <p>content</p>
       </LayoutShell>,
-      { responder: createRouter({}), role: 'simtj-player', path, routePath },
+      { responder: createRouter({}), role: 'simtj-scenario-admin', path, routePath },
     );
     act(() => {
       s.writer.addVisibleProjects([PROJECT]);

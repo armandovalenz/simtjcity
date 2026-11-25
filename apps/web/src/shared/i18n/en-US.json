@@ -161,6 +161,7 @@
     "run.cancel": "Your role can't cancel runs.",
     "comparison.create": "Your role can't create comparisons.",
     "evaluation.request": "Your role can't request evaluations.",
+    "helper.use": "Your role can't use the AI Helper.",
     "admin.limits": "Your role can't change limits.",
     "admin.fallbackFlag": "Your role can't change the fallback setting.",
     "admin.users.manage": "Your role can't manage users."

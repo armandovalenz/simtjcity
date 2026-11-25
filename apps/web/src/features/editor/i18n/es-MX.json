@@ -746,5 +746,7 @@
   "editor.runChip.stage.FINALIZING": "finalizando",
   "editor.runChip.stage.SUCCEEDED": "completada",
   "editor.runChip.stage.FAILED": "fallida",
-  "editor.runChip.stage.CANCELLED": "cancelada"
+  "editor.runChip.stage.CANCELLED": "cancelada",
+  "editor.helper.routesShown": "El Asistente de IA resalta rutas de autobús en el mapa: {names}.",
+  "editor.helper.routesClear": "Quitar resaltado"
 }

@@ -40,6 +40,7 @@ const keepJunction = [
   ['boolean', ['feature-state', 'selected'], false],
 ] as const;
 const issue = ['boolean', ['feature-state', 'issue'], false] as const;
+const helper = ['boolean', ['feature-state', 'helper'], false] as const;
 
 export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions = {}): LayerPlan[] {
   const geometry = options.geometry ?? null;
@@ -165,6 +166,59 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
           'text-color': MAP_COLOR.route,
           'text-halo-color': MAP_COLOR.textHalo,
           'text-halo-width': 1.5,
+        },
+      },
+    },
+    // AI Helper highlight (view only). Not color-only: a wide dark casing, a dashed light core and
+    // a bold label, all driven by the `helper` feature state of the route.
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.routesHelperCasing,
+        type: 'line',
+        source: SRC.routes,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': MAP_COLOR.ink,
+          'line-width': 11,
+          'line-offset': 4,
+          'line-opacity': ['case', helper, 0.9, 0],
+        },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.routesHelperLine,
+        type: 'line',
+        source: SRC.routes,
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': MAP_COLOR.textHalo,
+          'line-width': 5,
+          'line-offset': 4,
+          'line-dasharray': [2, 1],
+          'line-opacity': ['case', helper, 1, 0],
+        },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: LAYER.routesHelperLabel,
+        type: 'symbol',
+        source: SRC.routes,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['get', 'name'],
+          'text-size': 15,
+          'text-offset': [0, -1.2],
+        },
+        paint: {
+          'text-color': MAP_COLOR.ink,
+          'text-halo-color': MAP_COLOR.textHalo,
+          'text-halo-width': 3,
+          'text-opacity': ['case', helper, 1, 0],
         },
       },
     },

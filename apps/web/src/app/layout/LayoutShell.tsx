@@ -4,6 +4,8 @@ import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Outlet, useMatch } from 'react-router';
 import { LiveRegion } from '../../shared/a11y/LiveRegion';
 import { LabelBar, type LabelBarProps } from '../../shared/labels/LabelBar';
+import { HelperBridgeProvider } from '../../shared/helper/helper-bridge';
+import { HelperWidgetMount } from '../../shared/helper/HelperWidgetMount';
 import { RealtimeHostMount } from '../../shared/realtime-host/RealtimeHostMount';
 import { useCurrentRole } from '../../shared/session/permission-check';
 import { useOptionalAppServices } from '../app-context';
@@ -43,33 +45,38 @@ export function LayoutShell({
   const chrome = useMemo(() => ({ setProjectName }), []);
   return (
     <ProjectChromeContext.Provider value={chrome}>
-      <div
-        className={fullHeight ? 'flex h-dvh flex-col' : undefined}
-        data-shell-layout={fullHeight ? 'full-height' : 'page'}
-      >
-        <SkipLink />
-        <Header
-          variant={noRole ? 'noRole' : 'full'}
-          role={role}
-          projectId={projectId === null ? null : decodeURIComponent(projectId)}
-          projectName={projectName}
-          onSignOut={onSignOut}
-        />
-        <NarrowNotice />
-        <div className={fullHeight ? 'order-last' : undefined}>
-          <LabelBar authenticated fallbackMode={fallbackMode} />
-        </div>
-        <main
-          id="main"
-          tabIndex={-1}
-          className={fullHeight ? 'min-h-0 flex-1 overflow-auto' : undefined}
+      <HelperBridgeProvider>
+        <div
+          className={fullHeight ? 'flex h-dvh flex-col' : undefined}
+          data-shell-layout={fullHeight ? 'full-height' : 'page'}
         >
-          <RouteFocus routeId={routeId} />
-          {children ?? <Outlet />}
-        </main>
-        <LiveRegion />
-        {realtimeHost === undefined ? null : <RealtimeHostMount host={realtimeHost} />}
-      </div>
+          <SkipLink />
+          <Header
+            variant={noRole ? 'noRole' : 'full'}
+            role={role}
+            projectId={projectId === null ? null : decodeURIComponent(projectId)}
+            projectName={projectName}
+            onSignOut={onSignOut}
+          />
+          <NarrowNotice />
+          <div className={fullHeight ? 'order-last' : undefined}>
+            <LabelBar authenticated fallbackMode={fallbackMode} />
+          </div>
+          <main
+            id="main"
+            tabIndex={-1}
+            className={fullHeight ? 'min-h-0 flex-1 overflow-auto' : undefined}
+          >
+            <RouteFocus routeId={routeId} />
+            {children ?? <Outlet />}
+          </main>
+          <LiveRegion />
+          {realtimeHost === undefined ? null : <RealtimeHostMount host={realtimeHost} />}
+          {noRole || projectId === null ? null : (
+            <HelperWidgetMount projectId={decodeURIComponent(projectId)} />
+          )}
+        </div>
+      </HelperBridgeProvider>
     </ProjectChromeContext.Provider>
   );
 }

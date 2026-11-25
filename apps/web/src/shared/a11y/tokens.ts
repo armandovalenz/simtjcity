@@ -35,6 +35,12 @@ export const COLOR_TOKENS = {
   '--synthetic-bg': '#fcecb5',
   '--simulated-fg': '#174ea6',
   '--simulated-bg': '#e8f0fe',
+  '--mascot-hat': '#ffc107',
+  '--mascot-hat-shade': '#e0a800',
+  '--mascot-body': '#cfd8dc',
+  '--mascot-line': '#37474f',
+  '--mascot-eye': '#00838f',
+  '--mascot-eye-white': '#ffffff',
   '--map-overlay-bg': '#ffffff',
   '--map-overlay-fg': '#202124',
   '--map-overlay-border': '#dadce0',
@@ -92,4 +98,13 @@ export const UI_PAIRS: readonly (readonly [ColorTokenName, ColorTokenName])[] = 
   ...(['--surface', '--surface-raised', '--surface-sunken'] as const).map(
     (bg) => ['--border-strong', bg] as const,
   ),
+  // AI Helper mascot: the outline against every surface it sits on, the hat and body against the
+  // outline, and the pupils against the eye white.
+  ...(['--surface', '--surface-raised', '--primary-container'] as const).map(
+    (bg) => ['--mascot-line', bg] as const,
+  ),
+  ['--mascot-hat', '--mascot-line'],
+  ['--mascot-body', '--mascot-line'],
+  ['--mascot-eye', '--mascot-eye-white'],
+  ['--mascot-eye', '--mascot-body'],
 ];

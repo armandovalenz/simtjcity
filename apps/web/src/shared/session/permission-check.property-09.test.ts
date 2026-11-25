@@ -34,7 +34,7 @@ function oracle(
 }
 
 describe('Property 9: Permission_Check equals the Permission_Matrix', () => {
-  it('matches the oracle and authorize for all 660 combinations', () => {
+  it('matches the oracle and authorize for all 690 combinations', () => {
     let cases = 0;
     for (const role of [...ROLES, null]) {
       for (const permission of PERMISSIONS) {
@@ -57,7 +57,7 @@ describe('Property 9: Permission_Check equals the Permission_Matrix', () => {
       }
     }
     expect(cases).toBe((ROLES.length + 1) * PERMISSIONS.length * 3 * 2);
-    expect(cases).toBe(660);
+    expect(cases).toBe(690);
   });
 
   it('denies every permission for a null role', () => {

@@ -50,6 +50,13 @@
   --synthetic-bg: #fcecb5;
   --simulated-fg: #174ea6;
   --simulated-bg: #e8f0fe;
+  /* AI Helper mascot. The outline gives the yellow hat its 3:1 non-text contrast on light surfaces. */
+  --mascot-hat: #ffc107;
+  --mascot-hat-shade: #e0a800;
+  --mascot-body: #cfd8dc;
+  --mascot-line: #37474f;
+  --mascot-eye: #00838f;
+  --mascot-eye-white: #ffffff;
   /* Floating map overlays (legend, scale, info cards) */
   --map-overlay-bg: #ffffff;
   --map-overlay-fg: #202124;

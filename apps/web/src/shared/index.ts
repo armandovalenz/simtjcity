@@ -91,6 +91,17 @@ export type {
   RealtimeHost,
   RealtimeTarget,
 } from './realtime-host/realtime-host';
+// AI Helper: features register context and react to UI actions; they never import the widget.
+export {
+  useHelperContext,
+  useHelperUiActions,
+  HelperMascot,
+  type HelperActiveTool,
+  type HelperContextValue,
+  type HelperMascotProps,
+  type HelperUiAction,
+} from './helper';
+
 // Design-system components (ADR-012)
 export {
   Banner,

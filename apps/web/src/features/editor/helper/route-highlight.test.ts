@@ -28,7 +28,6 @@ describe('Feature: 2d-editor AI Helper route highlight (pure)', () => {
           expect(at).toBeGreaterThan(-1);
         },
       ),
-      { numRuns: 100 },
     );
   });
 

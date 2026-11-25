@@ -88,7 +88,6 @@ describe('Feature: 2d-editor AI Helper context', () => {
         for (const id of out) at = ids.indexOf(id, at) + 1;
         expect(at).toBeGreaterThan(-1);
       }),
-      { numRuns: 100 },
     );
   });
 
@@ -97,7 +96,6 @@ describe('Feature: 2d-editor AI Helper context', () => {
       fc.property(fc.constantFrom(...EDITOR_TOOLS.map((e) => e.tool)), (tool) => {
         expect(HELPER_ACTIVE_TOOLS).toContain(helperToolFor(tool));
       }),
-      { numRuns: 100 },
     );
     expect(must(1)).toBe(1);
   });

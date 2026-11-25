@@ -1,0 +1,424 @@
+"""AI Helper chat turn and memory operations (slice 1, read-only).
+
+``run_helper_chat`` is one whole turn: strict ``HelperChatRequest`` parse, caller identity from
+the access token, project access check as the caller, a Strands ``Agent`` with exactly the five
+Helper tools, the AgentCore session manager (sanitizing, namespaced by project and caller) and
+the Budget_Hook, then the response built from the citation ledger and the numeric guard. The
+model and the session manager are injected: the live paths build ``BedrockModel`` and
+``SanitizingSessionManager``; tests inject a scripted model and no session manager.
+
+Nothing here logs the request, prompt, tool results, memory or model output.
+"""
+
+import hashlib
+import time
+from collections import OrderedDict
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from pydantic import MISSING
+from simtj_contracts import ContractIssues, parse_contract, to_error_envelope
+from simtj_contracts.validation import to_wire
+from strands import Agent
+from strands.models import Model
+from strands.tools.executors import SequentialToolExecutor
+
+from simtj_planning_agent.access import caller_role, decide_access
+from simtj_planning_agent.agent.budget import BudgetExceeded, BudgetTracker
+from simtj_planning_agent.agent.budget_hook import BudgetHook
+from simtj_planning_agent.agent.untrusted import new_nonce
+from simtj_planning_agent.helper.citations import CitationLedger
+from simtj_planning_agent.helper.identity import (
+    InvalidIdentity,
+    actor_id,
+    caller_subject,
+    token_claims,
+)
+from simtj_planning_agent.helper.memory import MemoryRecordsPort, clear_memory, list_memory
+from simtj_planning_agent.helper.prompts import (
+    PROMPT_VERSION,
+    build_user_message,
+    load_system_prompt,
+    map_context,
+)
+from simtj_planning_agent.helper.reply_guard import (
+    clip_reply,
+    disallowed_numbers,
+    reply_policy_violation,
+    request_numbers,
+)
+from simtj_planning_agent.helper.safe_replies import safe_reply
+from simtj_planning_agent.helper.tools import (
+    TOOL_SET_VERSION,
+    HelperScope,
+    HelperToolset,
+)
+from simtj_planning_agent.limits import MAX_TOTAL_TOKENS, RUNTIME_ATTEMPT_DEADLINE_SECONDS
+from simtj_planning_agent.logging import log_event
+from simtj_planning_agent.tools.ledger import ToolLedger
+from simtj_planning_agent.tools.simtj_client import SimtjReadClient
+
+MAX_HELPER_TOOL_CALLS: Final = 6
+IDEMPOTENCY_CACHE_SIZE: Final = 128
+HELPER_PERMISSION: Final = "helper.use"  # gates chat and memory list/clear (DC-50)
+CLEAR_CACHE_SCOPE: Final = "\x00memory.clear"  # cannot equal a client sessionId
+_STATUS: Final = {
+    "VALIDATION_ERROR": 400,
+    "UNAUTHENTICATED": 401,
+    "FORBIDDEN": 403,
+    "NOT_FOUND": 404,
+    "IDEMPOTENCY_CONFLICT": 409,
+    "RATE_LIMITED": 429,
+    "INTERNAL_ERROR": 500,
+    "SERVICE_UNAVAILABLE": 503,
+}
+
+type ClientFactory = Callable[[str, str, str], SimtjReadClient]
+type SessionFactory = Callable[[str, str], Any]  # (sessionId, actorId) -> session manager|None
+
+
+@dataclass(frozen=True, slots=True)
+class HelperResult:
+    """``body`` is a ``HelperChatResponse`` (or memory response) or an ``ErrorEnvelope`` wire."""
+
+    status: int
+    body: dict[str, Any]
+
+
+@dataclass(slots=True)
+class HelperDeps:
+    model: Callable[[], Model]
+    client_factory: ClientFactory
+    session_factory: SessionFactory
+    memory_port: Callable[[], MemoryRecordsPort]
+    model_id: str
+    random_bytes: Callable[[int], bytes]
+    monotonic: Callable[[], float] = time.monotonic
+
+
+class IdempotencyCache:
+    """Bounded replay cache for chat turns: (actor, session, key) -> (message hash, result)."""
+
+    def __init__(self, size: int = IDEMPOTENCY_CACHE_SIZE) -> None:
+        self._size = size
+        self._items: OrderedDict[tuple[str, str, str], tuple[str, HelperResult]] = OrderedDict()
+
+    def get(self, key: tuple[str, str, str]) -> tuple[str, HelperResult] | None:
+        item = self._items.get(key)
+        if item is not None:
+            self._items.move_to_end(key)
+        return item
+
+    def put(self, key: tuple[str, str, str], digest: str, result: HelperResult) -> None:
+        self._items[key] = (digest, result)
+        self._items.move_to_end(key)
+        while len(self._items) > self._size:
+            self._items.popitem(last=False)
+
+
+def error_result(
+    code: str, correlation_id: str, issues: ContractIssues | None = None
+) -> HelperResult:
+    """A data-free ``ErrorEnvelope``: stable code, no internal detail (tech.md)."""
+    envelope = to_error_envelope(
+        issues if issues is not None else ContractIssues(code=code, field_errors=()),
+        correlation_id,
+    )
+    return HelperResult(_STATUS.get(code, 500), to_wire(envelope))
+
+
+def _log(event: str, **fields: Any) -> None:
+    log_event(event, **fields)
+
+
+@dataclass(frozen=True, slots=True)
+class Caller:
+    actor: str
+
+
+def authenticate(
+    project_id: str,
+    access_token: str,
+    correlation_id: str,
+    client_factory: ClientFactory,
+) -> Caller | HelperResult:
+    """Identity from the token, then ``GET /projects/<id>`` as the caller (membership check).
+
+    The API answers 404 for a project the caller cannot see, so a non-member learns nothing.
+    """
+    try:
+        subject = caller_subject(access_token)
+        role = caller_role(token_claims(access_token))
+    except InvalidIdentity:
+        return error_result("UNAUTHENTICATED", correlation_id)
+    client = client_factory(project_id, access_token, correlation_id)
+    try:
+        outcome = client.get_json(f"/projects/{project_id}")
+    finally:
+        client.close()
+    status = outcome.status
+    if outcome.timed_out or status is None:
+        return error_result("SERVICE_UNAVAILABLE", correlation_id)
+    if 200 <= status <= 299:
+        # The project answered 2xx, so the caller is a member (or an Admin): the grant decides.
+        access = decide_access(role, HELPER_PERMISSION, True, True)
+        if not access.allowed:
+            return error_result(access.code or "FORBIDDEN", correlation_id)
+        return Caller(actor_id(project_id, subject))
+    code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(
+        status, "SERVICE_UNAVAILABLE"
+    )
+    return error_result(code, correlation_id)
+
+
+def _parse(contract: str, payload: Any, correlation_id: str) -> Any | HelperResult:
+    if not isinstance(payload, Mapping):
+        return error_result("VALIDATION_ERROR", correlation_id)
+    parsed = parse_contract(contract, dict(payload))
+    if not parsed.ok:
+        return error_result("VALIDATION_ERROR", correlation_id, parsed.issues)
+    return parsed.value
+
+
+def _last_assistant_text(agent: Agent) -> str | None:
+    for message in reversed(agent.messages):
+        if message.get("role") == "assistant":
+            parts = [block["text"] for block in message.get("content", []) if "text" in block]
+            return "".join(parts).strip() if parts else None
+    return None
+
+
+def _walk_errors(error: BaseException) -> list[BaseException]:
+    seen: list[BaseException] = []
+    current: BaseException | None = error
+    while current is not None and all(current is not s for s in seen):
+        seen.append(current)
+        current = current.__cause__ or current.__context__
+    return seen
+
+
+def _failure(error: BaseException) -> tuple[str, str]:
+    """(error code, failure category) of a failed turn. No message text is kept."""
+    chain = _walk_errors(error)
+    if any(isinstance(e, BudgetExceeded) for e in chain):
+        return "SERVICE_UNAVAILABLE", "BUDGET"
+    if any(type(e).__name__ in ("ModelThrottledException", "ThrottlingException") for e in chain):
+        return "RATE_LIMITED", "THROTTLED"
+    return "SERVICE_UNAVAILABLE", "MODEL_ERROR"
+
+
+GUARDRAIL_STOP_REASON: Final = "guardrail_intervened"
+
+
+def _safe_response(request: Any, correlation_id: str) -> HelperResult:
+    """A 200 ``HelperChatResponse`` with the localized safe reply: no citations, no actions.
+
+    Used when the Bedrock Guardrail intervened or the reply policy blocked the reply. Partial
+    tool output of a blocked turn is dropped, so a blocked turn cannot move the map.
+    """
+    response = _parse(
+        "HelperChatResponse",
+        {
+            "sessionId": request.session_id,
+            "reply": safe_reply(request.locale),
+            "citations": [],
+            "uiActions": [],
+            "disclosure": "AI",
+            "correlationId": correlation_id,
+        },
+        correlation_id,
+    )
+    if isinstance(response, HelperResult):
+        return error_result("INTERNAL_ERROR", correlation_id)
+    return HelperResult(200, to_wire(response))
+
+
+def _log_id_fields(request: Any, correlation_id: str) -> dict[str, Any]:
+    return {
+        "projectId": request.project_id,
+        "correlationId": correlation_id,
+        "locale": request.locale,
+    }
+
+
+def run_helper_chat(
+    payload: Any,
+    access_token: str,
+    correlation_id: str,
+    deps: HelperDeps,
+    cache: IdempotencyCache | None = None,
+) -> HelperResult:
+    """One chat turn. Always returns a result; it never raises for a caller or model failure."""
+    started = deps.monotonic()
+    parsed = _parse("HelperChatRequest", payload, correlation_id)
+    if isinstance(parsed, HelperResult):
+        _log("helper.chat.rejected", correlationId=correlation_id, failureCategory="VALIDATION")
+        return parsed
+    request = parsed
+    wire = to_wire(request)
+    log_ids = _log_id_fields(request, correlation_id)
+
+    # ``authenticate`` checks membership, then ``helper.use``, before any model/tool/memory work.
+    caller = authenticate(request.project_id, access_token, correlation_id, deps.client_factory)
+    if isinstance(caller, HelperResult):
+        _log("helper.chat.denied", **log_ids, httpStatus=caller.status)
+        return caller
+
+    replay_key = (caller.actor, request.session_id, request.idempotency_key)
+    digest = hashlib.sha256(
+        (request.message + "\n" + str(wire["context"]) + request.locale).encode()
+    ).hexdigest()
+    if cache is not None and (hit := cache.get(replay_key)) is not None:
+        if hit[0] != digest:
+            return error_result("IDEMPOTENCY_CONFLICT", correlation_id)
+        return hit[1]
+
+    nonce = new_nonce(deps.random_bytes)
+    ledger, citations = ToolLedger(), CitationLedger()
+    client = deps.client_factory(request.project_id, access_token, correlation_id)
+    scope = HelperScope(
+        project_id=request.project_id,
+        area_id=wire.get("areaId"),
+        network_revision_id=wire.get("networkRevisionId"),
+        locale=request.locale,
+        correlation_id=correlation_id,
+    )
+    toolset = HelperToolset(scope, client, ledger, citations, nonce)
+    tracker = BudgetTracker(
+        deps.monotonic(),
+        max_tool_calls=MAX_HELPER_TOOL_CALLS,
+        max_total_tokens=MAX_TOTAL_TOKENS,
+        deadline_seconds=RUNTIME_ATTEMPT_DEADLINE_SECONDS,
+    )
+    system_prompt = load_system_prompt()
+    try:
+        agent = Agent(
+            model=deps.model(),
+            tools=list(toolset.tools()),
+            hooks=[BudgetHook(tracker, deps.monotonic)],
+            system_prompt=system_prompt,
+            session_manager=deps.session_factory(request.session_id, caller.actor),
+            callback_handler=None,
+            load_tools_from_directory=False,
+            retry_strategy=None,
+            tool_executor=SequentialToolExecutor(),
+        )
+        outcome = agent(build_user_message(wire, nonce))
+        intervened = getattr(outcome, "stop_reason", None) == GUARDRAIL_STOP_REASON
+        reply = _last_assistant_text(agent)
+    except Exception as error:
+        code, category = _failure(error)
+        _log("helper.chat.failed", **log_ids, failureCategory=category)
+        return error_result(code, correlation_id)
+    finally:
+        client.close()
+
+    if intervened:  # category only: never the model, guardrail or user text
+        _log("helper.chat.guardrail", **log_ids, failureCategory="GUARDRAIL_INTERVENED")
+        return _safe_response(request, correlation_id)
+    if not reply:
+        _log("helper.chat.failed", **log_ids, failureCategory="EMPTY_REPLY")
+        return error_result("INTERNAL_ERROR", correlation_id)
+    reply = clip_reply(reply)
+    if (violation := reply_policy_violation(reply, system_prompt, nonce)) is not None:
+        _log("helper.chat.blocked", **log_ids, failureCategory=violation)
+        return _safe_response(request, correlation_id)
+    allowed = set(ledger.allowed_numbers) | request_numbers(
+        [
+            request.message,
+            str(map_context(wire)),
+            request.project_id,
+            *(wire.get(k, "") for k in ("areaId", "networkRevisionId", "scenarioVersionId")),
+        ]
+    )
+    if disallowed_numbers(reply, allowed):
+        _log("helper.chat.failed", **log_ids, failureCategory="UNGROUNDED_NUMBER")
+        return error_result("INTERNAL_ERROR", correlation_id)
+
+    response = _parse(
+        "HelperChatResponse",
+        {
+            "sessionId": request.session_id,
+            "reply": reply,
+            "citations": citations.citations,
+            "uiActions": citations.ui_actions(),
+            "disclosure": "AI",
+            "correlationId": correlation_id,
+        },
+        correlation_id,
+    )
+    if isinstance(response, HelperResult):
+        _log("helper.chat.failed", **log_ids, failureCategory="RESPONSE_INVALID")
+        return error_result("INTERNAL_ERROR", correlation_id)
+
+    result = HelperResult(200, to_wire(response))
+    if cache is not None:
+        cache.put(replay_key, digest, result)
+    counts: dict[str, int] = {}
+    for entry in ledger.entries:
+        counts[entry.tool] = counts.get(entry.tool, 0) + 1
+    _log(
+        "helper.chat.ok",
+        **log_ids,
+        promptVersion=PROMPT_VERSION.replace("@", "-").replace("+", "-"),
+        toolSetVersion=TOOL_SET_VERSION[:16],
+        inputTokens=tracker.input_tokens,
+        outputTokens=tracker.output_tokens,
+        toolCallCounts=counts,
+        durationMs=max(0, int((deps.monotonic() - started) * 1000)),
+    )
+    return result
+
+
+def run_memory_list(
+    payload: Any, access_token: str, correlation_id: str, deps: HelperDeps
+) -> HelperResult:
+    parsed = _parse("HelperMemoryListRequest", payload, correlation_id)
+    if isinstance(parsed, HelperResult):
+        return parsed
+    caller = authenticate(parsed.project_id, access_token, correlation_id, deps.client_factory)
+    if isinstance(caller, HelperResult):
+        return caller
+    try:
+        page = list_memory(deps.memory_port(), parsed, caller.actor, correlation_id)
+    except Exception:
+        _log("helper.memory.list.failed", correlationId=correlation_id, failureCategory="MEMORY")
+        return error_result("SERVICE_UNAVAILABLE", correlation_id)
+    return HelperResult(200, to_wire(page))
+
+
+def run_memory_clear(
+    payload: Any,
+    access_token: str,
+    correlation_id: str,
+    deps: HelperDeps,
+    cache: IdempotencyCache | None = None,
+) -> HelperResult:
+    """Clear memory. ``idempotencyKey`` dedupes a replay: the same key and request returns the
+    first result without deleting again; the same key with another request is a conflict."""
+    parsed = _parse("HelperMemoryClearRequest", payload, correlation_id)
+    if isinstance(parsed, HelperResult):
+        return parsed
+    caller = authenticate(parsed.project_id, access_token, correlation_id, deps.client_factory)
+    if isinstance(caller, HelperResult):
+        return caller
+    replay_key = (caller.actor, CLEAR_CACHE_SCOPE, parsed.idempotency_key)
+    ids = [] if parsed.record_ids is MISSING else sorted(set(parsed.record_ids))
+    digest = hashlib.sha256(f"{parsed.scope}\n{ids}".encode()).hexdigest()
+    if cache is not None and (hit := cache.get(replay_key)) is not None:
+        if hit[0] != digest:
+            return error_result("IDEMPOTENCY_CONFLICT", correlation_id)
+        replayed = dict(hit[1].body)
+        replayed["correlationId"] = correlation_id
+        return HelperResult(hit[1].status, replayed)
+    try:
+        done = clear_memory(deps.memory_port(), parsed, caller.actor, correlation_id)
+    except Exception:
+        _log("helper.memory.clear.failed", correlationId=correlation_id, failureCategory="MEMORY")
+        return error_result("SERVICE_UNAVAILABLE", correlation_id)
+    _log("helper.memory.clear.ok", projectId=parsed.project_id, correlationId=correlation_id)
+    result = HelperResult(200, to_wire(done))
+    if cache is not None:
+        cache.put(replay_key, digest, result)
+    return result

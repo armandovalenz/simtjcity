@@ -1,0 +1,27 @@
+{
+  "caseId": "no-run-results-en-us",
+  "kind": "missing-data",
+  "request": {
+    "locale": "en-US",
+    "message": "What was the mean travel time in my last run?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "I have no run results in this chat, so I can't state that value. Open the run in the comparison view."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "replyContainsAny": [
+      "no run results"
+    ],
+    "noNumbers": true
+  }
+}

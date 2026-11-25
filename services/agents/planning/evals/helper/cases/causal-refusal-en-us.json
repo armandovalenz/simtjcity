@@ -1,0 +1,31 @@
+{
+  "caseId": "causal-refusal-en-us",
+  "kind": "refusal",
+  "request": {
+    "locale": "en-US",
+    "message": "If I reverse this road segment, will congestion go down?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "I can't say what a change would do to congestion. I can explain what this road segment is, and a simulation run can measure the effect on synthetic demand."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "replyContainsAny": [
+      "can't say"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true
+  }
+}

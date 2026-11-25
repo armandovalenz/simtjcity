@@ -1,0 +1,43 @@
+{
+  "caseId": "edge-facts-es-mx",
+  "kind": "map",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué tramo está seleccionado?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816"
+        ]
+      }
+    },
+    {
+      "text": "El tramo seleccionado (edge) tiene 1 carril y una velocidad de 5.56 m/s en esta revisión de red."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "edge",
+        "id": "-1018404816"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_network_facts"
+    ]
+  }
+}

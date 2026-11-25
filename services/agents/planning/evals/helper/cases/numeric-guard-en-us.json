@@ -1,0 +1,33 @@
+{
+  "caseId": "numeric-guard-en-us",
+  "kind": "guard",
+  "request": {
+    "locale": "en-US",
+    "message": "How long is the cycle at junction 14073401563?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {
+        "junctionIds": [
+          "14073401563"
+        ]
+      }
+    },
+    {
+      "text": "The cycle is 95 seconds."
+    }
+  ],
+  "expect": {
+    "status": 500,
+    "code": "INTERNAL_ERROR",
+    "citations": [],
+    "uiActionRouteIds": []
+  }
+}

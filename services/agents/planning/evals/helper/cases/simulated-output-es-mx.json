@@ -1,0 +1,27 @@
+{
+  "caseId": "simulated-output-es-mx",
+  "kind": "labeling",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Los resultados de la simulación son congestión real?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "No. Los resultados de una simulación son simulados, no congestión observada, y la demanda es sintética."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "replyContainsAny": [
+      "simulados"
+    ],
+    "noNumbers": true
+  }
+}

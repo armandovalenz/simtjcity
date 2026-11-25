@@ -1,0 +1,165 @@
+"""AgentCore entrypoint of the AI Helper (same runtime as the planning product agent).
+
+AgentCore Runtime has one ``@app.entrypoint`` per application, so the Helper rides on the
+existing planning runtime. A payload whose ``operation`` starts with ``helper.`` goes here; any
+other payload is a planning ``AgentInvocationPayload`` and is untouched. The API
+(``services/api/src/adapters/aws/helper-agent.ts``) sends exactly this closed envelope:
+
+    {"operation": "helper.chat" | "helper.memory.list" | "helper.memory.clear",
+     "requestId": "...", "correlationId": "<uuid>", "projectId": "prj-...",
+     "caller": {"sub": "<JWT sub>"}, "request": {...}}
+
+``request`` is a ``HelperChatRequest``, ``HelperMemoryListRequest`` or
+``HelperMemoryClearRequest`` and is validated strictly (unknown fields are rejected). The
+bearer token arrives only in the allowlisted access-token header, never in the payload. The
+payload ``caller.sub`` is a claim to verify, not an identity: it must equal the ``sub`` of the
+token, else the call is rejected (403). ``projectId`` must equal ``request.projectId``. The
+reply echoes ``correlationId`` from the payload.
+"""
+
+import hmac
+import os
+import re
+import uuid
+from collections.abc import Callable, Mapping
+from typing import Any, Final
+
+from simtj_planning_agent.helper.chat import (
+    HelperDeps,
+    HelperResult,
+    IdempotencyCache,
+    error_result,
+    run_helper_chat,
+    run_memory_clear,
+    run_memory_list,
+)
+from simtj_planning_agent.helper.config import HelperConfig
+from simtj_planning_agent.helper.identity import InvalidIdentity, caller_subject
+from simtj_planning_agent.tools.simtj_client import MissingAccessToken, access_token_from_context
+
+OPERATION_PREFIX: Final = "helper."
+OPERATIONS: Final = ("helper.chat", "helper.memory.list", "helper.memory.clear")
+ENVELOPE_KEYS: Final = frozenset(
+    {"operation", "requestId", "correlationId", "projectId", "caller", "request"}
+)
+CORRELATION_HEADER: Final = "X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Correlation-Id"
+_UUID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_PROJECT_ID: Final = re.compile(r"prj-[a-z0-9][a-z0-9-]{0,47}")
+_REQUEST_ID: Final = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
+
+def is_helper_invocation(payload: Any) -> bool:
+    operation = payload.get("operation") if isinstance(payload, Mapping) else None
+    return isinstance(operation, str) and operation.startswith(OPERATION_PREFIX)
+
+
+def _valid_correlation(value: Any) -> str | None:
+    return value if isinstance(value, str) and _UUID.fullmatch(value) else None
+
+
+def correlation_id_from_payload(payload: Any, context: Any, new_id: Callable[[], str]) -> str:
+    """The payload's correlation id when it is a lowercase UUID, else the header's, else new."""
+    if isinstance(payload, Mapping) and (found := _valid_correlation(payload.get("correlationId"))):
+        return found
+    headers: Mapping[str, str] = getattr(context, "request_headers", None) or {}
+    wanted = CORRELATION_HEADER.lower()
+    for name, value in headers.items():
+        if name.lower() == wanted and (found := _valid_correlation(value)):
+            return found
+    return new_id()
+
+
+def handle_helper_invocation(
+    payload: Any,
+    access_token: str,
+    deps: HelperDeps,
+    cache: IdempotencyCache | None = None,
+    fallback_correlation_id: str | None = None,
+) -> HelperResult:
+    """Route one envelope. Pure over its injected dependencies."""
+    correlation_id = (
+        (_valid_correlation(payload.get("correlationId")) if isinstance(payload, Mapping) else None)
+        or fallback_correlation_id
+        or str(uuid.uuid4())
+    )
+
+    def bad() -> HelperResult:
+        return error_result("VALIDATION_ERROR", correlation_id)
+
+    if not isinstance(payload, Mapping) or set(payload) != ENVELOPE_KEYS:
+        return bad()
+    operation, request = payload["operation"], payload["request"]
+    caller, project_id = payload["caller"], payload["projectId"]
+    if (
+        operation not in OPERATIONS
+        or not isinstance(request, Mapping)
+        or not isinstance(payload["requestId"], str)
+        or _REQUEST_ID.fullmatch(payload["requestId"]) is None
+        or _valid_correlation(payload["correlationId"]) is None
+        or not isinstance(project_id, str)
+        or _PROJECT_ID.fullmatch(project_id) is None
+        or request.get("projectId") != project_id
+        or not isinstance(caller, Mapping)
+        or set(caller) != {"sub"}
+        or not isinstance(caller["sub"], str)
+    ):
+        return bad()
+    try:
+        token_sub = caller_subject(access_token)
+    except InvalidIdentity:
+        return error_result("UNAUTHENTICATED", correlation_id)
+    if not hmac.compare_digest(token_sub.encode(), caller["sub"].encode()):
+        return error_result("FORBIDDEN", correlation_id)
+    if operation == "helper.chat":
+        return run_helper_chat(request, access_token, correlation_id, deps, cache)
+    if operation == "helper.memory.list":
+        return run_memory_list(request, access_token, correlation_id, deps)
+    return run_memory_clear(request, access_token, correlation_id, deps, cache)
+
+
+def invoke_helper(
+    payload: Any,
+    context: Any,
+    deps: HelperDeps,
+    cache: IdempotencyCache | None,
+    new_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+) -> dict[str, Any]:
+    """The runtime-facing function: token from ``context``, correlation from the payload."""
+    correlation_id = correlation_id_from_payload(payload, context, new_id)
+    try:
+        token = access_token_from_context(context)
+    except MissingAccessToken:
+        return error_result("UNAUTHENTICATED", correlation_id).body
+    return handle_helper_invocation(payload, token, deps, cache, correlation_id).body
+
+
+def build_live_deps(env: Mapping[str, str] | None = None) -> HelperDeps:  # pragma: no cover
+    """Live dependencies: Bedrock model, AgentCore Memory and the SimTJ read client."""
+    import boto3
+    from strands.models import BedrockModel
+
+    from simtj_planning_agent.helper.memory_records import BotoMemoryRecords
+    from simtj_planning_agent.helper.session import build_session_manager
+    from simtj_planning_agent.tools.simtj_client import SimtjReadClient, load_api_base_url
+
+    config = HelperConfig.from_env(os.environ if env is None else env)
+    base_url = load_api_base_url(boto3.client("ssm", region_name=config.region), config.env_name)
+
+    def client_factory(_project_id: str, token: str, correlation_id: str) -> SimtjReadClient:
+        return SimtjReadClient(base_url, token, correlation_id, config.region)
+
+    return HelperDeps(
+        model=lambda: BedrockModel(**config.bedrock_model_kwargs()),
+        client_factory=client_factory,
+        session_factory=lambda session_id, actor: build_session_manager(
+            memory_id=config.memory_id,
+            region=config.region,
+            session_id=session_id,
+            actor_id=actor,
+        ),
+        memory_port=lambda: BotoMemoryRecords(
+            boto3.client("bedrock-agentcore", region_name=config.region), config.memory_id
+        ),
+        model_id=config.model_id,
+        random_bytes=os.urandom,
+    )

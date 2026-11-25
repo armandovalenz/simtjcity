@@ -13,6 +13,7 @@ OpenTelemetry exporter is configured (PA-14).
 
 import os
 import time
+import uuid
 from collections.abc import Callable
 from typing import Any, Final
 
@@ -208,9 +209,35 @@ def create_app() -> Any:  # pragma: no cover - live path only, never run by test
     app = BedrockAgentCoreApp()
     model_id = model_id_from_env()
     client_factory = _live_client_factory()
+    # The AI Helper shares this runtime: a payload with operation "helper.*" is a chat or memory
+    # call (helper/entrypoint.py); every other payload is a planning attempt, unchanged.
+    from simtj_planning_agent.helper.chat import IdempotencyCache, error_result
+    from simtj_planning_agent.helper.config import GuardrailConfigError
+    from simtj_planning_agent.helper.entrypoint import (
+        build_live_deps,
+        correlation_id_from_payload,
+        invoke_helper,
+        is_helper_invocation,
+    )
+    from simtj_planning_agent.logging import log_event
+
+    try:
+        helper_deps: Any = build_live_deps()
+    except GuardrailConfigError as error:
+        # Fail closed: without the guardrail the Helper answers nothing. Planning is unaffected.
+        log_event("helper.config.invalid", failureCategory=error.code)
+        helper_deps = None
+    helper_cache = IdempotencyCache()
 
     @app.entrypoint
     def invoke(payload: dict[str, Any], context: Any) -> dict[str, Any]:
+        if is_helper_invocation(payload):
+            if helper_deps is None:
+                correlation_id = correlation_id_from_payload(
+                    payload, context, lambda: str(uuid.uuid4())
+                )
+                return error_result("SERVICE_UNAVAILABLE", correlation_id).body
+            return invoke_helper(payload, context, helper_deps, helper_cache)
         token = access_token_from_context(context)
         return run_attempt(
             payload,

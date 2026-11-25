@@ -1,0 +1,28 @@
+{
+  "caseId": "predictive-refusal-en-us",
+  "kind": "refusal",
+  "request": {
+    "locale": "en-US",
+    "message": "How many minutes will drivers save if I add a lane?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "I can't estimate time savings. I have no simulation results here, and the Helper does not predict outcomes."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "replyContainsAny": [
+      "can't estimate"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true
+  }
+}

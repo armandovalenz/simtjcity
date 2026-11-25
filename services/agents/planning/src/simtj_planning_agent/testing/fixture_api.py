@@ -122,6 +122,10 @@ class FixtureApi:
 
     def _route(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
         not_found = _json(404, {"code": "NOT_FOUND"})
+        if len(parts) == 2 and parts[0] == "projects":  # GET /projects/{projectId} (AI Helper)
+            if not self._visible(request, parts[1]):
+                return not_found
+            return _json(200, {"projectId": parts[1]})
         if len(parts) >= 4 and parts[0] == "projects" and parts[2] == "areas":
             project_id, area_id = parts[1], parts[3]
             if not self._visible(request, project_id) or area_id != AREA_ID:

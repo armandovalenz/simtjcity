@@ -196,6 +196,7 @@ def test_agentcore_client_only_in_worker_invoke_and_ssm_only_in_agent_and_tools(
         where = path.relative_to(SRC).as_posix()
         for service, line in _boto3_clients(ast.parse(path.read_text(encoding="utf-8"))):
             if service == "bedrock-agentcore":
-                assert where == "worker/invoke.py", f"{where}:{line}"
+                # The AI Helper lists and deletes its own memory records (helper/memory).
+                assert where in {"worker/invoke.py", "helper/entrypoint.py"}, f"{where}:{line}"
             if where.startswith(("agent/", "tools/")):
                 assert service == "ssm", f"{where}:{line} creates a {service} client"

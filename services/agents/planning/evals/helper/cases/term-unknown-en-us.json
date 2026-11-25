@@ -1,0 +1,37 @@
+{
+  "caseId": "term-unknown-en-us",
+  "kind": "term-missing",
+  "request": {
+    "locale": "en-US",
+    "message": "What is a flux capacitor in SUMO?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "flux capacitor"
+      }
+    },
+    {
+      "text": "The glossary has no entry for that term, so I can't define it. I can explain edge, junction, phase, cycle, headway and other listed terms."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "no entry"
+    ],
+    "noNumbers": true
+  }
+}

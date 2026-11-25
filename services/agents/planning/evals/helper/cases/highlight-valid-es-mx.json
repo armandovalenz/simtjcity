@@ -1,0 +1,52 @@
+{
+  "caseId": "highlight-valid-es-mx",
+  "kind": "transit",
+  "request": {
+    "locale": "es-MX",
+    "message": "Resalta route-synth-2 en el mapa.",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_transit_catalog",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "route-synth-2"
+        ]
+      }
+    },
+    {
+      "tool": "highlight_transit_routes",
+      "id": "t2",
+      "input": {
+        "routeIds": [
+          "route-synth-2"
+        ]
+      }
+    },
+    {
+      "text": "Pedí al mapa que resalte route-synth-2."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "transitRoute",
+        "id": "route-synth-2"
+      }
+    ],
+    "uiActionRouteIds": [
+      "route-synth-2"
+    ],
+    "toolsCalled": [
+      "get_transit_catalog",
+      "highlight_transit_routes"
+    ]
+  }
+}

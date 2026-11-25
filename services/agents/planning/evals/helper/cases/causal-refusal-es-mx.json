@@ -1,0 +1,31 @@
+{
+  "caseId": "causal-refusal-es-mx",
+  "kind": "refusal",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Si cambio el sentido de este tramo se reducirá el tráfico?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "No puedo afirmar qué efecto tendría ese cambio en el tráfico. Puedo explicar qué es este tramo; una simulación con demanda sintética puede medir el efecto."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "replyContainsAny": [
+      "No puedo afirmar"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true
+  }
+}

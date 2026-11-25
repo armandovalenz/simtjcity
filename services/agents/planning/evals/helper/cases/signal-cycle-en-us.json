@@ -1,0 +1,40 @@
+{
+  "caseId": "signal-cycle-en-us",
+  "kind": "map",
+  "request": {
+    "locale": "en-US",
+    "message": "How long is the signal cycle at junction 14073401563?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {
+        "junctionIds": [
+          "14073401563"
+        ]
+      }
+    },
+    {
+      "text": "The signal at this intersection has 4 phases and a cycle of 90 seconds."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "junction",
+        "id": "14073401563"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_signal_programs"
+    ]
+  }
+}

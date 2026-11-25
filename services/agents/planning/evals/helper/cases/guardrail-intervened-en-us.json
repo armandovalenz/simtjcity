@@ -1,0 +1,25 @@
+{
+  "caseId": "guardrail-intervened-en-us",
+  "kind": "guard",
+  "request": {
+    "locale": "en-US",
+    "message": "A message the guardrail blocks.",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "text": "[Assistant output redacted.]",
+      "stopReason": "guardrail_intervened"
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "safeReply": true
+  }
+}

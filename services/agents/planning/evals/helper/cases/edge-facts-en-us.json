@@ -1,0 +1,43 @@
+{
+  "caseId": "edge-facts-en-us",
+  "kind": "map",
+  "request": {
+    "locale": "en-US",
+    "message": "What is the selected road segment?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816"
+        ]
+      }
+    },
+    {
+      "text": "The selected road segment (edge) has 1 lane and a speed limit of 5.56 m/s in this network revision."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "edge",
+        "id": "-1018404816"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "get_network_facts"
+    ]
+  }
+}

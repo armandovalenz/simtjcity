@@ -1,0 +1,37 @@
+{
+  "caseId": "term-edge-en-us",
+  "kind": "term",
+  "request": {
+    "locale": "en-US",
+    "message": "What is an edge in SUMO?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "edge"
+      }
+    },
+    {
+      "text": "An edge (road segment) is a directed segment of the network. The map shows it as a road segment."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "directed"
+    ],
+    "noNumbers": true
+  }
+}

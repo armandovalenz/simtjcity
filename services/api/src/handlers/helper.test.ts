@@ -605,3 +605,66 @@ describe('properties (100 runs each)', () => {
     );
   });
 });
+describe('authorization by role (helper.use, DC-50)', () => {
+  const memberOf = async (h: Harness, sub: string) => {
+    await seedProject(h, P1, T0);
+    await seedMember(h, P1, T0, sub);
+  };
+  const callers = (sub: string, role: Parameters<typeof asRole>[0]) => {
+    const f = (rest: Parameters<typeof asRole>[2]) => asRole(role, sub, rest);
+    return {
+      chat: f({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
+      list: f({ headers: { authorization: `Bearer ${TOKEN}` }, path: { projectId: P1 } }),
+      clear: f({
+        headers: headers('idem-clear-0123456789'),
+        path: { projectId: P1 },
+        body: { projectId: P1, scope: 'ALL', idempotencyKey: 'idem-clear-0123456789' },
+      }),
+    };
+  };
+  it.each(['simtj-admin', 'simtj-scenario-admin'] as const)(
+    '%s is allowed on all three routes',
+    async (role) => {
+      const { h, agent, chat, list, clear } = setup();
+      await memberOf(h, USER_A_SUB);
+      const e = callers(USER_A_SUB, role);
+      expect((await chat(e.chat, h.deps)).statusCode).toBe(200);
+      expect((await list(e.list, h.deps)).statusCode).toBe(200);
+      expect((await clear(e.clear, h.deps)).statusCode).toBe(200);
+      expect(agent.calls).toHaveLength(3);
+    },
+  );
+  it.each(['simtj-scenario-runner', 'simtj-player'] as const)(
+    '%s who is a member gets 403 FORBIDDEN and the agent is not called',
+    async (role) => {
+      const { h, agent, chat, list, clear } = setup();
+      await memberOf(h, USER_A_SUB);
+      const e = callers(USER_A_SUB, role);
+      for (const res of [
+        await chat(e.chat, h.deps),
+        await list(e.list, h.deps),
+        await clear(e.clear, h.deps),
+      ]) {
+        expect(res.statusCode).toBe(403);
+        expect(json(res)['code']).toBe('FORBIDDEN');
+      }
+      expect(agent.calls).toHaveLength(0);
+    },
+  );
+  it.each(['simtj-scenario-runner', 'simtj-player'] as const)(
+    '%s who is not a member gets 404 (membership is checked before the grant)',
+    async (role) => {
+      const { h, agent, chat, list, clear } = setup();
+      await memberOf(h, USER_A_SUB);
+      const e = callers(USER_B_SUB, role);
+      for (const res of [
+        await chat(e.chat, h.deps),
+        await list(e.list, h.deps),
+        await clear(e.clear, h.deps),
+      ]) {
+        expect(res.statusCode).toBe(404);
+      }
+      expect(agent.calls).toHaveLength(0);
+    },
+  );
+});

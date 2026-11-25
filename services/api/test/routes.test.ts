@@ -175,6 +175,11 @@ describe('route registry (design Route table)', () => {
     }
   });
 
+  it('requires helper.use on the three Helper routes (DC-50)', () => {
+    expect(HELPER_PERMISSION).toBe('helper.use');
+    const perms = routes.filter((r) => r.component === 'helper').map((r) => r.perm);
+    expect(perms).toEqual(['helper.use', 'helper.use', 'helper.use']);
+  });
   it('requires an Idempotency-Key on every POST and on no other method', () => {
     for (const r of routes) {
       expect(r.idem, r.key).toBe(r.key.startsWith('POST '));

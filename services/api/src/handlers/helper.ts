@@ -33,12 +33,8 @@ export const HELPER_CHAT_ROUTE = 'POST /projects/{projectId}/ai/helper/chat';
 export const HELPER_MEMORY_LIST_ROUTE = 'GET /projects/{projectId}/ai/helper/memory';
 export const HELPER_MEMORY_CLEAR_ROUTE = 'POST /projects/{projectId}/ai/helper/memory/clear';
 
-/**
- * The permission the three Helper routes require. TODO: switch to `'helper.use'` once
- * contracts-agent's permission lands and merges; the routeSpec tests assert through this
- * constant, so this is the only line to change.
- */
-export const HELPER_PERMISSION = 'project.view' as const;
+/** The permission the three Helper routes require (DC-50). */
+export const HELPER_PERMISSION = 'helper.use' as const;
 const PROJECT_PATH = { projectId: ID_SCHEMAS.prj };
 type ProjectPath = { projectId: string };
 

@@ -6,6 +6,7 @@ import { render, type RenderResult } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
 import { vi } from 'vitest';
+import { HelperBridgeProvider, type HelperBridge } from '../../../shared/helper';
 import { registerLiveRegion } from '../../../shared/a11y/announce';
 import type { ApiClient } from '../../../shared/api/api-client';
 import type { ApiResult } from '../../../shared/api/types';
@@ -266,6 +267,8 @@ export interface RenderOptions {
   readonly scene?: Partial<Scenery>;
   /** Mount the real route component under a data router, so search-param changes are testable. */
   readonly dataRouter?: boolean;
+  /** Wrap the editor in the shell's HelperBridgeProvider with this bridge. */
+  readonly helperBridge?: HelperBridge;
 }
 
 export function captureAnnouncements(
@@ -313,6 +316,13 @@ export function polyfillDialog(): void {
   };
 }
 
+function withHelper(node: ReactNode, bridge: HelperBridge | undefined): ReactNode {
+  return bridge === undefined ? (
+    node
+  ) : (
+    <HelperBridgeProvider bridge={bridge}>{node}</HelperBridgeProvider>
+  );
+}
 export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): EditorRender {
   forgetStartedRuns();
   if (o.polyfillDialog ?? true) polyfillDialog();
@@ -359,9 +369,12 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
             ) : (
               <MemoryRouter>
                 <EditorStoreProvider projectId={PROJECT_ID} route={route}>
-                  <EditorView
-                    {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
-                  />
+                  {withHelper(
+                    <EditorView
+                      {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
+                    />,
+                    o.helperBridge,
+                  )}
                 </EditorStoreProvider>
               </MemoryRouter>
             )}

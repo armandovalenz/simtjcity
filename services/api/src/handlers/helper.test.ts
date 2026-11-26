@@ -22,6 +22,7 @@ import {
   type Harness,
 } from '../../test/support/harness.js';
 import { FakeHelperAgent, type RecordedHelperCall } from '../adapters/memory/helper-agent.js';
+import { HelperAgentError } from '../ports/helper-agent.js';
 import { chatRuntimeSessionId, memoryRuntimeSessionId } from '../domain/helper-chat.js';
 import { CAPTURED_LOG_LINES } from '../log/logger.js';
 import {
@@ -770,6 +771,144 @@ describe('agent ErrorEnvelope replies', () => {
         expect(res.body ?? '').not.toContain(AGENT_MESSAGE);
         expect(lines).not.toContain(AGENT_MESSAGE);
         expect(lines).toContain(`"agentErrorCode":"${code}"`);
+      }),
+    );
+  });
+});
+
+describe('rejected reply diagnostics (helper_agent.failed)', () => {
+  async function rejected(reply: (rec: RecordedHelperCall) => unknown) {
+    const { h, agent, chat } = setup();
+    await seed(h);
+    agent.reply = reply;
+    const before = CAPTURED_LOG_LINES.length;
+    const res = await chat(
+      asA({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
+      h.deps,
+    );
+    const lines = CAPTURED_LOG_LINES.slice(before);
+    const failed = lines.find((l) => l.includes('helper_agent.failed'));
+    return {
+      res,
+      lines: lines.join('\n'),
+      log: JSON.parse(failed ?? 'null') as Record<string, unknown>,
+    };
+  }
+  const expectUnchanged = (res: { statusCode: number; body?: string }) => {
+    expect(res.statusCode).toBe(500);
+    expect(json(res as never)['code']).toBe('INTERNAL_ERROR');
+    expect(res.body ?? '').not.toMatch(/replyIssues|usage|reply_/);
+  };
+  it('logs the path and type names of `usage: null`, and keeps the client response', async () => {
+    const { res, log } = await rejected((rec) => ({
+      ...(echoReply(rec) as Record<string, unknown>),
+      usage: null,
+    }));
+    expectUnchanged(res);
+    expect(log['failureCategory']).toBe('VALIDATION_INTERNAL');
+    expect(log['replyKind']).toBe('object');
+    expect(log['replyTopLevelKeys']).toContain('usage');
+    expect(log['replyIssues']).toEqual([
+      { path: '/usage', code: 'invalid_type', expected: 'object', received: 'null' },
+    ]);
+  });
+  it('logs missing camelCase keys for a snake_case reply', async () => {
+    const { res, log } = await rejected((rec) => {
+      const good = echoReply(rec) as Record<string, unknown>;
+      return {
+        session_id: good['sessionId'],
+        reply: good['reply'],
+        ui_actions: [],
+        citations: [],
+        disclosure: 'AI',
+        correlation_id: good['correlationId'],
+      };
+    });
+    expectUnchanged(res);
+    expect(log['replyTopLevelKeys']).toEqual([
+      'citations',
+      'correlation_id',
+      'disclosure',
+      'reply',
+      'session_id',
+      'ui_actions',
+    ]);
+    const issues = log['replyIssues'] as Array<Record<string, string>>;
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues).toContainEqual({
+      path: '/sessionId',
+      code: 'invalid_type',
+      expected: 'string',
+      received: 'undefined',
+    });
+  });
+  it('logs replyKind for a reply that is not an object', async () => {
+    for (const [reply, kind] of [
+      ['plain text', 'string'],
+      [[1, 2], 'array'],
+      [42, 'other'],
+    ] as const) {
+      const { log } = await rejected(() => reply);
+      expect(log['replyKind']).toBe(kind);
+      expect(log['replyTopLevelKeys']).toEqual([]);
+    }
+  });
+  it('logs invalid_json when the runtime body is not JSON (diagnostics carried by the error)', async () => {
+    const { h, agent, chat } = setup();
+    await seed(h);
+    agent.reply = () => {
+      throw new HelperAgentError('INVALID_RESPONSE', undefined, {
+        replyKind: 'invalid_json',
+        replyTopLevelKeys: [],
+        replyIssues: [],
+      });
+    };
+    const before = CAPTURED_LOG_LINES.length;
+    const res = await chat(
+      asA({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
+      h.deps,
+    );
+    expectUnchanged(res);
+    const log = JSON.parse(
+      CAPTURED_LOG_LINES.slice(before).find((l) => l.includes('helper_agent.failed')) ?? 'null',
+    ) as Record<string, unknown>;
+    expect(log['replyKind']).toBe('invalid_json');
+    expect(log['replyIssues']).toEqual([]);
+  });
+  it('caps issues at 10 and keys at 20, keeping only allowlisted key names', async () => {
+    const reply: Record<string, unknown> = { citations: Array.from({ length: 30 }, () => 1) };
+    for (let i = 0; i < 30; i += 1) reply[`k${String(i).padStart(2, '0')}`] = i;
+    reply['bad key!'] = 1;
+    const { log } = await rejected(() => reply);
+    expect((log['replyIssues'] as unknown[]).length).toBeLessThanOrEqual(10);
+    const keys = log['replyTopLevelKeys'] as string[];
+    expect(keys.length).toBe(20);
+    expect(keys.every((k) => /^[A-Za-z0-9_*]{1,40}$/.test(k))).toBe(true);
+  });
+  // Property 14: Validates: Requirements 18.5
+  it('Property: no value, key text or message of a rejected reply appears in any log line', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.string(), fc.string(), async (a, b) => {
+        const value = `ZQX${a}`;
+        const odd = `$ZQX${b}`;
+        const { res, lines, log } = await rejected(() => ({
+          reply: value,
+          citations: value,
+          uiActions: [{ type: value, [odd]: value }],
+          usage: { [odd]: value },
+          message: value,
+          [odd]: value,
+        }));
+        expect(res.statusCode).toBe(500);
+        expect(lines).not.toContain('ZQX');
+        expect(JSON.stringify(log)).not.toContain(value);
+        const keys = log['replyTopLevelKeys'] as string[];
+        expect(keys.every((k) => /^[A-Za-z0-9_*]{1,40}$/.test(k))).toBe(true);
+        const issues = log['replyIssues'] as Array<Record<string, string>>;
+        for (const issue of issues) {
+          expect(issue['path']).toMatch(/^(\/|(\/[A-Za-z0-9_*]{1,40})+)$/);
+          expect(issue['code']).toMatch(/^[A-Za-z0-9_]+$/);
+        }
       }),
     );
   });

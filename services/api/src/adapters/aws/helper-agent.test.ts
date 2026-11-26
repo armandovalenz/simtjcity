@@ -85,6 +85,17 @@ describe('AgentCoreHelperAgent', () => {
     expect(await kindOf(agent.chat(CALL, {} as never))).toBe(kind);
   });
 
+  it('reports replyKind invalid_json for a non-JSON body, with no text of the body', async () => {
+    const agent = agentWith(() => Promise.resolve(new TextEncoder().encode('secret-body {')));
+    const err = await agent.chat(CALL, {} as never).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HelperAgentError);
+    expect((err as HelperAgentError).diagnostics).toEqual({
+      replyKind: 'invalid_json',
+      replyTopLevelKeys: [],
+      replyIssues: [],
+    });
+  });
+
   it('rejects a non-JSON, non-UTF-8 or oversized response as INVALID_RESPONSE', async () => {
     for (const raw of [
       new TextEncoder().encode('not json'),

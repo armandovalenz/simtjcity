@@ -30,6 +30,19 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
  * meant to carry a free string from the request: identifiers come from validated
  * paths, the rest are short codes.
  */
+/**
+ * One schema issue of a rejected agent reply. Structure only: `path` holds sanitized
+ * key names and indices, `code` is a Zod issue code, `expected` and `received` are type
+ * names. Never a value, a message or text from the agent.
+ */
+export interface ReplyIssue {
+  readonly path: string;
+  readonly code: string;
+  readonly expected?: string;
+  readonly received?: string;
+}
+export const REPLY_KINDS = ['object', 'array', 'string', 'other', 'invalid_json'] as const;
+export type ReplyKind = (typeof REPLY_KINDS)[number];
 export interface LogFields {
   readonly requestId?: string;
   readonly correlationId?: string;
@@ -54,6 +67,10 @@ export interface LogFields {
   readonly errorName?: string;
   /** helper_agent.failed only: the planning agent's own error code, from an allowlist. */
   readonly agentErrorCode?: string;
+  /** helper_agent.failed only: shape diagnostics of a rejected reply (structure, never values). */
+  readonly replyKind?: ReplyKind;
+  readonly replyTopLevelKeys?: readonly string[];
+  readonly replyIssues?: readonly ReplyIssue[];
   readonly awsService?: string;
   readonly awsOperation?: string;
   readonly httpStatusCode?: number;

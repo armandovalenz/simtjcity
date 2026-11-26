@@ -81,6 +81,7 @@ async function callAgent<T>(
   } catch (error) {
     const kind = error instanceof HelperAgentError ? error.kind : 'UNAVAILABLE';
     const agentErrorCode = error instanceof HelperAgentError ? error.agentErrorCode : undefined;
+    const diagnostics = error instanceof HelperAgentError ? error.diagnostics : undefined;
     ctx.deps.logger.log('warn', 'helper_agent.failed', {
       requestId: ctx.requestId,
       correlationId: ctx.correlationId,
@@ -89,6 +90,7 @@ async function callAgent<T>(
       errorCode: agentFailureCode(kind, agentErrorCode),
       failureCategory: agentFailureCategory(kind),
       ...(agentErrorCode === undefined ? {} : { agentErrorCode }),
+      ...(diagnostics === undefined ? {} : diagnostics),
     });
     throw new DomainError(agentFailureCode(kind, agentErrorCode));
   }

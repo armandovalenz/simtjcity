@@ -3,6 +3,7 @@ import type {
   HelperMemoryClearRequest,
   HelperMemoryListRequest,
 } from '@simtj/contracts';
+import type { ReplyIssue, ReplyKind } from './logger.js';
 
 /**
  * Why a call to the planning product agent failed. The kinds are a closed set so the API
@@ -17,6 +18,12 @@ export const HELPER_AGENT_FAILURES = [
 ] as const;
 export type HelperAgentFailure = (typeof HELPER_AGENT_FAILURES)[number];
 
+/** Sanitized shape of a reply the API rejected: structure only, see `ReplyIssue`. */
+export interface ReplyDiagnostics {
+  readonly replyKind: ReplyKind;
+  readonly replyTopLevelKeys: readonly string[];
+  readonly replyIssues: readonly ReplyIssue[];
+}
 /** Thrown by a `HelperAgent`. It carries a kind only: never the runtime's message or body. */
 export class HelperAgentError extends Error {
   override readonly name = 'HelperAgentError';
@@ -24,6 +31,7 @@ export class HelperAgentError extends Error {
   constructor(
     readonly kind: HelperAgentFailure,
     readonly agentErrorCode?: string,
+    readonly diagnostics?: ReplyDiagnostics,
   ) {
     super(kind);
   }

@@ -4,6 +4,7 @@ import {
   type LogLevel,
   type LogMessage,
   type Logger,
+  type ReplyIssue,
 } from '../ports/logger.js';
 
 export { LOG_MESSAGES } from '../ports/logger.js';
@@ -25,6 +26,7 @@ const STRING_FIELDS = [
   'step',
   'failureCategory',
   'agentErrorCode',
+  'replyKind',
   'errorName',
   'awsService',
   'awsOperation',
@@ -50,8 +52,50 @@ const NUMBER_FIELDS = [
   'itemsWithoutProjectItemsPk',
 ] as const;
 
+/** Structured diagnostics fields, validated by shape in `buildLogLine`. */
+const REPLY_FIELDS = ['replyTopLevelKeys', 'replyIssues'] as const;
 /** Every key a log line may carry besides `level` and `message`. */
-export const LOG_FIELD_NAMES: ReadonlySet<string> = new Set([...STRING_FIELDS, ...NUMBER_FIELDS]);
+export const LOG_FIELD_NAMES: ReadonlySet<string> = new Set([
+  ...STRING_FIELDS,
+  ...NUMBER_FIELDS,
+  ...REPLY_FIELDS,
+]);
+const REPLY_KEY = /^[A-Za-z0-9_*]{1,40}$/;
+const REPLY_PATH = /^(\/|(\/[A-Za-z0-9_*]{1,40}){1,64})$/;
+const REPLY_CODE = /^[A-Za-z0-9_]{1,40}$/;
+const REPLY_TYPE = /^[a-z]{1,16}$/;
+function checkReplyKeys(value: unknown): readonly string[] {
+  if (
+    !Array.isArray(value) ||
+    value.length > 20 ||
+    !value.every((k) => typeof k === 'string' && REPLY_KEY.test(k))
+  ) {
+    throw new TypeError('log field must be an array of safe keys: replyTopLevelKeys');
+  }
+  return value as string[];
+}
+function checkReplyIssues(value: unknown): readonly ReplyIssue[] {
+  const ok =
+    Array.isArray(value) &&
+    value.length <= 10 &&
+    value.every((i: unknown) => {
+      if (typeof i !== 'object' || i === null) return false;
+      const e = i as Record<string, unknown>;
+      return (
+        Object.keys(e).every((k) => ['path', 'code', 'expected', 'received'].includes(k)) &&
+        typeof e['path'] === 'string' &&
+        REPLY_PATH.test(e['path']) &&
+        typeof e['code'] === 'string' &&
+        REPLY_CODE.test(e['code']) &&
+        (e['expected'] === undefined ||
+          (typeof e['expected'] === 'string' && REPLY_TYPE.test(e['expected']))) &&
+        (e['received'] === undefined ||
+          (typeof e['received'] === 'string' && REPLY_TYPE.test(e['received'])))
+      );
+    });
+  if (!ok) throw new TypeError('log field must be an array of safe issues: replyIssues');
+  return value as ReplyIssue[];
+}
 
 const DELETION_FIELDS = [
   'pass',
@@ -81,13 +125,20 @@ export function buildLogLine(
   level: LogLevel,
   message: LogMessage,
   fields: LogFields = {},
-): Record<string, string | number> {
+): Record<string, string | number | readonly string[] | readonly ReplyIssue[]> {
   if (!LOG_MESSAGES.includes(message)) throw new TypeError('log message is not in the catalogue');
-  const line: Record<string, string | number> = { level, message };
+  const line: Record<string, string | number | readonly string[] | readonly ReplyIssue[]> = {
+    level,
+    message,
+  };
   for (const [name, value] of Object.entries(fields)) {
     if (value === undefined) continue;
     if (!LOG_FIELD_NAMES.has(name)) throw new TypeError(`log field not allowed: ${name}`);
-    if (stringFields.has(name)) {
+    if (name === 'replyTopLevelKeys') {
+      line[name] = checkReplyKeys(value);
+    } else if (name === 'replyIssues') {
+      line[name] = checkReplyIssues(value);
+    } else if (stringFields.has(name)) {
       if (typeof value !== 'string') throw new TypeError(`log field must be a string: ${name}`);
       line[name] = sanitizeString(value);
     } else {

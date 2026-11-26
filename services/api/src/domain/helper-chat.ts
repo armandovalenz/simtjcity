@@ -2,6 +2,7 @@
 // and the check of what the planning product agent returned. No I/O.
 import { createHash } from 'node:crypto';
 import {
+  CONTRACTS,
   ErrorEnvelopeSchema,
   ERROR_CODES,
   parseContract,
@@ -10,7 +11,12 @@ import {
   type ErrorCode,
 } from '@simtj/contracts';
 import { DomainError } from '../http/errors.js';
-import { HelperAgentError, type HelperAgentFailure } from '../ports/helper-agent.js';
+import {
+  HelperAgentError,
+  type HelperAgentFailure,
+  type ReplyDiagnostics,
+} from '../ports/helper-agent.js';
+import type { ReplyIssue, ReplyKind } from '../ports/logger.js';
 
 /**
  * The AgentCore `runtimeSessionId` of one user's chat session in one project: a hash of
@@ -135,7 +141,9 @@ export function checkAgentReply<
     throw new HelperAgentError('AGENT_ERROR', agentCode);
   }
   const parsed = parseContract(name satisfies ContractName, raw);
-  if (!parsed.ok) throw new HelperAgentError('INVALID_RESPONSE');
+  if (!parsed.ok) {
+    throw new HelperAgentError('INVALID_RESPONSE', undefined, replyDiagnostics(name, raw));
+  }
   const value = parsed.value as {
     correlationId: string;
     projectId?: string;
@@ -150,4 +158,101 @@ export function checkAgentReply<
     throw new HelperAgentError('INVALID_RESPONSE');
   }
   return parsed.value as ContractOf<N>;
+}
+
+const MAX_REPLY_ISSUES = 10;
+const MAX_TOP_LEVEL_KEYS = 20;
+const SAFE_KEY = /^[A-Za-z0-9_]{1,40}$/;
+const TYPE_NAMES: ReadonlySet<string> = new Set([
+  'string',
+  'number',
+  'int',
+  'boolean',
+  'bigint',
+  'symbol',
+  'undefined',
+  'null',
+  'object',
+  'array',
+  'record',
+  'map',
+  'set',
+  'date',
+  'nan',
+  'function',
+  'unknown',
+  'never',
+  'void',
+  'any',
+]);
+function kindOf(raw: unknown): ReplyKind {
+  if (Array.isArray(raw)) return 'array';
+  if (typeof raw === 'object' && raw !== null) return 'object';
+  return typeof raw === 'string' ? 'string' : 'other';
+}
+/** A JS type name for a value; never the value. */
+function typeNameOf(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'number' && Number.isNaN(value)) return 'nan';
+  return typeof value;
+}
+/** A key kept only when it matches the allowlist; any other key becomes `*`. */
+function safeKey(key: string): string {
+  return SAFE_KEY.test(key) ? key : '*';
+}
+function valueAt(raw: unknown, path: readonly PropertyKey[]): unknown {
+  let current = raw;
+  for (const segment of path) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    if (typeof segment === 'symbol') return undefined;
+    if (!Object.hasOwn(current, segment)) return undefined;
+    current = (current as Record<PropertyKey, unknown>)[segment];
+  }
+  return current;
+}
+/**
+ * Structure-only diagnostics of a reply that failed its response Contract: the kind of the
+ * reply, its top-level key names (allowlisted, sorted, capped) and up to 10 schema issues
+ * as path, issue code and type names. It never reads a value into the result, and never
+ * copies a message: those can hold agent or user text.
+ */
+export function replyDiagnostics(
+  name: 'HelperChatResponse' | 'HelperMemoryListResponse' | 'HelperMemoryClearResponse',
+  raw: unknown,
+): ReplyDiagnostics {
+  const replyKind = kindOf(raw);
+  const replyTopLevelKeys =
+    replyKind === 'object'
+      ? Object.keys(raw as object)
+          .map(safeKey)
+          .sort()
+          .slice(0, MAX_TOP_LEVEL_KEYS)
+      : [];
+  const result = CONTRACTS[name].schema.safeParse(raw);
+  const replyIssues: ReplyIssue[] = [];
+  if (!result.success) {
+    for (const issue of result.error.issues.slice(0, MAX_REPLY_ISSUES)) {
+      const path =
+        issue.path.length === 0
+          ? '/'
+          : issue.path
+              .map((s) =>
+                typeof s === 'number' ? String(s) : typeof s === 'string' ? safeKey(s) : '*',
+              )
+              .map((s) => `/${s}`)
+              .join('');
+      const expected = (issue as { expected?: unknown }).expected;
+      const entry: ReplyIssue = {
+        path,
+        code: SAFE_KEY.test(issue.code) ? issue.code : 'unknown',
+        ...(typeof expected === 'string' && TYPE_NAMES.has(expected) ? { expected } : {}),
+        ...(issue.code === 'invalid_type'
+          ? { received: typeNameOf(valueAt(raw, issue.path)) }
+          : {}),
+      };
+      replyIssues.push(entry);
+    }
+  }
+  return { replyKind, replyTopLevelKeys, replyIssues };
 }

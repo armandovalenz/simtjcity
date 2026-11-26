@@ -47,6 +47,10 @@ Switch back to Haiku 5.5 once the account gate is lifted:
 
 ## Operating notes
 
+- The planning runtime role needs `bedrock-agentcore:DeleteEvent` on the Helper Memory. The Strands
+  `AgentCoreMemorySessionManager` updates a message with CreateEvent then DeleteEvent of the old event,
+  and deletes the new event on rollback. Without it every chat fails with `AccessDeniedException`
+  ("Failed to delete old event").
 - Memory holds user chat text. Do not log it. Clear a user's records through
   `POST .../ai/helper/memory/clear`, not by editing the Memory in the console.
 - Changing a strategy namespace or name replaces the strategy. Change the Python templates and the

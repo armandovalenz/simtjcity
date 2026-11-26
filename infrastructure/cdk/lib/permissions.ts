@@ -193,6 +193,7 @@ export const HELPER_MEMORY_ACTIONS = [
   'bedrock-agentcore:CreateEvent',
   'bedrock-agentcore:ListEvents',
   'bedrock-agentcore:GetEvent',
+  'bedrock-agentcore:DeleteEvent',
   'bedrock-agentcore:ListSessions',
   'bedrock-agentcore:RetrieveMemoryRecords',
   'bedrock-agentcore:ListMemoryRecords',

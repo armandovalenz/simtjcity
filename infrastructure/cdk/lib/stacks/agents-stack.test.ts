@@ -728,6 +728,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
         planning.filter((s) => actionsOf(s).includes('bedrock-agentcore:CreateEvent')),
       );
       expect(actionsOf(memory).sort()).toEqual([...HELPER_MEMORY_ACTIONS].sort());
+      expect(actionsOf(memory)).toContain('bedrock-agentcore:DeleteEvent');
       const resources = resourceTexts(memory);
       expect(resources).toHaveLength(1);
       expect(resources[0]).not.toContain('*');

@@ -189,7 +189,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | helper | InvokeAgentRuntime | planning runtime and `<arn>/runtime-endpoint/*` | none | forward the call; no other runtime, no model access |
 | planning-runtime | InvokeModel, InvokeModelWithResponseStream | Helper inference profile and its three foundation-model ARNs | `StringEquals bedrock:GuardrailIdentifier` = `<Helper guardrail ARN>:<pinned version>` | Helper model, listed apart from the planner model; allowed only when the call names the pinned guardrail version |
 | planning-runtime | ApplyGuardrail | Helper guardrail ARN (no version suffix, no wildcard) | none | apply the Helper guardrail to chat input and output |
-| planning-runtime | CreateEvent, ListEvents, GetEvent, ListSessions, RetrieveMemoryRecords, ListMemoryRecords, GetMemoryRecord, DeleteMemoryRecord | Helper Memory ARN | none | short-term events, long-term records, clear |
+| planning-runtime | CreateEvent, ListEvents, GetEvent, DeleteEvent, ListSessions, RetrieveMemoryRecords, ListMemoryRecords, GetMemoryRecord, DeleteMemoryRecord | Helper Memory ARN | none | short-term events, long-term records, clear. `DeleteEvent` is called by the Strands `AgentCoreMemorySessionManager` (bedrock-agentcore 1.25.0), which updates a message as CreateEvent then DeleteEvent of the old event, and deletes the new event on rollback; scoped to the one Helper Memory ARN |
 
 `helper` holds no S3, no Bedrock model and no plain `GetItem` on `PROJECT#` items:
 `services/api` reads project access with one `BatchGetItem` and nothing else.

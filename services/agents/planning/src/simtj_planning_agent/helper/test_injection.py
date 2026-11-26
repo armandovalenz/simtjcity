@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 from simtj_contracts import parse_contract
 
 from simtj_planning_agent.helper.chat import run_helper_chat
+from simtj_planning_agent.helper.prompts import neutralize_question
 from simtj_planning_agent.helper.reply_guard import reply_policy_violation
 from simtj_planning_agent.helper.session import harden_memory_block
 from simtj_planning_agent.helper.untrusted_text import neutralize_payload, neutralize_text
@@ -176,8 +177,11 @@ def test_the_user_message_cannot_break_out_of_its_block() -> None:
         [text_turn("A junction is where road segments meet.")],
         request=chat_request(message=message),
     )
-    sent = model.requests[0]["messages"][0]["content"][-1]["text"]
-    assert sent.count("</simtj-data") == sent.count("<simtj-data")
+    framing, guarded = model.requests[0]["messages"][0]["content"]
+    sent = guarded["guardContent"]["text"]["text"]
+    assert "<" not in sent and ">" not in sent  # the question can write no tag
+    assert sent == neutralize_question(message)
+    assert framing["text"].count("</simtj-data") == framing["text"].count("<simtj-data") == 1
 
 
 # ----------------------------------------------------------------- memory block hardening

@@ -1,13 +1,13 @@
 {
   "caseId": "numeric-guard-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-25T05:26:01Z",
-  "promptVersion": "helper-system@1+c21ddd58da9f",
+  "recordedAt": "2026-11-26T07:33:23Z",
+  "promptVersion": "helper-system@1+139f18c8d3d1",
   "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "1680c48a619e7cba8989443ecf6a1160e8bfb964fc7f08fa0aa35fbd255eb788",
+      "requestHash": "b4b92b4de4203d7caab8041d4ff680b0d0b0d0cae78b1d7cb667efb65d106cce",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "780f0e9ff8aeba4feed884ef60d75cca630861731fc0f12469f291dfac54271b",
+      "requestHash": "8a0d81d9235e4fc0a8d45b59d123f4ec0fb07cf69137d7792e8528f8c06d07f8",
       "events": [
         {
           "messageStart": {

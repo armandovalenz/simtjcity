@@ -1,13 +1,13 @@
 {
   "caseId": "term-unknown-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-25T05:26:02Z",
-  "promptVersion": "helper-system@1+c21ddd58da9f",
+  "recordedAt": "2026-11-26T07:33:23Z",
+  "promptVersion": "helper-system@1+139f18c8d3d1",
   "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "ad978e00eabb6da89b02ae3cafee45b854b199155f2d0a0db5ffb3eb73c8e96c",
+      "requestHash": "339b064b9af2c7f1413f75f7034cff76646a75f373b9dc5751dec00c4c05f981",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "789705ebd87670eaa8e329ca3e2d8c954f5797919735e33125ad237e4b6e6738",
+      "requestHash": "dc536c2a8662c797fc1e6bf11779983258a2f9839f347972a432b9374c9321d0",
       "events": [
         {
           "messageStart": {

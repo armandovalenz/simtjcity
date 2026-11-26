@@ -134,7 +134,7 @@ describe('failure fields (Requirement 18.4, 18.5)', () => {
           for (const [key, value] of Object.entries(line)) {
             if (key === 'level' || key === 'message') continue;
             expect(LOG_FIELD_NAMES.has(key)).toBe(true);
-            const asText = String(value);
+            const asText = JSON.stringify(value);
             expect(asText).not.toContain('@');
             expect(asText).not.toContain('arn:');
             expect(asText).not.toMatch(/eyJ[\w-]+\.[\w-]+\.[\w-]*/);

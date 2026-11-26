@@ -99,7 +99,11 @@ export class AgentCoreHelperAgent implements HelperAgent {
     try {
       return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)) as unknown;
     } catch {
-      throw new HelperAgentError('INVALID_RESPONSE');
+      throw new HelperAgentError('INVALID_RESPONSE', undefined, {
+        replyKind: 'invalid_json',
+        replyTopLevelKeys: [],
+        replyIssues: [],
+      });
     }
   }
 }

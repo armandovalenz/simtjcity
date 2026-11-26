@@ -50,6 +50,25 @@ describe('logger (Requirements 18.4, 18.5)', () => {
     );
   });
 
+  it('accepts structured reply diagnostics and rejects any unsafe shape', () => {
+    const ok = buildLogLine('warn', 'helper_agent.failed', {
+      replyKind: 'object',
+      replyTopLevelKeys: ['a_b'],
+      replyIssues: [{ path: '/a/0', code: 'invalid_type', expected: 'string', received: 'null' }],
+    });
+    expect(ok['replyIssues']).toHaveLength(1);
+    for (const bad of [
+      { replyTopLevelKeys: ['has space'] },
+      { replyTopLevelKeys: 'x' },
+      { replyIssues: [{ path: '/a b', code: 'x' }] },
+      { replyIssues: [{ path: '/a', code: 'x', value: 'leak' }] },
+      { replyIssues: [{ path: '/a', code: 'x', received: 'Some Text' }] },
+    ]) {
+      expect(() =>
+        buildLogLine('warn', 'helper_agent.failed', bad as unknown as LogFields),
+      ).toThrow(TypeError);
+    }
+  });
   it('rejects a message outside the catalogue', () => {
     expect(() => buildLogLine('info', 'user said hello' as never)).toThrow(/catalogue/);
   });
@@ -64,7 +83,7 @@ describe('logger (Requirements 18.4, 18.5)', () => {
 
   it('truncates a long string value', () => {
     const line = buildLogLine('info', 'request.completed', { step: 'x'.repeat(1000) });
-    expect(String(line['step']).length).toBe(256);
+    expect((line['step'] as string).length).toBe(256);
   });
 
   it('allows key for the sweeper but not next to project deletion fields (29.18)', () => {

@@ -1,13 +1,13 @@
 {
   "caseId": "term-junction-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-25T05:26:02Z",
-  "promptVersion": "helper-system@1+c21ddd58da9f",
+  "recordedAt": "2026-11-26T07:33:23Z",
+  "promptVersion": "helper-system@1+139f18c8d3d1",
   "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "cb02751cd66f7d67501cb4d320908bdfba35b4ee00217f5f69e088435e1f1c40",
+      "requestHash": "1abf0db5f08ee01954a47bf11556088f7d071e1930ffa795e551d4a1274e06c9",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "4df41bb34ac8f1bb6d8d7cacb505bf6be90ec879be754d97b069978758bc93bb",
+      "requestHash": "3056e29f76c0f14e9f029018ba8eeee830013823c8459817c7c3c921d96f44fb",
       "events": [
         {
           "messageStart": {

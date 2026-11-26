@@ -1,13 +1,13 @@
 {
   "caseId": "term-edge-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-25T05:26:02Z",
-  "promptVersion": "helper-system@1+c21ddd58da9f",
+  "recordedAt": "2026-11-26T07:33:23Z",
+  "promptVersion": "helper-system@1+139f18c8d3d1",
   "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "88949ecebe4a779b005bf52d6e23e9a096d53eff51de119fe229998e4fdb8cf4",
+      "requestHash": "2f8c7a9b8af7377b0f253c0104fdb2ba91f8a825c09554e467d7e39243aadf26",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "e619c142655e15a60339c9079e02ec9126c738145d8e49a44942eff5114fff1d",
+      "requestHash": "1153b290d99b30ed62b9c0f899f7a33fe616902171a26865c58b07b8b8e7dd2d",
       "events": [
         {
           "messageStart": {

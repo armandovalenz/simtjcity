@@ -38,7 +38,7 @@ from simtj_planning_agent.helper.identity import (
 from simtj_planning_agent.helper.memory import MemoryRecordsPort, clear_memory, list_memory
 from simtj_planning_agent.helper.prompts import (
     PROMPT_VERSION,
-    build_user_message,
+    build_user_content,
     load_system_prompt,
     map_context,
 )
@@ -389,7 +389,7 @@ def _chat_turn(
             retry_strategy=None,
             tool_executor=SequentialToolExecutor(),
         )
-        outcome = agent(build_user_message(wire, nonce))
+        outcome = agent(build_user_content(wire, nonce))
         intervened = getattr(outcome, "stop_reason", None) == GUARDRAIL_STOP_REASON
         reply = _last_assistant_text(agent)
     except Exception as error:

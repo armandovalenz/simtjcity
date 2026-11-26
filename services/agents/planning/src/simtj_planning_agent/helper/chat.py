@@ -80,10 +80,15 @@ type SessionFactory = Callable[[str, str], Any]  # (sessionId, actorId) -> sessi
 
 @dataclass(frozen=True, slots=True)
 class HelperResult:
-    """``body`` is a ``HelperChatResponse`` (or memory response) or an ``ErrorEnvelope`` wire."""
+    """``body`` is a ``HelperChatResponse`` (or memory response) or an ``ErrorEnvelope`` wire.
+
+    ``category`` is the closed failure category of a non-success outcome (an error envelope, or
+    the safe reply of a guardrail intervention). It is never part of the wire body.
+    """
 
     status: int
     body: dict[str, Any]
+    category: str | None = None
 
 
 @dataclass(slots=True)
@@ -117,19 +122,74 @@ class IdempotencyCache:
             self._items.popitem(last=False)
 
 
+_DEFAULT_CATEGORY: Final = {
+    "VALIDATION_ERROR": "VALIDATION",
+    "UNAUTHENTICATED": "AUTH",
+    "FORBIDDEN": "AUTH",
+    "NOT_FOUND": "NOT_FOUND",
+    "IDEMPOTENCY_CONFLICT": "IDEMPOTENCY",
+    "RATE_LIMITED": "THROTTLED",
+    "SERVICE_UNAVAILABLE": "DEPENDENCY",
+    "INTERNAL_ERROR": "INTERNAL",
+}
+
+
 def error_result(
-    code: str, correlation_id: str, issues: ContractIssues | None = None
+    code: str,
+    correlation_id: str,
+    issues: ContractIssues | None = None,
+    category: str | None = None,
 ) -> HelperResult:
-    """A data-free ``ErrorEnvelope``: stable code, no internal detail (tech.md)."""
+    """A data-free ``ErrorEnvelope``: stable code, no internal detail (tech.md).
+
+    ``correlation_id`` must be a lowercase UUID; every caller passes one that was validated or
+    freshly generated, so building the envelope cannot fail on it.
+    """
     envelope = to_error_envelope(
         issues if issues is not None else ContractIssues(code=code, field_errors=()),
         correlation_id,
     )
-    return HelperResult(_STATUS.get(code, 500), to_wire(envelope))
+    return HelperResult(
+        _STATUS.get(code, 500),
+        to_wire(envelope),
+        category or _DEFAULT_CATEGORY.get(code, "INTERNAL"),
+    )
 
 
 def _log(event: str, **fields: Any) -> None:
     log_event(event, **fields)
+
+
+CHAT_OPERATION: Final = "helper.chat"
+MEMORY_LIST_OPERATION: Final = "helper.memory.list"
+MEMORY_CLEAR_OPERATION: Final = "helper.memory.clear"
+UNKNOWN_OPERATION: Final = "helper.unknown"
+
+
+def log_outcome(operation: str, result: HelperResult, correlation_id: str) -> None:
+    """One sanitized line for a non-success outcome: ids, operation, category and error code.
+
+    Never the message, the request, tool data or model output. A 200 result with a category is
+    a safe reply (guardrail or reply policy): it has a category and no error code.
+    """
+    if result.status == 200 and result.category is None:
+        return
+    fields: dict[str, Any] = {
+        "correlationId": correlation_id,
+        "operation": operation,
+        "failureCategory": result.category or "INTERNAL",
+    }
+    code = result.body.get("code")
+    if result.status != 200 and isinstance(code, str):
+        fields["errorCode"] = code
+    _log("helper.failed", **fields)
+
+
+def unexpected_result(operation: str, correlation_id: str) -> HelperResult:
+    """The envelope for an exception no path handled: logged, never raised to the runtime."""
+    result = error_result("INTERNAL_ERROR", correlation_id, category="UNEXPECTED")
+    log_outcome(operation, result, correlation_id)
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,7 +271,7 @@ def _failure(error: BaseException) -> tuple[str, str]:
 GUARDRAIL_STOP_REASON: Final = "guardrail_intervened"
 
 
-def _safe_response(request: Any, correlation_id: str) -> HelperResult:
+def _safe_response(request: Any, correlation_id: str, category: str) -> HelperResult:
     """A 200 ``HelperChatResponse`` with the localized safe reply: no citations, no actions.
 
     Used when the Bedrock Guardrail intervened or the reply policy blocked the reply. Partial
@@ -230,8 +290,8 @@ def _safe_response(request: Any, correlation_id: str) -> HelperResult:
         correlation_id,
     )
     if isinstance(response, HelperResult):
-        return error_result("INTERNAL_ERROR", correlation_id)
-    return HelperResult(200, to_wire(response))
+        return error_result("INTERNAL_ERROR", correlation_id, category="RESPONSE_INVALID")
+    return HelperResult(200, to_wire(response), category)
 
 
 def _log_id_fields(request: Any, correlation_id: str) -> dict[str, Any]:
@@ -249,11 +309,37 @@ def run_helper_chat(
     deps: HelperDeps,
     cache: IdempotencyCache | None = None,
 ) -> HelperResult:
-    """One chat turn. Always returns a result; it never raises for a caller or model failure."""
+    """One chat turn. Always returns a result; it never raises, whatever fails.
+
+    Any exception, including a session-manager, memory or tool-setup error, becomes an
+    ``INTERNAL_ERROR`` envelope. Every non-success outcome writes one sanitized log line.
+    """
+    try:
+        result = _chat_turn(payload, access_token, correlation_id, deps, cache)
+    except Exception:
+        return unexpected_result(CHAT_OPERATION, correlation_id)
+    log_outcome(CHAT_OPERATION, result, correlation_id)
+    return result
+
+
+def _replayed(result: HelperResult, correlation_id: str) -> HelperResult:
+    """A cached reply for this request: same content, this request's ``correlationId``."""
+    body = dict(result.body)
+    if "correlationId" in body:
+        body["correlationId"] = correlation_id
+    return HelperResult(result.status, body, result.category)
+
+
+def _chat_turn(
+    payload: Any,
+    access_token: str,
+    correlation_id: str,
+    deps: HelperDeps,
+    cache: IdempotencyCache | None,
+) -> HelperResult:
     started = deps.monotonic()
     parsed = _parse("HelperChatRequest", payload, correlation_id)
     if isinstance(parsed, HelperResult):
-        _log("helper.chat.rejected", correlationId=correlation_id, failureCategory="VALIDATION")
         return parsed
     request = parsed
     wire = to_wire(request)
@@ -262,7 +348,6 @@ def run_helper_chat(
     # ``authenticate`` checks membership, then ``helper.use``, before any model/tool/memory work.
     caller = authenticate(request.project_id, access_token, correlation_id, deps.client_factory)
     if isinstance(caller, HelperResult):
-        _log("helper.chat.denied", **log_ids, httpStatus=caller.status)
         return caller
 
     replay_key = (caller.actor, request.session_id, request.idempotency_key)
@@ -272,7 +357,7 @@ def run_helper_chat(
     if cache is not None and (hit := cache.get(replay_key)) is not None:
         if hit[0] != digest:
             return error_result("IDEMPOTENCY_CONFLICT", correlation_id)
-        return hit[1]
+        return _replayed(hit[1], correlation_id)
 
     nonce = new_nonce(deps.random_bytes)
     ledger, citations = ToolLedger(), CitationLedger()
@@ -309,21 +394,17 @@ def run_helper_chat(
         reply = _last_assistant_text(agent)
     except Exception as error:
         code, category = _failure(error)
-        _log("helper.chat.failed", **log_ids, failureCategory=category)
-        return error_result(code, correlation_id)
+        return error_result(code, correlation_id, category=category)
     finally:
         client.close()
 
     if intervened:  # category only: never the model, guardrail or user text
-        _log("helper.chat.guardrail", **log_ids, failureCategory="GUARDRAIL_INTERVENED")
-        return _safe_response(request, correlation_id)
+        return _safe_response(request, correlation_id, "GUARDRAIL_INTERVENED")
     if not reply:
-        _log("helper.chat.failed", **log_ids, failureCategory="EMPTY_REPLY")
-        return error_result("INTERNAL_ERROR", correlation_id)
+        return error_result("INTERNAL_ERROR", correlation_id, category="EMPTY_REPLY")
     reply = clip_reply(reply)
     if (violation := reply_policy_violation(reply, system_prompt, nonce)) is not None:
-        _log("helper.chat.blocked", **log_ids, failureCategory=violation)
-        return _safe_response(request, correlation_id)
+        return _safe_response(request, correlation_id, violation)
     allowed = set(ledger.allowed_numbers) | request_numbers(
         [
             request.message,
@@ -333,8 +414,7 @@ def run_helper_chat(
         ]
     )
     if disallowed_numbers(reply, allowed):
-        _log("helper.chat.failed", **log_ids, failureCategory="UNGROUNDED_NUMBER")
-        return error_result("INTERNAL_ERROR", correlation_id)
+        return error_result("INTERNAL_ERROR", correlation_id, category="UNGROUNDED_NUMBER")
 
     response = _parse(
         "HelperChatResponse",
@@ -349,8 +429,7 @@ def run_helper_chat(
         correlation_id,
     )
     if isinstance(response, HelperResult):
-        _log("helper.chat.failed", **log_ids, failureCategory="RESPONSE_INVALID")
-        return error_result("INTERNAL_ERROR", correlation_id)
+        return error_result("INTERNAL_ERROR", correlation_id, category="RESPONSE_INVALID")
 
     result = HelperResult(200, to_wire(response))
     if cache is not None:
@@ -374,6 +453,18 @@ def run_helper_chat(
 def run_memory_list(
     payload: Any, access_token: str, correlation_id: str, deps: HelperDeps
 ) -> HelperResult:
+    """List memory. Never raises; every non-success outcome writes one sanitized log line."""
+    try:
+        result = _memory_list(payload, access_token, correlation_id, deps)
+    except Exception:
+        return unexpected_result(MEMORY_LIST_OPERATION, correlation_id)
+    log_outcome(MEMORY_LIST_OPERATION, result, correlation_id)
+    return result
+
+
+def _memory_list(
+    payload: Any, access_token: str, correlation_id: str, deps: HelperDeps
+) -> HelperResult:
     parsed = _parse("HelperMemoryListRequest", payload, correlation_id)
     if isinstance(parsed, HelperResult):
         return parsed
@@ -383,8 +474,7 @@ def run_memory_list(
     try:
         page = list_memory(deps.memory_port(), parsed, caller.actor, correlation_id)
     except Exception:
-        _log("helper.memory.list.failed", correlationId=correlation_id, failureCategory="MEMORY")
-        return error_result("SERVICE_UNAVAILABLE", correlation_id)
+        return error_result("SERVICE_UNAVAILABLE", correlation_id, category="MEMORY")
     return HelperResult(200, to_wire(page))
 
 
@@ -396,7 +486,23 @@ def run_memory_clear(
     cache: IdempotencyCache | None = None,
 ) -> HelperResult:
     """Clear memory. ``idempotencyKey`` dedupes a replay: the same key and request returns the
-    first result without deleting again; the same key with another request is a conflict."""
+    first result without deleting again; the same key with another request is a conflict.
+    Never raises; every non-success outcome writes one sanitized log line."""
+    try:
+        result = _memory_clear(payload, access_token, correlation_id, deps, cache)
+    except Exception:
+        return unexpected_result(MEMORY_CLEAR_OPERATION, correlation_id)
+    log_outcome(MEMORY_CLEAR_OPERATION, result, correlation_id)
+    return result
+
+
+def _memory_clear(
+    payload: Any,
+    access_token: str,
+    correlation_id: str,
+    deps: HelperDeps,
+    cache: IdempotencyCache | None,
+) -> HelperResult:
     parsed = _parse("HelperMemoryClearRequest", payload, correlation_id)
     if isinstance(parsed, HelperResult):
         return parsed
@@ -409,14 +515,11 @@ def run_memory_clear(
     if cache is not None and (hit := cache.get(replay_key)) is not None:
         if hit[0] != digest:
             return error_result("IDEMPOTENCY_CONFLICT", correlation_id)
-        replayed = dict(hit[1].body)
-        replayed["correlationId"] = correlation_id
-        return HelperResult(hit[1].status, replayed)
+        return _replayed(hit[1], correlation_id)
     try:
         done = clear_memory(deps.memory_port(), parsed, caller.actor, correlation_id)
     except Exception:
-        _log("helper.memory.clear.failed", correlationId=correlation_id, failureCategory="MEMORY")
-        return error_result("SERVICE_UNAVAILABLE", correlation_id)
+        return error_result("SERVICE_UNAVAILABLE", correlation_id, category="MEMORY")
     _log("helper.memory.clear.ok", projectId=parsed.project_id, correlationId=correlation_id)
     result = HelperResult(200, to_wire(done))
     if cache is not None:

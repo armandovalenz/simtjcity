@@ -208,3 +208,14 @@ def test_reply_guard_ignores_list_markers_and_accepts_grounded_numbers() -> None
 def test_clip_reply_respects_the_contract_limit() -> None:
     assert len(clip_reply("word " * 3000)) <= MAX_REPLY_CHARS
     assert clip_reply("short") == "short"
+
+
+@pytest.mark.parametrize("bad_id", ["", "route 1", "ruta/1", "línea-7", "x" * 129])
+def test_an_id_the_contract_would_reject_is_not_cited(bad_id: str) -> None:
+    """``SumoIdSchema`` is printable ASCII without ``/``; a catalog id outside it must not
+    reach a citation, or the whole reply is rejected by the API."""
+    ledger = CitationLedger()
+    assert ledger.cite_route(bad_id, "net-a") is False
+    assert ledger.cite_edge(bad_id, "net-a") is False
+    assert ledger.cite_junction(bad_id, "net-a") is False
+    assert ledger.citations == []

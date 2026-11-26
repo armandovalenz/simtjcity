@@ -5,11 +5,15 @@ becomes a ``HelperCitation``; the response is built from this ledger, so a citat
 invented by the model, and memory is never a source (``MEMORY`` is not a contract source).
 """
 
+import re
 from typing import Any, Final
 
 MAX_CITATIONS: Final = 20
 MAX_HIGHLIGHT_ROUTES: Final = 50
 SOURCES: Final = ("NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG")
+# SumoIdSchema of @simtj/contracts: printable ASCII except "/", 1 to 128 characters. An id from
+# the roads document that does not match cannot be cited (the response would be invalid).
+SUMO_ID: Final = re.compile(r"[!-.0-~]{1,128}")
 
 type Citation = dict[str, str]
 
@@ -34,6 +38,8 @@ class CitationLedger:
     def _add(self, kind: str, key: str, id_field: str, revision: str, source: str) -> bool:
         if source not in SOURCES:
             raise ValueError("unknown citation source")
+        if SUMO_ID.fullmatch(key) is None:
+            return False
         slot = (kind, key, source)
         if slot in self._citations:
             return True

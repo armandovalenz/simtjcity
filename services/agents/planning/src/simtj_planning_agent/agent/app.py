@@ -30,7 +30,7 @@ from simtj_planning_agent.agent.prompts import (
     load_system_prompt,
 )
 from simtj_planning_agent.agent.untrusted import new_nonce
-from simtj_planning_agent.logging import configure_third_party_loggers
+from simtj_planning_agent.logging import configure_stdout_logger, configure_third_party_loggers
 from simtj_planning_agent.tools.ledger import ToolLedger
 from simtj_planning_agent.tools.simtj_client import SimtjReadClient
 from simtj_planning_agent.tools.toolset import TOOL_SET_VERSION, BoundScope, PlanningToolset
@@ -206,16 +206,17 @@ def create_app() -> Any:  # pragma: no cover - live path only, never run by test
 
     from simtj_planning_agent.tools.simtj_client import access_token_from_context
 
+    configure_stdout_logger()  # without a handler the INFO lines of simtj.planning go nowhere
     app = BedrockAgentCoreApp()
     model_id = model_id_from_env()
     client_factory = _live_client_factory()
     # The AI Helper shares this runtime: a payload with operation "helper.*" is a chat or memory
     # call (helper/entrypoint.py); every other payload is a planning attempt, unchanged.
-    from simtj_planning_agent.helper.chat import IdempotencyCache, error_result
+    from simtj_planning_agent.helper.chat import IdempotencyCache
     from simtj_planning_agent.helper.config import GuardrailConfigError
     from simtj_planning_agent.helper.entrypoint import (
         build_live_deps,
-        correlation_id_from_payload,
+        helper_unavailable,
         invoke_helper,
         is_helper_invocation,
     )
@@ -233,10 +234,7 @@ def create_app() -> Any:  # pragma: no cover - live path only, never run by test
     def invoke(payload: dict[str, Any], context: Any) -> dict[str, Any]:
         if is_helper_invocation(payload):
             if helper_deps is None:
-                correlation_id = correlation_id_from_payload(
-                    payload, context, lambda: str(uuid.uuid4())
-                )
-                return error_result("SERVICE_UNAVAILABLE", correlation_id).body
+                return helper_unavailable(payload, context, lambda: str(uuid.uuid4()))
             return invoke_helper(payload, context, helper_deps, helper_cache)
         token = access_token_from_context(context)
         return run_attempt(

@@ -25,13 +25,16 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from simtj_planning_agent.helper.chat import (
+    UNKNOWN_OPERATION,
     HelperDeps,
     HelperResult,
     IdempotencyCache,
     error_result,
+    log_outcome,
     run_helper_chat,
     run_memory_clear,
     run_memory_list,
+    unexpected_result,
 )
 from simtj_planning_agent.helper.config import HelperConfig
 from simtj_planning_agent.helper.identity import InvalidIdentity, caller_subject
@@ -84,8 +87,19 @@ def handle_helper_invocation(
         or str(uuid.uuid4())
     )
 
+    logged_operation = (
+        payload.get("operation")
+        if isinstance(payload, Mapping) and payload.get("operation") in OPERATIONS
+        else UNKNOWN_OPERATION
+    )
+
+    def reject(code: str) -> HelperResult:
+        result = error_result(code, correlation_id)
+        log_outcome(logged_operation, result, correlation_id)
+        return result
+
     def bad() -> HelperResult:
-        return error_result("VALIDATION_ERROR", correlation_id)
+        return reject("VALIDATION_ERROR")
 
     if not isinstance(payload, Mapping) or set(payload) != ENVELOPE_KEYS:
         return bad()
@@ -108,9 +122,9 @@ def handle_helper_invocation(
     try:
         token_sub = caller_subject(access_token)
     except InvalidIdentity:
-        return error_result("UNAUTHENTICATED", correlation_id)
+        return reject("UNAUTHENTICATED")
     if not hmac.compare_digest(token_sub.encode(), caller["sub"].encode()):
-        return error_result("FORBIDDEN", correlation_id)
+        return reject("FORBIDDEN")
     if operation == "helper.chat":
         return run_helper_chat(request, access_token, correlation_id, deps, cache)
     if operation == "helper.memory.list":
@@ -125,13 +139,42 @@ def invoke_helper(
     cache: IdempotencyCache | None,
     new_id: Callable[[], str] = lambda: str(uuid.uuid4()),
 ) -> dict[str, Any]:
-    """The runtime-facing function: token from ``context``, correlation from the payload."""
-    correlation_id = correlation_id_from_payload(payload, context, new_id)
+    """The runtime-facing function: token from ``context``, correlation from the payload.
+
+    Always returns one JSON-serializable dict that is a valid ``HelperChatResponse``, memory
+    response or ``ErrorEnvelope``. Nothing is raised: AgentCore would answer a raised exception
+    with its own ``{"error": ...}`` body, which the API cannot read.
+    """
     try:
-        token = access_token_from_context(context)
-    except MissingAccessToken:
-        return error_result("UNAUTHENTICATED", correlation_id).body
-    return handle_helper_invocation(payload, token, deps, cache, correlation_id).body
+        correlation_id = correlation_id_from_payload(payload, context, new_id)
+    except Exception:
+        correlation_id = new_id()
+    operation = (
+        payload["operation"]
+        if isinstance(payload, Mapping) and payload.get("operation") in OPERATIONS
+        else UNKNOWN_OPERATION
+    )
+    try:
+        try:
+            token = access_token_from_context(context)
+        except MissingAccessToken:
+            result = error_result("UNAUTHENTICATED", correlation_id)
+            log_outcome(operation, result, correlation_id)
+            return result.body
+        return handle_helper_invocation(payload, token, deps, cache, correlation_id).body
+    except Exception:
+        return unexpected_result(operation, correlation_id).body
+
+
+def helper_unavailable(payload: Any, context: Any, new_id: Callable[[], str]) -> dict[str, Any]:
+    """The reply while the Helper is not configured (no guardrail): fail closed, say so."""
+    try:
+        correlation_id = correlation_id_from_payload(payload, context, new_id)
+    except Exception:
+        correlation_id = new_id()
+    result = error_result("SERVICE_UNAVAILABLE", correlation_id, category="CONFIG")
+    log_outcome(UNKNOWN_OPERATION, result, correlation_id)
+    return result.body
 
 
 def build_live_deps(env: Mapping[str, str] | None = None) -> HelperDeps:  # pragma: no cover

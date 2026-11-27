@@ -14,6 +14,8 @@ import type { EditorState } from '../session/editor-state';
 export interface EditorHelperContext {
   readonly networkRevisionId?: string;
   readonly areaId?: string;
+  /** DC-51: the open scenario. `scenarioVersionId` is only ever set together with it. */
+  readonly scenarioId?: string;
   readonly scenarioVersionId?: string;
   readonly context: HelperChatContext;
 }
@@ -63,12 +65,15 @@ export function deriveHelperContext(input: HelperContextInput): EditorHelperCont
   const routes = activeRouteId === null ? [] : [activeRouteId];
   const networkRevisionId = state.area?.context.networkRevisionId;
   const areaId = state.area?.area.areaId;
-  const scenarioVersionId = state.version?.version.versionId;
+  const scenarioId = state.version?.scenario.scenarioId;
+  // The contract rejects a version without its scenario, so the version is never registered alone.
+  const scenarioVersionId = scenarioId === undefined ? undefined : state.version?.version.versionId;
   // A selected edge or junction is only meaningful with its network revision (contract refinement).
   const hasRevision = networkRevisionId !== undefined;
   return {
     ...(hasRevision ? { networkRevisionId } : {}),
     ...(areaId === undefined ? {} : { areaId }),
+    ...(scenarioId === undefined ? {} : { scenarioId }),
     ...(scenarioVersionId === undefined ? {} : { scenarioVersionId }),
     context: {
       selectedEdgeIds: hasRevision ? boundedIds(edges) : [],

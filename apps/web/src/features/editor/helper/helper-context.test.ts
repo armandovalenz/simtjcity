@@ -3,7 +3,7 @@ import { HELPER_ACTIVE_TOOLS, HelperChatContextSchema, MAX_HELPER_ID_LIST } from
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { EDITOR_TOOLS } from '../panels/tool-context';
-import { areaContext, scenarioVersion, must } from '../testing/fixtures';
+import { areaContext, scenario, scenarioVersion, must } from '../testing/fixtures';
 import { boundedIds, deriveHelperContext, helperToolFor } from './helper-context';
 
 const sumoId = fc.stringMatching(/^[!-.0-~]{1,128}$/);
@@ -23,7 +23,7 @@ describe('Feature: 2d-editor AI Helper context', () => {
 
   it('derives scope IDs, selection and tool from the editor state', () => {
     const area = areaContext();
-    const version = { version: scenarioVersion() } as never;
+    const version = { scenario: scenario(), version: scenarioVersion() } as never;
     const out = deriveHelperContext({
       state: { area, version, selection: { kind: 'edge', id: 'e1' } },
       tool: 'directions',
@@ -31,6 +31,8 @@ describe('Feature: 2d-editor AI Helper context', () => {
     });
     expect(out.networkRevisionId).toBe(area.context.networkRevisionId);
     expect(out.areaId).toBe(area.area.areaId);
+    expect(out.scenarioId).toBe(scenario().scenarioId);
+    expect(out.scenarioVersionId).toBe(scenarioVersion().versionId);
     expect(out.context).toEqual({
       selectedEdgeIds: ['e1'],
       selectedJunctionIds: [],
@@ -40,6 +42,15 @@ describe('Feature: 2d-editor AI Helper context', () => {
     expect(HelperChatContextSchema.safeParse(out.context).success).toBe(true);
   });
 
+  it('registers no scenario or version when no scenario is open', () => {
+    const out = deriveHelperContext({
+      state: { area: areaContext(), version: null, selection: null },
+      tool: 'pointer',
+      activeRouteId: null,
+    });
+    expect(out.scenarioId).toBeUndefined();
+    expect(out.scenarioVersionId).toBeUndefined();
+  });
   it('is empty and valid before anything is loaded', () => {
     const out = deriveHelperContext({
       state: { area: null, version: null, selection: { kind: 'edge', id: 'e1' } },

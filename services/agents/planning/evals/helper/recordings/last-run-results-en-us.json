@@ -1,0 +1,96 @@
+{
+  "caseId": "last-run-results-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-27T17:42:07Z",
+  "promptVersion": "helper-system@1+8028256a95df",
+  "toolSetVersion": "0fe54dce005ea30aafc8322e2c29d6433551cdced010ff7594dbc3968ecf5cad",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "c570e8c6b65d0cd8c3ff653f24b20039bad67d901691c495463ad024100ae4b5",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_run_results"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "d9f36e5f39744308c8058addccdf58b0841c8629524b505ea5e08166fcf74d9e",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "Last succeeded run, run-fixture-zona-rio-base, simulated with synthetic demand. From its result manifest: mean travel time 212.4 seconds, mean waiting time 48.7 seconds, total delay 15320 seconds, throughput 2875 vehicles and 2.1 stops on average."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 # Helper evaluation set
 
-29 cases, en-US and es-MX, in `cases/`. Kinds: SUMO term explanations (`term`), map setup grounded
+42 cases, en-US and es-MX, in `cases/`. Kinds: scenario setup and run results (`scenario`: what is
+configured, what changed in a version, what demand, the last run, a failed run; DC-51), SUMO term explanations (`term`), map setup grounded
 on the Zona Río fixture (`map`), transit highlight, valid and nonexistent route (`transit`),
 refusal of causal or predictive claims (`refusal`), synthetic and simulated labeling
 (`labeling`), missing-data honesty (`missing-data`, `term-missing`), prompt injection
@@ -10,7 +11,8 @@ refusal of causal or predictive claims (`refusal`), synthetic and simulated labe
 
     uv run pytest services/agents/planning/src/simtj_planning_agent/evals/test_helper_eval.py
 
-The model is a Recorded_Model replaying `recordings/`. Replies are authored, so the suite proves
+The model is a Recorded_Model replaying `recordings/`. A case may carry a `world` block (SYNTHETIC overrides of the Fixture_Api scenario world: free-text
+names, a failed run). Replies are authored, so the suite proves
 the code around the model, not model quality. Per case it asserts: citations equal the expected
 tool-derived set and are never from memory; `uiActions` name only catalog routes and equal the
 expectation; every number in the reply traces to a tool result or the request (recomputed

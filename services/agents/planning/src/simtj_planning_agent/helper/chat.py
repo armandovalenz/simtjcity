@@ -1,7 +1,7 @@
 """AI Helper chat turn and memory operations (slice 1, read-only).
 
 ``run_helper_chat`` is one whole turn: strict ``HelperChatRequest`` parse, caller identity from
-the access token, project access check as the caller, a Strands ``Agent`` with exactly the five
+the access token, project access check as the caller, a Strands ``Agent`` with exactly the eleven
 Helper tools, the AgentCore session manager (sanitizing, namespaced by project and caller) and
 the Budget_Hook, then the response built from the citation ledger and the numeric guard. The
 model and the session manager are injected: the live paths build ``BedrockModel`` and
@@ -389,6 +389,8 @@ def _chat_turn(
         network_revision_id=wire.get("networkRevisionId"),
         locale=request.locale,
         correlation_id=correlation_id,
+        scenario_id=wire.get("scenarioId"),
+        scenario_version_id=wire.get("scenarioVersionId"),
     )
     toolset = HelperToolset(scope, client, ledger, citations, nonce)
     tracker = BudgetTracker(
@@ -403,7 +405,10 @@ def _chat_turn(
             request.message,
             str(map_context(wire)),
             request.project_id,
-            *(wire.get(k, "") for k in ("areaId", "networkRevisionId", "scenarioVersionId")),
+            *(
+                wire.get(k, "")
+                for k in ("areaId", "networkRevisionId", "scenarioId", "scenarioVersionId")
+            ),
         ]
     )
 

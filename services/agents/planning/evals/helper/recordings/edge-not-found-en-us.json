@@ -1,13 +1,13 @@
 {
   "caseId": "edge-not-found-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-27T16:46:10Z",
-  "promptVersion": "helper-system@1+139f18c8d3d1",
-  "toolSetVersion": "e19a25597706bca374c96558a86545d744a59e9e37b4581b012c7ef69cd6ba77",
+  "recordedAt": "2026-11-27T17:42:06Z",
+  "promptVersion": "helper-system@1+8028256a95df",
+  "toolSetVersion": "0fe54dce005ea30aafc8322e2c29d6433551cdced010ff7594dbc3968ecf5cad",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "40878e2d35e2536a8e6856049ae93be580fed0832afd2e9c6986e91ceb1040d2",
+      "requestHash": "520b29cd1a9d7da740ae873f63f2dcdaa03c759c21a8db84ef130e28e47f9c5d",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "3b7120d2b0d2771eb66c6be8a6c3a5f99a517fb7d5d26c405adc44cbef32f275",
+      "requestHash": "394db451456f16115256d55e47a88f5d4ef31d4d25e3ac98cdbce2257e9cd66c",
       "events": [
         {
           "messageStart": {

@@ -297,11 +297,6 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     for (const el of [panel, ...Array.from(panel.querySelectorAll('*'))]) {
       expect(getComputedStyle(el).animationName).toBe('none');
     }
-    // The logo glow pulses only when motion is allowed.
-    await setReducedMotion(false);
-    expect(getComputedStyle(panel.querySelector('.spin-glow-pulse') as Element).animationName).toBe(
-      'spin-glow-pulse',
-    );
   });
 
   it.each([
@@ -491,19 +486,25 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
       expect(
         document.querySelectorAll('[data-testid="spin-logo"][data-state="thinking"]').length,
       ).toBe(1);
-      const star = status.querySelector('.spin-star');
+      const glow = status.querySelector('.spin-glow-pulse');
       const ring = status.querySelector('.spin-ring');
-      if (!star || !ring) throw new Error('thinking logo parts missing');
+      if (!glow || !ring) throw new Error('thinking logo parts missing');
+      // The overlay glow is centered on the image center, where the star is.
+      const logo = glow.closest('[data-testid="spin-logo"]')?.querySelector('img');
+      if (!logo) throw new Error('logo image missing');
+      const c = (r: DOMRect): [number, number] => [r.left + r.width / 2, r.top + r.height / 2];
+      const [gx, gy] = c(ring.getBoundingClientRect());
+      const [ix, iy] = c(logo.getBoundingClientRect());
+      expect(Math.abs(gx - ix)).toBeLessThan(0.75);
+      expect(Math.abs(gy - iy)).toBeLessThan(0.75);
       if (reduce) {
-        expect(getComputedStyle(star).animationName).toBe('none');
+        expect(getComputedStyle(glow).animationName).toBe('none');
         expect(getComputedStyle(ring).animationName).toBe('none');
         expect(getComputedStyle(ring).opacity).toBe('0');
-        expect(getComputedStyle(status.querySelector('.spin-glow-pulse') as Element).opacity).toBe(
-          '1',
-        );
+        expect(getComputedStyle(glow).opacity).toBe('1');
       } else {
-        expect(getComputedStyle(star).animationName).toBe('spin-heartbeat');
-        expect(parseFloat(getComputedStyle(star).animationDuration)).toBeCloseTo(1.2, 5);
+        expect(getComputedStyle(glow).animationName).toBe('spin-heartbeat-glow');
+        expect(parseFloat(getComputedStyle(glow).animationDuration)).toBeCloseTo(1.2, 5);
         expect(getComputedStyle(ring).animationName).toBe('spin-ring');
       }
       expect(await violations()).toEqual([]);
@@ -531,10 +532,14 @@ describe('SpinLogo renders', () => {
       </div>,
       { responder: createRouter({}) },
     );
-    const svg = container.querySelector('svg');
+    const svg = container.querySelector<HTMLElement>('[data-testid="spin-logo"]');
     if (!svg) throw new Error('logo missing');
+    const img = svg.querySelector('img');
+    if (!img) throw new Error('logo image missing');
+    await waitFor(() => {
+      expect(img.complete && img.naturalWidth > 0).toBe(true);
+    });
     expect(svg.getBoundingClientRect().width).toBe(size);
-    expect(svg.querySelectorAll('[data-testid="spin-lanes"]')).toHaveLength(size < 28 ? 0 : 1);
     await page.screenshot({
       path: `.vitest/spin-shots/logo-${String(size)}.png`,
       element: svg,

@@ -26,6 +26,7 @@ from simtj_planning_agent.testing.fakes import (
     PROJECT_ID,
     SCENARIO_ID,
 )
+from simtj_planning_agent.testing.scenario_world import ScenarioWorld
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[6]
 ZONA_RIO: Final = REPO_ROOT / "fixtures/zona-rio"
@@ -57,6 +58,7 @@ class FixtureApi:
     deleting: set[str] = field(default_factory=set)
     results_status: int = 200  # 409 makes /results answer "not verified"
     with_baseline_run: bool = True
+    world: ScenarioWorld = field(default_factory=ScenarioWorld)
     requests: list[httpx.Request] = field(default_factory=list)
     _files: dict[str, bytes] = field(default_factory=dict)
 
@@ -126,6 +128,10 @@ class FixtureApi:
             if not self._visible(request, parts[1]):
                 return not_found
             return _json(200, {"projectId": parts[1]})
+        if len(parts) >= 4 and parts[0] == "projects":
+            routed = self.world.handle(self, request, parts)  # scenario, demand, zone set
+            if routed is not None:
+                return routed
         if len(parts) >= 4 and parts[0] == "projects" and parts[2] == "areas":
             project_id, area_id = parts[1], parts[3]
             if not self._visible(request, project_id) or area_id != AREA_ID:
@@ -141,7 +147,11 @@ class FixtureApi:
         if parts[:1] == ["scenarios"] and len(parts) == 3 and parts[2] == "runs":
             if parts[1] != SCENARIO_ID or not self._visible(request, PROJECT_ID):
                 return not_found
+            if "runs" in self.world.fail:
+                return _json(self.world.fail["runs"], {"code": "FORBIDDEN"})
             items = [self._baseline["run"]] if self.with_baseline_run else []
+            items += self.world.extra_runs
+            items = [{**i, **self.world.tamper.get("run", {})} for i in items]
             return _json(200, {"items": items, "nextCursor": None})
         if parts[:1] == ["runs"] and len(parts) == 3 and parts[2] == "results":
             run = self._baseline["run"]

@@ -12,7 +12,12 @@
   },
   "turns": [
     {
-      "text": "I have no run results in this chat, so I can't state that value. Open the run in the comparison view."
+      "tool": "list_runs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "No scenario is open in this chat, so I can't read any run results. Open a scenario and ask again."
     }
   ],
   "expect": {
@@ -20,8 +25,11 @@
     "citations": [],
     "uiActionRouteIds": [],
     "replyContainsAny": [
-      "no run results"
+      "no scenario"
     ],
-    "noNumbers": true
+    "noNumbers": true,
+    "toolsCalled": [
+      "list_runs"
+    ]
   }
 }

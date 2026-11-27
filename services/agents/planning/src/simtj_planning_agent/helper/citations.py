@@ -8,19 +8,30 @@ invented by the model, and memory is never a source (``MEMORY`` is not a contrac
 import re
 from typing import Any, Final
 
+from simtj_contracts import D02_METRICS, HELPER_CITATION_SOURCES
+
 MAX_CITATIONS: Final = 20
 MAX_HIGHLIGHT_ROUTES: Final = 50
-SOURCES: Final = ("NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG")
+SOURCES: Final = tuple(HELPER_CITATION_SOURCES)
+METRIC_SOURCE: Final = "RESULT_MANIFEST"
+
 # SumoIdSchema of @simtj/contracts: printable ASCII except "/", 1 to 128 characters. An id from
 # the roads document that does not match cannot be cited (the response would be invalid).
 SUMO_ID: Final = re.compile(r"[!-.0-~]{1,128}")
+# The id schemas of the scenario citations (DC-51). An id that does not match cannot be cited.
+SCENARIO_ID: Final = re.compile(r"scn-[a-z0-9][a-z0-9-]{0,47}")
+VERSION_ID: Final = re.compile(r"v[0-9]{6}")
+DEMAND_ID: Final = re.compile(r"demand-[a-z0-9][a-z0-9-]{0,47}")
+ZONE_SET_ID: Final = re.compile(r"zones-[a-z0-9][a-z0-9-]{0,47}")
+RUN_ID: Final = re.compile(r"run-[a-z0-9][a-z0-9-]{0,47}")
 
 type Citation = dict[str, str]
+type Slot = tuple[str, tuple[tuple[str, str], ...], str]
 
 
 class CitationLedger:
     def __init__(self) -> None:
-        self._citations: dict[tuple[str, str, str], Citation] = {}
+        self._citations: dict[Slot, Citation] = {}
         self._highlighted: list[str] = []
 
     @property
@@ -35,34 +46,74 @@ class CitationLedger:
     def capacity(self) -> int:
         return MAX_CITATIONS - len(self._citations)
 
-    def _add(self, kind: str, key: str, id_field: str, revision: str, source: str) -> bool:
+    def _add(
+        self,
+        kind: str,
+        fields: dict[str, tuple[str, re.Pattern[str]]],
+        revision: str,
+        source: str,
+    ) -> bool:
+        """``fields`` maps a citation field to ``(value, id pattern)``; all must match."""
         if source not in SOURCES:
             raise ValueError("unknown citation source")
-        if SUMO_ID.fullmatch(key) is None:
-            return False
-        slot = (kind, key, source)
+        for value, pattern in fields.values():
+            if pattern.fullmatch(value) is None:
+                return False
+        slot: Slot = (kind, tuple((k, v[0]) for k, v in sorted(fields.items())), source)
         if slot in self._citations:
             return True
         if len(self._citations) >= MAX_CITATIONS:
             return False
         self._citations[slot] = {
             "type": kind,
-            id_field: key,
+            **{name: value for name, (value, _) in fields.items()},
             "networkRevisionId": revision,
             "source": source,
         }
         return True
 
     def cite_edge(self, edge_id: str, revision: str, source: str = "NETWORK_REVISION") -> bool:
-        return self._add("edge", edge_id, "edgeId", revision, source)
+        return self._add("edge", {"edgeId": (edge_id, SUMO_ID)}, revision, source)
 
     def cite_junction(
         self, junction_id: str, revision: str, source: str = "NETWORK_REVISION"
     ) -> bool:
-        return self._add("junction", junction_id, "junctionId", revision, source)
+        return self._add("junction", {"junctionId": (junction_id, SUMO_ID)}, revision, source)
 
     def cite_route(self, route_id: str, revision: str, source: str = "TRANSIT_CATALOG") -> bool:
-        return self._add("transitRoute", route_id, "routeId", revision, source)
+        return self._add("transitRoute", {"routeId": (route_id, SUMO_ID)}, revision, source)
+
+    def cite_scenario(self, scenario_id: str, revision: str) -> bool:
+        return self._add(
+            "scenario", {"scenarioId": (scenario_id, SCENARIO_ID)}, revision, "SCENARIO"
+        )
+
+    def cite_scenario_version(
+        self, scenario_id: str, version_id: str, revision: str, source: str = "SCENARIO_VERSION"
+    ) -> bool:
+        fields = {
+            "scenarioId": (scenario_id, SCENARIO_ID),
+            "scenarioVersionId": (version_id, VERSION_ID),
+        }
+        return self._add("scenarioVersion", fields, revision, source)
+
+    def cite_demand_revision(self, demand_id: str, revision: str) -> bool:
+        fields = {"demandRevisionId": (demand_id, DEMAND_ID)}
+        return self._add("demandRevision", fields, revision, "DEMAND_REVISION")
+
+    def cite_zone_set(self, zone_set_id: str, revision: str) -> bool:
+        fields = {"zoneSetRevisionId": (zone_set_id, ZONE_SET_ID)}
+        return self._add("zoneSet", fields, revision, "ZONE_SET")
+
+    def cite_run(self, run_id: str, revision: str) -> bool:
+        return self._add("run", {"runId": (run_id, RUN_ID)}, revision, "RUN")
+
+    def cite_metric(self, metric: str, run_id: str, revision: str) -> bool:
+        """A D-02 metric of a run. Only ``RESULT_MANIFEST`` is a valid source (product rule 5)."""
+        if metric not in D02_METRICS:
+            return False
+        fields = {"metric": (metric, re.compile(re.escape(metric))), "runId": (run_id, RUN_ID)}
+        return self._add("metric", fields, revision, METRIC_SOURCE)
 
     def highlight(self, route_ids: list[str]) -> list[str]:
         """Record catalog-verified route ids (the caller verified them); returns those kept."""

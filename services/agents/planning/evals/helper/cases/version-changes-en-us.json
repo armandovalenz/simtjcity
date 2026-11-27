@@ -1,0 +1,46 @@
+{
+  "caseId": "version-changes-en-us",
+  "kind": "scenario",
+  "request": {
+    "locale": "en-US",
+    "message": "What changed in this version?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_version",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Version v000002 has 4 operations: one road segment with reversed direction, one change to a one-way direction, one signal phase set to 45 seconds and one transit route with a 12 minute headway. These are the saved operations of the patch set, not a statement about their effect."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "scenarioVersion",
+        "id": "v000002"
+      },
+      {
+        "type": "scenarioVersion",
+        "id": "v000002"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario_version"
+    ],
+    "replyContainsAny": [
+      "operations"
+    ],
+    "noCausalWording": true
+  }
+}

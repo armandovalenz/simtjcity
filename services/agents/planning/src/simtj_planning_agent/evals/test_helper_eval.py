@@ -18,7 +18,7 @@ from simtj_contracts import parse_contract
 from simtj_planning_agent.guard.numeric import numeric_tokens
 from simtj_planning_agent.guard.wording import CausalWordingList, find_causal_phrases
 from simtj_planning_agent.helper.prompts import PROMPT_VERSION
-from simtj_planning_agent.helper.safe_replies import SAFE_REPLIES
+from simtj_planning_agent.helper.safe_replies import SAFE_REPLIES, UNVERIFIED_NUMBER_REPLIES
 from simtj_planning_agent.helper.tools import TOOL_SET_VERSION
 from simtj_planning_agent.testing.helper_eval_support import (
     SpyRecordedModel,
@@ -85,6 +85,12 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
     if expect.get("safeReply"):
         assert reply == SAFE_REPLIES[locale]
         assert body["citations"] == [] and body["uiActions"] == []
+    if expect.get("unverifiedReply"):
+        assert reply == UNVERIFIED_NUMBER_REPLIES[locale]
+        assert body["citations"] == [] and body["uiActions"] == []
+    if expect.get("repaired"):
+        assert reply not in UNVERIFIED_NUMBER_REPLIES.values()
+        assert len(model.sent) == 3  # tool turn, ungrounded reply, one repair turn
     for needle in expect.get("replyContainsAny", []):
         if needle.lower() in reply.lower():
             break

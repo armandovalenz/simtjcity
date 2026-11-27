@@ -44,11 +44,11 @@ from simtj_planning_agent.helper.prompts import (
 )
 from simtj_planning_agent.helper.reply_guard import (
     clip_reply,
-    disallowed_numbers,
+    disallowed_number_tokens,
     reply_policy_violation,
     request_numbers,
 )
-from simtj_planning_agent.helper.safe_replies import safe_reply
+from simtj_planning_agent.helper.safe_replies import safe_reply, unverified_number_reply
 from simtj_planning_agent.helper.tools import (
     TOOL_SET_VERSION,
     HelperScope,
@@ -60,6 +60,7 @@ from simtj_planning_agent.tools.ledger import ToolLedger
 from simtj_planning_agent.tools.simtj_client import SimtjReadClient
 
 MAX_HELPER_TOOL_CALLS: Final = 6
+UNGROUNDED_NUMBER: Final = "UNGROUNDED_NUMBER"
 IDEMPOTENCY_CACHE_SIZE: Final = 128
 HELPER_PERMISSION: Final = "helper.use"  # gates chat and memory list/clear (DC-50)
 CLEAR_CACHE_SCOPE: Final = "\x00memory.clear"  # cannot equal a client sessionId
@@ -182,6 +183,8 @@ def log_outcome(operation: str, result: HelperResult, correlation_id: str) -> No
     code = result.body.get("code")
     if result.status != 200 and isinstance(code, str):
         fields["errorCode"] = code
+    if result.status == 200 and result.category == UNGROUNDED_NUMBER:
+        fields["outcome"] = "fallback"  # the repair turn did not fix it; the user got a safe reply
     _log("helper.failed", **fields)
 
 
@@ -271,17 +274,28 @@ def _failure(error: BaseException) -> tuple[str, str]:
 GUARDRAIL_STOP_REASON: Final = "guardrail_intervened"
 
 
-def _safe_response(request: Any, correlation_id: str, category: str) -> HelperResult:
+def _repair_instruction(tokens: list[str]) -> str:
+    """The one system-side follow-up: the offending number tokens only, no reply text."""
+    return (
+        "Your reply contained numbers that are not in the tool results: "
+        f"{', '.join(tokens)}. Rewrite the reply without them, or call a tool to obtain them."
+    )
+
+
+def _safe_response(
+    request: Any, correlation_id: str, category: str, reply: str | None = None
+) -> HelperResult:
     """A 200 ``HelperChatResponse`` with the localized safe reply: no citations, no actions.
 
-    Used when the Bedrock Guardrail intervened or the reply policy blocked the reply. Partial
-    tool output of a blocked turn is dropped, so a blocked turn cannot move the map.
+    Used when the Bedrock Guardrail intervened, the reply policy blocked the reply, or numbers
+    stayed ungrounded after the repair turn (``reply`` then carries that specific wording).
+    Partial tool output of a blocked turn is dropped, so a blocked turn cannot move the map.
     """
     response = _parse(
         "HelperChatResponse",
         {
             "sessionId": request.session_id,
-            "reply": safe_reply(request.locale),
+            "reply": reply if reply is not None else safe_reply(request.locale),
             "citations": [],
             "uiActions": [],
             "disclosure": "AI",
@@ -292,6 +306,13 @@ def _safe_response(request: Any, correlation_id: str, category: str) -> HelperRe
     if isinstance(response, HelperResult):
         return error_result("INTERNAL_ERROR", correlation_id, category="RESPONSE_INVALID")
     return HelperResult(200, to_wire(response), category)
+
+
+def _ungrounded_fallback(request: Any, correlation_id: str) -> HelperResult:
+    """The 200 safe reply for numbers that stayed ungrounded after the repair turn."""
+    return _safe_response(
+        request, correlation_id, UNGROUNDED_NUMBER, unverified_number_reply(request.locale)
+    )
 
 
 def _log_id_fields(request: Any, correlation_id: str) -> dict[str, Any]:
@@ -377,6 +398,35 @@ def _chat_turn(
         deadline_seconds=RUNTIME_ATTEMPT_DEADLINE_SECONDS,
     )
     system_prompt = load_system_prompt()
+    user_numbers = request_numbers(
+        [
+            request.message,
+            str(map_context(wire)),
+            request.project_id,
+            *(wire.get(k, "") for k in ("areaId", "networkRevisionId", "scenarioVersionId")),
+        ]
+    )
+
+    def ungrounded(text: str) -> list[str]:
+        """Number tokens of ``text`` found in neither a tool result nor the user's request."""
+        return disallowed_number_tokens(text, set(ledger.allowed_numbers) | user_numbers)
+
+    repaired = repair_failed = False
+
+    def _repair_turn(agent: Agent, offending: list[str]) -> tuple[str | None, bool, bool]:
+        """Run the single repair turn: ``(reply, failed, guardrail intervened)``.
+
+        A spent budget is ``failed`` (the user gets the fallback). Any other error propagates.
+        """
+        try:
+            result = agent(_repair_instruction(offending))
+        except Exception as error:
+            if any(isinstance(e, BudgetExceeded) for e in _walk_errors(error)):
+                return None, True, False
+            raise
+        stopped = getattr(result, "stop_reason", None) == GUARDRAIL_STOP_REASON
+        return _last_assistant_text(agent), False, stopped
+
     try:
         agent = Agent(
             model=deps.model(),
@@ -392,6 +442,18 @@ def _chat_turn(
         outcome = agent(build_user_content(wire, nonce))
         intervened = getattr(outcome, "stop_reason", None) == GUARDRAIL_STOP_REASON
         reply = _last_assistant_text(agent)
+        if not intervened and reply:
+            reply = clip_reply(reply)
+            offending = (
+                []
+                if reply_policy_violation(reply, system_prompt, nonce) is not None
+                else ungrounded(reply)
+            )
+            if offending:
+                # Exactly one repair turn in the same agent: same budget and tools, counted in
+                # usage. The tools (and the client) stay open until it ends.
+                reply, repair_failed, intervened = _repair_turn(agent, offending)
+                repaired = True
     except Exception as error:
         code, category = _failure(error)
         return error_result(code, correlation_id, category=category)
@@ -401,20 +463,14 @@ def _chat_turn(
     if intervened:  # category only: never the model, guardrail or user text
         return _safe_response(request, correlation_id, "GUARDRAIL_INTERVENED")
     if not reply:
+        if repaired:
+            return _ungrounded_fallback(request, correlation_id)
         return error_result("INTERNAL_ERROR", correlation_id, category="EMPTY_REPLY")
     reply = clip_reply(reply)
     if (violation := reply_policy_violation(reply, system_prompt, nonce)) is not None:
         return _safe_response(request, correlation_id, violation)
-    allowed = set(ledger.allowed_numbers) | request_numbers(
-        [
-            request.message,
-            str(map_context(wire)),
-            request.project_id,
-            *(wire.get(k, "") for k in ("areaId", "networkRevisionId", "scenarioVersionId")),
-        ]
-    )
-    if disallowed_numbers(reply, allowed):
-        return error_result("INTERNAL_ERROR", correlation_id, category="UNGROUNDED_NUMBER")
+    if repair_failed or ungrounded(reply):
+        return _ungrounded_fallback(request, correlation_id)
 
     response = _parse(
         "HelperChatResponse",
@@ -445,6 +501,7 @@ def _chat_turn(
         inputTokens=tracker.input_tokens,
         outputTokens=tracker.output_tokens,
         toolCallCounts=counts,
+        **({"outcome": "repaired"} if repaired else {}),
         durationMs=max(0, int((deps.monotonic() - started) * 1000)),
     )
     return result

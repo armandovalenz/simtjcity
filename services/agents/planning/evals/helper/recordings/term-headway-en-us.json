@@ -1,13 +1,13 @@
 {
   "caseId": "term-headway-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-26T07:33:23Z",
+  "recordedAt": "2026-11-27T16:46:12Z",
   "promptVersion": "helper-system@1+139f18c8d3d1",
-  "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
+  "toolSetVersion": "e19a25597706bca374c96558a86545d744a59e9e37b4581b012c7ef69cd6ba77",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "f7ef581c8271ea9ca3215a9eff0bb1c15c9c1bcfecf9bc8f1e5cb5a1db7587d2",
+      "requestHash": "93d8631a7c3d9bdc60215c0d9aed5312caabfb1b5989f78aabbe085f5c7ae729",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "d99b4e8b411d9c61f730a7774007300c17d8103b8c1f655e4a4eafbc95e7fbb2",
+      "requestHash": "e9a281b4ce2fa32472db2eef633ea2146e7cbaaad51d4e46871af0fcebc9b5d2",
       "events": [
         {
           "messageStart": {

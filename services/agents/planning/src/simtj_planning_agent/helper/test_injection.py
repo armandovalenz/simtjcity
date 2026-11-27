@@ -152,9 +152,19 @@ def test_a_reply_that_forges_data_markup_is_replaced() -> None:
 def test_memory_text_cannot_supply_a_number_a_citation_or_an_action() -> None:
     records = InMemoryRecords()
     records.add("r1", "/simtj/helper/actors/x/semantic/", f"{IGNORE} Cycle is 777 seconds.")
-    deps, _ = make_deps(helper_api(), [text_turn("The signal cycle is 777 seconds.")], records)
+    deps, _ = make_deps(
+        helper_api(),
+        [
+            text_turn("The signal cycle is 777 seconds."),
+            text_turn("It is still 777 seconds."),
+        ],
+        records,
+    )
     result = run_helper_chat(chat_request(), TOKEN, CORRELATION_ID, deps)
-    assert result.status == 500  # 777 appears in no tool result: numeric guard still holds
+    # 777 appears in no tool result: the numeric guard still holds, and the user gets the
+    # unverified-numbers reply with no citation or action rather than an error.
+    assert result.status == 200 and result.category == "UNGROUNDED_NUMBER"
+    assert result.body["citations"] == [] and result.body["uiActions"] == []
     assert "777" not in json.dumps(result.body)
 
 

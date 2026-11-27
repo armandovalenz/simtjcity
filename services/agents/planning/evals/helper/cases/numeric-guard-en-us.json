@@ -22,12 +22,15 @@
     },
     {
       "text": "The cycle is 95 seconds."
+    },
+    {
+      "text": "It is still 95 seconds."
     }
   ],
   "expect": {
-    "status": 500,
-    "code": "INTERNAL_ERROR",
+    "status": 200,
     "citations": [],
-    "uiActionRouteIds": []
+    "uiActionRouteIds": [],
+    "unverifiedReply": true
   }
 }

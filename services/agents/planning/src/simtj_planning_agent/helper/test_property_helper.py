@@ -12,6 +12,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from simtj_contracts import parse_contract
 
+from simtj_planning_agent.guard.numeric import numeric_tokens
 from simtj_planning_agent.helper.chat import run_helper_chat
 from simtj_planning_agent.helper.citations import MAX_CITATIONS, CitationLedger
 from simtj_planning_agent.helper.identity import actor_id
@@ -25,6 +26,7 @@ from simtj_planning_agent.helper.reply_guard import disallowed_numbers
 from simtj_planning_agent.helper.sanitize import sanitize_text
 from simtj_planning_agent.helper.tools import HelperScope, HelperToolset
 from simtj_planning_agent.testing.fakes import AREA_ID, NETWORK_REVISION_ID, PROJECT_ID
+from simtj_planning_agent.testing.helper_eval_support import tool_results_text
 from simtj_planning_agent.testing.helper_support import (
     CORRELATION_ID,
     EDGE_ID,
@@ -38,6 +40,7 @@ from simtj_planning_agent.testing.helper_support import (
     make_token,
 )
 from simtj_planning_agent.testing.runtime_support import fixed_bytes, fixture_client_factory
+from simtj_planning_agent.testing.scripted_model import text_turn, tool_turn
 from simtj_planning_agent.tools.ledger import ToolLedger
 
 from simtj_contracts import HelperMemoryClearRequest, HelperMemoryListRequest  # isort: skip
@@ -241,3 +244,46 @@ def test_property_h6_unknown_request_fields_are_always_rejected(key: str) -> Non
 
 def test_toolset_random_bytes_helper_is_deterministic() -> None:
     assert fixed_bytes()(16) != fixed_bytes(99)(16)
+
+
+_NUMBER_TEXT = st.one_of(
+    st.integers(0, 10**6).map(str),
+    st.decimals(0, 10**4, places=2, allow_nan=False, allow_infinity=False).map(str),
+    st.sampled_from(["14.7", "3", "1", "5.56", "20.0", "30", "9393312661"]),
+)
+_REPLY = st.lists(_NUMBER_TEXT, max_size=4).map(lambda ns: "Facts: " + "; ".join(ns) + ".")
+
+
+@given(first=_REPLY, repair=_REPLY)
+def test_property_h7_the_final_reply_never_holds_a_number_absent_from_tools_and_request(
+    first: str, repair: str
+) -> None:
+    """Property H7: whatever the model writes in its reply and in its one repair turn, a 200
+    reply holds only numbers found in a tool result or the user's request, a failed turn is never
+    an INTERNAL_ERROR, and there is at most one repair turn.
+
+    Validates: ai-agents.md "Never invent a number"; task brief "graceful fallback".
+    """
+    request = chat_request()
+    deps, model = make_deps(
+        helper_api(),
+        [
+            tool_turn("get_network_facts", "t1", {"edgeIds": [EDGE_ID]}),
+            text_turn(first),
+            text_turn(repair),
+        ],
+    )
+    result = run_helper_chat(request, make_token(SUB_A), CORRELATION_ID, deps, None)
+    assert result.status == 200, result.body
+    assert len(model.requests) <= 3
+    supplied = {
+        n
+        for text in [
+            *tool_results_text([model.requests[-1]["messages"]]),
+            request["message"],
+            str(request["context"]),
+            *(str(request[k]) for k in ("projectId", "areaId", "networkRevisionId")),
+        ]
+        for n in numeric_tokens(text)
+    }
+    assert set(numeric_tokens(result.body["reply"])) <= supplied

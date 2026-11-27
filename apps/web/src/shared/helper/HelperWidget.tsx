@@ -22,7 +22,7 @@ import { useLocale, useT } from '../i18n/i18n';
 import { Icon } from '../icons/Icon';
 import { Button } from '../ui/Button';
 import { useOptionalHelperBridge } from './helper-bridge';
-import type { HelperCitation } from './helper-endpoints';
+import { citationDisplay } from './helper-citations';
 import { useSetHelperDockInset } from './helper-dock';
 import { HelperMemorySection } from './HelperMemorySection';
 import { Markdown } from './markdown';
@@ -45,20 +45,6 @@ export interface HelperWidgetProps {
   readonly routeId?: string;
 }
 
-function citationLabelKey(
-  type: HelperCitation['type'],
-): 'helper.citationEdge' | 'helper.citationJunction' | 'helper.citationRoute' {
-  if (type === 'edge') return 'helper.citationEdge';
-  if (type === 'junction') return 'helper.citationJunction';
-  return 'helper.citationRoute';
-}
-
-function citationId(citation: HelperCitation): string {
-  if (citation.type === 'edge') return citation.edgeId;
-  if (citation.type === 'junction') return citation.junctionId;
-  return citation.routeId;
-}
-
 function AssistantMessage({ message }: { readonly message: HelperMessage }): ReactElement {
   const t = useT();
   const highlighted = (message.uiActions ?? []).reduce(
@@ -79,11 +65,10 @@ function AssistantMessage({ message }: { readonly message: HelperMessage }): Rea
         <div className="mt-2 text-xs">
           <p className="m-0 font-medium">{t('helper.citationsTitle')}</p>
           <ul className="m-0 list-disc pl-5">
-            {(message.citations ?? []).map((c) => (
-              <li key={`${c.type}:${citationId(c)}:${c.source}`}>
-                {t(citationLabelKey(c.type), { id: citationId(c) })}
-              </li>
-            ))}
+            {(message.citations ?? []).map((c) => {
+              const d = citationDisplay(c);
+              return <li key={d.listKey}>{t(d.key, d.values)}</li>;
+            })}
           </ul>
         </div>
       ) : null}

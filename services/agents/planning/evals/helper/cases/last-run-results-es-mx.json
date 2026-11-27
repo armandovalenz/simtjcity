@@ -1,0 +1,62 @@
+{
+  "caseId": "last-run-results-es-mx",
+  "kind": "scenario",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuáles son los resultados de la última corrida?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_run_results",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Última corrida exitosa, run-fixture-zona-rio-base, simulada con demanda sintética. Según su result manifest: tiempo de viaje medio 212.4 segundos, tiempo de espera medio 48.7 segundos, demora total 15320 segundos, flujo de 2875 vehículos y 2.1 paradas en promedio."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "metric",
+        "id": "meanTravelTimeSeconds"
+      },
+      {
+        "type": "metric",
+        "id": "meanWaitingTimeSeconds"
+      },
+      {
+        "type": "metric",
+        "id": "totalDelaySeconds"
+      },
+      {
+        "type": "metric",
+        "id": "throughputVehicles"
+      },
+      {
+        "type": "metric",
+        "id": "meanStopCount"
+      }
+    ],
+    "toolsCalled": [
+      "get_run_results"
+    ],
+    "replyContainsAny": [
+      "simulada"
+    ],
+    "noCausalWording": true
+  }
+}

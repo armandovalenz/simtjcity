@@ -162,6 +162,39 @@ def _highlight_turns() -> list[dict[str, Any]]:
     ]
 
 
+SCENARIO_REQUEST: Final = {"scenarioId": "scn-zona-rio-a", "scenarioVersionId": "v000002"}
+_SCENARIO_TOOLS: Final = (
+    "get_scenario",
+    "get_scenario_version",
+    "get_demand_revision",
+    "get_zone_set",
+    "list_runs",
+    "get_run_results",
+)
+
+
+def _scenario_turns() -> list[dict[str, Any]]:
+    return [
+        *(tool_turn(name, f"t{i}") for i, name in enumerate(_SCENARIO_TOOLS)),
+        text_turn(
+            "Escenario Zona Rio baseline, versión v000002 con 4 operaciones. La demanda es "
+            "sintética (8 viajes). La corrida simulada run-fixture-zona-rio-base reporta un "
+            "tiempo de viaje medio de 212.4 segundos en su result manifest."
+        ),
+    ]
+
+
+def _scenario_turns_en() -> list[dict[str, Any]]:
+    return [
+        *(tool_turn(name, f"t{i}") for i, name in enumerate(_SCENARIO_TOOLS)),
+        text_turn(
+            "Scenario Zona Rio baseline, version v000002 with 4 operations. The demand is "
+            "synthetic (8 trips). The simulated run run-fixture-zona-rio-base reports a mean "
+            "travel time of 212.4 seconds in its result manifest."
+        ),
+    ]
+
+
 def _replay_with_new_correlation() -> dict[str, Any]:
     cache = IdempotencyCache()
     turns = [text_turn("A junction is where road segments meet.")]
@@ -211,6 +244,34 @@ CASES: Final[dict[str, Case]] = {
         ),
         "response",
         None,
+    ),
+    "success-scenario-citations-es-mx": (
+        lambda: _turn(_scenario_turns(), locale="es-MX", **SCENARIO_REQUEST),
+        "response",
+        None,
+    ),
+    "success-scenario-citations-en-us": (
+        lambda: _turn(_scenario_turns_en(), locale="en-US", **SCENARIO_REQUEST),
+        "response",
+        None,
+    ),
+    "success-scenario-data-missing-es-mx": (
+        lambda: _turn(
+            [
+                tool_turn("get_scenario", "t1"),
+                text_turn(
+                    "No hay un escenario abierto, así que no puedo describir su configuración."
+                ),
+            ],
+            locale="es-MX",
+        ),
+        "response",
+        None,
+    ),
+    "error-scenario-version-without-scenario": (
+        lambda: _turn([], scenarioVersionId="v000002"),
+        "envelope",
+        "VALIDATION_ERROR",
     ),
     "success-hola-es-mx": (
         lambda: _turn(
@@ -451,6 +512,46 @@ def test_a_reply_with_citations_and_ui_actions_has_the_camel_case_wire_shape(
         "disclosure",
         "correlationId",
     }  # no ``usage: null`` and no snake_case key
+
+
+@pytest.mark.parametrize(
+    "name", ["success-scenario-citations-es-mx", "success-scenario-citations-en-us"]
+)
+def test_scenario_citations_are_accepted_by_the_ts_contracts_in_their_dc51_shapes(
+    name: str, outcomes: dict[str, tuple[dict[str, Any], dict[str, Any]]]
+) -> None:
+    """Validates DC-51: every new citation type is valid in TypeScript, from tool code only."""
+    body, result = outcomes[name]
+    assert result["valid"] and result["schema"] == "HelperChatResponse", result
+    kinds = {c["type"] for c in body["citations"]}
+    assert kinds == {
+        "scenario",
+        "scenarioVersion",
+        "demandRevision",
+        "zoneSet",
+        "run",
+        "metric",
+    }
+    metrics = [c for c in body["citations"] if c["type"] == "metric"]
+    assert len(metrics) == 5 and {c["source"] for c in metrics} == {"RESULT_MANIFEST"}
+    assert {c["source"] for c in body["citations"] if c["type"] == "scenarioVersion"} == {
+        "SCENARIO_VERSION",
+        "PATCH_SET",
+    }
+    assert all(c["source"] != "MEMORY" for c in body["citations"])
+    assert "sintética" in body["reply"] or "synthetic" in body["reply"]
+
+
+def test_the_ts_validator_rejects_a_metric_citation_not_from_the_result_manifest() -> None:
+    body, _ = _scenario_body()
+    metric = next(c for c in body["citations"] if c["type"] == "metric")
+    metric["source"] = "RUN"
+    (result,) = check_bodies({"forged": body}).values()
+    assert result["valid"] is False and result["kind"] != "response"
+
+
+def _scenario_body() -> tuple[dict[str, Any], None]:
+    return _turn(_scenario_turns_en(), locale="en-US", **SCENARIO_REQUEST), None
 
 
 def test_the_guardrail_reply_is_the_localized_safe_reply(

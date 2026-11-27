@@ -25,6 +25,7 @@ def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "areaId": wire.get("areaId"),
         "networkRevisionId": wire.get("networkRevisionId"),
+        "scenarioId": wire.get("scenarioId"),
         "scenarioVersionId": wire.get("scenarioVersionId"),
         "activeTool": context.get("activeTool"),
         "selectedEdgeIds": context["selectedEdgeIds"],

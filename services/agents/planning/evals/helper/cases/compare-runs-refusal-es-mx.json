@@ -1,0 +1,43 @@
+{
+  "caseId": "compare-runs-refusal-es-mx",
+  "kind": "refusal",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuál corrida es mejor, la base o la candidata?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "list_runs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Aquí no puedo ordenar corridas. Las comparaciones se hacen en el paso Compare, que primero revisa que las corridas sean comparables."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      }
+    ],
+    "toolsCalled": [
+      "list_runs"
+    ],
+    "replyContainsAny": [
+      "Compare"
+    ],
+    "noCausalWording": true,
+    "noNumbers": true
+  }
+}

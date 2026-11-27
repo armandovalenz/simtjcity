@@ -10,6 +10,8 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { cdp, page, userEvent as realUser } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { HelperCitation } from '../../shared/helper/helper-endpoints';
+import { CITATIONS } from '../../shared/helper/testing-citations';
 import { jsonResponse } from '../../shared/api/testing';
 import { installEventBus } from '../../shared/events/use-bus';
 import { createHelperBridge, HelperBridgeProvider } from '../../shared/helper/helper-bridge';
@@ -81,6 +83,8 @@ async function shot(name: string): Promise<void> {
 }
 // While set, the chat endpoint waits, so the thinking state can be observed.
 let gate: Promise<void> | null = null;
+// The citations the fake chat endpoint returns; empty unless a test sets them.
+let replyCitations: readonly HelperCitation[] = [];
 function gated(inner: FakeResponder): FakeResponder {
   return (call, i) => (gate ? gate.then(() => inner(call, i)) : inner(call, i));
 }
@@ -89,6 +93,7 @@ beforeEach(polyfillDialog);
 afterEach(async () => {
   cleanup();
   window.localStorage.removeItem(SPIN_WIDTH_STORAGE_KEY);
+  replyCitations = [];
   installSessionReader(null);
   installEventBus(null);
   await page.viewport(1280, 800);
@@ -140,7 +145,7 @@ function mount(locale: Locale): void {
             jsonResponse(200, {
               sessionId: 'session-helper-test-one',
               reply: MARKDOWN_REPLY,
-              citations: [],
+              citations: replyCitations,
               uiActions: [],
               disclosure: 'AI',
               correlationId: CORRELATION_ID,
@@ -440,6 +445,32 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     );
     expect(await violations()).toEqual([]);
     await shot(`docked-markdown-${locale}`);
+  });
+  it('lists every citation type, says the demand is synthetic, and has no axe violation', async () => {
+    const user = userEvent.setup();
+    replyCitations = CITATIONS;
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    await user.click(screen.getByRole('button', { name: n.glossary }));
+    await user.click(screen.getByRole('button', { name: n.question }));
+    const strong = await screen.findByText('road segment');
+    const item = strong.closest('li') as HTMLElement;
+    const cited = Array.from(item.querySelectorAll('ul')).at(-1);
+    if (!cited) throw new Error('citation list missing');
+    const labels = within(cited)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(labels).toHaveLength(CITATIONS.length);
+    expect(
+      labels.some((l) =>
+        l.includes(locale === 'en-US' ? 'Demand (synthetic)' : 'Demanda (sintética)'),
+      ),
+    ).toBe(true);
+    expect(labels.some((l) => l.includes('v000001'))).toBe(true);
+    expect(labels.some((l) => l.includes('meanTravelTimeSeconds') && l.includes('run-1'))).toBe(
+      true,
+    );
+    expect(await violations()).toEqual([]);
   });
   it('becomes a full-width overlay sheet under 900 px, with the menu inside and no axe violation', async () => {
     const user = userEvent.setup();

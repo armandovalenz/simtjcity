@@ -13,6 +13,8 @@ import {
   type HelperBridge,
 } from '../../shared/helper/helper-bridge';
 import { HelperWidgetMount } from '../../shared/helper/HelperWidgetMount';
+import { CITATIONS } from '../../shared/helper/testing-citations';
+import { parseContract } from '@simtj/contracts';
 import { LayoutShell } from './LayoutShell';
 import { installSessionReader } from '../../shared/session/active-session';
 import {
@@ -438,6 +440,60 @@ describe('locales', () => {
   });
 });
 
+describe('citations', () => {
+  const EXPECTED = {
+    'en-US': [
+      'Road segment e1',
+      'Intersection j1',
+      'Transit route r1',
+      'Scenario scn-1',
+      'Scenario version v000001',
+      'Demand (synthetic) demand-1',
+      'Zone set zones-1',
+      'Run run-1',
+      'Metric from result manifest: meanTravelTimeSeconds, run run-1',
+    ],
+    'es-MX': [
+      'Tramo de calle e1',
+      'Intersección j1',
+      'Ruta de transporte público r1',
+      'Escenario scn-1',
+      'Versión de escenario v000001',
+      'Demanda (sintética) demand-1',
+      'Conjunto de zonas zones-1',
+      'Ejecución run-1',
+      'Métrica del manifiesto de resultados: meanTravelTimeSeconds, ejecución run-1',
+    ],
+  } as const;
+  it('the fixtures are contract-valid citations', () => {
+    for (const c of CITATIONS) {
+      const r = parseContract('HelperChatResponse', {
+        sessionId: 'session-helper-test-one',
+        reply: 'x',
+        citations: [c],
+        uiActions: [],
+        disclosure: 'AI',
+        correlationId: CORRELATION_ID,
+      });
+      expect(r.ok, c.type).toBe(true);
+    }
+  });
+  it.each(['en-US', 'es-MX'] as const)('renders every citation type in %s', async (locale) => {
+    const user = userEvent.setup();
+    mount(
+      {
+        'POST /projects/:projectId/ai/helper/chat': () => reply({ citations: CITATIONS }),
+        'GET /projects/:projectId/ai/helper/memory': () => memoryPage([]),
+      },
+      { locale },
+    );
+    await user.click(screen.getByRole('button', { name: 'Spín' }));
+    await user.type(screen.getByRole('textbox'), 'hi{Enter}');
+    const items = await screen.findAllByRole('listitem');
+    const texts = items.map((i) => i.textContent);
+    for (const label of EXPECTED[locale]) expect(texts, label).toContain(label);
+  });
+});
 describe('accessibility (axe, jsdom: color-contrast needs a browser)', () => {
   it.each(['en-US', 'es-MX'] as const)(
     'has no violations with the panel open, %s',

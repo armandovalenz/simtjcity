@@ -109,6 +109,7 @@ describe('buildChatRequest', () => {
       context: {
         networkRevisionId: 'net-1',
         areaId: 'area-1',
+        scenarioId: 'scn-1',
         scenarioVersionId: 'v000001',
         selectedEdgeIds: ['e1'],
         selectedJunctionIds: ['j1'],
@@ -135,6 +136,31 @@ describe('buildChatRequest', () => {
     expect(parseContract('HelperChatRequest', request).ok).toBe(true);
   });
 
+  it('sends scenarioId with scenarioVersionId, and drops the version when scenarioId is missing', () => {
+    const both = buildChatRequest({
+      ...base,
+      context: { scenarioId: 'scn-1', scenarioVersionId: 'v000001' },
+    });
+    expect(both.scenarioId).toBe('scn-1');
+    expect(both.scenarioVersionId).toBe('v000001');
+    const orphan = buildChatRequest({
+      ...base,
+      context: { areaId: 'area-1', scenarioVersionId: 'v000001', selectedTransitRouteIds: ['r1'] },
+    });
+    expect(orphan).not.toHaveProperty('scenarioVersionId');
+    expect(orphan).not.toHaveProperty('scenarioId');
+    expect(orphan.areaId).toBe('area-1');
+    expect(orphan.context.selectedTransitRouteIds).toEqual(['r1']);
+    expect(parseContract('HelperChatRequest', orphan).ok).toBe(true);
+    const scenarioOnly = buildChatRequest({ ...base, context: { scenarioId: 'scn-1' } });
+    expect(scenarioOnly.scenarioId).toBe('scn-1');
+    expect(parseContract('HelperChatRequest', scenarioOnly).ok).toBe(true);
+  });
+  it('merges scenarioId through the bridge', () => {
+    const bridge = createHelperBridge();
+    bridge.register(Symbol('a'), { scenarioId: 'scn-1', scenarioVersionId: 'v000002' });
+    expect(bridge.snapshot()).toEqual({ scenarioId: 'scn-1', scenarioVersionId: 'v000002' });
+  });
   it('Property: any context yields a contract-valid request (Validates: DC-49 request invariant)', () => {
     const ids = fc.array(fc.stringMatching(/^[A-Za-z0-9_#:-]{1,20}$/), { maxLength: 80 });
     fc.assert(
@@ -146,11 +172,23 @@ describe('buildChatRequest', () => {
         fc.option(fc.constantFrom('SELECT', 'DIRECTION', 'SIGNAL', 'TRANSIT' as const), {
           nil: undefined,
         }),
-        (networkRevisionId, edges, junctions, routes, activeTool) => {
+        fc.option(fc.constant('scn-1'), { nil: undefined }),
+        fc.option(fc.constantFrom('v000001', 'v000042'), { nil: undefined }),
+        (
+          networkRevisionId,
+          edges,
+          junctions,
+          routes,
+          activeTool,
+          scenarioId,
+          scenarioVersionId,
+        ) => {
           const request = buildChatRequest({
             ...base,
             context: {
               networkRevisionId,
+              scenarioId,
+              scenarioVersionId,
               selectedEdgeIds: edges,
               selectedJunctionIds: junctions,
               selectedTransitRouteIds: routes,
@@ -158,6 +196,8 @@ describe('buildChatRequest', () => {
             },
           });
           expect(parseContract('HelperChatRequest', request).ok).toBe(true);
+          // A version is never sent without its scenario.
+          if (request.scenarioVersionId !== undefined) expect(request.scenarioId).toBeDefined();
         },
       ),
     );

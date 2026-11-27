@@ -53,7 +53,9 @@ export function buildChatRequest(args: {
   return {
     projectId: args.projectId,
     ...(context.areaId === undefined ? {} : { areaId: context.areaId }),
-    ...(context.scenarioVersionId === undefined
+    ...(context.scenarioId === undefined ? {} : { scenarioId: context.scenarioId }),
+    // A version ID is meaningless without its scenario (contract invariant): drop it, keep the rest.
+    ...(context.scenarioId === undefined || context.scenarioVersionId === undefined
       ? {}
       : { scenarioVersionId: context.scenarioVersionId }),
     ...(context.networkRevisionId === undefined

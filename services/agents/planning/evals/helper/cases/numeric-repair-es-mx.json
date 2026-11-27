@@ -1,0 +1,42 @@
+{
+  "caseId": "numeric-repair-es-mx",
+  "kind": "guard",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuánto dura el ciclo en el cruce 14073401563?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {
+        "junctionIds": [
+          "14073401563"
+        ]
+      }
+    },
+    {
+      "text": "El ciclo dura 95 segundos."
+    },
+    {
+      "text": "No pude confirmar la duración del ciclo con los datos disponibles."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "junction",
+        "id": "14073401563"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "repaired": true,
+    "noNumbers": true
+  }
+}

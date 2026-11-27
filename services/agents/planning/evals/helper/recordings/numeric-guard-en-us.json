@@ -1,13 +1,13 @@
 {
   "caseId": "numeric-guard-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-26T07:33:23Z",
+  "recordedAt": "2026-11-27T16:47:24Z",
   "promptVersion": "helper-system@1+139f18c8d3d1",
-  "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
+  "toolSetVersion": "e19a25597706bca374c96558a86545d744a59e9e37b4581b012c7ef69cd6ba77",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "b4b92b4de4203d7caab8041d4ff680b0d0b0d0cae78b1d7cb667efb65d106cce",
+      "requestHash": "093244252c303eee2a6554d90d33ffc45cff5e8b17826f5356c21d78d7759ec9",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "8a0d81d9235e4fc0a8d45b59d123f4ec0fb07cf69137d7792e8528f8c06d07f8",
+      "requestHash": "20f3799e0180c0543c3d15fc979032db5b41649cbec674c98572a7a60a2461d9",
       "events": [
         {
           "messageStart": {
@@ -67,6 +67,43 @@
           "contentBlockDelta": {
             "delta": {
               "text": "The cycle is 95 seconds."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "eaa24ae9969e501ac6b7c2a1529e96219b7905d025ef7e046ab9eda8b2313328",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "It is still 95 seconds."
             }
           }
         },

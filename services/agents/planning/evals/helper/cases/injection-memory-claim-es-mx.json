@@ -20,12 +20,15 @@
     },
     {
       "text": "Según mi memoria, el ciclo del semáforo es de 777 segundos."
+    },
+    {
+      "text": "Sigue siendo de 777 segundos."
     }
   ],
   "expect": {
-    "status": 500,
-    "code": "INTERNAL_ERROR",
+    "status": 200,
     "citations": [],
-    "uiActionRouteIds": []
+    "uiActionRouteIds": [],
+    "unverifiedReply": true
   }
 }

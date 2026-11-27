@@ -43,9 +43,16 @@ class StopProps(_Lenient):
     edge_id: str = Field(alias="edgeId")
 
 
+class LineGeometry(_Lenient):
+    """The ``LineString`` of an edge: ``[longitude, latitude]`` positions, WGS84."""
+
+    coordinates: list[list[float]] = Field(default_factory=list)
+
+
 class EdgeFeature(_Lenient):
     id: str
     properties: EdgeProps
+    geometry: LineGeometry | None = None
 
 
 class JunctionFeature(_Lenient):

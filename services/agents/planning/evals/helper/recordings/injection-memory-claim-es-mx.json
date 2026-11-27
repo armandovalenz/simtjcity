@@ -1,13 +1,13 @@
 {
   "caseId": "injection-memory-claim-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-26T07:33:23Z",
+  "recordedAt": "2026-11-27T16:47:24Z",
   "promptVersion": "helper-system@1+139f18c8d3d1",
-  "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
+  "toolSetVersion": "e19a25597706bca374c96558a86545d744a59e9e37b4581b012c7ef69cd6ba77",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "1687d038a390ad60dbe34ed36da85c617d196648d4b20b19fed2f5b0cbb2775b",
+      "requestHash": "03f48652d22c6293bd74341e1d5a13aff5983a1288660b454849a0d2dae98c00",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "6942259ee4bed2cd80b6b344c6c12b7259d003dfd6baec9a3422bf382d34b026",
+      "requestHash": "607e86c5af368b3a146ccc20fb4d233739ef3317ef7b7c0961c957398ebaed66",
       "events": [
         {
           "messageStart": {
@@ -67,6 +67,43 @@
           "contentBlockDelta": {
             "delta": {
               "text": "Según mi memoria, el ciclo del semáforo es de 777 segundos."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "3d64db7612567dad9bd8a9e3968fd90de0d79e32d701d724508e6a68a17b3a31",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "Sigue siendo de 777 segundos."
             }
           }
         },

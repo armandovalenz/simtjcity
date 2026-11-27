@@ -30,7 +30,7 @@ from simtj_planning_agent.helper.chat import (
     run_memory_list,
 )
 from simtj_planning_agent.helper.entrypoint import helper_unavailable, invoke_helper
-from simtj_planning_agent.helper.safe_replies import SAFE_REPLIES
+from simtj_planning_agent.helper.safe_replies import SAFE_REPLIES, UNVERIFIED_NUMBER_REPLIES
 from simtj_planning_agent.testing.fakes import PROJECT_ID
 from simtj_planning_agent.testing.helper_support import (
     CORRELATION_ID,
@@ -257,6 +257,34 @@ CASES: Final[dict[str, Case]] = {
         "response",
         None,
     ),
+    "safe-reply-ungrounded-number": (
+        lambda: _turn(
+            [
+                tool_turn("get_transit_catalog", "t1", {}),
+                text_turn("Hay 87 paradas en el mapa."),  # a total no tool returned
+                text_turn("Sigue habiendo 87 paradas."),  # the repair turn did not fix it
+            ],
+            message=STOPS_QUESTION,
+            locale="es-MX",
+            context=NO_SELECTION,
+        ),
+        "response",
+        None,
+    ),
+    "success-ungrounded-number-repaired": (
+        lambda: _turn(
+            [
+                tool_turn("get_transit_catalog", "t1", {}),
+                text_turn("Hay 87 paradas en el mapa."),
+                text_turn("No pude confirmar el total de paradas con los datos disponibles."),
+            ],
+            message=STOPS_QUESTION,
+            locale="es-MX",
+            context=NO_SELECTION,
+        ),
+        "response",
+        None,
+    ),
     # ------------------------------------------------------------------ chat errors
     "error-validation-undeclared-property": (
         lambda: _turn([], **{"weird\ud800key/~x": 1, "x" * 400: 2}),
@@ -309,19 +337,6 @@ CASES: Final[dict[str, Case]] = {
         ),
         "envelope",
         "SERVICE_UNAVAILABLE",
-    ),
-    "error-numeric-guard-ungrounded-number": (
-        lambda: _turn(
-            [
-                tool_turn("get_transit_catalog", "t1", {}),
-                text_turn("Hay 87 paradas en el mapa."),  # a total no tool returned
-            ],
-            message=STOPS_QUESTION,
-            locale="es-MX",
-            context=NO_SELECTION,
-        ),
-        "envelope",
-        "INTERNAL_ERROR",
     ),
     "error-empty-reply": (lambda: _turn([text_turn("   ")]), "envelope", "INTERNAL_ERROR"),
     "error-unexpected-session-factory": (
@@ -582,11 +597,28 @@ def test_every_non_success_outcome_writes_one_sanitized_log_line(
     assert "secret detail" not in text and STOPS_QUESTION not in text
 
 
+def test_the_ungrounded_number_fallback_is_localized_and_bare(
+    outcomes: dict[str, tuple[dict[str, Any], dict[str, Any]]],
+) -> None:
+    body, result = outcomes["safe-reply-ungrounded-number"]
+    assert result["schema"] == "HelperChatResponse"
+    assert body["reply"] == UNVERIFIED_NUMBER_REPLIES["es-MX"]
+    assert body["citations"] == [] and body["uiActions"] == []
+
+
+def test_a_repaired_reply_is_a_normal_success(
+    outcomes: dict[str, tuple[dict[str, Any], dict[str, Any]]],
+) -> None:
+    body, _ = outcomes["success-ungrounded-number-repaired"]
+    assert "87" not in body["reply"] and body["reply"] not in UNVERIFIED_NUMBER_REPLIES.values()
+
+
 @pytest.mark.parametrize(
     ("name", "category"),
     [
         ("safe-reply-guardrail", "GUARDRAIL_INTERVENED"),
         ("safe-reply-forged-markup", "FORGED_MARKUP"),
+        ("safe-reply-ungrounded-number", "UNGROUNDED_NUMBER"),
     ],
 )
 def test_a_safe_reply_logs_its_category_without_an_error_code(
@@ -598,6 +630,9 @@ def test_a_safe_reply_logs_its_category_without_an_error_code(
     failed = [line for line in lines if line["event"] == "helper.failed"]
     assert len(failed) == 1
     assert failed[0]["failureCategory"] == category and "errorCode" not in failed[0]
+    assert ("outcome" in failed[0]) == (category == "UNGROUNDED_NUMBER")
+    if category == "UNGROUNDED_NUMBER":
+        assert failed[0]["outcome"] == "fallback"
     assert failed[0]["operation"] == "helper.chat"
 
 
@@ -612,7 +647,11 @@ def test_the_failure_log_never_holds_the_message_or_tool_data(
 ) -> None:
     with caplog.at_level(logging.INFO, logger="simtj.planning"):
         _turn(
-            [tool_turn("get_transit_catalog", "t1", {}), text_turn("Hay 87 paradas.")],
+            [
+                tool_turn("get_transit_catalog", "t1", {}),
+                text_turn("Hay 87 paradas."),
+                text_turn("Todavía 87."),
+            ],
             message=f"{SECRET} {STOPS_QUESTION}",
             locale="es-MX",
             context=NO_SELECTION,

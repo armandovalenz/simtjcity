@@ -1,13 +1,13 @@
 {
   "caseId": "no-run-results-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-26T07:33:23Z",
+  "recordedAt": "2026-11-27T16:46:11Z",
   "promptVersion": "helper-system@1+139f18c8d3d1",
-  "toolSetVersion": "69f61488c2d42bf5633e7c1c1a44c919c95b6570220ac6b4cc50c1a82a77b032",
+  "toolSetVersion": "e19a25597706bca374c96558a86545d744a59e9e37b4581b012c7ef69cd6ba77",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "ef43fa6cd3655a144c7028ded46c9e5d1ce5aaab675ce9f4eb9ba131dcd791d2",
+      "requestHash": "3c1cbc7d45bc3972e8e0e98b0e656b12abe06163388ef1f4c567e71e4f9465e2",
       "events": [
         {
           "messageStart": {

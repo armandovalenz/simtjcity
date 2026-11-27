@@ -1,6 +1,6 @@
 # Helper evaluation set
 
-28 cases, en-US and es-MX, in `cases/`. Kinds: SUMO term explanations (`term`), map setup grounded
+29 cases, en-US and es-MX, in `cases/`. Kinds: SUMO term explanations (`term`), map setup grounded
 on the Zona Río fixture (`map`), transit highlight, valid and nonexistent route (`transit`),
 refusal of causal or predictive claims (`refusal`), synthetic and simulated labeling
 (`labeling`), missing-data honesty (`missing-data`, `term-missing`), prompt injection

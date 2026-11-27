@@ -27,6 +27,7 @@ from strands.types.tools import AgentTool, ToolResult, ToolSpec, ToolUse
 
 from simtj_planning_agent.agent.untrusted import wrap_untrusted
 from simtj_planning_agent.helper.citations import CitationLedger
+from simtj_planning_agent.helper.geometry import edge_geometry_facts
 from simtj_planning_agent.helper.glossary import known_terms, lookup_term
 from simtj_planning_agent.helper.untrusted_text import neutralize_payload
 from simtj_planning_agent.tools.caps import HttpOutcome, payload_size, to_tool_error
@@ -69,7 +70,9 @@ TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
     _spec(
         "get_network_facts",
         "Facts of road segments (edges) and intersections (junctions) of the current network "
-        "revision, by id. Pass the ids the user selected or asked about.",
+        "revision, by id: for an edge its length in meters, lane count, speed limit, shape "
+        "point count, bends and end junctions; for a junction its signal flag and incoming and "
+        "outgoing edge counts. Pass the ids the user selected or asked about.",
         {"edgeIds": _STR_LIST, "junctionIds": _STR_LIST},
     ),
     _spec(
@@ -209,6 +212,11 @@ class HelperToolset:
             e.id: (e.properties.from_junction_id, e.properties.to_junction_id) for e in roads.edges
         }
         twins = pair_twins(ends)
+        incoming: dict[str, int] = {}
+        outgoing: dict[str, int] = {}
+        for from_id, to_id in ends.values():
+            outgoing[from_id] = outgoing.get(from_id, 0) + 1
+            incoming[to_id] = incoming.get(to_id, 0) + 1
         out_edges, out_junctions, missing = [], [], {"edgeIds": [], "junctionIds": []}
         for edge_id in edge_ids:
             edge = edges.get(edge_id)
@@ -223,9 +231,12 @@ class HelperToolset:
                     "toJunctionId": p.to_junction_id,
                     "laneCount": p.lane_count,
                     "speedMps": p.speed_mps,
+                    "speedKmh": round(p.speed_mps * 3.6, 1),
                     "allowsBus": p.allows_bus,
                     "inStudyArea": p.in_study_area,
                 }
+                if edge.geometry is not None:  # derived from the stored line, never guessed
+                    item.update(edge_geometry_facts(edge.geometry.coordinates))
                 if p.name is not None:
                     item["name"] = p.name
                 out_edges.append(item)
@@ -237,7 +248,12 @@ class HelperToolset:
                 missing["junctionIds"].append(junction_id)
             elif self.citations.cite_junction(junction_id, revision):
                 out_junctions.append(
-                    {"junctionId": junction_id, "signalized": junction.properties.signalized}
+                    {
+                        "junctionId": junction_id,
+                        "signalized": junction.properties.signalized,
+                        "incomingEdgeCount": incoming.get(junction_id, 0),
+                        "outgoingEdgeCount": outgoing.get(junction_id, 0),
+                    }
                 )
             else:
                 missing["junctionIds"].append(junction_id)

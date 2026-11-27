@@ -21,3 +21,20 @@ SAFE_REPLIES: Final[dict[str, str]] = {
 def safe_reply(locale: str) -> str:
     """The safe reply for ``locale``; any unknown locale gets the English one."""
     return SAFE_REPLIES.get(locale, SAFE_REPLIES["en-US"])
+
+
+UNVERIFIED_NUMBER_REPLIES: Final[dict[str, str]] = {
+    "en-US": (
+        "I couldn't verify some numbers for this answer, so I left them out. "
+        "Try asking about one road segment or intersection at a time."
+    ),
+    "es-MX": (
+        "No pude verificar algunos números de esta respuesta, así que los omití. "
+        "Intenta preguntar por un tramo de calle o un cruce a la vez."
+    ),
+}
+
+
+def unverified_number_reply(locale: str) -> str:
+    """The reply when numbers could not be grounded even after a repair turn."""
+    return UNVERIFIED_NUMBER_REPLIES.get(locale, UNVERIFIED_NUMBER_REPLIES["en-US"])

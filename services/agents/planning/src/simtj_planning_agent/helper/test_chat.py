@@ -7,6 +7,8 @@ quality; it proves the code around the model.
 """
 
 import copy
+import json
+import logging
 from typing import Any
 
 import pytest
@@ -14,6 +16,7 @@ from simtj_contracts import parse_contract
 
 from simtj_planning_agent.helper.chat import HelperResult, IdempotencyCache, run_helper_chat
 from simtj_planning_agent.helper.prompts import PROMPT_VERSION
+from simtj_planning_agent.helper.safe_replies import UNVERIFIED_NUMBER_REPLIES
 from simtj_planning_agent.testing.fakes import AREA_ID, NETWORK_REVISION_ID, PROJECT_ID
 from simtj_planning_agent.testing.helper_support import (
     CORRELATION_ID,
@@ -106,16 +109,104 @@ def test_signal_program_numbers_come_from_the_tool() -> None:
     assert result.body["citations"][0]["type"] == "junction"
 
 
-def test_a_number_the_tools_never_returned_is_an_error_not_a_reply() -> None:
-    result, _ = _chat(
+def _signal_turns(*replies: str) -> list[dict[str, Any]]:
+    return [
+        tool_turn("get_signal_programs", "t1", {"junctionIds": [SIGNALIZED_JUNCTION]}),
+        *(text_turn(r) for r in replies),
+    ]
+
+
+def test_an_ungrounded_number_gets_one_repair_turn_naming_only_the_number() -> None:
+    result, model = _chat(
+        _signal_turns("The signal cycle is 95 seconds.", "I could not confirm the cycle length.")
+    )
+    assert result.status == 200 and result.category is None
+    _valid_response(result.body)
+    assert result.body["reply"] == "I could not confirm the cycle length."
+    assert result.body["citations"][0]["type"] == "junction"  # the tool read is kept
+    assert len(model.requests) == 3  # tool turn, ungrounded reply, exactly one repair turn
+    repair = model.requests[2]["messages"][-1]
+    assert repair["role"] == "user"
+    assert repair["content"] == [
+        {
+            "text": "Your reply contained numbers that are not in the tool results: 95. "
+            "Rewrite the reply without them, or call a tool to obtain them."
+        }
+    ]
+
+
+def test_a_repair_turn_may_call_a_tool_to_obtain_the_number() -> None:
+    result, model = _chat(
         [
-            tool_turn("get_signal_programs", "t1", {"junctionIds": [SIGNALIZED_JUNCTION]}),
+            tool_turn("lookup_sumo_term", "t1", {"term": "cycle"}),
             text_turn("The signal cycle is 95 seconds."),
+            tool_turn("get_signal_programs", "t2", {"junctionIds": [SIGNALIZED_JUNCTION]}),
+            text_turn("The signal cycle is 90 seconds."),
         ]
     )
-    assert result.status == 500
-    assert result.body["code"] == "INTERNAL_ERROR"
+    assert result.status == 200 and result.body["reply"] == "The signal cycle is 90 seconds."
+    assert result.body["citations"][0]["type"] == "junction"
+    assert len(model.requests) == 4
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [("en-US", UNVERIFIED_NUMBER_REPLIES["en-US"]), ("es-MX", UNVERIFIED_NUMBER_REPLIES["es-MX"])],
+)
+def test_a_failed_repair_is_a_200_localized_reply_not_an_error(locale: str, expected: str) -> None:
+    result, model = _chat(
+        _signal_turns("The signal cycle is 95 seconds.", "It is still 95 seconds."),
+        chat_request(locale=locale),
+    )
+    assert result.status == 200
+    assert result.category == "UNGROUNDED_NUMBER"
+    _valid_response(result.body)
+    assert result.body["reply"] == expected
+    assert result.body["citations"] == [] and result.body["uiActions"] == []
     assert "95" not in str(result.body)
+    assert len(model.requests) == 3  # never a second repair
+
+
+def test_a_blank_repair_reply_is_the_fallback_not_an_empty_reply_error() -> None:
+    result, _ = _chat(_signal_turns("The signal cycle is 95 seconds.", "  "))
+    assert result.status == 200 and result.category == "UNGROUNDED_NUMBER"
+
+
+def test_a_spent_tool_budget_during_repair_is_the_fallback() -> None:
+    turns = [tool_turn("lookup_sumo_term", f"t{i}", {"term": "edge"}) for i in range(1, 7)]
+    # The first reply arrives after six calls; the repair turn then asks for a seventh.
+    turns += [
+        text_turn("There are 95 of them."),
+        tool_turn("lookup_sumo_term", "t7", {"term": "edge"}),
+    ]
+    result, _ = _chat(turns)
+    assert result.status == 200 and result.category == "UNGROUNDED_NUMBER"
+
+
+def test_a_repair_turn_counts_in_usage_and_is_logged_as_repaired(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="simtj.planning"):
+        _chat(_signal_turns("The signal cycle is 95 seconds.", "No cycle figure available."))
+    lines = [json.loads(r.getMessage()) for r in caplog.records if r.name == "simtj.planning"]
+    done = [line for line in lines if line["event"] == "helper.chat.ok"]
+    assert len(done) == 1 and done[0]["outcome"] == "repaired"
+    assert (done[0]["inputTokens"], done[0]["outputTokens"]) == (1500, 300)  # 3 model calls
+
+
+def test_grounded_geometry_numbers_are_accepted_without_a_repair_turn() -> None:
+    result, model = _chat(
+        [
+            tool_turn("get_network_facts", "t1", {"edgeIds": [EDGE_ID]}),
+            text_turn(
+                "This road segment is 14.7 m long with 3 shape points and 1 lane, from "
+                "junction 9393312661 to 9393312660. It is straight: 0 bends over 30 degrees."
+            ),
+        ]
+    )
+    assert result.status == 200 and result.category is None
+    assert "14.7 m" in result.body["reply"]
+    assert len(model.requests) == 2
 
 
 def test_highlight_keeps_only_catalog_routes() -> None:
@@ -296,9 +387,11 @@ def test_identity_is_not_taken_from_the_body() -> None:
 
 def test_a_number_only_memory_knows_cannot_appear_in_a_reply() -> None:
     """Memory is context only. A recalled figure is not an allowed source of a number."""
-    result, _ = _chat([text_turn("Last time we found a cycle of 77 seconds.")])
-    assert result.status == 500
-    assert result.body["code"] == "INTERNAL_ERROR"
+    result, _ = _chat(
+        [text_turn("Last time we found a cycle of 77 seconds."), text_turn("It was 77.")]
+    )
+    assert result.status == 200 and result.category == "UNGROUNDED_NUMBER"
+    assert "77" not in result.body["reply"]
 
 
 def test_idempotent_replay_returns_the_same_result_without_running_the_model() -> None:

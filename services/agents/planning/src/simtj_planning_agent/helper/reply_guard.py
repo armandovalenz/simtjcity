@@ -10,10 +10,12 @@ from collections.abc import Iterable
 from decimal import Decimal
 from typing import Final
 
-from simtj_planning_agent.guard.numeric import numeric_tokens
+from simtj_planning_agent.guard.numeric import NUMERIC_TOKEN, numeric_tokens
 
 MAX_REPLY_CHARS: Final = 8000
 _LIST_MARKER: Final = re.compile(r"(?m)^\s*(?:[-*]\s+)?\d{1,2}[.)]\s+")
+_TOKEN: Final = re.compile(NUMERIC_TOKEN)
+MAX_REPORTED_TOKENS: Final = 10
 
 
 def reply_numbers(reply: str) -> list[Decimal]:
@@ -23,6 +25,21 @@ def reply_numbers(reply: str) -> list[Decimal]:
 def disallowed_numbers(reply: str, allowed: Iterable[Decimal]) -> list[Decimal]:
     permitted = set(allowed)
     return [n for n in reply_numbers(reply) if n not in permitted]
+
+
+def disallowed_number_tokens(reply: str, allowed: Iterable[Decimal]) -> list[str]:
+    """The offending number tokens as written in the reply: first occurrence of each, in order.
+
+    Only the digits the model wrote, never surrounding text, so the list is safe to hand back to
+    the model as a repair instruction. Capped at ``MAX_REPORTED_TOKENS``.
+    """
+    permitted = set(allowed)
+    seen: list[str] = []
+    for match in _TOKEN.finditer(_LIST_MARKER.sub("", reply)):
+        text = match.group(0)
+        if Decimal(text.replace(",", "")) not in permitted and text not in seen:
+            seen.append(text)
+    return seen[:MAX_REPORTED_TOKENS]
 
 
 def request_numbers(texts: Iterable[str]) -> set[Decimal]:

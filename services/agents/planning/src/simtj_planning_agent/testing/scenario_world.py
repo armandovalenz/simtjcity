@@ -171,7 +171,7 @@ def failed_run(message: str = "SUMO stopped.") -> dict[str, Any]:
         "seed": 7,
         "durationSeconds": 600,
         "status": "FAILED",
-        "idempotencyKey": "idem-0123456789abcdef",
+        "idempotencyKey": "idem-helper-scenario-world",
         "correlationId": "11111111-2222-3333-4444-555555555555",
         "createdBy": USER_SUB,
         "createdAt": "2026-11-02T09:00:00Z",

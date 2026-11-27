@@ -18,15 +18,20 @@ const NO_CONTEXT: HelperContextValue = {};
 /** Pure mapping of the editor's context to the shell's registration. `null` registers nothing. */
 export function toShellContext(context: EditorHelperContext | null): HelperContextValue {
   if (context === null) return NO_CONTEXT;
-  return {
+  // `scenarioId` (DC-51) may not be on the shell's HelperContextValue yet. Building through a
+  // wider type keeps this compiling either way; once the shell field lands the value is typed.
+  const value: HelperContextValue & { scenarioId?: string | undefined } = {
     networkRevisionId: context.networkRevisionId,
     areaId: context.areaId,
-    scenarioVersionId: context.scenarioVersionId,
+    scenarioId: context.scenarioId,
+    // Never a version without its scenario.
+    scenarioVersionId: context.scenarioId === undefined ? undefined : context.scenarioVersionId,
     selectedEdgeIds: context.context.selectedEdgeIds,
     selectedJunctionIds: context.context.selectedJunctionIds,
     selectedTransitRouteIds: context.context.selectedTransitRouteIds,
     activeTool: context.context.activeTool,
   };
+  return value;
 }
 /** Publish the editor's current context; dropped when the editor unmounts. */
 function useRegisterHelperContext(context: EditorHelperContext | null): void {

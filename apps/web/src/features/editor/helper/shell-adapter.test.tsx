@@ -4,7 +4,8 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHelperBridge } from '../../../shared/helper';
+import { createHelperBridge, type HelperBridge } from '../../../shared/helper';
+import type { HelperContextValue } from '../../../shared';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useEditorState } from '../session/store';
 import { captureAnnouncements, renderEditor } from '../testing/render';
@@ -31,6 +32,7 @@ describe('Feature: 2d-editor shell Helper adapter (pure)', () => {
     const value = toShellContext({
       networkRevisionId: 'net-1',
       areaId: 'area-1',
+      scenarioId: 'scn-1',
       scenarioVersionId: 'v000001',
       context: {
         selectedEdgeIds: ['e1'],
@@ -42,12 +44,26 @@ describe('Feature: 2d-editor shell Helper adapter (pure)', () => {
     expect(value).toEqual({
       networkRevisionId: 'net-1',
       areaId: 'area-1',
+      scenarioId: 'scn-1',
       scenarioVersionId: 'v000001',
       selectedEdgeIds: ['e1'],
       selectedJunctionIds: [],
       selectedTransitRouteIds: ['r1'],
       activeTool: 'SIGNAL',
     });
+  });
+  it('never registers a scenario version without its scenarioId', () => {
+    const value = toShellContext({
+      scenarioVersionId: 'v000001',
+      context: {
+        selectedEdgeIds: [],
+        selectedJunctionIds: [],
+        selectedTransitRouteIds: [],
+        activeTool: 'SELECT',
+      },
+    });
+    expect(value.scenarioVersionId).toBeUndefined();
+    expect('scenarioId' in value && value.scenarioId !== undefined).toBe(false);
   });
   it('maps null to an empty registration', () => {
     expect(toShellContext(null)).toEqual({});
@@ -72,13 +88,31 @@ describe('Feature: 2d-editor shell Helper adapter (pure)', () => {
 describe('Feature: 2d-editor under the shell HelperBridgeProvider', () => {
   it('registers selection and tool, and clears the registration on unmount', async () => {
     const user = userEvent.setup();
-    const bridge = createHelperBridge();
+    const inner = createHelperBridge();
+    // Record what the editor registers: the shell merge may not carry `scenarioId` yet.
+    const registrations: HelperContextValue[] = [];
+    const bridge: HelperBridge = {
+      ...inner,
+      register(token, value) {
+        registrations.push(value);
+        inner.register(token, value);
+      },
+    };
     const view = renderEditor({ helperBridge: bridge, mapChildren: <Probe /> }, capture.spoken);
     await screen.findByRole('listbox');
     await vi.waitFor(() => {
       expect(bridge.snapshot().activeTool).toBe('SELECT');
     });
     expect(bridge.snapshot().networkRevisionId).toBeTruthy();
+    await vi.waitFor(() => {
+      const last = registrations.at(-1) as { scenarioId?: string; scenarioVersionId?: string };
+      expect(last.scenarioId).toMatch(/^scn-/);
+      expect(last.scenarioVersionId).toMatch(/^v\d{6}$/);
+    });
+    // Every registration that carries a version also carries its scenario.
+    for (const r of registrations as { scenarioId?: string; scenarioVersionId?: string }[]) {
+      if (r.scenarioVersionId !== undefined) expect(r.scenarioId).toBeDefined();
+    }
     expect(bridge.snapshot().selectedEdgeIds).toEqual([]);
     const edge = screen.getAllByRole('option').find((o) => /Road segment/.test(o.textContent));
     await user.click(edge ?? screen.getByRole('listbox'));

@@ -1,7 +1,7 @@
 {
   "projectId": "prj-demo",
   "sessionId": "session-0123456789abcdef",
-  "idempotencyKey": "idem-0123456789abcdef",
+  "idempotencyKey": "idem-helper-scenario-context",
   "message": "What demand and runs does this scenario version use?",
   "locale": "en-US",
   "context": {

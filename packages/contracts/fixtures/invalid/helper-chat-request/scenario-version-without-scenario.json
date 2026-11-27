@@ -1,7 +1,7 @@
 {
   "projectId": "prj-demo",
   "sessionId": "session-0123456789abcdef",
-  "idempotencyKey": "idem-0123456789abcdef",
+  "idempotencyKey": "idem-helper-version-orphan",
   "message": "What is a junction?",
   "locale": "en-US",
   "context": {

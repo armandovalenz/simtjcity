@@ -35,12 +35,15 @@ export const COLOR_TOKENS = {
   '--synthetic-bg': '#fcecb5',
   '--simulated-fg': '#174ea6',
   '--simulated-bg': '#e8f0fe',
-  '--mascot-hat': '#ffc107',
-  '--mascot-hat-shade': '#e0a800',
-  '--mascot-body': '#cfd8dc',
-  '--mascot-line': '#37474f',
-  '--mascot-eye': '#00838f',
-  '--mascot-eye-white': '#ffffff',
+  '--spin-navy': '#0b1437',
+  '--spin-cyan': '#22d3ee',
+  '--spin-sky': '#0ea5e9',
+  '--spin-blue': '#2563eb',
+  '--spin-indigo': '#4338ca',
+  '--spin-lane': '#e0f2fe',
+  '--spin-star': '#ffffff',
+  '--spin-star-edge': '#c4b5fd',
+  '--spin-glow': '#60a5fa',
   '--map-overlay-bg': '#ffffff',
   '--map-overlay-fg': '#202124',
   '--map-overlay-border': '#dadce0',
@@ -98,13 +101,16 @@ export const UI_PAIRS: readonly (readonly [ColorTokenName, ColorTokenName])[] = 
   ...(['--surface', '--surface-raised', '--surface-sunken'] as const).map(
     (bg) => ['--border-strong', bg] as const,
   ),
-  // AI Helper mascot: the outline against every surface it sits on, the hat and body against the
-  // outline, and the pupils against the eye white.
-  ...(['--surface', '--surface-raised', '--primary-container'] as const).map(
-    (bg) => ['--mascot-line', bg] as const,
-  ),
-  ['--mascot-hat', '--mascot-line'],
-  ['--mascot-body', '--mascot-line'],
-  ['--mascot-eye', '--mascot-eye-white'],
-  ['--mascot-eye', '--mascot-body'],
+  // Spín logo: every drawn part against the navy square it sits on. --spin-indigo is the dark end
+  // of the blue tile gradients and is not listed: the tile edge is carried by the road-edge strokes.
+  ...(
+    [
+      '--spin-cyan',
+      '--spin-sky',
+      '--spin-blue',
+      '--spin-lane',
+      '--spin-star',
+      '--spin-star-edge',
+    ] as const
+  ).map((fg) => [fg, '--spin-navy'] as const),
 ];

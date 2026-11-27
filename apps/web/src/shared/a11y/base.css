@@ -47,3 +47,85 @@ input {
 button:not(:disabled) {
   cursor: pointer;
 }
+
+/* Spín logo: a soft glow pulse, only when the user allows motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .spin-glow-pulse {
+    animation: spin-glow-pulse 3.2s ease-in-out infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  @keyframes spin-glow-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
+/* Spín thinking state ("search heartbeats"). The star beats twice per 1.2 s cycle and soft rings
+   radiate outward and fade. Without motion: no animation, a static brighter glow instead. */
+.spin-star,
+.spin-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.spin-ring {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-state='thinking'] .spin-star {
+    animation: spin-heartbeat 1.2s ease-in-out infinite;
+  }
+  [data-state='thinking'] .spin-glow-pulse {
+    animation: spin-heartbeat-glow 1.2s ease-in-out infinite;
+  }
+  [data-state='thinking'] .spin-ring {
+    animation: spin-ring 1.8s ease-out infinite;
+  }
+  @keyframes spin-heartbeat {
+    0%,
+    28%,
+    100% {
+      transform: scale(1);
+    }
+    10% {
+      transform: scale(1.22);
+    }
+    38% {
+      transform: scale(1.14);
+    }
+    50% {
+      transform: scale(1);
+    }
+  }
+  @keyframes spin-heartbeat-glow {
+    0%,
+    28%,
+    100% {
+      opacity: 0.6;
+    }
+    10%,
+    38% {
+      opacity: 1;
+    }
+  }
+  @keyframes spin-ring {
+    0% {
+      transform: scale(0.8);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(3.4);
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-state='thinking'] .spin-glow-pulse {
+    opacity: 1;
+  }
+}

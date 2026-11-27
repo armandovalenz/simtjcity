@@ -3048,6 +3048,10 @@ class HelperChatRequest(ContractModel):
         Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
     ] = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[
+        str | MISSING,
+        Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     scenario_version_id: Annotated[
         str | MISSING, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")
     ] = MISSING
@@ -3073,7 +3077,17 @@ class HelperEdgeCitation(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
-    source: Literal["NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG"]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
     type: Literal["edge"]
 
 
@@ -3093,7 +3107,17 @@ class HelperJunctionCitation(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
-    source: Literal["NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG"]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
     type: Literal["junction"]
 
 
@@ -3108,8 +3132,152 @@ class HelperTransitRouteCitation(ContractModel):
         str,
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
-    source: Literal["NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG"]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
     type: Literal["transitRoute"]
+
+
+class HelperScenarioCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
+    type: Literal["scenario"]
+
+
+class HelperScenarioVersionCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
+    type: Literal["scenarioVersion"]
+
+
+class HelperDemandRevisionCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
+    type: Literal["demandRevision"]
+
+
+class HelperZoneSetCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
+    type: Literal["zoneSet"]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class HelperRunCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    source: Literal[
+        "NETWORK_REVISION",
+        "PATCH_SET",
+        "TRANSIT_CATALOG",
+        "SCENARIO",
+        "SCENARIO_VERSION",
+        "DEMAND_REVISION",
+        "ZONE_SET",
+        "RUN",
+        "RESULT_MANIFEST",
+    ]
+    type: Literal["run"]
+
+
+class HelperMetricCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    metric: Literal[
+        "meanTravelTimeSeconds",
+        "meanWaitingTimeSeconds",
+        "totalDelaySeconds",
+        "throughputVehicles",
+        "meanStopCount",
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    source: Literal["RESULT_MANIFEST"]
+    type: Literal["metric"]
 
 
 type RouteId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
@@ -3133,7 +3301,15 @@ class HelperChatResponse(ContractModel):
     citations: Annotated[
         list[
             Annotated[
-                HelperEdgeCitation | HelperJunctionCitation | HelperTransitRouteCitation,
+                HelperEdgeCitation
+                | HelperJunctionCitation
+                | HelperTransitRouteCitation
+                | HelperScenarioCitation
+                | HelperScenarioVersionCitation
+                | HelperDemandRevisionCitation
+                | HelperZoneSetCitation
+                | HelperRunCitation
+                | HelperMetricCitation,
                 Field(discriminator="type"),
             ]
         ],

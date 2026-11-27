@@ -90,6 +90,10 @@
       "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
       "type": "string"
     },
+    "scenarioId": {
+      "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
     "scenarioVersionId": {
       "pattern": "^v[0-9]{6}$",
       "type": "string"

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/citations/0/scenarioId"
+  ],
+  "fieldCodes": {
+    "/citations/0/scenarioId": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

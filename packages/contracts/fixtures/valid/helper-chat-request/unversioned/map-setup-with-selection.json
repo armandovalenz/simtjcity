@@ -19,5 +19,6 @@
   },
   "areaId": "area-demo",
   "scenarioVersionId": "v000002",
-  "networkRevisionId": "net-osm001"
+  "networkRevisionId": "net-osm001",
+  "scenarioId": "scn-001"
 }

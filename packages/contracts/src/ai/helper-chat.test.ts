@@ -146,6 +146,7 @@ describe('HelperChatRequest', () => {
     const doc = {
       ...REQUEST,
       areaId: 'area-demo',
+      scenarioId: 'scn-001',
       scenarioVersionId: 'v000002',
       networkRevisionId: 'net-osm001',
       locale: 'es-MX',
@@ -198,6 +199,14 @@ describe('HelperChatRequest', () => {
     ]);
   });
 
+  it('accepts a scenarioId without a scenarioVersionId', () => {
+    expect(fieldPairs('HelperChatRequest', { ...REQUEST, scenarioId: 'scn-001' })).toEqual([]);
+  });
+  it('rejects a scenarioVersionId without a scenarioId as INVARIANT_VIOLATED', () => {
+    expect(fieldPairs('HelperChatRequest', { ...REQUEST, scenarioVersionId: 'v000002' })).toEqual([
+      ['/scenarioId', 'INVARIANT_VIOLATED'],
+    ]);
+  });
   it('accepts a transit route selection without a network revision', () => {
     const doc = {
       ...REQUEST,
@@ -207,6 +216,107 @@ describe('HelperChatRequest', () => {
   });
 });
 
+describe('HelperChatResponse scenario citations (DC-51)', () => {
+  const NR = 'net-osm001';
+  it.each([
+    { type: 'scenario', scenarioId: 'scn-001', networkRevisionId: NR, source: 'SCENARIO' },
+    {
+      type: 'scenarioVersion',
+      scenarioId: 'scn-001',
+      scenarioVersionId: 'v000002',
+      networkRevisionId: NR,
+      source: 'SCENARIO_VERSION',
+    },
+    {
+      type: 'demandRevision',
+      demandRevisionId: 'demand-001',
+      networkRevisionId: NR,
+      source: 'DEMAND_REVISION',
+    },
+    { type: 'zoneSet', zoneSetRevisionId: 'zones-001', networkRevisionId: NR, source: 'ZONE_SET' },
+    { type: 'run', runId: 'run-001', networkRevisionId: NR, source: 'RUN' },
+    {
+      type: 'metric',
+      metric: 'meanStopCount',
+      runId: 'run-001',
+      networkRevisionId: NR,
+      source: 'RESULT_MANIFEST',
+    },
+  ])('accepts a $type citation', (citation) => {
+    expect(fieldPairs('HelperChatResponse', { ...RESPONSE, citations: [citation] })).toEqual([]);
+  });
+  it.each([
+    [
+      'a scenario citation with a run ID',
+      { type: 'scenario', scenarioId: 'run-001', networkRevisionId: NR, source: 'SCENARIO' },
+      '/citations/0/scenarioId',
+    ],
+    [
+      'a scenarioVersion with v000000',
+      {
+        type: 'scenarioVersion',
+        scenarioId: 'scn-001',
+        scenarioVersionId: 'v000000',
+        networkRevisionId: NR,
+        source: 'SCENARIO_VERSION',
+      },
+      '/citations/0/scenarioVersionId',
+    ],
+    [
+      'a demandRevision with a net ID',
+      {
+        type: 'demandRevision',
+        demandRevisionId: 'net-osm001',
+        networkRevisionId: NR,
+        source: 'DEMAND_REVISION',
+      },
+      '/citations/0/demandRevisionId',
+    ],
+    [
+      'a zoneSet with a wrong prefix',
+      { type: 'zoneSet', zoneSetRevisionId: 'zone-001', networkRevisionId: NR, source: 'ZONE_SET' },
+      '/citations/0/zoneSetRevisionId',
+    ],
+    [
+      'a run with a scenario ID',
+      { type: 'run', runId: 'scn-001', networkRevisionId: NR, source: 'RUN' },
+      '/citations/0/runId',
+    ],
+    [
+      'a metric outside D-02',
+      {
+        type: 'metric',
+        metric: 'averageSpeed',
+        runId: 'run-001',
+        networkRevisionId: NR,
+        source: 'RESULT_MANIFEST',
+      },
+      '/citations/0/metric',
+    ],
+    [
+      'a metric without a run',
+      { type: 'metric', metric: 'meanStopCount', networkRevisionId: NR, source: 'RESULT_MANIFEST' },
+      '/citations/0/runId',
+    ],
+    [
+      'a metric not from a result manifest',
+      {
+        type: 'metric',
+        metric: 'meanStopCount',
+        runId: 'run-001',
+        networkRevisionId: NR,
+        source: 'RUN',
+      },
+      '/citations/0/source',
+    ],
+  ])('rejects %s', (_label, citation, path) => {
+    const pairs = fieldPairs('HelperChatResponse', { ...RESPONSE, citations: [citation] });
+    expect(pairs.map(([p]) => p)).toContain(path);
+  });
+  it('still has no memory citation source or type', () => {
+    expect(HELPER_CITATION_SOURCES.map((s) => s.toLowerCase())).not.toContain('memory');
+  });
+});
 describe('HelperChatResponse', () => {
   it('accepts a reply with a citation and a highlight action', () => {
     expect(fieldPairs('HelperChatResponse', RESPONSE)).toEqual([]);

@@ -376,6 +376,17 @@ def _normalize_loc(loc: Sequence[str | int], data: Any, error_type: str) -> tupl
             out.append(segment)
             in_range = isinstance(node, list | tuple) and 0 <= segment < len(node)
             node = node[segment] if in_range else _ABSENT
+        elif (
+            isinstance(node, Mapping)
+            and segment in node
+            and index < last
+            and node.get("type") == segment
+            and not isinstance(node[segment], Mapping | list | tuple)
+        ):
+            # A union member tag that is also a key of the member (the `metric` citation
+            # has `type: "metric"` and a scalar `metric` field, DC-51). A scalar has no
+            # sub-path, so a following segment proves this one is the tag: drop it.
+            continue
         elif isinstance(node, Mapping) and segment in node:
             out.append(segment)
             node = node[segment]

@@ -1,0 +1,54 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "Scenario scn-001 at v000002 uses demand-001 (synthetic demand) and zone set zones-001. Simulated run run-001 reports mean travel time in its result manifest.",
+  "citations": [
+    {
+      "type": "scenario",
+      "scenarioId": "scn-001",
+      "networkRevisionId": "net-osm001",
+      "source": "SCENARIO"
+    },
+    {
+      "type": "scenarioVersion",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000002",
+      "networkRevisionId": "net-osm001",
+      "source": "SCENARIO_VERSION"
+    },
+    {
+      "type": "scenarioVersion",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000002",
+      "networkRevisionId": "net-osm001",
+      "source": "PATCH_SET"
+    },
+    {
+      "type": "demandRevision",
+      "demandRevisionId": "demand-001",
+      "networkRevisionId": "net-osm001",
+      "source": "DEMAND_REVISION"
+    },
+    {
+      "type": "zoneSet",
+      "zoneSetRevisionId": "zones-001",
+      "networkRevisionId": "net-osm001",
+      "source": "ZONE_SET"
+    },
+    {
+      "type": "run",
+      "runId": "run-001",
+      "networkRevisionId": "net-osm001",
+      "source": "RUN"
+    },
+    {
+      "type": "metric",
+      "metric": "meanTravelTimeSeconds",
+      "runId": "run-001",
+      "networkRevisionId": "net-osm001",
+      "source": "RESULT_MANIFEST"
+    }
+  ],
+  "uiActions": [],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b"
+}

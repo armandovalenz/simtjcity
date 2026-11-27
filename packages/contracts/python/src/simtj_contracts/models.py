@@ -1555,6 +1555,8 @@ class HelperChatRequest(_gen.HelperChatRequest):
                     self.context.selected_edge_ids or self.context.selected_junction_ids
                 ),
                 has_network_revision_id=_present(self.network_revision_id),
+                has_scenario_version_id=_present(self.scenario_version_id),
+                has_scenario_id=_present(self.scenario_id),
             ),
         )
         return self

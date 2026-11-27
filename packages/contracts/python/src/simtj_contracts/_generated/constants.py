@@ -764,8 +764,28 @@ EXPECTED_DIRECTIONS = ("DECREASE", "INCREASE", "UNCERTAIN")
 HELPER_DISCLOSURE = "AI"
 HELPER_ACTIVE_TOOLS = ("SELECT", "DIRECTION", "SIGNAL", "TRANSIT")
 HELPER_UI_ACTION_TYPES = ("highlightTransitRoutes",)
-HELPER_CITATION_SOURCES = ("NETWORK_REVISION", "PATCH_SET", "TRANSIT_CATALOG")
-HELPER_CITATION_TYPES = ("edge", "junction", "transitRoute")
+HELPER_CITATION_SOURCES = (
+    "NETWORK_REVISION",
+    "PATCH_SET",
+    "TRANSIT_CATALOG",
+    "SCENARIO",
+    "SCENARIO_VERSION",
+    "DEMAND_REVISION",
+    "ZONE_SET",
+    "RUN",
+    "RESULT_MANIFEST",
+)
+HELPER_CITATION_TYPES = (
+    "edge",
+    "junction",
+    "transitRoute",
+    "scenario",
+    "scenarioVersion",
+    "demandRevision",
+    "zoneSet",
+    "run",
+    "metric",
+)
 HELPER_MEMORY_KINDS = ("summary", "semantic", "preference")
 HELPER_MEMORY_CLEAR_SCOPES = ("ALL", "SELECTED")
 PLANNING_LOCALES = ("es-MX", "en-US")

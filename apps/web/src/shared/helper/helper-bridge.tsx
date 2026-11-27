@@ -12,6 +12,8 @@ export type HelperActiveTool = 'SELECT' | 'DIRECTION' | 'SIGNAL' | 'TRANSIT';
 export interface HelperContextValue {
   networkRevisionId?: string | undefined;
   areaId?: string | undefined;
+  /** The scenario that `scenarioVersionId` belongs to. Register both together. */
+  scenarioId?: string | undefined;
   scenarioVersionId?: string | undefined;
   selectedEdgeIds?: readonly string[] | undefined;
   selectedJunctionIds?: readonly string[] | undefined;
@@ -34,6 +36,7 @@ export interface HelperBridge {
 const FIELDS = [
   'networkRevisionId',
   'areaId',
+  'scenarioId',
   'scenarioVersionId',
   'selectedEdgeIds',
   'selectedJunctionIds',

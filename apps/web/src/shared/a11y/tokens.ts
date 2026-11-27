@@ -36,13 +36,7 @@ export const COLOR_TOKENS = {
   '--simulated-fg': '#174ea6',
   '--simulated-bg': '#e8f0fe',
   '--spin-navy': '#0b1437',
-  '--spin-cyan': '#22d3ee',
-  '--spin-sky': '#0ea5e9',
-  '--spin-blue': '#2563eb',
-  '--spin-indigo': '#4338ca',
-  '--spin-lane': '#e0f2fe',
   '--spin-star': '#ffffff',
-  '--spin-star-edge': '#c4b5fd',
   '--spin-glow': '#60a5fa',
   '--map-overlay-bg': '#ffffff',
   '--map-overlay-fg': '#202124',
@@ -101,16 +95,6 @@ export const UI_PAIRS: readonly (readonly [ColorTokenName, ColorTokenName])[] = 
   ...(['--surface', '--surface-raised', '--surface-sunken'] as const).map(
     (bg) => ['--border-strong', bg] as const,
   ),
-  // Spín logo: every drawn part against the navy square it sits on. --spin-indigo is the dark end
-  // of the blue tile gradients and is not listed: the tile edge is carried by the road-edge strokes.
-  ...(
-    [
-      '--spin-cyan',
-      '--spin-sky',
-      '--spin-blue',
-      '--spin-lane',
-      '--spin-star',
-      '--spin-star-edge',
-    ] as const
-  ).map((fg) => [fg, '--spin-navy'] as const),
+  // Spín thinking overlay: the star and glow colors against the navy image they sit on.
+  ...(['--spin-star', '--spin-glow'] as const).map((fg) => [fg, '--spin-navy'] as const),
 ];

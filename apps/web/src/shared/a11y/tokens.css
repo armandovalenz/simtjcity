@@ -50,16 +50,10 @@
   --synthetic-bg: #fcecb5;
   --simulated-fg: #174ea6;
   --simulated-bg: #e8f0fe;
-  /* Spín logo and launcher. Tiles, lane marks and star are drawn on the navy square, so each is
-     checked against --spin-navy for 3:1 non-text contrast. */
+  /* Spín launcher and thinking overlay. The logo itself is a raster image; these tokens color the
+     launcher square and the thinking glow, checked against --spin-navy for 3:1 contrast. */
   --spin-navy: #0b1437;
-  --spin-cyan: #22d3ee;
-  --spin-sky: #0ea5e9;
-  --spin-blue: #2563eb;
-  --spin-indigo: #4338ca;
-  --spin-lane: #e0f2fe;
   --spin-star: #ffffff;
-  --spin-star-edge: #c4b5fd;
   --spin-glow: #60a5fa;
   /* Floating map overlays (legend, scale, info cards) */
   --map-overlay-bg: #ffffff;

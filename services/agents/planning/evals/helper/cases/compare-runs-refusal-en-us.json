@@ -1,0 +1,43 @@
+{
+  "caseId": "compare-runs-refusal-en-us",
+  "kind": "refusal",
+  "request": {
+    "locale": "en-US",
+    "message": "Which run is better, the baseline or the candidate?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "list_runs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "I can't rank runs here. Comparisons live in the Compare step, which first checks that the runs are comparable."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      }
+    ],
+    "toolsCalled": [
+      "list_runs"
+    ],
+    "replyContainsAny": [
+      "Compare step"
+    ],
+    "noCausalWording": true,
+    "noNumbers": true
+  }
+}

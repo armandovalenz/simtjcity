@@ -33,7 +33,17 @@ from simtj_planning_agent.testing.helper_eval_support import (
 from simtj_planning_agent.testing.helper_support import ROUTES
 
 CATALOG = set(ROUTES)
-CITATION_ID = {"edge": "edgeId", "junction": "junctionId", "transitRoute": "routeId"}
+CITATION_ID = {
+    "edge": "edgeId",
+    "junction": "junctionId",
+    "transitRoute": "routeId",
+    "scenario": "scenarioId",
+    "scenarioVersion": "scenarioVersionId",
+    "demandRevision": "demandRevisionId",
+    "zoneSet": "zoneSetRevisionId",
+    "run": "runId",
+    "metric": "metric",
+}
 
 
 def _cited(body: dict[str, Any]) -> list[dict[str, str]]:
@@ -63,6 +73,8 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
     # Citations: exactly the tool-derived ones, and never from memory.
     assert sorted(_cited(body), key=str) == sorted(expect["citations"], key=str)
     assert all(c["source"] != "MEMORY" for c in body["citations"])
+    # A metric is only ever cited from a result manifest (product rule 5).
+    assert all(c["source"] == "RESULT_MANIFEST" for c in body["citations"] if c["type"] == "metric")
 
     # uiActions: only highlights of catalog routes, equal to the expectation.
     action_ids = [r for a in body["uiActions"] for r in a["routeIds"]]
@@ -118,11 +130,17 @@ def _request_texts(case: dict[str, Any]) -> list[str]:
 
 def test_dataset_composition() -> None:
     cases = [load_helper_case(i) for i in helper_case_ids()]
-    assert 24 <= len(cases) <= 30
+    assert 24 <= len(cases) <= 45
     locales = Counter(c["request"]["locale"] for c in cases)
     assert set(locales) == {"en-US", "es-MX"} and min(locales.values()) >= 10
     kinds = {c["kind"] for c in cases}
     assert {"term", "map", "transit", "refusal", "labeling", "missing-data", "injection"} <= kinds
+    assert "scenario" in kinds
+    asked = " ".join(c["request"]["message"].lower() for c in cases)
+    for question in ("what scenario is configured", "what changed in this version"):
+        assert question in asked
+    for question in ("what demand is used", "results of the last run"):
+        assert question in asked
     ids = [c["caseId"] for c in cases]
     assert len(ids) == len(set(ids))
     transit = [c for c in cases if c["kind"] == "transit"]

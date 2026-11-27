@@ -1,0 +1,51 @@
+{
+  "caseId": "demand-used-en-us",
+  "kind": "scenario",
+  "request": {
+    "locale": "en-US",
+    "message": "What demand is used?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_demand_revision",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "get_zone_set",
+      "id": "t2",
+      "input": {}
+    },
+    {
+      "text": "The scenario uses a synthetic demand revision, demand-fixture-zona-rio-v1, not observed traffic: 8 trips over 60 minutes, built on a zone set of 2 zones."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "demandRevision",
+        "id": "demand-fixture-zona-rio-v1"
+      },
+      {
+        "type": "zoneSet",
+        "id": "zones-fixture-zona-rio-v1"
+      }
+    ],
+    "toolsCalled": [
+      "get_demand_revision",
+      "get_zone_set"
+    ],
+    "replyContainsAny": [
+      "synthetic"
+    ]
+  }
+}

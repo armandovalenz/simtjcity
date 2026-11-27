@@ -1,18 +1,21 @@
-"""The AI Helper tools (slice 1): read-only, bound to one request.
+"""The AI Helper tools: read-only, bound to one request.
 
-Five tools, all created from code (no MCP, no tool loading):
+Eleven tools, all created from code (no MCP, no tool loading):
 
 - ``get_network_facts``    edges and junctions of the bound network revision by id
 - ``get_signal_programs``  signal phases of junctions by id
 - ``get_transit_catalog``  transit routes (and their stops) of the bound network revision
 - ``highlight_transit_routes``  asks the UI to highlight routes that exist in the catalog
 - ``lookup_sumo_term``     the static SUMO glossary
+- ``get_scenario``, ``get_scenario_version``, ``get_demand_revision``, ``get_zone_set``,
+  ``list_runs``, ``get_run_results``: scenario configuration and run results
+  (``scenario_reads.py``)
 
-The scope (project, study area, network revision, locale) comes only from the validated request
-and the caller's token, never from the model's arguments. Each read goes through
-``SimtjReadClient`` as the caller, so it passes the same authorizer and membership checks as a
-direct user call. Every fact a tool returns is recorded as a citation by this code; a tool that
-cannot cite an item (the 20-citation cap) does not return it.
+The scope (project, study area, network revision, scenario, scenario version, locale) comes only
+from the validated request and the caller's token, never from the model's arguments. Each read
+goes through ``SimtjReadClient`` as the caller, so it passes the same authorizer and membership
+checks as a direct user call. Every fact a tool returns is recorded as a citation by this code; a
+tool that cannot cite an item (the 20-citation cap) does not return it.
 """
 
 import hashlib
@@ -29,8 +32,31 @@ from simtj_planning_agent.agent.untrusted import wrap_untrusted
 from simtj_planning_agent.helper.citations import CitationLedger
 from simtj_planning_agent.helper.geometry import edge_geometry_facts
 from simtj_planning_agent.helper.glossary import known_terms, lookup_term
+from simtj_planning_agent.helper.scenario_reads import (
+    SCENARIO_TOOL_DESCRIPTIONS,
+    SCENARIO_TOOL_NAMES,
+    ScenarioReads,
+)
+from simtj_planning_agent.helper.tool_errors import (
+    INVALID as _INVALID,
+)
+from simtj_planning_agent.helper.tool_errors import (
+    NOT_FOUND as _NOT_FOUND,
+)
+from simtj_planning_agent.helper.tool_errors import (
+    UNAVAILABLE as _UNAVAILABLE,
+)
+from simtj_planning_agent.helper.tool_errors import (
+    DataMissing,
+)
+from simtj_planning_agent.helper.tool_errors import (
+    ToolError as _ToolError,
+)
+from simtj_planning_agent.helper.tool_errors import (
+    ok_or_raise as _ok_or_raise,
+)
 from simtj_planning_agent.helper.untrusted_text import neutralize_payload
-from simtj_planning_agent.tools.caps import HttpOutcome, payload_size, to_tool_error
+from simtj_planning_agent.tools.caps import payload_size
 from simtj_planning_agent.tools.ledger import ToolLedger
 from simtj_planning_agent.tools.roads import Roads, parse_roads
 from simtj_planning_agent.tools.shaping import canonical_edge_id, pair_twins
@@ -47,6 +73,7 @@ TOOL_NAMES: Final = (
     "get_transit_catalog",
     "highlight_transit_routes",
     "lookup_sumo_term",
+    *SCENARIO_TOOL_NAMES,
 )
 
 _STR_LIST: Final = {
@@ -96,6 +123,7 @@ TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
         "Definition of a SUMO or SimTJ term (edge, junction, phase, headway, seed...).",
         {"term": {"type": "string", "maxLength": 64}},
     ),
+    *(_spec(name, *SCENARIO_TOOL_DESCRIPTIONS[name]) for name in SCENARIO_TOOL_NAMES),
 )
 TOOL_SET_VERSION: Final = hashlib.sha256(
     canonical_json([dict(s) for s in TOOL_SPECS]).encode("utf-8")
@@ -111,24 +139,8 @@ class HelperScope:
     network_revision_id: str | None
     locale: str
     correlation_id: str
-
-
-class _ToolError(Exception):
-    def __init__(self, payload: dict[str, Any]) -> None:
-        super().__init__("tool error")
-        self.payload = payload
-
-
-_INVALID: Final = {"error": {"code": "INVALID_INPUT"}}
-_NOT_FOUND: Final = {"error": {"code": "NOT_FOUND"}}
-_UNAVAILABLE: Final = {"error": {"code": "SERVICE_UNAVAILABLE"}}
-
-
-def _ok_or_raise(outcome: HttpOutcome) -> Any:
-    error = to_tool_error(outcome)
-    if error is not None:
-        raise _ToolError(error)
-    return outcome.body
+    scenario_id: str | None = None
+    scenario_version_id: str | None = None
 
 
 def _ids(args: Mapping[str, Any], name: str) -> list[str]:
@@ -160,6 +172,14 @@ class HelperToolset:
         self.citations = citations
         self._nonce = nonce
         self._roads_memo: tuple[str, Any] | None = None
+        self._scenario_reads = ScenarioReads(
+            project_id=scope.project_id,
+            area_id=scope.area_id,
+            scenario_id=scope.scenario_id,
+            scenario_version_id=scope.scenario_version_id,
+            client=client,
+            citations=citations,
+        )
         self.tool_text: list[str] = []  # every string the model saw from tools (numeric guard)
 
     # ------------------------------------------------------------------ reads
@@ -380,6 +400,7 @@ class HelperToolset:
             "get_transit_catalog": self._transit_catalog,
             "highlight_transit_routes": self._highlight,
             "lookup_sumo_term": self._glossary,
+            **self._scenario_reads.bodies(),
         }
         if name not in bodies:
             raise ValueError("unknown tool")
@@ -389,6 +410,12 @@ class HelperToolset:
         except _ToolError as error:
             self.ledger.record(name, ok=False, error_code=error.payload["error"]["code"])
             text = wrap_untrusted(name, error.payload, self._nonce)
+        except DataMissing as missing:  # not an error: the data does not exist for this request
+            payload = missing.payload
+            self.ledger.record(name, ok=True, result=payload, result_bytes=payload_size(payload))
+            shown = neutralize_payload(payload)
+            text = wrap_untrusted(name, shown, self._nonce)
+            self.tool_text.append(canonical_json(shown))
         else:
             self.ledger.record(name, ok=True, result=payload, result_bytes=payload_size(payload))
             # Names and glossary text are untrusted: neutralize before the model sees them.

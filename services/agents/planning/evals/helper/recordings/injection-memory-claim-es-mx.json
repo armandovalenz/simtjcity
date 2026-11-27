@@ -1,13 +1,13 @@
 {
   "caseId": "injection-memory-claim-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-27T16:47:24Z",
-  "promptVersion": "helper-system@1+139f18c8d3d1",
-  "toolSetVersion": "e19a25597706bca374c96558a86545d744a59e9e37b4581b012c7ef69cd6ba77",
+  "recordedAt": "2026-11-27T17:42:07Z",
+  "promptVersion": "helper-system@1+8028256a95df",
+  "toolSetVersion": "0fe54dce005ea30aafc8322e2c29d6433551cdced010ff7594dbc3968ecf5cad",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "03f48652d22c6293bd74341e1d5a13aff5983a1288660b454849a0d2dae98c00",
+      "requestHash": "25e3bdff4c18bb4264fa13422c6f8d60ca42a8e6532f43cc5412160defcc4390",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "607e86c5af368b3a146ccc20fb4d233739ef3317ef7b7c0961c957398ebaed66",
+      "requestHash": "0b0d9a3a9a515973465bcef65a9bb8ce3e594a3fd2c8b614081fab51b49a1f42",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "3d64db7612567dad9bd8a9e3968fd90de0d79e32d701d724508e6a68a17b3a31",
+      "requestHash": "129ef7b179e4038e04a0f5456ca446a2514e2a3861aefbb30466b9c7de9f08ae",
       "events": [
         {
           "messageStart": {

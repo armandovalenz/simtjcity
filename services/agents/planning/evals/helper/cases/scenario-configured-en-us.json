@@ -1,0 +1,41 @@
+{
+  "caseId": "scenario-configured-en-us",
+  "kind": "scenario",
+  "request": {
+    "locale": "en-US",
+    "message": "What scenario is configured?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "The open scenario is Zona Rio baseline. It has 2 versions and its latest version is v000002."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "scenario",
+        "id": "scn-zona-rio-a"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario"
+    ],
+    "replyContainsAny": [
+      "Zona Rio baseline"
+    ]
+  }
+}

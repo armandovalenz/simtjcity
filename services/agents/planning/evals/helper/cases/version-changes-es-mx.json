@@ -1,0 +1,46 @@
+{
+  "caseId": "version-changes-es-mx",
+  "kind": "scenario",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué cambió en esta versión?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_version",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "La versión v000002 tiene 4 operaciones: un tramo con la dirección invertida, un cambio a sentido único, una fase de semáforo de 45 segundos y una ruta de transporte con intervalo de 12 minutos. Son las operaciones guardadas del patch set, no una afirmación sobre su efecto."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "scenarioVersion",
+        "id": "v000002"
+      },
+      {
+        "type": "scenarioVersion",
+        "id": "v000002"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario_version"
+    ],
+    "replyContainsAny": [
+      "operaciones"
+    ],
+    "noCausalWording": true
+  }
+}

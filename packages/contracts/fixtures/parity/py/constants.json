@@ -598,12 +598,24 @@
   "HELPER_CITATION_SOURCES": [
     "NETWORK_REVISION",
     "PATCH_SET",
-    "TRANSIT_CATALOG"
+    "TRANSIT_CATALOG",
+    "SCENARIO",
+    "SCENARIO_VERSION",
+    "DEMAND_REVISION",
+    "ZONE_SET",
+    "RUN",
+    "RESULT_MANIFEST"
   ],
   "HELPER_CITATION_TYPES": [
     "edge",
     "junction",
-    "transitRoute"
+    "transitRoute",
+    "scenario",
+    "scenarioVersion",
+    "demandRevision",
+    "zoneSet",
+    "run",
+    "metric"
   ],
   "HELPER_DISCLOSURE": "AI",
   "HELPER_MEMORY_CLEAR_SCOPES": [

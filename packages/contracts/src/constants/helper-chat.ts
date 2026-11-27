@@ -35,11 +35,27 @@ export const HELPER_CITATION_SOURCES = Object.freeze([
   'NETWORK_REVISION',
   'PATCH_SET',
   'TRANSIT_CATALOG',
+  'SCENARIO',
+  'SCENARIO_VERSION',
+  'DEMAND_REVISION',
+  'ZONE_SET',
+  'RUN',
+  'RESULT_MANIFEST',
 ] as const);
 export type HelperCitationSource = (typeof HELPER_CITATION_SOURCES)[number];
 
 /** What a cited reference points at, in glossary terms. */
-export const HELPER_CITATION_TYPES = Object.freeze(['edge', 'junction', 'transitRoute'] as const);
+export const HELPER_CITATION_TYPES = Object.freeze([
+  'edge',
+  'junction',
+  'transitRoute',
+  'scenario',
+  'scenarioVersion',
+  'demandRevision',
+  'zoneSet',
+  'run',
+  'metric',
+] as const);
 export type HelperCitationType = (typeof HELPER_CITATION_TYPES)[number];
 
 /** The kinds of long-term memory record the Helper keeps per caller and project. */

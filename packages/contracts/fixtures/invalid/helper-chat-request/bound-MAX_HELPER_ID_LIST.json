@@ -1,6 +1,7 @@
 {
   "projectId": "prj-001",
   "areaId": "area-001",
+  "scenarioId": "scn-001",
   "scenarioVersionId": "v000001",
   "networkRevisionId": "net-001",
   "sessionId": "session-0123456789abcdef",

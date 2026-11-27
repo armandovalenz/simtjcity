@@ -375,3 +375,15 @@ No `schemaVersion` change. `PERMISSIONS` gains `helper.use` (23 permissions), a
 Write_Permission granted to `simtj-admin` and `simtj-scenario-admin` only. It gates AI Helper
 chat and memory list and clear. MINOR for consumers that enumerate permissions: an exhaustive
 `Record<Permission, ...>` needs the new key.
+### AI Helper scenario context (DC-51)
+No `schemaVersion` change (the Helper contracts are unversioned, DC-9).
+- **HelperChatRequest** — new optional `scenarioId`; required whenever `scenarioVersionId` is
+  present (`INVARIANT_VIOLATED` at `/scenarioId`). MINOR for new clients; a request that sent
+  `scenarioVersionId` alone is now rejected.
+- **HelperChatResponse** citations — six new members of the `type` union: `scenario`,
+  `scenarioVersion`, `demandRevision`, `zoneSet`, `run`, `metric`. A `metric` citation carries a
+  D-02 `metric` and a `runId`, and its `source` is only `RESULT_MANIFEST`. Existing citations
+  parse unchanged.
+- `HELPER_CITATION_SOURCES` gains `SCENARIO`, `SCENARIO_VERSION`, `DEMAND_REVISION`,
+  `ZONE_SET`, `RUN`, `RESULT_MANIFEST`; `HELPER_CITATION_TYPES` gains the six type names.
+  Memory is still not a source.

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/citations/0/metric"
+  ],
+  "fieldCodes": {
+    "/citations/0/metric": "INVALID_ENUM"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

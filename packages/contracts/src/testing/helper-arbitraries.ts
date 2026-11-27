@@ -10,10 +10,15 @@ import {
   HELPER_CITATION_SOURCES,
   HELPER_MEMORY_KINDS,
 } from '../constants/helper-chat.js';
+import { D02_METRICS } from '../constants/metrics.js';
 import {
   areaIdArbitrary,
+  demandRevisionIdArbitrary,
   networkRevisionIdArbitrary,
   projectIdArbitrary,
+  runIdArbitrary,
+  scenarioIdArbitrary,
+  zoneSetRevisionIdArbitrary,
   sumoIdArbitrary,
   utcTimestampArbitrary,
   uuidArbitrary,
@@ -75,6 +80,8 @@ export const helperChatRequestArbitrary = fc
     projectIdArbitrary,
     fc.option(areaIdArbitrary, { nil: undefined }),
     fc.option(versionIdArbitrary, { nil: undefined }),
+    scenarioIdArbitrary,
+    fc.boolean(),
     fc.option(networkRevisionIdArbitrary, { nil: undefined }),
     networkRevisionIdArbitrary,
     helperSessionIdArbitrary,
@@ -88,6 +95,8 @@ export const helperChatRequestArbitrary = fc
       projectId,
       areaId,
       scenarioVersionId,
+      generatedScenarioId,
+      includeScenarioId,
       maybeRevision,
       fallbackRevision,
       sessionId,
@@ -102,6 +111,10 @@ export const helperChatRequestArbitrary = fc
       return {
         projectId,
         ...(areaId === undefined ? {} : { areaId }),
+        // `scenarioId` is always present when a scenario version is (DC-51).
+        ...(scenarioVersionId === undefined && !includeScenarioId
+          ? {}
+          : { scenarioId: generatedScenarioId }),
         ...(scenarioVersionId === undefined ? {} : { scenarioVersionId }),
         ...(networkRevisionId === undefined ? {} : { networkRevisionId }),
         sessionId,
@@ -113,7 +126,7 @@ export const helperChatRequestArbitrary = fc
     },
   );
 
-/** A citation of an edge, a junction or a transit route. */
+/** A citation of a network, scenario, demand, zone set, run or metric reference. */
 export const helperCitationArbitrary = fc.oneof(
   fc.record({
     type: fc.constant('edge' as const),
@@ -132,6 +145,45 @@ export const helperCitationArbitrary = fc.oneof(
     routeId: sumoIdArbitrary,
     networkRevisionId: networkRevisionIdArbitrary,
     source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  fc.record({
+    type: fc.constant('scenario' as const),
+    scenarioId: scenarioIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  fc.record({
+    type: fc.constant('scenarioVersion' as const),
+    scenarioId: scenarioIdArbitrary,
+    scenarioVersionId: versionIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  fc.record({
+    type: fc.constant('demandRevision' as const),
+    demandRevisionId: demandRevisionIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  fc.record({
+    type: fc.constant('zoneSet' as const),
+    zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  fc.record({
+    type: fc.constant('run' as const),
+    runId: runIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  // A metric is only ever cited from a result manifest.
+  fc.record({
+    type: fc.constant('metric' as const),
+    metric: fc.constantFrom(...D02_METRICS),
+    runId: runIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constant('RESULT_MANIFEST' as const),
   }),
 );
 

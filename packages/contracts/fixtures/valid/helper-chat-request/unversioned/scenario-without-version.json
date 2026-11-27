@@ -1,0 +1,13 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-0123456789abcdef",
+  "message": "Describe this scenario.",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": []
+  },
+  "scenarioId": "scn-001"
+}

@@ -2200,17 +2200,24 @@ def check_id_mapping_stops(
 
 # --- AI Helper chat and memory (DC-49) ----------------------------------------
 def check_helper_chat_request(
-    has_selected_network_feature: bool, has_network_revision_id: bool
+    has_selected_network_feature: bool,
+    has_network_revision_id: bool,
+    has_scenario_version_id: bool = False,
+    has_scenario_id: bool = False,
 ) -> list[RefinementIssue]:
     """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``.
     The Python twin of the TS ``HelperChatRequestSchema`` ``.superRefine``. An edge or
     junction ID is meaningless without its network revision, so a non-empty
     ``selectedEdgeIds`` or ``selectedJunctionIds`` without one is one ``INVARIANT_VIOLATED``
-    at ``/networkRevisionId``.
+    at ``/networkRevisionId``. A ``scenarioVersionId`` without a ``scenarioId`` is one
+    ``INVARIANT_VIOLATED`` at ``/scenarioId`` (DC-51).
     """
+    issues: list[RefinementIssue] = []
     if has_selected_network_feature and not has_network_revision_id:
-        return [RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED")]
-    return []
+        issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
+    if has_scenario_version_id and not has_scenario_id:
+        issues.append(RefinementIssue(path=("scenarioId",), field_code="INVARIANT_VIOLATED"))
+    return issues
 
 
 def check_helper_memory_clear_request(scope: str, has_record_ids: bool) -> list[RefinementIssue]:

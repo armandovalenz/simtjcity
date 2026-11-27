@@ -1721,3 +1721,53 @@ contracts and sixteen new constants, no existing contract changes, no `schemaVer
   three Helper routes calls `authorize(role, 'helper.use', ...)`. `web-shell-agent` /
   `map-editor-agent`: any exhaustive `Record<Permission, ...>` in `apps/web` needs the new
   key (see the PR description for the files that fail typecheck, if any).
+
+### DC-51 — AI Helper reads scenario configuration (scenario, version, demand, zone set, runs, metrics)
+Additive extension of DC-49 so the Helper can explain a scenario's configuration and cite
+what it read. No new contract, no `schemaVersion` move.
+
+- **Request.** `HelperChatRequest` gains optional `scenarioId` (the `scn-` ID schema).
+  A scenario version ID is scoped to its scenario, so `scenarioId` is present whenever
+  `scenarioVersionId` is: `INVARIANT_VIOLATED` at `/scenarioId`, in the TS `.superRefine` and
+  in the Python twin `check_helper_chat_request` (new keyword parameters
+  `has_scenario_version_id`, `has_scenario_id`, default `False`). A `scenarioId` alone is
+  valid. **Compatibility.** A client that sent `scenarioVersionId` without `scenarioId` is now
+  rejected; this is the one tightening, requested explicitly. The seed
+  `valid/helper-chat-request/unversioned/map-setup-with-selection.json` and the bound seed
+  gained `scenarioId`.
+- **Vocabulary.** `HELPER_CITATION_SOURCES` gains `SCENARIO`, `SCENARIO_VERSION`,
+  `DEMAND_REVISION`, `ZONE_SET`, `RUN`, `RESULT_MANIFEST`. `HELPER_CITATION_TYPES` gains
+  `scenario`, `scenarioVersion`, `demandRevision`, `zoneSet`, `run`, `metric`. Existing values
+  and order are kept (new ones appended). **Memory is still not a source or a type.**
+- **Citation shapes** (all strict, all carry `networkRevisionId` and `source` like the
+  existing three, except where stated):
+  `scenario { scenarioId: scn- }`,
+  `scenarioVersion { scenarioId: scn-, scenarioVersionId: v000001 form }`,
+  `demandRevision { demandRevisionId: demand- }`,
+  `zoneSet { zoneSetRevisionId: zones- }`,
+  `run { runId: run- }`,
+  `metric { metric: one of D02_METRICS, runId: run-, source: 'RESULT_MANIFEST' }`.
+  Each id field uses the id schema of its type, so a wrong prefix or a malformed version ID is
+  `INVALID_FORMAT`. `v000000` is `INVARIANT_VIOLATED` in TypeScript only: the Python models
+  do not enforce RF-27 (the gap tracked in DC-27), so there is no invalid fixture for it. A `scenarioVersion` citation carries `scenarioId` because
+  a version ID is meaningless without it. `source` is otherwise not tied to `type` (a
+  `scenarioVersion` may come from `SCENARIO_VERSION` or `PATCH_SET`); only `metric` is pinned.
+- **Truthfulness (product.md rules 1, 2, 5).** A metric citation can only have
+  `source: 'RESULT_MANIFEST'`, so a number cannot be cited from memory, a patch set or a
+  narrative; any other source is `INVALID_ENUM` at `/citations/{k}/source`. The metric name is
+  a D-02 metric and it is bound to a run ID. Demand cited as `demandRevision` is **synthetic**:
+  a reply that describes it must say so, and must not present it as observed traffic. A run's
+  numbers are simulated output. The contract cannot check reply prose; the planning agent's
+  grounding rules apply.
+- **Python path normalizer.** The `metric` member's tag (`type: "metric"`) equals its field
+  name `metric`, so Pydantic's loc `('citations', 0, 'metric', 'runId')` was read as a path
+  through the `metric` field. `_normalize_loc` now drops a segment that equals the element's
+  `type` value when it names a scalar and another segment follows; a scalar has no sub-path,
+  so the segment can only be the union tag. Fixtures `citation-metric-*` pin the TS paths.
+- **Arbitraries and tests.** `helperChatRequestArbitrary` emits `scenarioId` whenever it emits
+  a version; `helperCitationArbitrary` covers the six new types (metric pinned to
+  `RESULT_MANIFEST`). Examples in `src/ai/helper-chat.test.ts`; fixtures under
+  `fixtures/valid/helper-chat-*` and `fixtures/invalid/helper-chat-*`, tag `20.3` as in DC-49.
+- **Follow-ups (owned elsewhere).** `planning-agent`: read-only tools for scenario, version
+  and patch set summary, demand revision, zone set, runs and result manifests; cite per the
+  shapes above. `geo-agent` / `infra-agent`: route authorization for those reads.

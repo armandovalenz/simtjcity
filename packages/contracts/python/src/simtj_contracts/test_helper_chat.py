@@ -199,3 +199,76 @@ def test_property_h3_record_ids_follow_scope(scope: str, record_ids: list[str] |
     ok = (record_ids is not None) == (scope == "SELECTED")
     expected = set() if ok else {("/recordIds", "INVARIANT_VIOLATED")}
     assert _pairs("HelperMemoryClearRequest", doc) == expected
+
+
+# --- DC-51: scenario context and scenario citations -------------------------------------
+NR = "net-osm001"
+METRIC_CITATION: dict[str, Any] = {
+    "type": "metric",
+    "metric": "meanTravelTimeSeconds",
+    "runId": "run-001",
+    "networkRevisionId": NR,
+    "source": "RESULT_MANIFEST",
+}
+
+
+def test_scenario_version_without_scenario_is_an_invariant_violation() -> None:
+    doc = {**REQUEST, "scenarioVersionId": "v000002"}
+    assert _pairs("HelperChatRequest", doc) == {("/scenarioId", "INVARIANT_VIOLATED")}
+    assert _pairs("HelperChatRequest", {**doc, "scenarioId": "scn-001"}) == set()
+    assert _pairs("HelperChatRequest", {**REQUEST, "scenarioId": "scn-001"}) == set()
+
+
+@pytest.mark.parametrize(
+    "citation",
+    [
+        {
+            "type": "scenario",
+            "scenarioId": "scn-001",
+            "networkRevisionId": NR,
+            "source": "SCENARIO",
+        },
+        {
+            "type": "scenarioVersion",
+            "scenarioId": "scn-001",
+            "scenarioVersionId": "v000002",
+            "networkRevisionId": NR,
+            "source": "SCENARIO_VERSION",
+        },
+        {
+            "type": "demandRevision",
+            "demandRevisionId": "demand-001",
+            "networkRevisionId": NR,
+            "source": "DEMAND_REVISION",
+        },
+        {
+            "type": "zoneSet",
+            "zoneSetRevisionId": "zones-001",
+            "networkRevisionId": NR,
+            "source": "ZONE_SET",
+        },
+        {"type": "run", "runId": "run-001", "networkRevisionId": NR, "source": "RUN"},
+        METRIC_CITATION,
+    ],
+)
+def test_scenario_citations_parse(citation: dict[str, Any]) -> None:
+    assert _pairs("HelperChatResponse", {**RESPONSE, "citations": [citation]}) == set()
+
+
+@pytest.mark.parametrize(
+    ("citation", "expected"),
+    [
+        ({**METRIC_CITATION, "source": "RUN"}, ("/citations/0/source", "INVALID_ENUM")),
+        ({**METRIC_CITATION, "source": "MEMORY"}, ("/citations/0/source", "INVALID_ENUM")),
+        ({**METRIC_CITATION, "metric": "averageSpeed"}, ("/citations/0/metric", "INVALID_ENUM")),
+        (
+            {k: v for k, v in METRIC_CITATION.items() if k != "runId"},
+            ("/citations/0/runId", "REQUIRED"),
+        ),
+        ({**METRIC_CITATION, "runId": "scn-001"}, ("/citations/0/runId", "INVALID_FORMAT")),
+    ],
+)
+def test_metric_citation_comes_from_a_result_manifest(
+    citation: dict[str, Any], expected: tuple[str, str]
+) -> None:
+    assert _pairs("HelperChatResponse", {**RESPONSE, "citations": [citation]}) == {expected}

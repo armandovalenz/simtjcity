@@ -34,11 +34,15 @@
 //   `networkRevisionId` is present whenever `selectedEdgeIds` or `selectedJunctionIds` is
 //   not empty (an edge ID is meaningless without its revision). `INVARIANT_VIOLATED` at
 //   `/networkRevisionId`.
+// - `HelperChatRequest`: a scenario version ID is scoped to its scenario, so `scenarioId`
+//   is present whenever `scenarioVersionId` is (DC-51). `INVARIANT_VIOLATED` at
+//   `/scenarioId`.
 // - `HelperMemoryClearRequest`: `recordIds` is present exactly when `scope` is `SELECTED`.
 //   `INVARIANT_VIOLATED` at `/recordIds`.
 import { z } from 'zod';
 import { CursorSchema } from '../access/member-view.js';
 import { MAX_HELPER_MEMORY_ID_LENGTH } from '../constants/bounds.js';
+import { D02_METRICS } from '../constants/metrics.js';
 import {
   HELPER_ACTIVE_TOOLS,
   HELPER_CITATION_SOURCES,
@@ -115,6 +119,7 @@ export const HelperChatRequestSchema = z
   .strictObject({
     projectId: ID_SCHEMAS.prj,
     areaId: ID_SCHEMAS.area.optional(),
+    scenarioId: ID_SCHEMAS.scn.optional(),
     scenarioVersionId: VersionIdSchema.optional(),
     networkRevisionId: ID_SCHEMAS.net.optional(),
     sessionId: HelperSessionIdSchema,
@@ -134,6 +139,14 @@ export const HelperChatRequestSchema = z
         'A selected edge or junction needs the network revision it belongs to.',
       );
     }
+    if (value.scenarioVersionId !== undefined && value.scenarioId === undefined) {
+      addRefinementIssue(
+        ctx,
+        ['scenarioId'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'A scenario version needs the scenario it belongs to.',
+      );
+    }
   });
 export type HelperChatRequest = z.infer<typeof HelperChatRequestSchema>;
 
@@ -148,8 +161,10 @@ const citationBase = {
 
 /**
  * One reference to the data a reply used, in the network revision it was read from.
- * Discriminated on `type`: an `edge` carries `edgeId`, a `junction` `junctionId` and a
- * `transitRoute` `routeId`. `source` says where the fact was read: the network revision,
+ * Discriminated on `type`: an `edge` carries `edgeId`, a `junction` `junctionId`, a
+ * `transitRoute` `routeId`, a `scenario` `scenarioId`, a `scenarioVersion` `scenarioId` +
+ * `scenarioVersionId`, a `demandRevision` `demandRevisionId`, a `zoneSet`
+ * `zoneSetRevisionId`, a `run` `runId` and a `metric` a D-02 `metric` + `runId` (DC-51). `source` says where the fact was read: the network revision,
  * a patch set, or the transit catalog. Memory is not a source.
  */
 export const HelperCitationSchema = z.discriminatedUnion('type', [
@@ -174,6 +189,46 @@ export const HelperCitationSchema = z.discriminatedUnion('type', [
       ...citationBase,
     })
     .meta({ title: 'HelperTransitRouteCitation' }),
+  z
+    .strictObject({ type: z.literal('scenario'), scenarioId: ID_SCHEMAS.scn, ...citationBase })
+    .meta({ title: 'HelperScenarioCitation' }),
+  z
+    .strictObject({
+      type: z.literal('scenarioVersion'),
+      scenarioId: ID_SCHEMAS.scn,
+      scenarioVersionId: VersionIdSchema,
+      ...citationBase,
+    })
+    .meta({ title: 'HelperScenarioVersionCitation' }),
+  z
+    .strictObject({
+      type: z.literal('demandRevision'),
+      demandRevisionId: ID_SCHEMAS.demand,
+      ...citationBase,
+    })
+    .meta({ title: 'HelperDemandRevisionCitation' }),
+  z
+    .strictObject({
+      type: z.literal('zoneSet'),
+      zoneSetRevisionId: ID_SCHEMAS.zones,
+      ...citationBase,
+    })
+    .meta({ title: 'HelperZoneSetCitation' }),
+  z
+    .strictObject({ type: z.literal('run'), runId: ID_SCHEMAS.run, ...citationBase })
+    .meta({ title: 'HelperRunCitation' }),
+  // A metric is only ever read from a run's result manifest (product truthfulness rules 2
+  // and 5): `source` is the single literal `RESULT_MANIFEST`, so a metric cannot be cited
+  // from memory, a patch set or any other source.
+  z
+    .strictObject({
+      type: z.literal('metric'),
+      metric: z.enum(D02_METRICS),
+      runId: ID_SCHEMAS.run,
+      networkRevisionId: ID_SCHEMAS.net,
+      source: z.literal('RESULT_MANIFEST'),
+    })
+    .meta({ title: 'HelperMetricCitation' }),
 ]);
 export type HelperCitation = z.infer<typeof HelperCitationSchema>;
 

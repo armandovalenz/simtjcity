@@ -26,7 +26,13 @@
                 "enum": [
                   "NETWORK_REVISION",
                   "PATCH_SET",
-                  "TRANSIT_CATALOG"
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
                 ],
                 "type": "string"
               },
@@ -62,7 +68,13 @@
                 "enum": [
                   "NETWORK_REVISION",
                   "PATCH_SET",
-                  "TRANSIT_CATALOG"
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
                 ],
                 "type": "string"
               },
@@ -98,7 +110,13 @@
                 "enum": [
                   "NETWORK_REVISION",
                   "PATCH_SET",
-                  "TRANSIT_CATALOG"
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
                 ],
                 "type": "string"
               },
@@ -114,6 +132,246 @@
               "source"
             ],
             "title": "HelperTransitRouteCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "scenarioId": {
+                "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "scenario",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "scenarioId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperScenarioCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "scenarioId": {
+                "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "scenarioVersionId": {
+                "pattern": "^v[0-9]{6}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "scenarioVersion",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "scenarioId",
+              "scenarioVersionId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperScenarioVersionCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "demandRevisionId": {
+                "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "demandRevision",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "demandRevisionId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperDemandRevisionCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "zoneSet",
+                "type": "string"
+              },
+              "zoneSetRevisionId": {
+                "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "zoneSetRevisionId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperZoneSetCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "runId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "NETWORK_REVISION",
+                  "PATCH_SET",
+                  "TRANSIT_CATALOG",
+                  "SCENARIO",
+                  "SCENARIO_VERSION",
+                  "DEMAND_REVISION",
+                  "ZONE_SET",
+                  "RUN",
+                  "RESULT_MANIFEST"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "run",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "runId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperRunCitation",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "metric": {
+                "enum": [
+                  "meanTravelTimeSeconds",
+                  "meanWaitingTimeSeconds",
+                  "totalDelaySeconds",
+                  "throughputVehicles",
+                  "meanStopCount"
+                ],
+                "type": "string"
+              },
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "runId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "source": {
+                "const": "RESULT_MANIFEST",
+                "type": "string"
+              },
+              "type": {
+                "const": "metric",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "metric",
+              "runId",
+              "networkRevisionId",
+              "source"
+            ],
+            "title": "HelperMetricCitation",
             "type": "object"
           }
         ]

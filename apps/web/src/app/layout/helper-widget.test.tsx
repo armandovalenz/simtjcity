@@ -89,7 +89,7 @@ function mount(
   return s;
 }
 
-const toggle = (name = 'AI Helper'): HTMLElement => screen.getByRole('button', { name });
+const toggle = (name = 'Spín'): HTMLElement => screen.getByRole('button', { name });
 
 describe('gating', () => {
   it.each(['simtj-admin', 'simtj-scenario-admin'] as const)(
@@ -103,15 +103,15 @@ describe('gating', () => {
     'does not render for %s even as a project member',
     (role) => {
       mount({}, { role });
-      expect(screen.queryByRole('button', { name: 'AI Helper' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();
     },
   );
   it('does not render without membership of the active project', () => {
     mount({}, { member: false });
-    expect(screen.queryByRole('button', { name: 'AI Helper' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();
     cleanup();
     mount({}, { member: false, role: 'simtj-player' });
-    expect(screen.queryByRole('button', { name: 'AI Helper' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();
   });
 });
 
@@ -121,10 +121,11 @@ describe('toggle, focus and keyboard', () => {
     mount({});
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     await user.click(toggle());
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    const dialog = screen.getByRole('dialog', { name: 'AI Helper' });
+    // While open, the launcher is replaced by the panel header's own menu.
+    expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();
+    const dialog = screen.getByRole('dialog', { name: 'Spín' });
     expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement).toBe(screen.getByLabelText('Message to AI Helper'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Message to Spín'));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
@@ -137,7 +138,7 @@ describe('toggle, focus and keyboard', () => {
     toggle().focus();
     await user.keyboard('{Enter}');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Close AI Helper' }));
+    await user.click(screen.getByRole('button', { name: 'Close Spín' }));
     expect(document.activeElement).toBe(toggle());
   });
 
@@ -148,7 +149,7 @@ describe('toggle, focus and keyboard', () => {
     const widget = document.querySelector('[data-helper-widget]')?.innerHTML ?? '';
     expect(widget).not.toMatch(/animate-/);
     expect(s.container).toBeTruthy();
-    for (const name of ['AI Helper', 'Close AI Helper']) {
+    for (const name of ['Chat with Spín', 'Close Spín']) {
       expect(screen.getByRole('button', { name }).className).toMatch(/motion-safe:transition/);
       expect(screen.getByRole('button', { name }).className).not.toMatch(
         /(?<!motion-safe:)transition/,
@@ -168,7 +169,7 @@ describe('chat', () => {
     });
     const s = mount({ 'POST /projects/:projectId/ai/helper/chat': () => reply() }, { bridge });
     await user.click(toggle());
-    await user.type(screen.getByLabelText('Message to AI Helper'), 'What is a lane?{Enter}');
+    await user.type(screen.getByLabelText('Message to Spín'), 'What is a lane?{Enter}');
 
     const answer = await screen.findByText('A lane is one strip of a road segment.');
     const item = answer.closest('li');
@@ -196,7 +197,7 @@ describe('chat', () => {
     const user = userEvent.setup();
     const s = mount({ 'POST /projects/:projectId/ai/helper/chat': () => reply() });
     await user.click(toggle());
-    const input = screen.getByLabelText('Message to AI Helper');
+    const input = screen.getByLabelText('Message to Spín');
     await user.type(input, 'one{Enter}');
     await screen.findAllByText('A lane is one strip of a road segment.');
     await user.type(input, 'two{Enter}');
@@ -228,15 +229,22 @@ describe('chat', () => {
       s.writer.setActiveProject(PROJECT);
     });
     await user.click(toggle());
-    await user.type(screen.getByLabelText('Message to AI Helper'), 'hi{Enter}');
-    expect(await screen.findByText(/writing a reply/i)).toBeTruthy();
+    await user.type(screen.getByLabelText('Message to Spín'), 'hi{Enter}');
+    expect(await screen.findByText(/Spín is thinking/i)).toBeTruthy();
+    expect(
+      screen
+        .getByText(/Spín is thinking/i)
+        .closest('[role="status"]')
+        ?.querySelector('[data-state="thinking"]'),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
     await act(async () => {
       release(reply());
       await pending;
     });
     await screen.findByText('A lane is one strip of a road segment.');
-    expect(screen.queryByText(/writing a reply/i)).toBeNull();
+    expect(screen.queryByText(/Spín is thinking/i)).toBeNull();
+    expect(document.querySelector('[data-state="thinking"]')).toBeNull();
   });
 
   it('shows an error and retries the same turn with the same idempotency key', async () => {
@@ -259,7 +267,7 @@ describe('chat', () => {
       s.writer.setActiveProject(PROJECT);
     });
     await user.click(toggle());
-    await user.type(screen.getByLabelText('Message to AI Helper'), 'hi{Enter}');
+    await user.type(screen.getByLabelText('Message to Spín'), 'hi{Enter}');
     await screen.findByRole('alert');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByText('A lane is one strip of a road segment.');
@@ -281,7 +289,7 @@ describe('chat', () => {
       { bridge },
     );
     await user.click(toggle());
-    await user.type(screen.getByLabelText('Message to AI Helper'), 'show routes{Enter}');
+    await user.type(screen.getByLabelText('Message to Spín'), 'show routes{Enter}');
     await screen.findByText(/highlight 2 transit routes/i);
     expect(seen).toHaveBeenCalledWith({ type: 'highlightTransitRoutes', routeIds: ['r1', 'r2'] });
   });
@@ -292,7 +300,7 @@ describe('chat', () => {
       'POST /projects/:projectId/ai/helper/chat': () => reply({ disclosure: 'HUMAN' }),
     });
     await user.click(toggle());
-    await user.type(screen.getByLabelText('Message to AI Helper'), 'hi{Enter}');
+    await user.type(screen.getByLabelText('Message to Spín'), 'hi{Enter}');
     await screen.findByRole('alert');
     expect(screen.queryByText('A lane is one strip of a road segment.')).toBeNull();
   });
@@ -371,7 +379,7 @@ describe('memory', () => {
     const confirm = screen.getByRole('alertdialog');
     // Escape cancels the confirmation but leaves the panel open.
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('dialog', { name: 'AI Helper' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Spín' })).toBeTruthy();
     expect(s.requests('POST', '/projects/prj-1/ai/helper/memory/clear')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Clear all' }));
     await user.click(within(confirm).getByRole('button', { name: 'Clear all' }));
@@ -412,8 +420,8 @@ describe('locales', () => {
       },
       { locale: 'es-MX' },
     );
-    await user.click(screen.getByRole('button', { name: 'Asistente de IA' }));
-    const input = screen.getByLabelText('Mensaje al asistente de IA');
+    await user.click(screen.getByRole('button', { name: 'Spín' }));
+    const input = screen.getByLabelText('Mensaje a Spín');
     await user.type(input, 'hola{Enter}');
     const answer = await screen.findByText('Un carril es una franja.');
     const item = answer.closest('li') as HTMLElement;
@@ -452,12 +460,10 @@ describe('accessibility (axe, jsdom: color-contrast needs a browser)', () => {
         },
         { locale },
       );
-      await user.click(
-        screen.getByRole('button', { name: locale === 'en-US' ? 'AI Helper' : 'Asistente de IA' }),
-      );
+      await user.click(screen.getByRole('button', { name: locale === 'en-US' ? 'Spín' : 'Spín' }));
       await user.type(screen.getByRole('textbox'), 'hi{Enter}');
       await screen.findByText(/r1/);
-      await user.click(screen.getByRole('button', { name: /Memory|Memoria/ }));
+      await user.click(screen.getByRole('button', { name: /^(Memory \(|Memoria \()/ }));
       await screen.findByText('Remember m1');
       const results = await axe.run('[data-helper-widget]', {
         rules: { 'color-contrast': { enabled: false } },
@@ -467,6 +473,139 @@ describe('accessibility (axe, jsdom: color-contrast needs a browser)', () => {
   );
 });
 
+describe('help menu (toolbar)', () => {
+  const menuItem = (name: string): HTMLElement => screen.getByRole('button', { name });
+  it('is a labelled toolbar with the five items and one tab stop', () => {
+    mount({});
+    const bar = screen.getByRole('toolbar', { name: 'Spín help menu' });
+    expect(bar.getAttribute('aria-orientation')).toBe('vertical');
+    const buttons = within(bar).getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Chat with Spín',
+      'Help for this page',
+      'SUMO glossary questions',
+      'Keyboard shortcuts',
+      'Memory',
+    ]);
+    expect(buttons.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+  });
+  it('moves between items with the arrow keys, Home and End, wrapping around', async () => {
+    const user = userEvent.setup();
+    mount({});
+    menuItem('Chat with Spín').focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(menuItem('Help for this page'));
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(menuItem('Memory'));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(menuItem('Chat with Spín'));
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(menuItem('Memory'));
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(menuItem('Chat with Spín'));
+  });
+  it('sends Escape from the menu back to the launcher without opening the panel', async () => {
+    const user = userEvent.setup();
+    mount({});
+    menuItem('Help for this page').focus();
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(toggle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('opens the chat from the menu and focuses the message box', async () => {
+    const user = userEvent.setup();
+    mount({});
+    await user.click(menuItem('Chat with Spín'));
+    expect(screen.getByRole('dialog', { name: 'Spín' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Message to Spín'));
+  });
+  it('shows the subtitle and the About text in the help section', async () => {
+    const user = userEvent.setup();
+    mount({});
+    await user.click(menuItem('Help for this page'));
+    expect(screen.getByText('Your traffic-engineering assistant')).toBeTruthy();
+    const toggleBtn = screen.getByRole('button', { name: 'Help for this page', expanded: true });
+    expect(document.activeElement).toBe(toggleBtn);
+    expect(screen.getByText(/Rafael Cal y Mayor Reyes Spíndola \(1923–1987\)/)).toBeTruthy();
+    // No route given: the general help.
+    expect(screen.getByText(/explains SUMO terms and what you see on screen/)).toBeTruthy();
+    await user.click(toggleBtn);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+  });
+  it('sends a glossary question to the chat, using road segment and intersection wording', async () => {
+    const user = userEvent.setup();
+    const s = mount({ 'POST /projects/:projectId/ai/helper/chat': () => reply() });
+    await user.click(menuItem('SUMO glossary questions'));
+    expect(screen.getAllByRole('button', { name: /^What is a/ })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'What is a signal phase?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'How do bus routes work here?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'What is a road segment?' }));
+    await screen.findByText('A lane is one strip of a road segment.');
+    const body = JSON.parse(
+      s.requests('POST', '/projects/prj-1/ai/helper/chat')[0]?.body ?? '{}',
+    ) as { message: string };
+    expect(body.message).toBe('What is a road segment?');
+    expect(document.activeElement).toBe(screen.getByLabelText('Message to Spín'));
+  });
+  it('lists only the shortcuts Spín really has', async () => {
+    const user = userEvent.setup();
+    mount({});
+    await user.click(menuItem('Keyboard shortcuts'));
+    const terms = screen.getAllByRole('term').map((el) => el.textContent);
+    expect(terms).toEqual([
+      'Enter',
+      'Shift+Enter',
+      'Esc',
+      'Arrow keys',
+      'Home / End',
+      'Left / Right',
+    ]);
+  });
+  it('expands the memory section from the menu', async () => {
+    const user = userEvent.setup();
+    mount({ 'GET /projects/:projectId/ai/helper/memory': () => memoryPage(['m1']) });
+    await user.click(menuItem('Memory'));
+    expect(await screen.findByText('Remember m1')).toBeTruthy();
+    expect(menuItem('Memory').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('shows the help text for the current route and falls back to general help', async () => {
+    const user = userEvent.setup();
+    const s = renderScreen(
+      <HelperBridgeProvider bridge={createHelperBridge()}>
+        <HelperWidgetMount projectId={PROJECT} routeId="comparison" />
+      </HelperBridgeProvider>,
+      { responder: createRouter({}), role: 'simtj-scenario-admin' },
+    );
+    act(() => {
+      s.writer.addVisibleProjects([PROJECT]);
+      s.writer.setActiveProject(PROJECT);
+    });
+    await user.click(menuItem('Help for this page'));
+    expect(screen.getByText(/Compare a baseline run with a candidate run/)).toBeTruthy();
+  });
+});
+describe('assistant replies', () => {
+  it('renders Markdown as elements, keeps the AI label and the disclosure note', async () => {
+    const user = userEvent.setup();
+    mount({
+      'POST /projects/:projectId/ai/helper/chat': () =>
+        reply({
+          reply: 'A **lane** is:\n\n- one strip\n- <b>not html</b>\n\nSee [x](http://a.test)',
+        }),
+    });
+    await user.click(toggle());
+    await user.type(screen.getByRole('textbox'), 'hi{Enter}');
+    const item = (await screen.findByText('lane')).closest('li') as HTMLElement;
+    expect(within(item).getByText('lane').tagName).toBe('STRONG');
+    expect(within(item).getAllByRole('listitem')).toHaveLength(2);
+    expect(item.querySelector('b, a, script')).toBeNull();
+    expect(item.textContent).toContain('<b>not html</b>');
+    expect(item.textContent).not.toContain('**');
+    expect(within(item).getByText('AI')).toBeTruthy();
+    expect(within(item).getByText('Spín')).toBeTruthy();
+    expect(within(item).getByText(/not a simulation result/)).toBeTruthy();
+  });
+});
 describe('Layout_Shell mounting', () => {
   function shell(path: string, routePath: string): Screen {
     const s = renderScreen(
@@ -483,10 +622,24 @@ describe('Layout_Shell mounting', () => {
   }
   it('shows the Helper on a project route', () => {
     shell('/projects/prj-1', '/projects/:projectId/*');
-    expect(screen.getByRole('button', { name: 'AI Helper' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Spín' })).toBeTruthy();
+  });
+  it('reserves the docked panel width in the page body and releases it on close', async () => {
+    const user = userEvent.setup();
+    shell('/projects/prj-1', '/projects/:projectId/*');
+    const body = (): HTMLElement =>
+      document.querySelector('[data-helper-dock-inset]') as HTMLElement;
+    expect(body().dataset['helperDockInset']).toBe('0');
+    await user.click(screen.getByRole('button', { name: 'Spín' }));
+    expect(screen.getByRole('dialog').dataset['spinLayout']).toBe('docked');
+    expect(body().dataset['helperDockInset']).toBe('420');
+    expect(body().style.paddingRight).toBe('420px');
+    expect(body().contains(screen.getByRole('main'))).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(body().dataset['helperDockInset']).toBe('0');
   });
   it('does not show it outside a project', () => {
     shell('/projects', '/projects');
-    expect(screen.queryByRole('button', { name: 'AI Helper' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();
   });
 });

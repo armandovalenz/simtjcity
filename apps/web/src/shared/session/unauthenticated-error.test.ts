@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getAccessToken, getEventBus, UnauthenticatedError, isUnauthenticatedError } from '../index';
+import {
+  getAccessToken,
+  getEventBus,
+  UnauthenticatedError,
+  isUnauthenticatedError,
+} from '../index';
 import { installAccessTokenSource } from './access-token';
 import { createEventBus } from '../events/event-bus';
 import { createRecordingLogger } from '../logging/testing';

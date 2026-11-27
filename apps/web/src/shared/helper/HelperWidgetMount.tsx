@@ -9,11 +9,20 @@ const HELPER_PERMISSION = 'helper.use' as const;
 
 export function HelperWidgetMount({
   projectId,
+  routeId,
 }: {
   readonly projectId: string;
+  /** The shell route ID, so Spín can show help for the current page. */
+  readonly routeId?: string;
 }): ReactElement | null {
   const client = useOptionalApiClient();
   const allowed = useCan(HELPER_PERMISSION);
   if (client === null || !allowed) return null;
-  return <HelperWidget client={client} projectId={projectId} />;
+  return (
+    <HelperWidget
+      client={client}
+      projectId={projectId}
+      {...(routeId === undefined ? {} : { routeId })}
+    />
+  );
 }

@@ -96,9 +96,11 @@ export {
   useHelperContext,
   useHelperUiActions,
   HelperMascot,
+  SpinLogo,
   type HelperActiveTool,
   type HelperContextValue,
   type HelperMascotProps,
+  type SpinLogoProps,
   type HelperUiAction,
 } from './helper';
 

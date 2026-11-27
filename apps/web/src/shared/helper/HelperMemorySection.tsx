@@ -16,6 +16,9 @@ import { useHelperMemory } from './use-helper-memory';
 export interface HelperMemorySectionProps {
   readonly client: ApiClient;
   readonly projectId: string;
+  /** Controlled expansion. Without it the section keeps its own state, collapsed at first. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
 }
 
 function kindKey(
@@ -26,10 +29,20 @@ function kindKey(
   return 'helper.memoryKindPreference';
 }
 
-export function HelperMemorySection({ client, projectId }: HelperMemorySectionProps): ReactElement {
+export function HelperMemorySection({
+  client,
+  projectId,
+  open: controlledOpen,
+  onOpenChange,
+}: HelperMemorySectionProps): ReactElement {
   const t = useT();
   const [locale] = useLocale();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = (next: boolean): void => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [confirming, setConfirming] = useState(false);
   const bodyId = useId();
   const clearAllRef = useRef<HTMLButtonElement>(null);
@@ -41,14 +54,15 @@ export function HelperMemorySection({ client, projectId }: HelperMemorySectionPr
   };
 
   return (
-    <section aria-label={t('helper.memoryTitle')} className="border-t border-line">
+    <section aria-label={t('helper.memoryTitle')} className="border-b border-line">
       <h3 className="m-0 text-sm">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
+          data-section-toggle="memory"
           onClick={() => {
-            setOpen((v) => !v);
+            setOpen(!open);
           }}
           className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left font-medium"
         >

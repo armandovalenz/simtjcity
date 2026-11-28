@@ -581,7 +581,222 @@ Worst case: five rejections with ten SumoIds each, at the contract's maximum ID 
 | planning runtime role | Bedrock invoke on `bedrockModelArns`; ECR pull on repository `simtj-<env>-planning`; logs on its log group; `ssm:GetParameter` on `/simtj/<env>/planning/apiBaseUrl`. **No S3, no DynamoDB** (12.1). Runtime name `simtj_<env>_planning` (underscores, AgentCore naming) | removes `GetObject` on `networkRevision/*/network-id-index.json` and `scenarioVersion` |
 | planning runtime | `RequestHeaderConfiguration` allowlist: `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token` (PA-1) | new; resolves G-08 |
 | Api_Stack | SSM parameter `/simtj/<env>/planning/apiBaseUrl` = `api.apiUrl` (PA-13) | new |
+| Helper Lambda (IR-H2, 2026-11-28) | `ssm:GetParameter` on `maxAiRequestsPerUserPerDay`; DDB `UpdateItem` with `LeadingKeys` `AIRATE#*` and transactional use together with the `PROPOSAL#*` `PutItem` of IR-H1 | adds to IR-H1; no new service |
 | CDK assertion test | the planning runtime role has no `s3:*` or `dynamodb:*` action; the worker's `PutObject` resource is exactly `…/projects/*/ai/*/result.json` (12.1, 12.2) | new test in `infrastructure/cdk` |
+
+## AI Helper scenario edits (Requirement 17)
+
+"Spín ya podrá editar": the Helper_Chat can return a concrete, validated proposal that the user accepts or rejects in the chat. Nothing in this section lets a product agent write. The only route to a scenario version stays `approveCandidate` in `services/api` (`createdBy.kind = AI_APPROVED`).
+
+### Chosen approach and rejected alternatives
+
+| Choice | Decision | Why |
+|---|---|---|
+| Proposal generation | Synchronous inside one Helper_Chat turn, through a new tool `propose_scenario_edit` | The user stated the edit in the message; no `PlanningGoal` exists to ask the async worker for. The chat already runs the tools and the Output_Guard parts it needs |
+| Persistence | Helper_API (`services/api`, TS) after the reply, reusing `aiResultKey`, the Proposal_Pointer and `PlanningProposal` | The product agent is read-only (ai-agents.md). TS already owns `checkPatchSetReferences`, `mergeCandidateOperations` and the Patch_Set_Validator, so the validation that gates persistence is the same code that gates approval |
+| Shape | Existing `PlanningProposal` with one candidate, plus `origin` | One artifact shape and one approval endpoint. No parallel proposal type |
+| Accept | Existing Approval_Endpoint, called by the editor through the HelperBridge | Keeps one write path and one permission check. Shared code cannot import the editor, and only the editor knows unsaved state and how to reload a version |
+| Rejected: async planning request from chat | — | See A-23 |
+| Rejected: the model returns operations as final reply text for the UI to parse | — | Unvalidated model text would reach the approval path |
+
+### End-to-end sequence
+
+```mermaid
+sequenceDiagram
+  participant U as User (Scenario Admin)
+  participant C as Spín chat (shared)
+  participant E as Editor (Helper_Proposal_Port)
+  participant H as Helper_API (services/api)
+  participant A as Planning_Agent (Helper flow)
+  participant AP as Approval_Endpoint
+  U->>C: "increase green time to 100 s at this intersection"
+  C->>H: POST /ai/helper/chat (scope ids, selection, idempotencyKey)
+  H->>A: InvokeAgentRuntime (caller token)
+  A->>A: read tools, propose_scenario_edit (Output_Guard checks, Computed_Change)
+  A-->>H: reply + uiActions[proposeScenarioEdit draft]
+  H->>H: authorize proposal.approve, head check, references, Patch_Set_Validator on merged ops
+  H->>H: put artifact (S3) then pointer PROPOSAL#id (conditional)
+  H-->>C: reply + uiActions[reviewScenarioProposal]
+  C->>E: bridge.dispatchUiActions -> port.preview(card)
+  C-->>U: Proposal_Card (PROPOSED)
+  U->>C: Accept
+  C->>E: port.accept(card)
+  E->>AP: POST .../candidates/{id}/approve {expectedHeadVersionId}
+  AP->>AP: merge, references, validator, writeVersion (AI_APPROVED)
+  AP-->>E: 201 ScenarioVersion
+  E-->>C: ACCEPTED(versionId)
+  C-->>U: card shows new version link, "Not simulated"
+```
+
+Reject replaces the last four steps: `port.reject(card)` calls the reject endpoint, which writes the Decision_Record and nothing else.
+
+### Contract delta (MINOR, `contracts-agent`, one PR, merges first)
+
+All names below are exact. Python models mirror them with camelCase aliases.
+
+**`constants/helper-chat.ts`**
+
+- `HELPER_UI_ACTION_TYPES` adds `'reviewScenarioProposal'`.
+- `HELPER_AGENT_UI_ACTION_TYPES` (internal, agent to API only) = the public set minus `reviewScenarioProposal`, plus `'proposeScenarioEdit'`.
+- `HELPER_PROPOSAL_FAILURES = ['PROPOSAL_NOT_ALLOWED', 'PROPOSAL_STALE', 'PROPOSAL_INVALID', 'PROPOSAL_UNAVAILABLE']` (keys of the API fixed messages, not error codes).
+- `HELPER_PROPOSAL_STATES` is UI-only and stays in `apps/web/src/shared/helper`, not in contracts.
+
+**`constants/bounds.ts`**: `MAX_HELPER_PROPOSAL_OPERATIONS = 20` (≤ `MAX_OPERATIONS_PER_PATCH_SET`).
+
+**`constants/planning.ts`**: `PROPOSAL_ORIGINS = ['PLANNING_REQUEST', 'HELPER_CHAT']`; `PROPOSAL_DECISIONS = ['ACCEPTED', 'REJECTED']`.
+
+**`ai/planning.ts`** (`PlanningProposal`, MINOR bump of `CURRENT_SCHEMA_VERSION.PlanningProposal`)
+
+- add `origin: z.enum(PROPOSAL_ORIGINS).optional()`.
+- `goal` becomes optional; refinement RF-14b: `goal` is present exactly when `origin` is absent or `PLANNING_REQUEST`; and `origin` `HELPER_CHAT` requires exactly one candidate with `validated: true`. `INVARIANT_VIOLATED` at `/goal` or `/candidates`.
+
+**`ai/helper-chat.ts`**
+
+```ts
+// public: what a browser may receive
+HelperReviewScenarioProposalAction = strictObject({
+  type: literal('reviewScenarioProposal'),
+  proposalId: ID_SCHEMAS.prop,
+  candidateId: CandidateIdSchema,
+  scenarioId: ID_SCHEMAS.scn,
+  sourceScenarioVersionId: VersionIdSchema,
+  networkRevisionId: ID_SCHEMAS.net,
+  operations: boundedArray(OperationSchema, 'MAX_HELPER_PROPOSAL_OPERATIONS', 1),
+  rationale, assumptions, risks?   // same bounds as PlanningCandidate
+  computedChange: boundedArray(HelperComputedChangeSchema, 'MAX_HELPER_PROPOSAL_OPERATIONS').optional(),
+  requiresUserApproval: literal(true),
+  validated: literal(true),
+  simulated: literal(false),
+})
+HelperComputedChange = strictObject({
+  opId, field: enum(['phaseDurationSeconds','cycleSeconds','headwayMinutes']),
+  before: number.nullable(), after: number, delta: number.nullable(),
+})
+// internal: agent -> API only
+HelperProposeScenarioEditAction = strictObject({
+  type: literal('proposeScenarioEdit'),
+  operations, rationale, assumptions, risks?, computedChange?, expectedDirection?
+})
+HelperAgentChatResponse = HelperChatResponse with uiActions of HelperAgentUiActionSchema
+```
+
+`HelperUiActionSchema` stays a discriminated union and still rejects an unknown `type`, so a client that predates the member fails loudly (criterion 55): the schema change is released and deployed to the web app before the agent flag is turned on. `scenarioId`, `networkRevisionId` and `sourceScenarioVersionId` are not in the draft: the API takes them from the request, which it already validated, never from model output. `HelperChatResponseSchema` gets one refinement: at most one `reviewScenarioProposal` per response.
+
+**`ai/proposal-decision.ts`** (new): `RejectCandidateRequestSchema = strictObject({})`; `CandidateDecisionSchema = strictObject({ proposalId, candidateId, decision: enum(PROPOSAL_DECISIONS), decidedAt, correlationId })`, the response of reject and the body of the Decision_Record view.
+
+**`errors/codes.ts`**: `PROPOSAL_DECIDED` (409, not retryable). Registry entries, JSON Schema and Pydantic regenerate with `pnpm --filter @simtj/contracts build`. Fixtures: a review action, a draft, a reject request and response, and a proposal with `origin: HELPER_CHAT` and no `goal`, each parsing identically in TypeScript and Python.
+
+**Not changed:** `ApproveCandidateRequest` (stays exactly `{ expectedHeadVersionId }`), `OperationSchema`, `ScenarioVersion.createdBy`, `HelperChatRequest`.
+
+### Planning_Agent: Helper flow (`helper/`, owner `planning-agent`)
+
+- **Tool `propose_scenario_edit`** (the 14th Helper tool, registered only for roles with `proposal.request` and a full scope; the tool set version constant `TOOL_SET_VERSION` changes). Arguments: `operations[]` and text fields. It reads, through the existing read client, the signal programs, edges and transit catalog it needs for before values. It does not persist: it validates and stores the draft in a turn-scoped holder, and returns `{ ok: true, computedChange }` or `{ ok: false, rejections: [{ code, opId, ids }] }`. A failed call leaves the model one retry inside the existing tool budget (`MAX_HELPER_TOOL_CALLS` rises from 6 to 8, decided 2026-11-28; the latency effect is measured in task 16.6 and the number recorded here, not assumed).
+- **Checks it reuses from `guard/`**: `references.py` (Network_Id_Index), `assumptions.py` (synthetic entry), `wording.py` (Causal_Wording_List) and the NOTE_ECHO window check against the user message. `numeric.py` is reused with the grounding sources of the next section. No new guard is written for these.
+- **opIds** come from the injected `IdSource`, as for planning candidates. The agent never mints `proposalId` or `candidateId`.
+- At turn end, if a draft exists and the reply passed the reply guard, `ui_actions()` returns `[proposeScenarioEdit]`. A blocked, guardrail-intervened or ungrounded turn returns `uiActions: []` exactly as today (the draft is dropped with the rest of partial output).
+- The system prompt (version bump, `PROMPT_VERSION`) tells the model: propose only when the user asks for an edit; one proposal per turn; never state results of the change; quote numbers from `computedChange`; ask a question when the target road segment, intersection or route is ambiguous instead of guessing.
+
+### Numeric grounding in a proposal turn
+
+The rule of DC-49 stands: a number is allowed only if a tool result or the user's request supplies it, and memory never does. A proposal needs numbers that are neither metrics nor in the request verbatim. The grounded set for a proposal turn is the union of:
+
+1. the user's message and map context numbers (unchanged);
+2. every number in this turn's tool results (unchanged);
+3. **numbers inside the draft's operations**: `durationSeconds`, `headwayMinutes`, and ID digit runs (`edgeId`, `junctionId`, `phaseId`, `routeId`, `stopIds`). The operation is the thing being proposed, and it is itself validated by schema, references and the Patch_Set_Validator, so a value in it is grounded by the operation. This is what `allowed_numbers` in `guard/numeric.py` already does for planning candidates;
+4. **Computed_Change numbers** returned by `propose_scenario_edit`: `before` (read from network data), `after` (the operation), `delta` and `cycleSeconds` (computed in Python with `Decimal`, deterministic, unit-tested). They are tool results, so they enter the Tool_Ledger like any other.
+
+What stays forbidden, and is tested as such: a D-02 metric or any percentage, a predicted change, any number the model computed itself (a sum, a difference, a converted unit not in the operation), a number from memory, and any causal wording. The narrative never states an improvement; `expectedDirection` stays a direction.
+
+How this addresses the observed failures: the likely classes are a converted unit ("2 min" to 120) and a derived total or difference. Both are now either in an operation (class 3) or computed by the tool (class 4). Task 16.1 verifies this against recorded cases first (A-25). The repair turn is kept; its instruction already lists only offending tokens.
+
+The card text shown in the browser is built from the persisted artifact and `computedChange`, not from the reply prose, so a number on the card always traces to class 3 or 4.
+
+### Helper_API: persist step (`services/api`, owner `geo-agent`)
+
+New domain module `domain/helper-proposals.ts`, called from `handlers/helper.ts` after `checkAgentReply` parses `HelperAgentChatResponse`:
+
+1. No `proposeScenarioEdit`: return the reply as today.
+2. `authorize(role, 'proposal.approve')`, else `PROPOSAL_NOT_ALLOWED`.
+3. Read the scenario with a consistent read. If `request.scenarioVersionId` is not its head, `PROPOSAL_STALE`.
+4. Build the candidate with server-set `proposalId`/`candidateId` (deterministic hash of `projectId`, caller sub, `sessionId`, `idempotencyKey`; same ID format as `prop-`). If the pointer already exists for that `proposalId`, return the stored card (idempotent replay).
+5. `mergeCandidateOperations(sourceOps, draftOps)`, `checkPatchSetReferences`, then the injected `PatchSetValidator`, the same functions `approveCandidate` calls. Any error: `PROPOSAL_INVALID` with feature IDs from the issues.
+6. Read `maxAiRequestsPerUserPerDay` from the Limits_Parameters (failure: `PROPOSAL_UNAVAILABLE`, nothing written). Write the Proposal_Artifact with `put_if_absent`, then one DynamoDB transaction: the pointer put (`attribute_not_exists`) and the `AIRATE#<sub>` / `DAY#<utc date>` counter update with the condition of Requirement 9 (decided 2026-11-28, Requirement 17 criteria 58 to 62). Cancellation reasons by entry index: pointer exists means idempotent replay (no second count, return the stored card); counter means `PROPOSAL_RATE_LIMITED`; anything else means `PROPOSAL_UNAVAILABLE`. On a cancellation or error the artifact this call wrote is deleted. Because the counter moves only with the pointer, a refused, failed or replayed turn is never charged, and approve and reject never touch the counter.
+7. Return the reply with `uiActions` replaced by `reviewScenarioProposal` built from the stored artifact.
+
+The fixed messages for the five failures (`PROPOSAL_NOT_ALLOWED`, `PROPOSAL_STALE`, `PROPOSAL_INVALID`, `PROPOSAL_UNAVAILABLE`, `PROPOSAL_RATE_LIMITED`) live in the API as an `en-US`/`es-MX` table with a key-parity test. The Helper Lambda needs write access it does not have today (artifact bucket `ai/` prefix, `PROPOSAL#` pointer items): requested from `infra-agent` (Request_Register row IR-H1).
+
+### Approval and reject (`services/api`, owner `geo-agent`)
+
+- `approveCandidate` is unchanged except for two checks that apply only when `proposal.origin === 'HELPER_CHAT'`: `expectedHeadVersionId` must equal `sourceScenarioVersionId` (else `VERSION_CONFLICT`), and the Decision_Record must not be `REJECTED` (else `PROPOSAL_DECIDED`). After `writeVersion` succeeds it records `ACCEPTED` best effort with a conditional put. The write cannot fail the approval; a lost marker means a later reject is not blocked, and the version stands. Legacy planning proposals behave exactly as before.
+- New route `POST /projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject`, permission `proposal.approve`, `idempotent: true`, body `RejectCandidateRequest`, response `CandidateDecision`. It loads the pointer (404 if missing or foreign, same rule as approval), conditional-puts `PROPOSAL#<id>` / `DECISION#<candidateId>` = `REJECTED`, and returns 200 (same body on replay, `PROPOSAL_DECIDED` if `ACCEPTED`). It reads no artifact and writes no version.
+
+### Web: bridge, card and editor
+
+**Bridge extension** (`apps/web/src/shared/helper/helper-bridge.tsx`, owner `web-shell-agent`). The shell stays feature-agnostic.
+
+```ts
+export type HelperProposalAvailability = 'READY' | 'STALE' | 'NOT_ALLOWED';
+export type HelperProposalOutcome =
+  | { kind: 'ACCEPTED'; scenarioVersionId: string; href: string }
+  | { kind: 'REJECTED' }
+  | { kind: 'CANCELLED' }
+  | { kind: 'STALE' }
+  | { kind: 'FAILED'; code: ErrorCode; retryable: boolean; messageKey: MessageKey };
+export interface HelperProposalPort {
+  availability(card: HelperReviewAction): HelperProposalAvailability;
+  preview(card: HelperReviewAction): void;
+  clearPreview(proposalId: string): void;
+  accept(card: HelperReviewAction): Promise<HelperProposalOutcome>;
+  reject(card: HelperReviewAction): Promise<HelperProposalOutcome>;
+}
+// HelperBridge adds: registerProposalPort(port): () => void;  proposalPort(): HelperProposalPort | null
+// hook for features: useHelperProposalPort(port)
+```
+
+No port means `NO_EDITOR`. The shell does not know the approval endpoint, scenario stores or editor state.
+
+**Proposal_Card** (`SpinProposalCard.tsx`, rendered by `SpinMessages.tsx`; state machine in `use-helper-chat.ts`, session memory only). It subscribes nothing itself: `use-helper-chat` extracts the `reviewScenarioProposal` action from the reply, keeps it with the message, and dispatches it through the bridge so the editor previews it. Controls and states follow Requirements 17.15 to 17.19, 17.39 to 17.49. Text keys are `helper.proposal.*` in both catalogs, using "road segment" and "intersection".
+
+**Editor adapter** (`features/editor/helper/proposal-port.tsx`, owner `map-editor-agent`, the only editor file that registers the port). `availability` = `STALE` if `card.sourceScenarioVersionId` is not the editor's head, `NOT_ALLOWED` if `availability['proposal.approve']` is false, else `READY`. `preview` reuses `proposal-preview.ts`. `accept` follows the Proposal_Review_Panel flow: unsaved-changes `ConfirmDialog`, `proposalsApprove` endpoint with `expectedHeadVersionId`, then the existing `approveReloadConfirmed` path to load the new head; it maps error codes to outcomes (`VERSION_CONFLICT` to `STALE`, others to `FAILED`). `reject` calls a new `proposalsReject` endpoint in `endpoints.ts`. Idempotency keys: `helper-accept-<sha256(proposalId|candidateId|expectedHeadVersionId)[:40]>` and `helper-reject-<sha256(proposalId|candidateId)[:40]>`; both match the 16 to 128 character key pattern.
+
+### Idempotency summary
+
+| Step | Key | Replay behavior |
+|---|---|---|
+| Chat turn | existing `idempotencyKey` (header and body) | agent cache returns the same reply |
+| Persist | `proposalId` hashed from project, sub, `sessionId`, `idempotencyKey` | stored card returned, nothing written twice, a different draft on replay is ignored |
+| Accept | `helper-accept-…` with head id | same 201 version after a lost response; after a reload the new head gives a new key |
+| Reject | `helper-reject-…` | same 200 |
+
+Whether a failed (non-2xx) approval is cached by the Idempotency_Record is verified in task 17.5 and the retry rule of criterion 43 depends on it.
+
+### Error and failure mapping
+
+| Where | Condition | Result |
+|---|---|---|
+| Agent | scope missing / role lacks `proposal.request` | reply text only (17.2, 17.3) |
+| Agent | reference unresolved, schema, wording | no draft; reply names IDs |
+| Agent | `UNGROUNDED_NUMBER` after repair | existing safe reply, `uiActions: []`, logged with category |
+| Helper_API | role, stale head, invalid, write failure | fixed message `PROPOSAL_*`, nothing persisted (or artifact cleaned) |
+| Helper_API | daily counter exhausted | HTTP 200, fixed message `PROPOSAL_RATE_LIMITED` ("daily AI limit reached; Spín still answers questions"), no card, artifact deleted, logged as `RATE_LIMITED` (17.60) |
+| Helper_API | Limits_Parameters read fails | fixed message `PROPOSAL_UNAVAILABLE`, nothing persisted (17.61) |
+| Approve | `VERSION_CONFLICT` | card `STALE`, editor reloads head |
+| Approve | `NETWORK_REVISION_MISMATCH` | card `FAILED`, final |
+| Approve | `VALIDATION_ERROR`, `UNKNOWN_REFERENCE` | card `FAILED` with field errors, no retry |
+| Approve/Reject | `PROPOSAL_DECIDED` | card shows the earlier decision |
+| Approve/Reject | `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, network | card `FAILED`, retry with same key |
+| Approve/Reject | `FORBIDDEN`, `NOT_FOUND` | card `NOT_ALLOWED` / `FAILED`, no detail |
+
+### Decisions of 2026-11-28 (Requirement 17 questions, all resolved)
+1. **Reject is server-side** (A-26): reject endpoint and Decision_Record stay; the UI-only fallback is rejected.
+2. **`goal` optional exactly when `origin` is `HELPER_CHAT`** (A-24); consumer audit stays in task 15.3.
+3. **Helper proposals count against the daily limit** (A-28): one unit per turn that persists a new Helper_Proposal, enforced in the persist step above, shared `AIRATE#` counter, failure code `PROPOSAL_RATE_LIMITED`. Needs from `infra-agent`: `ssm:GetParameter` on the limit and `UpdateItem` with `LeadingKeys` `AIRATE#*` for the Helper Lambda (IR-H2, task 18.2). Web-shell shows the fixed reply and the unsaved-card notice (task 20.5).
+4. **Card lost on reload is accepted** (A-27, criteria 63 and 64): the card shows a fixed "not saved" notice; the stored proposal is harmless.
+5. **Accept only from the editor** (A-27): `NO_EDITOR` stays.
+6. **`MAX_HELPER_TOOL_CALLS` is 8** (A-29): latency measured in 16.6; measured value: _not yet recorded_.
+### Out of scope
+
+Simulation from chat or any predicted effect; demand and zone edits; multi-candidate proposals; editing a proposal in chat; accepting outside the editor; stored chat history or a list of past Helper_Proposals; changes to the Planning_API, Planning_Worker or Proposal_Review_Panel.
 
 ## Correctness Properties
 
@@ -769,6 +984,51 @@ Every property is one Hypothesis test, 100 examples under the root `conftest.py`
 
 **Validates: Requirements 13.8, 13.9**
 
+### Property 31: A proposal turn changes nothing and returns at most one draft
+
+*For all* generated Helper_Chat requests, tool results and model scripts (including scripts that call `propose_scenario_edit` several times, with malformed arguments, or after the budget is spent), the Planning_Agent made no call to a write endpoint or store, and the reply holds at most one `proposeScenarioEdit` entry, and none when the role lacks `proposal.request`, a scope field is missing, or the turn was blocked.
+
+**Validates: Requirements 17.1, 17.2, 17.3, 17.5, 17.23, 17.51**
+
+### Property 32: Draft numbers trace to the request, a tool result, an operation or a Computed_Change
+
+*For all* generated drafts (operations of every type, rationale, assumptions and risks containing numbers formatted in both locales, user messages with and without numbers) the numeric guard accepts a Numeric_Token exactly when it equals a number of the message or context, of a tool result, of an operation parameter or ID digit run, or of the Computed_Change, and rejects every other token including metric-like numbers and percentages. The Computed_Change values equal the `Decimal` arithmetic on the network data and the operations.
+
+**Validates: Requirements 17.6, 17.16, 17.20, 17.21, 17.22, 17.24**
+
+### Property 33: The Helper_API persists only validated drafts, once, and artifact first
+
+*For all* generated drafts, heads, roles and failure injections (artifact write, pointer write, validator errors, unresolved references, a retried turn), either nothing is stored, or one artifact and one pointer exist for the derived `proposalId` with `validated: true`, `origin: HELPER_CHAT`, one candidate and no message text; a retry yields the same `proposalId` and no second write; a pointer is never visible without its artifact; and a failed pointer write leaves no artifact that this call wrote.
+
+**Validates: Requirements 17.9, 17.10, 17.12, 17.13, 17.14, 17.52**
+
+### Property 34: Only the Approval_Endpoint creates a version, and only on the proposal's source head
+
+*For all* generated Helper_Proposals, head versions and decision states, a scenario version exists after the interaction exactly when the Approval_Endpoint returned 201, its `createdBy` is `AI_APPROVED` with the caller, proposal and candidate IDs, `expectedHeadVersionId` differing from `sourceScenarioVersionId` gives `VERSION_CONFLICT` with no write, and a `REJECTED` Decision_Record gives `PROPOSAL_DECIDED` with no write.
+
+**Validates: Requirements 17.30, 17.31, 17.32, 17.34, 17.56**
+
+### Property 35: Reject records a decision and changes nothing else
+
+*For all* generated states of the store, a successful reject leaves every scenario, version, run and artifact byte-equal, writes exactly one Decision_Record `REJECTED`, returns the same body on replay, and returns `PROPOSAL_DECIDED` after `ACCEPTED`.
+
+**Validates: Requirements 17.35, 17.36, 17.37, 17.38**
+
+### Property 36: Proposal_Card state follows the port outcomes and permissions
+
+*For all* sequences of Review_Actions, port availabilities (including no port) and outcomes, the pure card state function never enables Accept outside `PROPOSED`, never enables a control without `proposal.approve`, shows `STALE` when the head differs, ends in a terminal state with no controls, and the same sequence produces the same state. The model-based check runs against the pure state function, not the DOM.
+
+**Validates: Requirements 17.19, 17.27, 17.28, 17.39, 17.40, 17.41, 17.43, 17.44, 17.45**
+
+### Property 37: Proposal strings exist in both locales
+
+*For all* message keys under `helper.proposal.*`, the editor adapter keys and the Helper_API fixed messages, the `en-US` and `es-MX` catalogs hold the same key set and every placeholder of one locale appears in the other, and none uses the words edge or junction in text shown to users.
+
+**Validates: Requirements 17.15, 17.49**
+
+### Property 38: Helper proposals count once per persisted proposal against the shared daily limit
+*For all* generated sequences of Helper_Chat turns (text only, refused, failed, replayed with the same `idempotencyKey`, proposal persisted), planning admissions, approve and reject calls, subjects, UTC days and a limit in 1..500, the subject's counter for a UTC day equals the number of admitted planning requests plus the number of newly persisted Helper_Proposals, a proposal turn with the counter at the limit persists no pointer and no artifact and returns the `PROPOSAL_RATE_LIMITED` message with no card, and no other event changes the counter.
+**Validates: Requirements 17.58, 17.59, 17.60, 17.62**
 ## Error Handling
 
 Every error response is an `ErrorEnvelope` built with `to_error_envelope`, so `retryable` comes from `ERROR_CODE_TABLE` and no exception text, stack or AWS detail reaches a client.

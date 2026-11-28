@@ -436,6 +436,116 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - Confirm gate G5 without a deploy: the G5 bundle produced by the Recorded_Model path was approved through the `geo-agent` Approval_Endpoint handler against in-memory or emulated stores seeded from the Zona Río fixture, `validatePatchSet` returned `valid: true` on the Merged_Operations, and a scenario version was created with `parentVersionId` equal to `sourceScenarioVersionId` and `createdBy.kind` `AI_APPROVED`. Name the command and its exit code from the owning workspace (for example `pnpm --filter @simtj/api test`). If that test has not landed, report G5 as not reached and name the blocker.
   - Report the measured admission p95 against the fakes, the property test wall times, which recordings are `scripted` and which `live`, the pinned `strands-agents` and `bedrock-agentcore` versions with the R-08 checks, every Request_Register row and contract or cross-spec gap still open (IR-015 amendments, A-06, A-09, A-14, G-12, the `ai/` orphan sweep, the idempotency parity fixtures, the `validatePatchSet` run over `approvable-candidates.json`), and every test not run with its blocker. Ensure all pass, and ask the user if questions arise.
 
+- [ ] 15. Helper proposals: contracts (Requirement 17) — **Owner: `contracts-agent`** (request through the Request_Register; own PR, merges first, no feature code)
+  - [ ] 15.1 Add the Helper proposal contract delta
+    - Constants `HELPER_UI_ACTION_TYPES` (+ `reviewScenarioProposal`), `HELPER_AGENT_UI_ACTION_TYPES`, `HELPER_PROPOSAL_FAILURES` (includes `PROPOSAL_RATE_LIMITED`, decided 2026-11-28), `MAX_HELPER_PROPOSAL_OPERATIONS` (20), `PROPOSAL_ORIGINS`, `PROPOSAL_DECISIONS`; schemas `HelperReviewScenarioProposalAction`, `HelperComputedChange`, `HelperProposeScenarioEditAction`, `HelperAgentChatResponse`, `RejectCandidateRequest`, `CandidateDecision`; `PlanningProposal` gains `origin` and optional `goal` with RF-14b; error code `PROPOSAL_DECIDED` (409, not retryable). MINOR bump of `HelperChatResponse` and `PlanningProposal` schema versions; `DECISIONS.md` records A-24 and the DC-49 follow-up.
+    - _Requirements: 17.5, 17.10, 17.11, 17.18, 17.34, 17.55, 17.60_
+  - [ ] 15.2 Add fixtures, registry entries and generated artifacts
+    - Fixtures for a review action, a draft, a reject request and response, a Helper_Proposal without `goal`, and one invalid case each (second review action, draft in the public schema, `HELPER_CHAT` with two candidates, `goal` with `HELPER_CHAT`). Registry, JSON Schema and Pydantic regenerate. TypeScript and Python parse every fixture identically.
+    - Verify: `pnpm --filter @simtj/contracts build`, `pnpm --filter @simtj/contracts test --run`, `uv run pytest packages/contracts` exit 0.
+    - _Requirements: 17.5, 17.11, 17.55_
+  - [ ] 15.3 Audit consumers of `PlanningProposal.goal`
+    - List every reader of `proposal.goal` in TypeScript and Python and attach the list to the PR, so the owners of `apps/web/src/features/editor/**` and `services/agents/planning/**` update them in their tasks. No consumer edit in this PR.
+    - Verify: `pnpm typecheck` lists the consumers that must narrow `goal`; the PR records them.
+    - _Requirements: 17.55, 17.56_
+
+- [ ] 16. Helper proposals: product agent (Requirement 17) — **Owner: `planning-agent`**, depends on 15
+  - [ ] 16.1 Reproduce the logged `UNGROUNDED_NUMBER` cases first
+    - Add Recorded_Model cases for requests such as "increase green time to 100 s", "pon el verde en 2 minutos" and a headway change. Record the offending token classes per case (message number, unit conversion, derived total or difference, other) in the PR. No guard change in this sub-task.
+    - Verify: `uv run pytest services/agents/planning/src/simtj_planning_agent/helper` exits 0 with the new cases marked with their `modelId` (`scripted` or `live`).
+    - _Requirements: 17.20, 17.23, A-25_
+  - [ ] 16.2 Implement `propose_scenario_edit` and Computed_Change
+    - Tool spec, argument validation (`OperationSchema` union, 1 to 20 operations), stable rejection codes, `Decimal` Computed_Change (`phaseDurationSeconds`, `cycleSeconds`, `headwayMinutes`; `before` from network data, `null` when none), turn-scoped draft holder, registration only for `proposal.request` roles with full scope, `TOOL_SET_VERSION` and `PROMPT_VERSION` bump, `MAX_HELPER_TOOL_CALLS` from 6 to 8 (decided 2026-11-28).
+    - _Requirements: 17.1 to 17.5, 17.21, 17.65_
+  - [ ] 16.3 Run the Output_Guard checks on the draft and extend the numeric sources
+    - Reuse `guard/references.py`, `assumptions.py`, `wording.py`, NOTE_ECHO and `guard/numeric.py` (`allowed_numbers`). Add Computed_Change numbers to the Tool_Ledger. Add the narrow extension of `reply_guard` so a proposal turn's reply may use operation parameters. No other number is newly allowed.
+    - _Requirements: 17.6, 17.7, 17.16, 17.20 to 17.24_
+  - [ ] 16.4 Return the draft as `proposeScenarioEdit`
+    - `ui_actions()` emits the draft only for a clean turn; a guardrail, policy or ungrounded outcome returns `uiActions: []`. The agent reply parses as `HelperAgentChatResponse`. A request without a scope or a role without the permission gets text only.
+    - _Requirements: 17.2, 17.3, 17.5, 17.23_
+  - [ ] 16.5 Write tests, including the property tests
+    - Example tests per criterion (happy path, invalid operation with its rejection code, unresolved reference, missing scope, viewer role). `test_property_31_helper_proposal_turn.py` and `test_property_32_helper_proposal_numbers.py`, named and documented per the property-test rule. Counterexamples from 16.1 become example tests.
+    - Verify: `uv run pytest services/agents/planning`, `uv run ruff check .`, `uv run ruff format --check .` exit 0.
+    - _Requirements: 17.1 to 17.8, 17.20 to 17.24, 17.51_
+  - [ ] 16.6 Recorded evals and a measured latency note
+    - Add the Helper proposal cases to the Eval_Dataset (direction reversal, signal phase, transit headway, ambiguous target, unresolved edge). Report measured turn latency with a proposal (p50, p95, tool calls used per case) at `MAX_HELPER_TOOL_CALLS` 8 against the 25 s timeout, from the live test where an Environment exists, otherwise state that it was not measured. Record the number in the PR and in the "Decisions of 2026-11-28" item 6 of `design.md`. If p95 exceeds the timeout, report it and ask the product owner; do not lower the cap silently.
+    - _Requirements: 17.4, 17.7, 17.51, 17.65_
+
+- [ ] 17. Helper proposals: Helper_API, approval and reject — **Owner: `geo-agent`** (`services/api/**`; request through the Request_Register), depends on 15 and 16.4
+  - [ ] 17.1 Implement `domain/helper-proposals.ts`
+    - Steps 1 to 7 of design "Helper_API: persist step": permission, head check, deterministic IDs, merge, references, validator, artifact then pointer, replay, cleanup (the daily-limit transaction of step 6 is task 17.6), and the five fixed `en-US`/`es-MX` messages. Reply replacement with `reviewScenarioProposal`; reject a product-agent reply that already holds one.
+    - _Requirements: 17.9 to 17.14, 17.52_
+  - [ ] 17.2 Wire `handlers/helper.ts` and the agent port
+    - Validate the agent reply as `HelperAgentChatResponse`, call 17.1, validate the outgoing `HelperChatResponse`. Logs carry only the allowed fields.
+    - _Requirements: 17.5, 17.11, 17.53_
+  - [ ] 17.3 Add the origin checks and Decision_Record to `approveCandidate`
+    - Head equals source and Decision_Record not `REJECTED`, for `origin: HELPER_CHAT` only; best-effort `ACCEPTED` record after `writeVersion`. Legacy proposals unchanged.
+    - _Requirements: 17.30 to 17.34, 17.56_
+  - [ ] 17.4 Add the reject route
+    - `handlers/reject.ts`, route table, `proposal.approve` permission, idempotent, conditional write, replay and `PROPOSAL_DECIDED` rules.
+    - _Requirements: 17.35 to 17.37, 17.46_
+  - [ ] 17.6 Count Helper proposals against the daily limit (decided 2026-11-28)
+    - Read `maxAiRequestsPerUserPerDay` through the same limits reader semantics as the Planning_API (missing or non-numeric fails closed to `PROPOSAL_UNAVAILABLE`). Replace the plain pointer write of 17.1 with one transaction: pointer put (`attribute_not_exists`) plus `AIRATE#<sub>` / `DAY#<utc>` update with the Requirement 9 condition, and map cancellation reasons by entry index (pointer exists: replay, no count; counter: `PROPOSAL_RATE_LIMITED`; other: `PROPOSAL_UNAVAILABLE`). Delete the artifact on any cancellation. Add the `PROPOSAL_RATE_LIMITED` fixed message in `en-US` and `es-MX` with key parity, and log `failureCategory` `RATE_LIMITED`. Approve and reject untouched. Injected clock for the UTC day.
+    - Tests: example tests (counted once, text-only turn not counted, refused turn not counted, replay not counted, exhausted gives the message and no pointer or artifact, limits read failure); `property-38` test against the in-memory ports (Property 38). Parity check that the counter key and update expression match Requirement 9.
+    - Verify: `pnpm --filter @simtj/api test --run`, `pnpm --filter @simtj/api typecheck`, `pnpm lint` exit 0.
+    - _Requirements: 17.58 to 17.62_
+  - [ ] 17.5 Write tests, including the property tests
+    - Example tests per criterion and fixture-based boundary tests against the in-memory ports and the Zona Río fixture; a test of what the Idempotency_Record does with a failed approval (decides criterion 43 wording). `property-33`, `property-34` and `property-35` tests.
+    - Verify: `pnpm --filter @simtj/api test --run`, `pnpm --filter @simtj/api typecheck`, `pnpm lint` exit 0.
+    - _Requirements: 17.9 to 17.14, 17.30 to 17.38, 17.43, 17.46, 17.52_
+    - Rate-limit tests are in 17.6.
+
+- [ ] 18. Helper proposals: infrastructure request — **Owner: `infra-agent`** (`infrastructure/cdk/**`), runs in parallel with 16 and 17
+  - [ ] 18.1 Grant the Helper Lambda the writes of 17.1 and the approval Lambda the Decision_Record
+    - IR-H1: artifact bucket `put` under `projects/*/ai/*` for the Helper Lambda, DynamoDB `PutItem` with a condition on `PROPOSAL#` pointer and `DECISION#` items, `DeleteObject` limited to the key it wrote, reject route and its permission in the Api_Stack. No new service.
+    - Verify: `pnpm --filter infrastructure synth` and the CDK assertion tests exit 0.
+    - _Requirements: 17.10, 17.34, 17.36_
+
+  - [ ] 18.2 Grant the Helper Lambda the daily-limit access (IR-H2, decided 2026-11-28)
+    - `ssm:GetParameter` on the `maxAiRequestsPerUserPerDay` parameter and DynamoDB `UpdateItem` with `LeadingKeys` `AIRATE#*` for the Helper Lambda, usable in the same transaction as the IR-H1 pointer `PutItem`. Existing parameter, no new service. CDK assertion test: the grant is limited to that parameter and key prefix.
+    - Verify: `pnpm --filter infrastructure synth` and the CDK assertion tests exit 0.
+    - _Requirements: 17.59, 17.61_
+- [ ] 19. Helper proposals: editor port — **Owner: `map-editor-agent`** (`apps/web/src/features/editor/**`), depends on 15, 17.3, 17.4 and 20.1
+  - [ ] 19.1 Add `proposalsReject` and the Helper_Proposal_Port
+    - `endpoints.ts` entry, `helper/proposal-port.tsx` with `availability`, `preview`, `clearPreview`, `accept`, `reject`; key derivation as in the design; reuse of `proposal-preview.ts`, the unsaved-changes `ConfirmDialog` and the head reload path; error mapping table.
+    - _Requirements: 17.25 to 17.30, 17.33, 17.35, 17.38 to 17.43_
+  - [ ] 19.2 Update the `proposal.goal` consumers listed in 15.3
+    - Narrow optional `goal` in the editor panel and views.
+    - _Requirements: 17.55, 17.56_
+  - [ ] 19.3 Write tests, including the keyboard path
+    - Port unit tests with fake endpoints (happy accept, unsaved-changes decline, `VERSION_CONFLICT`, `NETWORK_REVISION_MISMATCH`, `VALIDATION_ERROR`, retry with the same key, reject replay), a catalog-key parity test for the editor strings, and a keyboard-only test of accept through the confirmation dialog.
+    - Verify: `pnpm --filter @simtj/web test --run`, `pnpm --filter @simtj/web typecheck`, `pnpm lint` exit 0.
+    - _Requirements: 17.25 to 17.33, 17.35 to 17.43, 17.48, 17.49_
+
+- [ ] 20. Helper proposals: shell card and bridge — **Owner: `web-shell-agent`** (`apps/web/src/shared/helper/**`, `apps/web/src/app/**`), depends on 15; 20.1 merges before 19
+  - [ ] 20.1 Extend the HelperBridge with the proposal port
+    - `registerProposalPort`, `proposalPort`, `useHelperProposalPort`, the `HelperProposalPort` types. No import from `features/`. Without a provider or a port nothing happens.
+    - _Requirements: 17.25, 17.27, 17.28_
+  - [ ] 20.2 Build `SpinProposalCard` and the card state function
+    - Pure `proposalCardState(action, availability, outcome, history)` in `use-helper-chat.ts`'s module, the component with the order of 17.15, no metric display, "Not simulated. No predicted results.", `role="group"`, polite live region, focus management, link to the new version. `helper.proposal.*` keys in `en-US.json` and `es-MX.json`, including the fixed "card is not saved; reloading removes it" notice (17.64).
+    - _Requirements: 17.15 to 17.19, 17.64, 17.27, 17.33, 17.39, 17.44, 17.45, 17.47 to 17.49_
+  - [ ] 20.3 Dispatch the Review_Action through the bridge
+    - `use-helper-chat` extracts the action, stores it with the message and dispatches it for preview; clears the preview on a terminal state or close.
+    - _Requirements: 17.25, 17.26_
+  - [ ] 20.4 Write tests, including the property tests
+    - Component tests for every state, a11y check for the card, `property-36` model-based test on the pure state function, `property-37` catalog parity test.
+    - Verify: `pnpm --filter @simtj/web test --run`, `pnpm --filter @simtj/web typecheck`, `pnpm lint` exit 0.
+    - _Requirements: 17.15 to 17.19, 17.27, 17.39 to 17.49_
+
+  - [ ] 20.5 Show the daily-limit reply and the limitation (decided 2026-11-28)
+    - A reply carrying the API's `PROPOSAL_RATE_LIMITED` text renders as an ordinary assistant message with no card, no preview and no controls; no client-side counting or limit text is invented. The helper limitations list includes that cards are not saved across reloads (17.63). Strings in `en-US.json` and `es-MX.json` with key parity (covered by `property-37`).
+    - Verify: `pnpm --filter @simtj/web test --run`, `pnpm --filter @simtj/web typecheck`, `pnpm lint` exit 0.
+    - _Requirements: 17.60, 17.63, 17.64_
+- [ ] 21. Helper proposals: integrated slice — **Owner: `integration-owner`** (`tests/e2e/**`), depends on 16, 17, 19, 20
+  - [ ] 21.1 Local-fixture end-to-end test
+    - With the Recorded_Model and in-memory stores seeded from Zona Río: chat message, card, preview, Accept, a new `AI_APPROVED` version, and the same flow ending in Reject with no new version. Labeled a local fixture; no claim of a cloud or live-model run.
+    - _Requirements: 17.10, 17.15, 17.25 to 17.38_
+  - [ ] 21.2 Environment-dependent live test (skipped by marker)
+    - One real Helper proposal against a deployed Environment, recording measured latency and the grounding outcome. Skipped everywhere else with the reason stated.
+    - _Requirements: 17.20 to 17.24, 17.51_
+  - [ ] 21.3 Checkpoint
+    - Run the Verify commands of tasks 15 to 21 on a clean clone, report what ran and what was blocked, and list anything still unresolved. The six Requirement 17 questions are resolved (2026-11-28, A-24, A-26 to A-29).
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -472,7 +582,14 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 20, "tasks": ["12.4"] },
     { "id": 21, "tasks": ["12.6", "12.7", "12.8", "12.10", "12.11"] },
     { "id": 22, "tasks": ["12.12", "13.1", "13.2"] },
-    { "id": 23, "tasks": ["13.3"] }
+    { "id": 23, "tasks": ["13.3"] },
+    { "id": 24, "tasks": ["15.1"] },
+    { "id": 25, "tasks": ["15.2", "15.3", "16.1", "18.1", "18.2", "20.1"] },
+    { "id": 26, "tasks": ["16.2", "17.1", "17.3", "17.4", "20.2"] },
+    { "id": 27, "tasks": ["16.3", "17.2", "17.6", "19.1", "20.3"] },
+    { "id": 28, "tasks": ["16.4", "16.5", "17.5", "19.2", "20.4", "20.5"] },
+    { "id": 29, "tasks": ["16.6", "19.3", "21.1", "21.2"] },
+    { "id": 30, "tasks": ["21.3"] }
   ]
 }
 ```

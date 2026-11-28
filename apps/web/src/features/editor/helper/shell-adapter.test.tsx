@@ -105,7 +105,11 @@ describe('Feature: 2d-editor under the shell HelperBridgeProvider', () => {
     });
     expect(bridge.snapshot().networkRevisionId).toBeTruthy();
     await vi.waitFor(() => {
-      const last = registrations.at(-1) as { scenarioId?: string; scenarioVersionId?: string };
+      // The map-focus registration (empty until the map is ready) is a separate, later entry.
+      const last = registrations.findLast((r) => (r as { scenarioId?: string }).scenarioId) as {
+        scenarioId?: string;
+        scenarioVersionId?: string;
+      };
       expect(last.scenarioId).toMatch(/^scn-/);
       expect(last.scenarioVersionId).toMatch(/^v\d{6}$/);
     });

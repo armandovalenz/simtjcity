@@ -36,7 +36,7 @@ import { LatestRunChip } from './run/LatestRunChip';
 import { SimulateControl } from './run/SimulateControl';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { ToolRail } from './panels/ToolRail';
-import { EditorHelperBridge } from './helper/shell-adapter';
+import { EditorHelperBridge, EditorHelperFocus } from './helper/shell-adapter';
 import { RouteHighlightProvider } from './helper/route-highlight-store';
 import { RouteHighlightNotice } from './helper/RouteHighlightNotice';
 import { ToolProvider, toolForKey, useTool } from './panels/tool-context';
@@ -222,6 +222,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
           <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
             <MapProvider initialView={INITIAL_VIEW}>
               <NetworkOverlay />
+              <EditorHelperFocus />
               <MapChrome />
               <ZoneLayer />
               <ZoneVertexLayer />

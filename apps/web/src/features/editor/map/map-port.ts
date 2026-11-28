@@ -48,6 +48,7 @@ export type MapEventType =
   | 'click'
   | 'dblclick'
   | 'move'
+  | 'moveend'
   | 'style.load'
   | 'mousedown'
   | 'mouseup'
@@ -90,6 +91,13 @@ export interface MapPort {
   getZoom(): number;
   getBearing(): number;
   getPitch(): number;
+  /** The visible bounds; optional so a fake without a viewport still fits the port. */
+  getBounds?(): {
+    getWest(): number;
+    getSouth(): number;
+    getEast(): number;
+    getNorth(): number;
+  };
   getCanvasContainer(): HTMLElement;
   /** Screen position of a coordinate, for the Box_Draft keyboard handle (18.6). */
   project?(lngLat: LngLat): { x: number; y: number };

@@ -94,20 +94,15 @@ function mount(
 const toggle = (name = 'Spín'): HTMLElement => screen.getByRole('button', { name });
 
 describe('gating', () => {
-  it.each(['simtj-admin', 'simtj-scenario-admin'] as const)(
-    'renders for %s (helper.use)',
-    (role) => {
-      mount({}, { role });
-      expect(toggle()).toBeTruthy();
-    },
-  );
-  it.each(['simtj-scenario-runner', 'simtj-player'] as const)(
-    'does not render for %s even as a project member',
-    (role) => {
-      mount({}, { role });
-      expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();
-    },
-  );
+  it.each([
+    'simtj-admin',
+    'simtj-scenario-admin',
+    'simtj-scenario-runner',
+    'simtj-player',
+  ] as const)('renders for %s as a project member (helper.use)', (role) => {
+    mount({}, { role });
+    expect(toggle()).toBeTruthy();
+  });
   it('does not render without membership of the active project', () => {
     mount({}, { member: false });
     expect(screen.queryByRole('button', { name: 'Spín' })).toBeNull();

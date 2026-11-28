@@ -105,6 +105,7 @@ interface WebSystem {
     iotWssOrigin: string;
     artifactOrigin: string;
     terrainOrigin?: string;
+    cognitoIdpOrigin?: string;
   };
 }
 
@@ -229,6 +230,9 @@ function buildWebSystem(env: Env, top: Record<string, unknown>): WebSystem {
       artifactOrigin: `https://${storage.artifactBucket.bucketRegionalDomainName}`,
       ...(config.tiles.terrainSourceUrl !== undefined
         ? { terrainOrigin: new URL(config.tiles.terrainSourceUrl).origin }
+        : {}),
+      ...(config.auth.demoPasswordLogin
+        ? { cognitoIdpOrigin: `https://cognito-idp.${config.region}.amazonaws.com` }
         : {}),
     },
   };
@@ -527,6 +531,11 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
     },
   );
 
+  it('allows the regional Cognito IdP origin in connect-src in dev only (ADR-016)', () => {
+    const idp = 'https://cognito-idp.us-west-2.amazonaws.com';
+    expect(JSON.stringify(cspHeaderValue(templateFor('dev')))).toContain(idp);
+    expect(JSON.stringify(cspHeaderValue(templateFor('demo')))).not.toContain('cognito-idp');
+  });
   it.each(ENVS)(
     "leaves script-src exactly 'self' — no unsafe-eval/inline widening (21.14) in %s",
     (env) => {

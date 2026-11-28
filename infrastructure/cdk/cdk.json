@@ -6,6 +6,7 @@
         "webDomainName": "dev.simtjcity.forkork.com",
         "webHostedZoneName": "forkork.com",
         "webOrigins": ["https://dev.simtjcity.forkork.com", "http://localhost:5173"],
+        "demoPasswordLogin": true,
         "sesSenderDomain": "forkork.com",
         "sesSenderLocalPart": "noreply",
         "sesExistingIdentity": false,

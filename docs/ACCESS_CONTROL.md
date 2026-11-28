@@ -88,3 +88,15 @@ Y = allowed in projects where the user is a member (Admin: all projects).
   Passkeys are a later option.
 - `evaluation.request` and `helper.use` are withheld from Scenario Runner and 3D Player to bound Bedrock cost.
   Confirm.
+
+## Dev demo accounts (exception to D-03, ADR-016)
+
+In the `dev` Environment only, two demo accounts can sign in with a password
+instead of an email one-time code: one `simtj-scenario-runner` and one
+`simtj-player`, both with non-deliverable placeholder emails on the reserved
+`demo.simtj.invalid` domain, and both members of the demo project only. There
+is no Admin or Scenario Admin demo account. Credentials live in Secrets Manager
+(`/simtj/dev/auth/demo-users`). Risks are shared credentials, no MFA and no email
+recovery; the mitigations are least-privilege roles, dev only, rotation,
+CloudTrail and session revocation. Procedures are in `docs/runbooks/demo-users.md`.
+Every other user still signs in with an email one-time code.

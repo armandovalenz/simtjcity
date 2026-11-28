@@ -100,6 +100,9 @@ const SCRIPT = {
   setAuthSecrets: join(SCRIPTS_DIR, 'set-auth-secrets.sh'),
   createE2eUsers: join(SCRIPTS_DIR, 'create-e2e-users.sh'),
   revokeSessions: join(SCRIPTS_DIR, 'revoke-user-sessions.sh'),
+  createDemoUsers: join(SCRIPTS_DIR, 'create-demo-users.sh'),
+  removeDemoUsers: join(SCRIPTS_DIR, 'remove-demo-users.sh'),
+  rotateDemoUsers: join(SCRIPTS_DIR, 'rotate-demo-user-passwords.sh'),
   guard: join(SCRIPTS_DIR, 'lib', 'guard.sh'),
 } as const;
 
@@ -263,6 +266,9 @@ describe('require_interactive refuses unattended runs with exit 3 and zero AWS c
     ['set-auth-secrets.sh', SCRIPT.setAuthSecrets, ['dev']],
     ['create-e2e-users.sh', SCRIPT.createE2eUsers, ['dev']],
     ['revoke-user-sessions.sh', SCRIPT.revokeSessions, ['dev', 'someuser']],
+    ['create-demo-users.sh', SCRIPT.createDemoUsers, ['dev']],
+    ['remove-demo-users.sh', SCRIPT.removeDemoUsers, ['dev']],
+    ['rotate-demo-user-passwords.sh', SCRIPT.rotateDemoUsers, ['dev']],
   ];
 
   it.each(guarded)('CI=1 → exit 3, no AWS calls: %s', (_label, path, args) => {
@@ -334,6 +340,9 @@ describe('every operator script wires require_env correctly (structural)', () =>
     ['set-auth-secrets.sh', SCRIPT.setAuthSecrets, true],
     ['create-e2e-users.sh', SCRIPT.createE2eUsers, true],
     ['revoke-user-sessions.sh', SCRIPT.revokeSessions, false],
+    ['create-demo-users.sh', SCRIPT.createDemoUsers, true],
+    ['remove-demo-users.sh', SCRIPT.removeDemoUsers, true],
+    ['rotate-demo-user-passwords.sh', SCRIPT.rotateDemoUsers, true],
   ];
 
   it.each(envTaking)(

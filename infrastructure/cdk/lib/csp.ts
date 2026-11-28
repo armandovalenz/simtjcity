@@ -40,6 +40,12 @@ export interface CspInput {
    * `connect-src` and `img-src` only (A-39 widening), never elsewhere.
    */
   terrainOrigin?: string;
+  /**
+   * Regional Cognito IdP origin (`https://cognito-idp.<region>.amazonaws.com`),
+   * set only when the dev-only demo password sign-in is on (ADR-016). Added to
+   * `connect-src` only.
+   */
+  cognitoIdpOrigin?: string;
 }
 
 /** The MapTiler tile provider origin (ADR-010), present in several directives. */
@@ -89,6 +95,7 @@ export function buildCsp(i: CspInput): string {
     i.artifactOrigin,
     MAPTILER_ORIGIN,
     ...(i.terrainOrigin ? [i.terrainOrigin] : []),
+    ...(i.cognitoIdpOrigin ? [i.cognitoIdpOrigin] : []),
   ]);
 
   const formAction = dedupe(["'self'", i.cognitoOrigin]);

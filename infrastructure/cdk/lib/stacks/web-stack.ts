@@ -518,6 +518,9 @@ export class WebStack extends SimtjStack {
       ...(this.config.tiles.terrainSourceUrl !== undefined
         ? { terrainOrigin: originOf(this.config.tiles.terrainSourceUrl) }
         : {}),
+      ...(this.config.auth.demoPasswordLogin
+        ? { cognitoIdpOrigin: `https://cognito-idp.${this.config.region}.amazonaws.com` }
+        : {}),
     });
   }
 

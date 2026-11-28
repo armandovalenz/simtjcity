@@ -481,3 +481,25 @@ describe('loadConfig example — rejected value never reaches the message', () =
     expect((err as ConfigError).message).not.toContain('12345secret');
   });
 });
+
+// ---------------------------------------------------------------------------
+// demoPasswordLogin — dev-only flag (ADR-016)
+// ---------------------------------------------------------------------------
+
+describe('loadConfig example — demoPasswordLogin', () => {
+  it('defaults to false in dev and demo', () => {
+    expect(loadWith('dev', {}).auth.demoPasswordLogin).toBe(false);
+    expect(loadWith('demo', {}).auth.demoPasswordLogin).toBe(false);
+  });
+  it('is accepted in dev', () => {
+    expect(loadWith('dev', { demoPasswordLogin: true }).auth.demoPasswordLogin).toBe(true);
+  });
+  it('is rejected in demo with SIMTJ_CONFIG_INVALID: demoPasswordLogin', () => {
+    expectError('demo', { demoPasswordLogin: true }, 'SIMTJ_CONFIG_INVALID: demoPasswordLogin');
+  });
+  it('is on in committed dev cdk.json and absent from committed demo', () => {
+    const committed = cdkJson.context.environments as Record<string, Record<string, unknown>>;
+    expect(committed['dev']?.['demoPasswordLogin']).toBe(true);
+    expect(committed['demo']).not.toHaveProperty('demoPasswordLogin');
+  });
+});

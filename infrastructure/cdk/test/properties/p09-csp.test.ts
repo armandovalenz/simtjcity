@@ -187,3 +187,26 @@ describe('Feature: infrastructure-security', () => {
     );
   });
 });
+
+describe('Feature: infrastructure-security (cognitoIdpOrigin, ADR-016)', () => {
+  const base: CspInput = {
+    apiOrigin: 'https://api.example.com',
+    cognitoOrigin: 'https://auth.example.com',
+    iotWssOrigin: 'wss://iot.example.com',
+    artifactOrigin: 'https://bucket.s3.us-west-2.amazonaws.com',
+  };
+  const idp = 'https://cognito-idp.us-west-2.amazonaws.com';
+  it('adds the Cognito IdP origin to connect-src only when set', () => {
+    const byName = Object.fromEntries(
+      parseCsp(buildCsp({ ...base, cognitoIdpOrigin: idp })).map((d) => [d.name, d.sources]),
+    );
+    expect(byName['connect-src']).toContain(idp);
+    for (const [name, sources] of Object.entries(byName)) {
+      if (name !== 'connect-src') expect(sources).not.toContain(idp);
+    }
+  });
+  it('leaves the header unchanged when unset (demo stays as before)', () => {
+    expect(buildCsp(base)).not.toContain('cognito-idp');
+    expect(buildCsp(base)).toBe(buildCsp({ ...base }));
+  });
+});

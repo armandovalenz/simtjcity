@@ -1,0 +1,96 @@
+{
+  "caseId": "focus-jam-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-28T06:43:30Z",
+  "promptVersion": "helper-system@1+3e04bf5a7be2",
+  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "922d5abfc099d98c61ba7d4382bf1f408b9eee2ef2a30498cd31c7861b4d7e0c",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_focus_area"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"rankBy\": \"congestion\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "e87f262e0f89441f5619fc2bafa3bb16b8fb2f7f320583eed77dada64ddee8a7",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "In the area you are looking at, the busiest road segments over the whole run are 29511754#4 (Avenida Sintetica Uno), class Congested, and 788663356 (Calle Sintetica Dos), Heavy. Those classes are simulated from synthetic demand and averaged over the run, as the layer draws them. They are not observed traffic. Hypotheses worth checking: the timing of signal 14073401563, or a change in lane count between connected road segments."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

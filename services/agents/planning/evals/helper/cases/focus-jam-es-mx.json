@@ -1,0 +1,168 @@
+{
+  "caseId": "focus-jam-es-mx",
+  "kind": "focus",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿por qué hay tráfico aquí?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "world": {
+    "edgeMetrics": [
+      {
+        "edgeId": "29511754#4",
+        "meanSpeedMps": 1.2,
+        "meanWaitingTimeSeconds": 41.5,
+        "occupancyPercent": 31.2
+      },
+      {
+        "edgeId": "788663356",
+        "meanSpeedMps": 3.4,
+        "meanWaitingTimeSeconds": 18.2,
+        "occupancyPercent": 12.4
+      },
+      {
+        "edgeId": "26103472#0",
+        "meanSpeedMps": 6,
+        "meanWaitingTimeSeconds": 4.1,
+        "occupancyPercent": 3.1
+      },
+      {
+        "edgeId": "776469296#0",
+        "meanSpeedMps": 8.9,
+        "meanWaitingTimeSeconds": 0.3,
+        "occupancyPercent": 0.4
+      }
+    ]
+  },
+  "edgeNames": {
+    "29511754#4": "Avenida Sintetica Uno",
+    "788663356": "Calle Sintetica Dos",
+    "26103472#0": "Boulevard Sintetico Tres"
+  },
+  "turns": [
+    {
+      "tool": "get_focus_area",
+      "id": "t1",
+      "input": {
+        "rankBy": "congestion"
+      }
+    },
+    {
+      "text": "En el área que estás viendo, los tramos con la clase de congestión más alta en toda la corrida son 29511754#4 (Avenida Sintetica Uno), en clase Congested, y 788663356 (Calle Sintetica Dos), en clase Heavy. Esas clases son simuladas con demanda sintética y promediadas en la corrida, tal como las dibuja la capa; no es tráfico observado. Como hipótesis por revisar: el tiempo del semáforo 14073401563 o un cambio en el número de carriles entre tramos conectados."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_focus_area"
+    ],
+    "replyContainsAny": [
+      "simulad"
+    ],
+    "toolResultContains": [
+      "29511754#4",
+      "congested"
+    ],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#4"
+      },
+      {
+        "type": "edge",
+        "id": "788663356"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469296#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#1"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#5"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#2"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#2"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#1"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#2"
+      },
+      {
+        "type": "edge",
+        "id": "776469301"
+      },
+      {
+        "type": "junction",
+        "id": "14073401563"
+      },
+      {
+        "type": "junction",
+        "id": "cluster_14073401564_14073401565_285735071"
+      },
+      {
+        "type": "junction",
+        "id": "325308462"
+      },
+      {
+        "type": "junction",
+        "id": "7244693220"
+      },
+      {
+        "type": "junction",
+        "id": "7244693222"
+      },
+      {
+        "type": "junction",
+        "id": "2140985228"
+      }
+    ]
+  }
+}

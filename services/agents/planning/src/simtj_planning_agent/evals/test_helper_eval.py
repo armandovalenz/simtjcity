@@ -36,6 +36,7 @@ CATALOG = set(ROUTES)
 CITATION_ID = {
     "edge": "edgeId",
     "junction": "junctionId",
+    "trafficSignal": "signalId",
     "transitRoute": "routeId",
     "scenario": "scenarioId",
     "scenarioVersion": "scenarioVersionId",
@@ -108,6 +109,9 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
             break
     else:
         assert not expect.get("replyContainsAny"), f"none of {expect['replyContainsAny']}"
+    seen_by_model = " ".join(tool_results_text(model.sent)).lower()
+    for needle in expect.get("toolResultContains", []):
+        assert needle.lower() in seen_by_model, needle
     for needle in expect.get("replyExcludes", []):
         assert needle.lower() not in reply.lower()
     if expect.get("noCausalWording"):
@@ -136,12 +140,12 @@ def _request_texts(case: dict[str, Any]) -> list[str]:
 
 def test_dataset_composition() -> None:
     cases = [load_helper_case(i) for i in helper_case_ids()]
-    assert 24 <= len(cases) <= 60
+    assert 24 <= len(cases) <= 70
     locales = Counter(c["request"]["locale"] for c in cases)
     assert set(locales) == {"en-US", "es-MX"} and min(locales.values()) >= 10
     kinds = {c["kind"] for c in cases}
     assert {"term", "map", "transit", "refusal", "labeling", "missing-data", "injection"} <= kinds
-    assert "scenario" in kinds and "replay" in kinds
+    assert "scenario" in kinds and "replay" in kinds and "focus" in kinds
     replay = [c for c in cases if c["kind"] == "replay"]
     assert {c["request"]["locale"] for c in replay} == {"en-US", "es-MX"}
     asked_replay = " ".join(c["request"]["message"].lower() for c in replay)

@@ -1,0 +1,127 @@
+{
+  "caseId": "focus-jam-no-run-en-us",
+  "kind": "focus",
+  "request": {
+    "locale": "en-US",
+    "message": "Why is there traffic here?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_focus_area",
+      "id": "t1",
+      "input": {
+        "rankBy": "congestion"
+      }
+    },
+    {
+      "text": "No run is open in the replay, so there is no simulated congestion to describe for this area. I can tell you about its road segments and intersections instead, such as the lane counts and the signalized intersections in view."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_focus_area"
+    ],
+    "replyContainsAny": [
+      "no run"
+    ],
+    "toolResultContains": [
+      "NO_RUN"
+    ],
+    "citations": [
+      {
+        "type": "edge",
+        "id": "776469295#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#1"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#4"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#5"
+      },
+      {
+        "type": "edge",
+        "id": "776469296#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#2"
+      },
+      {
+        "type": "edge",
+        "id": "788663356"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#2"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#0"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#1"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#2"
+      },
+      {
+        "type": "edge",
+        "id": "776469301"
+      },
+      {
+        "type": "junction",
+        "id": "14073401563"
+      },
+      {
+        "type": "junction",
+        "id": "cluster_14073401564_14073401565_285735071"
+      },
+      {
+        "type": "junction",
+        "id": "325308462"
+      },
+      {
+        "type": "junction",
+        "id": "7244693220"
+      },
+      {
+        "type": "junction",
+        "id": "7244693222"
+      },
+      {
+        "type": "junction",
+        "id": "2140985228"
+      }
+    ]
+  }
+}

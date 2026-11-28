@@ -67,6 +67,13 @@ NO_SELECTION: Final = {
     "selectedJunctionIds": [],
     "selectedTransitRouteIds": [],
 }
+FOCUS_CONTEXT: Final = {
+    "focus": {
+        "center": [-117.0280101, 32.5262971],
+        "zoom": 17.2,
+        "bounds": [-117.03, 32.5245, -117.026, 32.528],
+    },
+}
 STOPS_QUESTION: Final = "revisa la cantidad de paradas que hay en el mapa"
 # Never appears in a log line: the user's message, a tool name, the model's words.
 SECRET: Final = "private-question-marker"
@@ -276,6 +283,21 @@ CASES: Final[dict[str, Case]] = {
     ),
     "success-scenario-citations-en-us": (
         lambda: _turn(_scenario_turns_en(), locale="en-US", **SCENARIO_REQUEST),
+        "response",
+        None,
+    ),
+    "success-selected-signal-en-us": (
+        lambda: _turn(
+            [
+                tool_turn("get_signal_programs", "t1", {}),
+                text_turn(
+                    "The selected traffic signal 14073401563 has 4 phases and a cycle of "
+                    "90 seconds."
+                ),
+            ],
+            locale="en-US",
+            context={**NO_SELECTION, "selectedSignalIds": ["14073401563"], **FOCUS_CONTEXT},
+        ),
         "response",
         None,
     ),
@@ -615,6 +637,25 @@ def test_the_ts_validator_rejects_a_metric_citation_not_from_the_result_manifest
     metric["source"] = "RUN"
     (result,) = check_bodies({"forged": body}).values()
     assert result["valid"] is False and result["kind"] != "response"
+
+
+def test_a_traffic_signal_citation_is_accepted_in_its_dc53_shape_and_only_from_the_network(
+    outcomes: dict[str, tuple[dict[str, Any], dict[str, Any]]],
+) -> None:
+    """Validates DC-53: ``trafficSignal`` carries ``signalId`` and a network or patch set source."""
+    body, result = outcomes["success-selected-signal-en-us"]
+    assert result["valid"] and result["schema"] == "HelperChatResponse", result
+    assert body["citations"] == [
+        {
+            "type": "trafficSignal",
+            "signalId": "14073401563",
+            "networkRevisionId": "net-fixture-zona-rio-v1",
+            "source": "NETWORK_REVISION",
+        }
+    ]
+    forged = {**body, "citations": [{**body["citations"][0], "source": "TRANSIT_CATALOG"}]}
+    (rejected,) = check_bodies({"forged": forged}).values()
+    assert rejected["valid"] is False and rejected["kind"] != "response"
 
 
 def _scenario_body() -> tuple[dict[str, Any], None]:

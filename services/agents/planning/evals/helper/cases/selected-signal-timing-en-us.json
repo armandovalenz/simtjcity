@@ -1,0 +1,60 @@
+{
+  "caseId": "selected-signal-timing-en-us",
+  "kind": "focus",
+  "request": {
+    "locale": "en-US",
+    "message": "How long is the cycle of this signal?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      },
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "The selected traffic signal 14073401563 has 4 phases and a cycle of 90 seconds in network revision net-fixture-zona-rio-v1."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_signal_programs"
+    ],
+    "replyContainsAny": [
+      "90"
+    ],
+    "toolResultContains": [
+      "signalId"
+    ],
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "14073401563"
+      }
+    ]
+  }
+}

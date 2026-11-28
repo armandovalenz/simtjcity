@@ -206,6 +206,9 @@ class ScenarioWorld:
     extra_runs: list[dict[str, Any]] = field(default_factory=list)  # FAILED/RUNNING runs
     head_version: str = HEAD_VERSION
     present: bool = True
+    # SYNTHETIC whole-run per-edge figures of the baseline run (``EdgeMetricItem`` dicts). When set,
+    # the results view lists an ``edgeMetricsKey`` and serves the document; ``None`` lists none.
+    edge_metrics: list[dict[str, Any]] | None = None
 
     def _doc(self, name: str, doc: dict[str, Any]) -> httpx.Response:
         status = self.fail.get(name)

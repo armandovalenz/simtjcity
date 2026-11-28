@@ -1,0 +1,66 @@
+{
+  "caseId": "find-landmark-roundabout-es-mx",
+  "kind": "focus",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿dónde está el Monumento Cuauhtémoc?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    }
+  },
+  "edgeNames": {
+    "776469296#0": "Glorieta Monumento Cuauhtémoc"
+  },
+  "turns": [
+    {
+      "tool": "find_streets",
+      "id": "t1",
+      "input": {
+        "name": "Monumento Cuauhtémoc"
+      }
+    },
+    {
+      "text": "El monumento es una etiqueta del mapa base y no está en los datos de la red, pero la red tiene un tramo llamado Glorieta Monumento Cuauhtémoc, encontrado por nombre en la revisión de red net-fixture-zona-rio-v1. Está entre los tramos del área que estás viendo."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "find_streets"
+    ],
+    "replyContainsAny": [
+      "Glorieta"
+    ],
+    "toolResultContains": [
+      "776469296#0"
+    ],
+    "citations": [
+      {
+        "type": "edge",
+        "id": "776469296#0"
+      },
+      {
+        "type": "junction",
+        "id": "cluster_14073401564_14073401565_285735071"
+      }
+    ]
+  }
+}

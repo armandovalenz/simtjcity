@@ -251,6 +251,7 @@ export interface Screen extends RenderResult {
   readonly services: AppServices & {
     readonly auth: {
       readonly signIn: ReturnType<typeof vi.fn>;
+      readonly signInWithPassword: ReturnType<typeof vi.fn>;
       readonly completeCallback: ReturnType<typeof vi.fn>;
       readonly signOut: ReturnType<typeof vi.fn>;
     };
@@ -306,7 +307,12 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
   });
 
   const services = {
-    auth: { signIn: vi.fn(), completeCallback: o.completeCallback ?? vi.fn(), signOut: vi.fn() },
+    auth: {
+      signIn: vi.fn(),
+      signInWithPassword: vi.fn(),
+      completeCallback: o.completeCallback ?? vi.fn(),
+      signOut: vi.fn(),
+    },
     session: writer,
     bus,
     ...(o.realtimeHost === undefined ? {} : { realtimeHost: o.realtimeHost }),

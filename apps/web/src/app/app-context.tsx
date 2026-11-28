@@ -7,7 +7,7 @@ import type { SessionWriter } from '../shared/session/session-store';
 import type { AuthModule } from './auth/auth-module';
 
 export interface AppServices {
-  readonly auth: Pick<AuthModule, 'signIn' | 'completeCallback' | 'signOut'>;
+  readonly auth: Pick<AuthModule, 'signIn' | 'signInWithPassword' | 'completeCallback' | 'signOut'>;
   readonly session: SessionWriter;
   readonly bus: Pick<BusAdmin, 'setProjectActive'>;
   /** Absent in screen tests that do not exercise live runs (Requirement 20). */

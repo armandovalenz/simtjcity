@@ -50,6 +50,44 @@ describe.each(SUPPORTED_LOCALES)('axe-core, WCAG 2.2 AA, %s', (locale) => {
     await expectNoViolations();
   });
 
+  describe('/sign-in with the demo password option (dev only)', () => {
+    const open = async (): Promise<ReturnType<typeof renderBrowserScreen>> => {
+      const screenUnderTest = renderBrowserScreen(
+        <PublicShell routeId="signIn">
+          <SignInPage />
+        </PublicShell>,
+        { locale, userSub: null, path: '/sign-in', config: { demoPasswordLogin: true } },
+      );
+      await screen.findByRole('button', { name: text(locale, 'auth.passwordOption') });
+      return screenUnderTest;
+    };
+    it('option has no violations', async () => {
+      await open();
+      await expectNoViolations();
+    });
+    it('form, keyboard-only, with the generic error has no violations', async () => {
+      const user = userEvent.setup();
+      const s = await open();
+      s.services.auth.signInWithPassword.mockResolvedValue({ kind: 'failed' });
+      screen.getByRole('button', { name: text(locale, 'auth.signInButton') }).focus();
+      await user.tab();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: text(locale, 'auth.passwordOption') }),
+      );
+      await user.keyboard('{Enter}');
+      const username = screen.getByLabelText(text(locale, 'auth.usernameLabel'));
+      expect(document.activeElement).toBe(username);
+      await expectNoViolations();
+      await user.keyboard('demo.runner.01@demo.simtj.invalid');
+      await user.tab();
+      await user.keyboard('not-the-password{Enter}');
+      await screen.findByText(text(locale, 'auth.passwordFailed'));
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(text(locale, 'auth.passwordLabel')),
+      );
+      await expectNoViolations();
+    });
+  });
   it('/projects has no violations', async () => {
     renderBrowserScreen(shell('projects', <ProjectPicker />), { locale, path: '/projects' });
     await screen.findByText(PROJECT_NAME);

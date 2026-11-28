@@ -7,7 +7,11 @@ import type { MessageKey, MessageParams, Translated } from '../../shared/i18n/i1
 import { newCorrelationId as defaultCorrelationId } from '../../shared/ids';
 import type { ClientLogger } from '../../shared/logging/types';
 import { UnauthenticatedError } from '../../shared/session/unauthenticated-error';
-import type { SessionClaims, SessionWriter } from '../../shared/session/session-store';
+import type {
+  SessionClaims,
+  SessionWriter,
+  SignInMethod,
+} from '../../shared/session/session-store';
 import { sanitizeReturnTarget } from '../guard/return-target';
 import { buildAuthorizeUrl, buildLogoutUrl } from './authorize-url';
 import { classifyCallback, type PendingSignIn } from './callback';
@@ -42,8 +46,19 @@ export type CallbackOutcome =
     }
   | { kind: 'accessDenied'; correlationId: string };
 
+/** Result of the dev-only demo password sign-in. `failed` carries no reason (no enumeration). */
+export type PasswordSignInOutcome = { kind: 'signedIn'; returnTo: string } | { kind: 'failed' };
 export interface AuthModule {
   signIn(returnTo: string): Promise<void>;
+  /**
+   * Dev-only demo accounts (exception to D-03). Choice-based `USER_AUTH` with the `PASSWORD` first
+   * factor, sent to the Cognito IDP endpoint over HTTPS. The password is never stored or logged.
+   */
+  signInWithPassword(
+    username: string,
+    password: string,
+    returnTo: string,
+  ): Promise<PasswordSignInOutcome>;
   completeCallback(search: URLSearchParams): Promise<CallbackOutcome>;
   getAccessToken(): Promise<string>;
   endSession(reason: 'expired' | 'refreshFailed'): void;
@@ -150,6 +165,43 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
     return (await response.json()) as unknown;
   }
 
+  /** One Cognito IDP JSON call. Throws on any non-2xx status; the body is never surfaced. */
+  async function idpCall(target: string, payload: Record<string, unknown>): Promise<unknown> {
+    const response = await deps.fetchFn(
+      new URL(`https://cognito-idp.${deps.config.cognitoRegion}.amazonaws.com/`),
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-amz-json-1.1',
+          'X-Amz-Target': `AWSCognitoIdentityProviderService.${target}`,
+        },
+        body: JSON.stringify(payload),
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      },
+    );
+    if (!response.ok) throw new Error('IDP_REJECTED');
+    return (await response.json()) as unknown;
+  }
+  function readAuthResult(body: unknown): TokenSet | null {
+    if (typeof body !== 'object' || body === null) return null;
+    const result = (body as Record<string, unknown>)['AuthenticationResult'];
+    if (typeof result !== 'object' || result === null) return null;
+    const r = result as Record<string, unknown>;
+    if (
+      typeof r['IdToken'] !== 'string' ||
+      typeof r['AccessToken'] !== 'string' ||
+      typeof r['RefreshToken'] !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      idToken: r['IdToken'],
+      accessToken: r['AccessToken'],
+      refreshToken: r['RefreshToken'],
+    };
+  }
   function roleChanged(next: Role | null): void {
     // 1. publish, 2. clear cache and Visible_Project set, 3. announce, 4. reset the bus for null.
     deps.session.setClaims(currentClaims);
@@ -195,6 +247,8 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
         clientId: sessionClientId,
         nowSeconds: nowSeconds(),
         origin: currentClaims?.origin === 'sessionHook' ? 'sessionHook' : 'managedLogin',
+        // A refresh keeps how the user signed in.
+        signInMethod: currentClaims?.signInMethod ?? 'emailCode',
       });
       if (!check.ok) throw new Error('TOKEN_REJECTED');
       // Pin the identity: a refresh must never switch the session to another user.
@@ -234,13 +288,14 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
 
   function establish(
     tokens: TokenSet,
-    options: { clientId: string; origin: TokenOrigin },
+    options: { clientId: string; origin: TokenOrigin; signInMethod?: SignInMethod },
   ): TokenCheck {
     const check = validateTokens(tokens, {
       issuer,
       clientId: options.clientId,
       nowSeconds: nowSeconds(),
       origin: options.origin,
+      ...(options.signInMethod === undefined ? {} : { signInMethod: options.signInMethod }),
     });
     if (!check.ok) return check;
     sessionClientId = options.clientId;
@@ -300,6 +355,49 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
       );
     },
 
+    async signInWithPassword(username, password, returnTo) {
+      const correlationId = newId();
+      const failed = (category: string): PasswordSignInOutcome => {
+        fail('AUTH_PASSWORD_SIGNIN_FAILED', category, correlationId);
+        return { kind: 'failed' };
+      };
+      if (username.length === 0 || password.length === 0) return failed('EMPTY_CREDENTIALS');
+      let tokens: TokenSet | null;
+      try {
+        let body = await idpCall('InitiateAuth', {
+          AuthFlow: 'USER_AUTH',
+          ClientId: deps.config.cognitoClientId,
+          AuthParameters: {
+            USERNAME: username,
+            PREFERRED_CHALLENGE: 'PASSWORD',
+            PASSWORD: password,
+          },
+        });
+        // Cognito may still answer with the PASSWORD challenge instead of tokens.
+        if (typeof body === 'object' && body !== null) {
+          const b = body as Record<string, unknown>;
+          if (b['ChallengeName'] === 'PASSWORD' && typeof b['Session'] === 'string') {
+            body = await idpCall('RespondToAuthChallenge', {
+              ChallengeName: 'PASSWORD',
+              ClientId: deps.config.cognitoClientId,
+              Session: b['Session'],
+              ChallengeResponses: { USERNAME: username, PASSWORD: password },
+            });
+          }
+        }
+        tokens = readAuthResult(body);
+      } catch {
+        return failed('IDP_REJECTED');
+      }
+      if (tokens === null) return failed('NO_TOKENS');
+      const check = establish(tokens, {
+        clientId: deps.config.cognitoClientId,
+        origin: 'managedLogin',
+        signInMethod: 'password',
+      });
+      if (!check.ok) return failed(check.reason);
+      return { kind: 'signedIn', returnTo: sanitizeReturnTarget(returnTo, deps.origin) };
+    },
     async completeCallback(search) {
       // The pending item is removed before anything else, so it never outlives the callback (1.10).
       const raw = deps.sessionStorage.getItem(PENDING_KEY);

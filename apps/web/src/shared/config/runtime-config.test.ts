@@ -42,6 +42,15 @@ describe('loadRuntimeConfig', () => {
     expect(calls[0]?.init).toMatchObject({ cache: 'no-store', credentials: 'same-origin' });
   });
 
+  it('accepts demoPasswordLogin as an optional boolean and rejects other types', async () => {
+    const parse = (extra: Record<string, unknown>) =>
+      loadRuntimeConfig(respond(200, JSON.stringify({ ...VALID, ...extra })), { origin: ORIGIN });
+    const on = await parse({ demoPasswordLogin: true });
+    expect(on.ok && on.config.demoPasswordLogin).toBe(true);
+    const absent = await parse({});
+    expect(absent.ok && absent.config.demoPasswordLogin).toBeUndefined();
+    expect((await parse({ demoPasswordLogin: 'true' })).ok).toBe(false);
+  });
   it('accepts a config that omits terrainSourceUrl', async () => {
     const withoutTerrain = Object.fromEntries(
       Object.entries(VALID).filter(([key]) => key !== 'terrainSourceUrl'),

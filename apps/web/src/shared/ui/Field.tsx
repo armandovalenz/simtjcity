@@ -4,6 +4,7 @@
 import {
   useId,
   type InputHTMLAttributes,
+  type Ref,
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -19,6 +20,8 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   /** Rendered after the control, e.g. `FieldErrorText`. */
   error?: ReactNode;
   containerClassName?: string;
+  /** React 19 passes `ref` as a prop. */
+  ref?: Ref<HTMLInputElement>;
 }
 
 export function TextField({

@@ -159,9 +159,32 @@ class FixtureApi:
                 return not_found
             if self.results_status != 200:
                 return _json(self.results_status, {"code": "VALIDATION_ERROR"})
-            key = self._baseline["manifest"]["metricsKey"]
+            manifest = self._baseline["manifest"]
+            key = manifest["metricsKey"]
             urls = [{"s3Key": key, "url": self._presigned("/" + key), "expiresAt": EXPIRES}]
-            return _json(200, {"run": run, "manifest": self._baseline["manifest"], "urls": urls})
+            if self.world.edge_metrics is not None:  # SYNTHETIC per-edge document (FAKE)
+                edge_key = manifest["metricsKey"].replace("metrics.json", "edge-metrics.json")
+                self._files["/" + edge_key] = canonical_json(
+                    {
+                        "schemaVersion": "1.0.0",
+                        "networkRevisionId": NETWORK_REVISION_ID,
+                        "items": self.world.edge_metrics,
+                    }
+                ).encode()
+                checksum = {"s3Key": edge_key, "checksum": "sha256:" + "6" * 64}
+                manifest = {
+                    **manifest,
+                    "edgeMetricsKey": edge_key,
+                    "artifactChecksums": [*manifest["artifactChecksums"], checksum],
+                }
+                urls.append(
+                    {
+                        "s3Key": edge_key,
+                        "url": self._presigned("/" + edge_key),
+                        "expiresAt": EXPIRES,
+                    }
+                )
+            return _json(200, {"run": run, "manifest": manifest, "urls": urls})
         return not_found
 
     def _study_area(self) -> dict[str, Any]:

@@ -89,6 +89,8 @@ def run_helper_case(case: dict[str, Any], model: Any) -> HelperResult:
         api.world.extra_runs.append(failed_run())
     if world.get("runningRun"):
         api.world.extra_runs.append(running_run())
+    if "edgeMetrics" in world:  # SYNTHETIC per-edge whole-run figures (FAKE)
+        api.world.edge_metrics = world["edgeMetrics"]
     if world.get("noBaselineRun"):
         api.with_baseline_run = False
     deps, _ = make_deps(api, [])

@@ -1,0 +1,57 @@
+{
+  "caseId": "find-landmark-ask-select-es-mx",
+  "kind": "focus",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿dónde está Plaza Río?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    }
+  },
+  "edgeNames": {
+    "776469296#0": "Glorieta Monumento Cuauhtémoc"
+  },
+  "turns": [
+    {
+      "tool": "find_streets",
+      "id": "t1",
+      "input": {
+        "name": "Plaza Río"
+      }
+    },
+    {
+      "text": "No encuentro una calle o glorieta con ese nombre en los datos de la red. Los comercios y lugares son etiquetas del mapa base, así que selecciónalo en el mapa o acércate a él y vuelve a preguntar."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "find_streets"
+    ],
+    "replyContainsAny": [
+      "selecci"
+    ],
+    "toolResultContains": [
+      "basemap"
+    ],
+    "citations": []
+  }
+}

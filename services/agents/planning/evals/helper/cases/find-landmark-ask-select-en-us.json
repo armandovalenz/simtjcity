@@ -1,0 +1,57 @@
+{
+  "caseId": "find-landmark-ask-select-en-us",
+  "kind": "focus",
+  "request": {
+    "locale": "en-US",
+    "message": "where is Plaza Rio?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    }
+  },
+  "edgeNames": {
+    "776469296#0": "Glorieta Monumento Cuauhtémoc"
+  },
+  "turns": [
+    {
+      "tool": "find_streets",
+      "id": "t1",
+      "input": {
+        "name": "Plaza Rio"
+      }
+    },
+    {
+      "text": "I do not find a street or roundabout with that name in the network data. Shops and places are basemap labels, so please select it on the map or zoom to it and ask again."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "find_streets"
+    ],
+    "replyContainsAny": [
+      "select"
+    ],
+    "toolResultContains": [
+      "basemap"
+    ],
+    "citations": []
+  }
+}

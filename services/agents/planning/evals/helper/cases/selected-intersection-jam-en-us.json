@@ -1,0 +1,172 @@
+{
+  "caseId": "selected-intersection-jam-en-us",
+  "kind": "focus",
+  "request": {
+    "locale": "en-US",
+    "message": "Is this intersection congested?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [
+        "14073401563"
+      ],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "world": {
+    "edgeMetrics": [
+      {
+        "edgeId": "29511754#4",
+        "meanSpeedMps": 1.2,
+        "meanWaitingTimeSeconds": 41.5,
+        "occupancyPercent": 31.2
+      },
+      {
+        "edgeId": "788663356",
+        "meanSpeedMps": 3.4,
+        "meanWaitingTimeSeconds": 18.2,
+        "occupancyPercent": 12.4
+      },
+      {
+        "edgeId": "26103472#0",
+        "meanSpeedMps": 6,
+        "meanWaitingTimeSeconds": 4.1,
+        "occupancyPercent": 3.1
+      },
+      {
+        "edgeId": "776469296#0",
+        "meanSpeedMps": 8.9,
+        "meanWaitingTimeSeconds": 0.3,
+        "occupancyPercent": 0.4
+      }
+    ]
+  },
+  "edgeNames": {
+    "29511754#4": "Avenida Sintetica Uno",
+    "788663356": "Calle Sintetica Dos",
+    "26103472#0": "Boulevard Sintetico Tres"
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "junctionIds": [
+          "14073401563"
+        ]
+      }
+    },
+    {
+      "tool": "get_focus_area",
+      "id": "t2",
+      "input": {
+        "rankBy": "congestion",
+        "radiusMeters": 100
+      }
+    },
+    {
+      "text": "Intersection 14073401563 is signalized. Around it, the road segment with the highest whole-run congestion class is 29511754#4 (Avenida Sintetica Uno), Congested. That class is simulated from synthetic demand, not observed traffic. It could be worth checking the signal timing and the lane counts of the road segments that meet there."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_network_facts",
+      "get_focus_area"
+    ],
+    "replyContainsAny": [
+      "simulated"
+    ],
+    "toolResultContains": [
+      "congested"
+    ],
+    "citations": [
+      {
+        "type": "junction",
+        "id": "14073401563"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#4"
+      },
+      {
+        "type": "edge",
+        "id": "788663356"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469296#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#0"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#1"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#5"
+      },
+      {
+        "type": "edge",
+        "id": "776469295#2"
+      },
+      {
+        "type": "edge",
+        "id": "29511754#2"
+      },
+      {
+        "type": "edge",
+        "id": "26103472#1"
+      },
+      {
+        "type": "junction",
+        "id": "cluster_14073401564_14073401565_285735071"
+      },
+      {
+        "type": "junction",
+        "id": "7244693220"
+      },
+      {
+        "type": "junction",
+        "id": "7244693222"
+      },
+      {
+        "type": "junction",
+        "id": "2140985228"
+      },
+      {
+        "type": "junction",
+        "id": "4796513041"
+      }
+    ]
+  }
+}

@@ -1609,7 +1609,13 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             part: 1,
             partCount: 1,
             vehicles: [
-              { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90, vehicleType: 'passenger' },
+              {
+                vehicleId: 'veh1',
+                position: [-117.0, 32.5],
+                speedMps: 12.5,
+                headingDeg: 90,
+                vehicleType: 'passenger',
+              },
             ],
           },
         },
@@ -1632,7 +1638,13 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           part: 1,
           partCount: 1,
           vehicles: [
-            { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90, vehicleType: 'passenger' },
+            {
+              vehicleId: 'veh1',
+              position: [-117.0, 32.5],
+              speedMps: 12.5,
+              headingDeg: 90,
+              vehicleType: 'passenger',
+            },
           ],
         },
         arrayItem: (pointer, index, template) => {
@@ -2983,8 +2995,19 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           selectedJunctionIds: ['j1'],
           selectedTransitRouteIds: ['bus-01'],
           activeTool: 'TRANSIT',
+          playback: {
+            mode: 'REPLAY',
+            view: '3D',
+            simTimeSeconds: 120.5,
+            durationSeconds: 900,
+            playbackRate: 1,
+            paused: false,
+            layers: ['congestion'],
+            followedVehicleId: 'veh-1',
+          },
         },
-        arrayItem: (pointer, index) => `${pointer.slice(1, 10)}-${String(index)}`,
+        arrayItem: (pointer, index) =>
+          pointer.endsWith('/layers') ? 'congestion' : `${pointer.slice(1, 10)}-${String(index)}`,
       },
     ],
     HelperChatRequest: [
@@ -2994,6 +3017,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           areaId: 'area-001',
           scenarioId: 'scn-001',
           scenarioVersionId: 'v000001',
+          runId: 'run-001',
           networkRevisionId: 'net-001',
           sessionId: 'session-0123456789abcdef',
           idempotencyKey: 'idem-0123456789abcdef',
@@ -3004,9 +3028,22 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             selectedJunctionIds: ['j1'],
             selectedTransitRouteIds: ['bus-01'],
             activeTool: 'SELECT',
+            playback: {
+              mode: 'REPLAY',
+              view: '3D',
+              simTimeSeconds: 120.5,
+              durationSeconds: 900,
+              playbackRate: 1,
+              paused: false,
+              layers: ['congestion'],
+              followedVehicleId: 'veh-1',
+            },
           },
         },
-        arrayItem: (pointer, index) => `${pointer.split('/').at(-1) ?? 'x'}-${String(index)}`,
+        arrayItem: (pointer, index) =>
+          pointer.endsWith('/layers')
+            ? 'congestion'
+            : `${pointer.split('/').at(-1) ?? 'x'}-${String(index)}`,
       },
     ],
     HelperChatResponse: [

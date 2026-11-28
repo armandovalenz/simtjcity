@@ -1,0 +1,17 @@
+{
+  "selectedEdgeIds": [],
+  "selectedJunctionIds": [],
+  "selectedTransitRouteIds": [],
+  "playback": {
+    "mode": "LIVE",
+    "view": "2D",
+    "simTimeSeconds": 120.5,
+    "durationSeconds": 900,
+    "playbackRate": 16,
+    "paused": false,
+    "layers": [
+      "congestion",
+      "signals"
+    ]
+  }
+}

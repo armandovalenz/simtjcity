@@ -23,6 +23,9 @@ import { describe, expect, it } from 'vitest';
 import {
   CONTRACTS,
   HELPER_CITATION_SOURCES,
+  HELPER_PLAYBACK_LAYERS,
+  HELPER_PLAYBACK_MODES,
+  HELPER_PLAYBACK_VIEWS,
   HELPER_UI_ACTION_TYPES,
   MAX_HELPER_CITATIONS,
   MAX_HELPER_ID_LIST,
@@ -216,6 +219,72 @@ describe('HelperChatRequest', () => {
   });
 });
 
+describe('HelperChatRequest playback context (DC-52)', () => {
+  const PLAYBACK = {
+    mode: 'REPLAY',
+    view: '3D',
+    simTimeSeconds: 120.5,
+    durationSeconds: 900,
+    playbackRate: 1,
+    paused: false,
+    layers: ['congestion', 'signals'],
+  };
+  const withPlayback = (playback: unknown, extra: Record<string, unknown> = {}) => ({
+    ...REQUEST,
+    scenarioId: 'scn-001',
+    runId: 'run-001',
+    context: { ...EMPTY_CONTEXT, playback },
+    ...extra,
+  });
+  it('accepts a replay of a run, with and without a followed vehicle', () => {
+    expect(fieldPairs('HelperChatRequest', withPlayback(PLAYBACK))).toEqual([]);
+    expect(
+      fieldPairs('HelperChatRequest', withPlayback({ ...PLAYBACK, followedVehicleId: 'veh-12' })),
+    ).toEqual([]);
+  });
+  it('accepts a runId with a scenarioId and no playback context', () => {
+    expect(
+      fieldPairs('HelperChatRequest', { ...REQUEST, scenarioId: 'scn-001', runId: 'run-001' }),
+    ).toEqual([]);
+  });
+  it('is backward compatible: a request without runId or playback still parses', () => {
+    expect(fieldPairs('HelperChatRequest', REQUEST)).toEqual([]);
+  });
+  it('rejects a runId without a scenarioId as INVARIANT_VIOLATED', () => {
+    expect(fieldPairs('HelperChatRequest', { ...REQUEST, runId: 'run-001' })).toEqual([
+      ['/scenarioId', 'INVARIANT_VIOLATED'],
+    ]);
+  });
+  it('rejects a playback context without a runId as INVARIANT_VIOLATED', () => {
+    expect(fieldPairs('HelperChatRequest', withPlayback(PLAYBACK, { runId: undefined }))).toEqual([
+      ['/runId', 'INVARIANT_VIOLATED'],
+    ]);
+  });
+  it.each([
+    [{ ...PLAYBACK, mode: 'PAUSED' }, '/context/playback/mode', 'INVALID_ENUM'],
+    [{ ...PLAYBACK, view: '4D' }, '/context/playback/view', 'INVALID_ENUM'],
+    [{ ...PLAYBACK, playbackRate: 0.1 }, '/context/playback/playbackRate', 'OUT_OF_RANGE'],
+    [{ ...PLAYBACK, playbackRate: 32 }, '/context/playback/playbackRate', 'OUT_OF_RANGE'],
+    [{ ...PLAYBACK, layers: ['buildings'] }, '/context/playback/layers/0', 'INVALID_ENUM'],
+    [{ ...PLAYBACK, simTimeSeconds: -1 }, '/context/playback/simTimeSeconds', 'OUT_OF_RANGE'],
+    [{ ...PLAYBACK, simTimeSeconds: 7_201 }, '/context/playback/simTimeSeconds', 'OUT_OF_RANGE'],
+    [{ ...PLAYBACK, durationSeconds: 10 }, '/context/playback/durationSeconds', 'OUT_OF_RANGE'],
+    [{ ...PLAYBACK, note: 'free text' }, '/context/playback/note', 'UNDECLARED_PROPERTY'],
+  ])('rejects %j at %s', (playback, path, code) => {
+    expect(fieldPairs('HelperChatRequest', withPlayback(playback))).toEqual([[path, code]]);
+  });
+  it('exports the closed vocabularies in the documented order', () => {
+    expect(HELPER_PLAYBACK_MODES).toEqual(['REPLAY', 'LIVE']);
+    expect(HELPER_PLAYBACK_VIEWS).toEqual(['2D', '3D']);
+    expect(HELPER_PLAYBACK_LAYERS).toEqual([
+      'congestion',
+      'lanes',
+      'arrows',
+      'signals',
+      'pedestrians',
+    ]);
+  });
+});
 describe('HelperChatResponse scenario citations (DC-51)', () => {
   const NR = 'net-osm001';
   it.each([

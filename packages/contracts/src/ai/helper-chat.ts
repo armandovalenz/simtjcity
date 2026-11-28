@@ -37,6 +37,10 @@
 // - `HelperChatRequest`: a scenario version ID is scoped to its scenario, so `scenarioId`
 //   is present whenever `scenarioVersionId` is (DC-51). `INVARIANT_VIOLATED` at
 //   `/scenarioId`.
+// - `HelperChatRequest`: a run belongs to a scenario, so `scenarioId` is present whenever
+//   `runId` is (DC-52). `INVARIANT_VIOLATED` at `/scenarioId`.
+// - `HelperChatRequest`: the playback context describes one run, so `runId` is present
+//   whenever `context.playback` is (DC-52). `INVARIANT_VIOLATED` at `/runId`.
 // - `HelperMemoryClearRequest`: `recordIds` is present exactly when `scope` is `SELECTED`.
 //   `INVARIANT_VIOLATED` at `/recordIds`.
 import { z } from 'zod';
@@ -49,8 +53,17 @@ import {
   HELPER_DISCLOSURE,
   HELPER_MEMORY_CLEAR_SCOPES,
   HELPER_MEMORY_KINDS,
+  HELPER_PLAYBACK_LAYERS,
+  HELPER_PLAYBACK_MODES,
+  HELPER_PLAYBACK_VIEWS,
 } from '../constants/helper-chat.js';
-import { boundedArray, boundedInt, boundedSafeInt, boundedString } from '../primitives/bounded.js';
+import {
+  boundedArray,
+  boundedInt,
+  boundedNumber,
+  boundedSafeInt,
+  boundedString,
+} from '../primitives/bounded.js';
 import {
   ID_SCHEMAS,
   IDEMPOTENCY_KEY_PATTERN,
@@ -95,6 +108,23 @@ export const HelperMemoryIdSchema = boundedString('MAX_HELPER_MEMORY_ID_LENGTH',
 // ---------------------------------------------------------------------------
 
 /**
+ * What the user is watching on the playback page (DC-52): the mode, the 2D or 3D view,
+ * the position and length of the run in simulation seconds, the speed, whether it is
+ * paused, the layers switched on and the followed vehicle, if any. Closed sets and bounded
+ * numbers only: no free text. Strict. The run it describes is the request's `runId`.
+ */
+export const HelperPlaybackContextSchema = z.strictObject({
+  mode: z.enum(HELPER_PLAYBACK_MODES),
+  view: z.enum(HELPER_PLAYBACK_VIEWS),
+  simTimeSeconds: boundedNumber(0, 'MAX_RUN_DURATION_SECONDS'),
+  durationSeconds: boundedInt('MIN_RUN_DURATION_SECONDS', 'MAX_RUN_DURATION_SECONDS'),
+  playbackRate: boundedNumber('MIN_HELPER_PLAYBACK_RATE', 'MAX_HELPER_PLAYBACK_RATE'),
+  paused: z.boolean(),
+  layers: boundedArray(z.enum(HELPER_PLAYBACK_LAYERS), 'MAX_HELPER_PLAYBACK_LAYERS'),
+  followedVehicleId: SumoIdSchema.optional(),
+});
+export type HelperPlaybackContext = z.infer<typeof HelperPlaybackContextSchema>;
+/**
  * What the user has selected in the 2D editor when the message is sent. Edge, junction
  * and transit route IDs are SUMO IDs of the stated network revision; each list has at
  * most MAX_HELPER_ID_LIST entries. Strict.
@@ -104,6 +134,7 @@ export const HelperChatContextSchema = z.strictObject({
   selectedJunctionIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
   selectedTransitRouteIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
   activeTool: HelperActiveToolSchema.optional(),
+  playback: HelperPlaybackContextSchema.optional(),
 });
 export type HelperChatContext = z.infer<typeof HelperChatContextSchema>;
 
@@ -121,6 +152,7 @@ export const HelperChatRequestSchema = z
     areaId: ID_SCHEMAS.area.optional(),
     scenarioId: ID_SCHEMAS.scn.optional(),
     scenarioVersionId: VersionIdSchema.optional(),
+    runId: ID_SCHEMAS.run.optional(),
     networkRevisionId: ID_SCHEMAS.net.optional(),
     sessionId: HelperSessionIdSchema,
     idempotencyKey: IdempotencyKeySchema,
@@ -139,12 +171,23 @@ export const HelperChatRequestSchema = z
         'A selected edge or junction needs the network revision it belongs to.',
       );
     }
-    if (value.scenarioVersionId !== undefined && value.scenarioId === undefined) {
+    if (
+      (value.scenarioVersionId !== undefined || value.runId !== undefined) &&
+      value.scenarioId === undefined
+    ) {
       addRefinementIssue(
         ctx,
         ['scenarioId'],
         { fieldCode: 'INVARIANT_VIOLATED' },
-        'A scenario version needs the scenario it belongs to.',
+        'A scenario version or a run needs the scenario it belongs to.',
+      );
+    }
+    if (value.context.playback !== undefined && value.runId === undefined) {
+      addRefinementIssue(
+        ctx,
+        ['runId'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The playback context needs the run being watched.',
       );
     }
   });

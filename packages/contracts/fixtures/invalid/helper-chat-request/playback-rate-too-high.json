@@ -1,0 +1,26 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-rate-high",
+  "message": "x",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [],
+    "playback": {
+      "mode": "REPLAY",
+      "view": "3D",
+      "simTimeSeconds": 120.5,
+      "durationSeconds": 900,
+      "playbackRate": 32,
+      "paused": false,
+      "layers": [
+        "congestion",
+        "signals"
+      ]
+    }
+  },
+  "scenarioId": "scn-001",
+  "runId": "run-001"
+}

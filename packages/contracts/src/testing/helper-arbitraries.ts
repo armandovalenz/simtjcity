@@ -9,7 +9,16 @@ import {
   HELPER_ACTIVE_TOOLS,
   HELPER_CITATION_SOURCES,
   HELPER_MEMORY_KINDS,
+  HELPER_PLAYBACK_LAYERS,
+  HELPER_PLAYBACK_MODES,
+  HELPER_PLAYBACK_VIEWS,
 } from '../constants/helper-chat.js';
+import {
+  MAX_HELPER_PLAYBACK_RATE,
+  MAX_RUN_DURATION_SECONDS,
+  MIN_HELPER_PLAYBACK_RATE,
+  MIN_RUN_DURATION_SECONDS,
+} from '../constants/bounds.js';
 import { D02_METRICS } from '../constants/metrics.js';
 import {
   areaIdArbitrary,
@@ -60,13 +69,47 @@ const cursorArbitrary: fc.Arbitrary<string> = fc
 const idListArbitrary = (minLength: number): fc.Arbitrary<string[]> =>
   fc.array(sumoIdArbitrary, { minLength, maxLength: MAX_LIST });
 
-/** `context`: any selection, with or without an active tool. */
+/** `context.playback`: any mode, view, position, speed and layer set. */
+export const helperPlaybackContextArbitrary = fc.record(
+  {
+    mode: fc.constantFrom(...HELPER_PLAYBACK_MODES),
+    view: fc.constantFrom(...HELPER_PLAYBACK_VIEWS),
+    simTimeSeconds: fc.double({ min: 0, max: MAX_RUN_DURATION_SECONDS, noNaN: true }),
+    durationSeconds: fc.integer({
+      min: MIN_RUN_DURATION_SECONDS,
+      max: MAX_RUN_DURATION_SECONDS,
+    }),
+    playbackRate: fc.double({
+      min: MIN_HELPER_PLAYBACK_RATE,
+      max: MAX_HELPER_PLAYBACK_RATE,
+      noNaN: true,
+    }),
+    paused: fc.boolean(),
+    layers: fc.uniqueArray(fc.constantFrom(...HELPER_PLAYBACK_LAYERS), {
+      maxLength: HELPER_PLAYBACK_LAYERS.length,
+    }),
+    followedVehicleId: sumoIdArbitrary,
+  },
+  {
+    requiredKeys: [
+      'mode',
+      'view',
+      'simTimeSeconds',
+      'durationSeconds',
+      'playbackRate',
+      'paused',
+      'layers',
+    ],
+  },
+);
+/** `context`: any selection, with or without an active tool or playback state. */
 export const helperChatContextArbitrary = fc.record(
   {
     selectedEdgeIds: idListArbitrary(0),
     selectedJunctionIds: idListArbitrary(0),
     selectedTransitRouteIds: idListArbitrary(0),
     activeTool: fc.constantFrom(...HELPER_ACTIVE_TOOLS),
+    playback: helperPlaybackContextArbitrary,
   },
   { requiredKeys: ['selectedEdgeIds', 'selectedJunctionIds', 'selectedTransitRouteIds'] },
 );
@@ -81,6 +124,8 @@ export const helperChatRequestArbitrary = fc
     fc.option(areaIdArbitrary, { nil: undefined }),
     fc.option(versionIdArbitrary, { nil: undefined }),
     scenarioIdArbitrary,
+    fc.boolean(),
+    runIdArbitrary,
     fc.boolean(),
     fc.option(networkRevisionIdArbitrary, { nil: undefined }),
     networkRevisionIdArbitrary,
@@ -97,6 +142,8 @@ export const helperChatRequestArbitrary = fc
       scenarioVersionId,
       generatedScenarioId,
       includeScenarioId,
+      generatedRunId,
+      includeRunId,
       maybeRevision,
       fallbackRevision,
       sessionId,
@@ -108,14 +155,17 @@ export const helperChatRequestArbitrary = fc
       const needsRevision =
         context.selectedEdgeIds.length > 0 || context.selectedJunctionIds.length > 0;
       const networkRevisionId = needsRevision ? (maybeRevision ?? fallbackRevision) : maybeRevision;
+      // `runId` is always present when the playback context is (DC-52).
+      const hasRun = includeRunId || context.playback !== undefined;
       return {
         projectId,
         ...(areaId === undefined ? {} : { areaId }),
-        // `scenarioId` is always present when a scenario version is (DC-51).
-        ...(scenarioVersionId === undefined && !includeScenarioId
+        // `scenarioId` is always present when a scenario version or a run is (DC-51, DC-52).
+        ...(scenarioVersionId === undefined && !includeScenarioId && !hasRun
           ? {}
           : { scenarioId: generatedScenarioId }),
         ...(scenarioVersionId === undefined ? {} : { scenarioVersionId }),
+        ...(hasRun ? { runId: generatedRunId } : {}),
         ...(networkRevisionId === undefined ? {} : { networkRevisionId }),
         sessionId,
         idempotencyKey,

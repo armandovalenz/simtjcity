@@ -1,0 +1,14 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-run-only",
+  "message": "Summarize this run.",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": []
+  },
+  "scenarioId": "scn-001",
+  "runId": "run-001"
+}

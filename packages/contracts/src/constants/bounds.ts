@@ -96,6 +96,10 @@ export const MAX_HELPER_SESSION_ID_LENGTH = 128;
 // highlight action and the records one clear request names.
 export const MAX_HELPER_ID_LIST = 50;
 export const MAX_HELPER_CITATIONS = 20;
+export const MAX_HELPER_PLAYBACK_LAYERS = 5;
+// The playback speed multiplier range of `PLAYBACK_SPEEDS` in `@simtj/playback` (0.25 to 16).
+export const MIN_HELPER_PLAYBACK_RATE = 0.25;
+export const MAX_HELPER_PLAYBACK_RATE = 16;
 export const MAX_HELPER_UI_ACTIONS = 5;
 export const MAX_HELPER_MEMORY_TEXT_LENGTH = 1_000;
 export const MAX_HELPER_MEMORY_ID_LENGTH = 128;
@@ -324,6 +328,9 @@ export const BOUNDS = Object.freeze({
   MAX_HELPER_SESSION_ID_LENGTH,
   MAX_HELPER_ID_LIST,
   MAX_HELPER_CITATIONS,
+  MAX_HELPER_PLAYBACK_LAYERS,
+  MIN_HELPER_PLAYBACK_RATE,
+  MAX_HELPER_PLAYBACK_RATE,
   MAX_HELPER_UI_ACTIONS,
   MAX_HELPER_MEMORY_TEXT_LENGTH,
   MAX_HELPER_MEMORY_ID_LENGTH,

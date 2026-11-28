@@ -17,6 +17,9 @@ from simtj_contracts import (
     HELPER_DISCLOSURE,
     HELPER_MEMORY_CLEAR_SCOPES,
     HELPER_MEMORY_KINDS,
+    HELPER_PLAYBACK_LAYERS,
+    HELPER_PLAYBACK_MODES,
+    HELPER_PLAYBACK_VIEWS,
     HELPER_UI_ACTION_TYPES,
 )
 from simtj_contracts.validation import parse_contract
@@ -272,3 +275,70 @@ def test_metric_citation_comes_from_a_result_manifest(
     citation: dict[str, Any], expected: tuple[str, str]
 ) -> None:
     assert _pairs("HelperChatResponse", {**RESPONSE, "citations": [citation]}) == {expected}
+
+
+# --- DC-52: replay playback context -------------------------------------------------------
+PLAYBACK: dict[str, Any] = {
+    "mode": "REPLAY",
+    "view": "3D",
+    "simTimeSeconds": 120.5,
+    "durationSeconds": 900,
+    "playbackRate": 1,
+    "paused": False,
+    "layers": ["congestion", "signals"],
+}
+
+
+def _with_playback(playback: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    return {
+        **REQUEST,
+        "scenarioId": "scn-001",
+        "runId": "run-001",
+        "context": {**EMPTY_CONTEXT, "playback": playback},
+        **extra,
+    }
+
+
+def test_playback_context_parses_and_old_requests_still_do() -> None:
+    assert _pairs("HelperChatRequest", _with_playback(PLAYBACK)) == set()
+    assert (
+        _pairs("HelperChatRequest", _with_playback({**PLAYBACK, "followedVehicleId": "veh-12"}))
+        == set()
+    )
+    assert _pairs("HelperChatRequest", REQUEST) == set()
+
+
+def test_run_without_scenario_is_an_invariant_violation() -> None:
+    doc = {**REQUEST, "runId": "run-001"}
+    assert _pairs("HelperChatRequest", doc) == {("/scenarioId", "INVARIANT_VIOLATED")}
+    assert _pairs("HelperChatRequest", {**doc, "scenarioId": "scn-001"}) == set()
+
+
+def test_playback_without_run_is_an_invariant_violation() -> None:
+    doc = _with_playback(PLAYBACK)
+    del doc["runId"]
+    assert _pairs("HelperChatRequest", doc) == {("/runId", "INVARIANT_VIOLATED")}
+
+
+@pytest.mark.parametrize(
+    ("playback", "path", "code"),
+    [
+        ({**PLAYBACK, "mode": "PAUSED"}, "/context/playback/mode", "INVALID_ENUM"),
+        ({**PLAYBACK, "view": "4D"}, "/context/playback/view", "INVALID_ENUM"),
+        ({**PLAYBACK, "playbackRate": 0.1}, "/context/playback/playbackRate", "OUT_OF_RANGE"),
+        ({**PLAYBACK, "playbackRate": 32}, "/context/playback/playbackRate", "OUT_OF_RANGE"),
+        ({**PLAYBACK, "layers": ["buildings"]}, "/context/playback/layers/0", "INVALID_ENUM"),
+        ({**PLAYBACK, "simTimeSeconds": -1}, "/context/playback/simTimeSeconds", "OUT_OF_RANGE"),
+        ({**PLAYBACK, "simTimeSeconds": 7201}, "/context/playback/simTimeSeconds", "OUT_OF_RANGE"),
+        ({**PLAYBACK, "durationSeconds": 10}, "/context/playback/durationSeconds", "OUT_OF_RANGE"),
+        ({**PLAYBACK, "note": "free text"}, "/context/playback/note", "UNDECLARED_PROPERTY"),
+    ],
+)
+def test_playback_context_rejections(playback: dict[str, Any], path: str, code: str) -> None:
+    assert _pairs("HelperChatRequest", _with_playback(playback)) == {(path, code)}
+
+
+def test_playback_vocabularies() -> None:
+    assert HELPER_PLAYBACK_MODES == ("REPLAY", "LIVE")
+    assert HELPER_PLAYBACK_VIEWS == ("2D", "3D")
+    assert HELPER_PLAYBACK_LAYERS == ("congestion", "lanes", "arrows", "signals", "pedestrians")

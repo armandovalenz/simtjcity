@@ -114,6 +114,9 @@ _CONSTANT_NAMES: Final[tuple[str, ...]] = (
     "HELPER_CITATION_TYPES",
     "HELPER_MEMORY_KINDS",
     "HELPER_MEMORY_CLEAR_SCOPES",
+    "HELPER_PLAYBACK_MODES",
+    "HELPER_PLAYBACK_VIEWS",
+    "HELPER_PLAYBACK_LAYERS",
     # Project deletion status set (the key prefixes and separators are dumped below from the
     # package exports, because they live in ``keys.py`` / ``operation_target.py``, not in the
     # generated constants module).

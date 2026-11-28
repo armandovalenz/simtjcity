@@ -3,6 +3,7 @@
   "areaId": "area-001",
   "scenarioId": "scn-001",
   "scenarioVersionId": "v000001",
+  "runId": "run-001",
   "networkRevisionId": "net-001",
   "sessionId": "session-0123456789abcdeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
   "idempotencyKey": "idem-0123456789abcdef",
@@ -18,6 +19,18 @@
     "selectedTransitRouteIds": [
       "bus-01"
     ],
-    "activeTool": "SELECT"
+    "activeTool": "SELECT",
+    "playback": {
+      "mode": "REPLAY",
+      "view": "3D",
+      "simTimeSeconds": 120.5,
+      "durationSeconds": 900,
+      "playbackRate": 1,
+      "paused": false,
+      "layers": [
+        "congestion"
+      ],
+      "followedVehicleId": "veh-1"
+    }
   }
 }

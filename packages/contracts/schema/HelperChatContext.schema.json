@@ -11,6 +11,78 @@
       ],
       "type": "string"
     },
+    "playback": {
+      "additionalProperties": false,
+      "properties": {
+        "durationSeconds": {
+          "maximum": 7200,
+          "minimum": 60,
+          "type": "integer",
+          "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
+        },
+        "followedVehicleId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        },
+        "layers": {
+          "items": {
+            "enum": [
+              "congestion",
+              "lanes",
+              "arrows",
+              "signals",
+              "pedestrians"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_PLAYBACK_LAYERS"
+        },
+        "mode": {
+          "enum": [
+            "REPLAY",
+            "LIVE"
+          ],
+          "type": "string"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "playbackRate": {
+          "maximum": 16,
+          "minimum": 0.25,
+          "type": "number",
+          "x-simtj-bound": "MAX_HELPER_PLAYBACK_RATE"
+        },
+        "simTimeSeconds": {
+          "maximum": 7200,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
+        },
+        "view": {
+          "enum": [
+            "2D",
+            "3D"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "view",
+        "simTimeSeconds",
+        "durationSeconds",
+        "playbackRate",
+        "paused",
+        "layers"
+      ],
+      "type": "object"
+    },
     "selectedEdgeIds": {
       "items": {
         "maxLength": 128,

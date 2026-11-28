@@ -65,3 +65,26 @@ export type HelperMemoryKind = (typeof HELPER_MEMORY_KINDS)[number];
 /** What a memory clear request removes: every record of the caller, or the named ones. */
 export const HELPER_MEMORY_CLEAR_SCOPES = Object.freeze(['ALL', 'SELECTED'] as const);
 export type HelperMemoryClearScope = (typeof HELPER_MEMORY_CLEAR_SCOPES)[number];
+
+/**
+ * What the user is watching on the playback page (DC-52). `REPLAY` is a finished run read
+ * from its artifacts; `LIVE` is a run still streaming telemetry. A closed set.
+ */
+export const HELPER_PLAYBACK_MODES = Object.freeze(['REPLAY', 'LIVE'] as const);
+export type HelperPlaybackMode = (typeof HELPER_PLAYBACK_MODES)[number];
+/** The playback view: the 2D map or the 3D scene. */
+export const HELPER_PLAYBACK_VIEWS = Object.freeze(['2D', '3D'] as const);
+export type HelperPlaybackView = (typeof HELPER_PLAYBACK_VIEWS)[number];
+/**
+ * The user-switchable playback layers, named as the playback feature names them: the
+ * congestion overlay, the three scene switches (`lanes`, `arrows`, `signals`) and the
+ * pedestrian layer. A closed set.
+ */
+export const HELPER_PLAYBACK_LAYERS = Object.freeze([
+  'congestion',
+  'lanes',
+  'arrows',
+  'signals',
+  'pedestrians',
+] as const);
+export type HelperPlaybackLayer = (typeof HELPER_PLAYBACK_LAYERS)[number];

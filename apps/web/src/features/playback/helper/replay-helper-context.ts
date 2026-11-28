@@ -2,16 +2,19 @@
 // state. Pure derivation plus one hook. The hook registers a content-stable value: the simulation
 // time changes at most about once a second while playing, and at once on pause, seek, step and
 // speed changes. It never runs from a render loop (the Three.js layer and the rAF chain stay out).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   HELPER_PLAYBACK_LAYERS,
+  MAX_HELPER_ID_LIST,
   SumoIdSchema,
+  type HelperMapFocus,
   type HelperPlaybackContext,
   type HelperPlaybackLayer,
   type HelperPlaybackView,
 } from '@simtj/contracts';
 import type { SimulationClock } from '@simtj/playback';
 import { useHelperContext, type HelperContextValue } from '../../../shared';
+import type { SelectionController } from '../selection/selection-controller';
 
 /** How often the simulation time is re-published while the clock plays. */
 export const HELPER_SIM_TIME_INTERVAL_MS = 1000;
@@ -20,6 +23,9 @@ export const HELPER_SIM_TIME_INTERVAL_MS = 1000;
 export type ReplayHelperValue = HelperContextValue & {
   runId?: string | undefined;
   playback?: HelperPlaybackContext | undefined;
+  /** DC-53: SUMO traffic-light ids the user selected, and where the camera looks. */
+  selectedSignalIds?: readonly string[] | undefined;
+  focus?: HelperMapFocus | undefined;
 };
 
 export interface LayerState {
@@ -79,6 +85,17 @@ export interface ReplayHelperInput {
   mode: 'REPLAY' | 'LIVE';
   layers: readonly HelperPlaybackLayer[];
   followedVehicleId?: string | undefined;
+  /** The replay selection (DC-53); omitted when the page has no selection store. */
+  selection?:
+    | { edgeIds: readonly string[]; junctionIds: readonly string[]; signalIds: readonly string[] }
+    | undefined;
+  /** Where the camera looks, already throttled by the publisher. */
+  focus?: HelperMapFocus | null | undefined;
+}
+
+/** Valid SUMO ids only, at most the contract's list bound. */
+export function validIds(ids: readonly string[]): string[] {
+  return ids.filter((id) => SumoIdSchema.safeParse(id).success).slice(0, MAX_HELPER_ID_LIST);
 }
 
 /** The registration for the replay page. `{}` while no run is loaded. */
@@ -92,6 +109,14 @@ export function buildReplayHelperValue(input: ReplayHelperInput): ReplayHelperVa
     scenarioId: run.scenarioId,
     scenarioVersionId: run.scenarioId === '' ? undefined : run.scenarioVersionId,
   };
+  // The selected ids and the focus always travel with `networkRevisionId` (set above): an id means
+  // nothing without its network revision.
+  if (input.selection !== undefined) {
+    value.selectedEdgeIds = validIds(input.selection.edgeIds);
+    value.selectedJunctionIds = validIds(input.selection.junctionIds);
+    value.selectedSignalIds = validIds(input.selection.signalIds);
+  }
+  if (input.focus !== undefined && input.focus !== null) value.focus = input.focus;
   if (input.sample === null) return value;
   const playback: HelperPlaybackContext = {
     mode: input.mode,
@@ -107,6 +132,7 @@ export function buildReplayHelperValue(input: ReplayHelperInput): ReplayHelperVa
   };
   return { ...value, playback };
 }
+const NO_SUBSCRIBE = (): (() => void) => () => undefined;
 
 const sameSample = (a: ClockSample, b: ClockSample): boolean =>
   a.simTimeSeconds === b.simTimeSeconds &&
@@ -121,6 +147,8 @@ export interface UseReplayHelperContextInput {
   layers: readonly HelperPlaybackLayer[];
   /** Read at each publish, never subscribed to: the camera is not React state. */
   readFollowedVehicleId?: () => string | null | undefined;
+  /** The replay selection store: its ids and focus are registered with the run. */
+  selection?: SelectionController | null;
 }
 
 /**
@@ -129,6 +157,16 @@ export interface UseReplayHelperContextInput {
  */
 export function useReplayHelperContext(input: UseReplayHelperContextInput): () => void {
   const { run, clock, view, mode, layers, readFollowedVehicleId } = input;
+  const store = input.selection ?? null;
+  const selectionSnap = useSyncExternalStore(
+    store === null ? NO_SUBSCRIBE : store.subscribe,
+    () => store?.snapshot() ?? null,
+    () => null,
+  );
+  const edgeKey = selectionSnap === null ? null : selectionSnap.ids.edges.join('\u0000');
+  const junctionKey = selectionSnap === null ? null : selectionSnap.ids.junctions.join('\u0000');
+  const signalKey = selectionSnap === null ? null : selectionSnap.ids.signals.join('\u0000');
+  const focus = selectionSnap?.focus ?? null;
   const [sample, setSample] = useState<ClockSample | null>(() =>
     clock === null ? null : sampleClock(clock),
   );
@@ -183,6 +221,15 @@ export function useReplayHelperContext(input: UseReplayHelperContextInput): () =
         mode,
         layers: layersKey === '' ? [] : (layersKey.split(',') as HelperPlaybackLayer[]),
         followedVehicleId: followed,
+        selection:
+          edgeKey === null || junctionKey === null || signalKey === null
+            ? undefined
+            : {
+                edgeIds: edgeKey === '' ? [] : edgeKey.split('\u0000'),
+                junctionIds: junctionKey === '' ? [] : junctionKey.split('\u0000'),
+                signalIds: signalKey === '' ? [] : signalKey.split('\u0000'),
+              },
+        focus,
       }),
     // `run` is identified by its key: a refetch of the same run must not rebuild the value.
     [
@@ -195,6 +242,10 @@ export function useReplayHelperContext(input: UseReplayHelperContextInput): () =
       mode,
       layersKey,
       followed,
+      edgeKey,
+      junctionKey,
+      signalKey,
+      focus,
     ],
   );
   useHelperContext(value);

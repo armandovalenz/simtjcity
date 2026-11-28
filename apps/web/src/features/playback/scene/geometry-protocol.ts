@@ -19,6 +19,16 @@ export interface HeadRef {
   tlsLinkIndex: number;
 }
 
+/** A traffic signal (SUMO `tlLogic`) as the replay selection needs it. */
+export interface SignalRef {
+  tlsId: string;
+  /** Junctions this signal controls (`junction.tlsId`), possibly empty. */
+  junctionIds: string[];
+  /** WGS84 `[longitude, latitude]`: the first controlled junction, else the first head. */
+  position: [number, number];
+  /** Controlled links that have a head in the scene; `null` when the signal has none. */
+  linkCount: number | null;
+}
 export type GeometryResponse =
   | {
       id: number;
@@ -29,6 +39,7 @@ export type GeometryResponse =
       heads: string;
       counts: SceneCounts;
       headRefs: HeadRef[];
+      signals: SignalRef[];
       /** Every `tlsId` the document names, for the signal chunk check (8.4). */
       knownTlsIds: string[];
       parseMs: number;

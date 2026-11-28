@@ -22,6 +22,10 @@ import { useReplayT } from '../replay/replay-catalog';
 import { mountHighlightLayer, type HighlightLayer } from '../layers/highlight-layer';
 import { buildPlaybackLog } from '../logging';
 import { useReplaySessionInternal } from '../replay/ReplaySessionProvider';
+import { selectionAnchor } from '../selection/selection-layer';
+import { useClearSelectionOnUnmount } from '../selection/use-clear-on-unmount';
+import { useGeometrySignals } from '../selection/use-geometry-signals';
+import { useSelectionBinding } from '../selection/use-selection-binding';
 import { exitSharedView } from '../session/shared-view';
 import { useRoads } from '../session/use-roads';
 import { dispatchFailure } from '../session/use-run-session';
@@ -46,6 +50,7 @@ export function Replay2DLayer(): null {
     view: '2D',
     mode: 'REPLAY',
     layers: [],
+    selection: s.selection,
   });
   const selected = mapView?.selectedFeature;
 
@@ -172,19 +177,47 @@ export function Replay2DLayer(): null {
 
   // --- Selection carried from the editor, highlighted only (19.6, 1.7) ---
   const wantHighlight = ready && s.vm.layers.has('highlight');
+  // A failed roads load ends the replay only when a carried selection needs it for the highlight;
+  // the roads that the selection picks from are optional, so their failure just leaves it empty.
+  const roadsRequired = useRef(false);
+  roadsRequired.current = selected !== undefined && wantHighlight;
   const onRoadsFailure = useCallback(
     (failure: Parameters<typeof dispatchFailure>[2]) => {
-      if (runId !== null) dispatchFailure(loadDeps, runId, failure, dispatch);
+      if (runId !== null && roadsRequired.current) {
+        dispatchFailure(loadDeps, runId, failure, dispatch);
+      }
     },
     [loadDeps, runId, dispatch],
   );
+  // The roads are also what the selection picks from, so they load for every replayable run.
   const roads = useRoads(
     run,
-    selected !== undefined && wantHighlight,
+    (selected !== undefined && wantHighlight) || (ready && s.view.replayable),
     deps.fetchFn,
     correlationId,
     onRoadsFailure,
   );
+  // --- Selection of road segments, intersections and traffic signals (the 3D replay's twin) ---
+  const signals = useGeometrySignals(
+    run,
+    roads?.areaId,
+    ready && s.view.replayable,
+    deps,
+    correlationId,
+  );
+  useSelectionBinding({
+    controller: s.selection,
+    map,
+    ready: ready && s.view.replayable,
+    roads,
+    signals,
+    beforeId: (m) =>
+      m.getLayer(LAYER_IDS_2D.icons) === undefined ? selectionAnchor(m) : LAYER_IDS_2D.icons,
+    raf: deps.raf,
+    caf: deps.caf,
+    nowMs: deps.nowMs,
+  });
+  useClearSelectionOnUnmount(s.selection);
   const highlightRef = useRef<HighlightLayer | null>(null);
   useEffect(() => {
     if (!ready || !wantHighlight) return undefined;

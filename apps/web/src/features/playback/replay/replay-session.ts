@@ -20,6 +20,10 @@ import { createChunkLoader, type ChunkLoader } from '../chunks/chunk-loader';
 import type { Run } from '../chunks/types';
 import type { PlaybackDeps } from '../deps';
 import type { ReplayStats } from '../layers2d/vehicle-layer-2d';
+import {
+  createSelectionController,
+  type SelectionController,
+} from '../selection/selection-controller';
 import type { RoleGrants } from '@simtj/playback';
 import { createRoleGate, grantsFor } from '../role-gate';
 import type { PlaybackSession, SessionAction } from '../session/playback-session';
@@ -70,6 +74,8 @@ export interface ReplaySession {
    * Set by `Replay2DLayer`, read by `ReplayLegend` at 1 Hz; never part of React state.
    */
   statsSource: RefObject<(() => ReplayStats) | null>;
+  /** The selected road segments, intersections and traffic signals; shared by the 3D and 2D views. */
+  selection: SelectionController;
 }
 
 export interface ReplaySessionInput {
@@ -85,6 +91,7 @@ export function useReplaySessionController(input: ReplaySessionInput): ReplaySes
   const logger = useLogger();
   const correlationId = useMemo(() => newCorrelationId(), []);
   const statsSource = useRef<(() => ReplayStats) | null>(null);
+  const selection = useMemo(() => createSelectionController(), []);
   const gate = useMemo(() => createRoleGate(role), [role]);
   const grants = useMemo(() => grantsFor(gate), [gate]);
 
@@ -231,5 +238,6 @@ export function useReplaySessionController(input: ReplaySessionInput): ReplaySes
     vm,
     view,
     statsSource,
+    selection,
   };
 }

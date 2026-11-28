@@ -111,6 +111,27 @@ export class FakeMap {
   setFeatureState(target: { source: string; id: string }, state: unknown): void {
     this.featureStates.push({ ...target, state });
   }
+  removeFeatureState(): void {
+    /* not needed */
+  }
+  /** About a 10 m box around the centre: well inside the span the Helper focus accepts. */
+  getBounds(): {
+    getWest(): number;
+    getSouth(): number;
+    getEast(): number;
+    getNorth(): number;
+  } {
+    const d = 0.005;
+    return {
+      getWest: () => this.center.lng - d,
+      getSouth: () => this.center.lat - d,
+      getEast: () => this.center.lng + d,
+      getNorth: () => this.center.lat + d,
+    };
+  }
+  queryRenderedFeatures(): unknown[] {
+    return [];
+  }
   getLayer(id: string): unknown {
     return this.layers.find((l) => l.id === id);
   }

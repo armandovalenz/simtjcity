@@ -44,6 +44,8 @@ export const EDGE_METRICS_URL =
   'https://fixture.invalid/baseline-real/edge-metrics.json?X-Amz-Signature=fake';
 export const SIDEWALKS_URL =
   'https://fixture.invalid/zona-rio/sidewalks.geojson?X-Amz-Signature=fake';
+export const GEOMETRY_URL =
+  'https://fixture.invalid/zona-rio/network-geometry.json?X-Amz-Signature=fake';
 export const ROADS_URL = 'https://fixture.invalid/zona-rio/roads.geojson?X-Amz-Signature=fake';
 export const EMPTY_STYLE_URL = `data:application/json,${encodeURIComponent(
   JSON.stringify({
@@ -193,6 +195,8 @@ export interface BrowserHarnessOptions {
   deps?: Partial<PlaybackDeps>;
   /** Bytes served for the edge metrics URL (default: the real file). */
   edgeMetricsBytes?: ArrayBuffer;
+  /** Bytes served for the `networkGeometry` role (default: the role answers 404, as for a 1.0.x revision). */
+  networkGeometryBytes?: ArrayBuffer;
   /** Leave the edge metrics entry out of the Results_Response `urls` (the manifest keeps its key). */
   withoutEdgeMetricsUrl?: boolean;
   /** Replaces the routed 3D view, for example with the Replay 2D parts. */
@@ -248,6 +252,13 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
         expiresAt: '2099-01-01T00:00:00Z',
       });
     }
+    if (o.networkGeometryBytes !== undefined && call.url.includes('/artifacts/networkGeometry')) {
+      return jsonResponse(200, {
+        role: 'networkGeometry',
+        url: GEOMETRY_URL,
+        expiresAt: '2099-01-01T00:00:00Z',
+      });
+    }
     if (o.withSidewalks === true && call.url.includes('/artifacts/sidewalks')) {
       return jsonResponse(200, {
         role: 'sidewalks',
@@ -280,6 +291,9 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
     if (url === EDGE_METRICS_URL) {
       const bytes = o.edgeMetricsBytes ?? o.fixture.edgeMetricsBytes;
       return Promise.resolve(new Response(bytes.slice(0), { status: 200 }));
+    }
+    if (url === GEOMETRY_URL && o.networkGeometryBytes !== undefined) {
+      return Promise.resolve(new Response(o.networkGeometryBytes.slice(0), { status: 200 }));
     }
     if (url === ROADS_URL)
       return Promise.resolve(new Response(o.fixture.roadsJson, { status: 200 }));

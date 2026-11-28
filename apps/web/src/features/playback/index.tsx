@@ -24,6 +24,7 @@ export { useReplaySession } from './replay/ReplaySessionProvider';
 export type { ReplaySessionView } from './replay/replay-session';
 export { PlaybackView3D } from './PlaybackView3D';
 export { Replay2DLayer } from './layers2d/Replay2DLayer';
+export { ReplaySelectionPanel } from './selection/ReplaySelection2D';
 export { ReplayControls } from './replay/ReplayControls';
 export { ReplayLegend } from './layers2d/ReplayLegend';
 export { ReplayDisclosure } from './layers2d/ReplayDisclosure';

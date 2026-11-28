@@ -2,6 +2,7 @@
 // contiguous chunk-index run so a vehicle that crosses a chunk boundary keeps its
 // bracketing frames.
 import type { DecodedChunk, DecodedTrack } from './decoder.js';
+import { computeTrackGuard, type RoadIndex, type TrackGuard } from './road-guard.js';
 
 export interface TrackWindow {
   /** One track per `vehicleId`, frames merged across the chunks, strictly increasing in time. */
@@ -9,6 +10,16 @@ export interface TrackWindow {
   readonly startSimTimeSeconds: number;
   readonly endSimTimeSeconds: number;
   readonly chunkIndexes: readonly number[];
+  /**
+   * Road_Guard flags, parallel to `tracks`. Present only when the window was built with a road
+   * index (Requirement 30); absent means the window is unguarded.
+   */
+  readonly guards?: readonly TrackGuard[];
+}
+
+export interface TrackWindowOptions {
+  /** Opt-in Road_Guard: validity is precomputed per track here, once, never per frame. */
+  readonly roadIndex?: RoadIndex;
 }
 
 /** Splits sorted chunks into runs of consecutive `chunkIndex` values. */
@@ -37,6 +48,8 @@ interface Builder {
   lat: number[];
   speedMps: number[];
   headingDeg: number[];
+  /** Largest gap guard seen across the chunks the track came from (4.13). */
+  maxGapSeconds: number | undefined;
 }
 
 /**
@@ -44,14 +57,24 @@ interface Builder {
  * one on a tie); chunks outside that run are ignored. The caller passes the
  * chunks around the current time, so that run is the one that matters.
  */
-export function buildTrackWindow(chunks: readonly DecodedChunk[]): TrackWindow {
+export function buildTrackWindow(
+  chunks: readonly DecodedChunk[],
+  options: TrackWindowOptions = {},
+): TrackWindow {
   const sorted = [...chunks].sort((a, b) => a.chunkIndex - b.chunkIndex);
   let run: DecodedChunk[] = [];
   for (const candidate of contiguousRuns(sorted)) {
     if (candidate.length > run.length) run = candidate;
   }
+  const roadIndex = options.roadIndex;
   if (run.length === 0) {
-    return { tracks: [], startSimTimeSeconds: 0, endSimTimeSeconds: 0, chunkIndexes: [] };
+    return {
+      tracks: [],
+      startSimTimeSeconds: 0,
+      endSimTimeSeconds: 0,
+      chunkIndexes: [],
+      ...(roadIndex === undefined ? {} : { guards: [] }),
+    };
   }
   const builders = new Map<string, Builder>();
   for (const chunk of run) {
@@ -65,8 +88,12 @@ export function buildTrackWindow(chunks: readonly DecodedChunk[]): TrackWindow {
           lat: [],
           speedMps: [],
           headingDeg: [],
+          maxGapSeconds: undefined,
         };
         builders.set(track.vehicleId, b);
+      }
+      if (track.maxGapSeconds !== undefined) {
+        b.maxGapSeconds = Math.max(b.maxGapSeconds ?? 0, track.maxGapSeconds);
       }
       for (let i = 0; i < track.times.length; i += 1) {
         const time = track.times[i] as number;
@@ -91,6 +118,7 @@ export function buildTrackWindow(chunks: readonly DecodedChunk[]): TrackWindow {
       lat: Float64Array.from(b.lat),
       speedMps: Float64Array.from(b.speedMps),
       headingDeg: Float64Array.from(b.headingDeg),
+      ...(b.maxGapSeconds === undefined ? {} : { maxGapSeconds: b.maxGapSeconds }),
     });
   }
   const first = run[0] as DecodedChunk;
@@ -100,5 +128,8 @@ export function buildTrackWindow(chunks: readonly DecodedChunk[]): TrackWindow {
     startSimTimeSeconds: first.startSimTimeSeconds,
     endSimTimeSeconds: last.endSimTimeSeconds,
     chunkIndexes: run.map((c) => c.chunkIndex),
+    ...(roadIndex === undefined
+      ? {}
+      : { guards: tracks.map((track) => computeTrackGuard(track, roadIndex)) }),
   };
 }

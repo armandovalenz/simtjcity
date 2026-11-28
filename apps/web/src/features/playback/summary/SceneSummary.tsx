@@ -59,6 +59,14 @@ export function SceneSummary({
                 total: String(model.totalCount),
               })}
         </dd>
+        {model.hiddenByRoadGuard === null ? null : (
+          <>
+            <dt className="font-medium text-muted">
+              {t('playback.sceneSummary.hiddenByRoadGuard')}
+            </dt>
+            <dd className="m-0">{String(model.hiddenByRoadGuard)}</dd>
+          </>
+        )}
         <dt className="font-medium text-muted">{t('playback.sceneSummary.byClass')}</dt>
         <dd className="m-0">
           <ul className="m-0 list-none p-0">
@@ -178,6 +186,9 @@ export function SceneSummary({
           <p className="m-0 text-muted">{t('playback.scene.simulatedNote')}</p>
         </div>
       )}
+      {model.hiddenByRoadGuard !== null && model.hiddenByRoadGuard > 0 ? (
+        <p className="mt-3 text-sm text-muted">{t('playback.sceneSummary.hiddenNote')}</p>
+      ) : null}
       {model.terrainNote ? (
         <p className="mt-3 text-sm text-muted">{t('playback.terrainNote')}</p>
       ) : null}

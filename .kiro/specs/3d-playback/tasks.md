@@ -1018,6 +1018,17 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - _Requirements: 29.1 to 29.5_
   - [ ] 51.8 Human check, not automated: the look of the translucent cards over light and dark basemaps, the hover brightness on dark cars, the pill placement beside the chips, and fps with hover active. An agent must not mark this complete.
 
+- [x] 52. Road_Guard: vehicles are drawn only on roads (Requirement 30, with 3.7 and 4.14)
+  - [x] 52.1 Gap guard and front-bumper anchor: `maxGapSeconds` on `DecodedTrack` (decoder, track-window), guard in `evaluate`; mesh `offsetForward` shifted by −length/2 with every silhouette on z = 0.
+    - **Property 53: A vehicle is never drawn inside a gap larger than the threshold**, file `src/interpolator.property-53.test.ts`.
+    - _Requirements: 3.7, 4.14_
+  - [x] 52.2 `packages/playback/src/road-guard.ts`: bounded grid index in local metres over drivable edges and junction areas, `onRoad`, `computeTrackGuard`; constants documented (3.2 m per lane, shared with `congestion-flow.ts` `DEFAULT_LANE_WIDTH_METERS`, 1.5 m margin, 40 m/s, 5 m probes, junction radius [6, 40] m) (30.1 to 30.4).
+  - [x] 52.3 `track-window.ts` precomputes `guards` when `roadIndex` is passed; `interpolator.ts` hides invalid frames and stretches, `interpolateAtDetailed` and `Interpolator.hiddenByRoadGuard` report the count; `scene-summary.ts` carries `hiddenByRoadGuard` (30.3, 30.5, 30.6, 30.11).
+  - [x] 52.4 Property tests: Property 54 (`road-guard.property-54.test.ts`), Property 55 (`road-guard.property-55.test.ts`), Property 56 (`road-guard.property-56.test.ts`), arbitraries in `testing/road-guard-arbitraries.ts` (30.7 to 30.9).
+  - [x] 52.5 Example and fixture tests: `road-guard.test.ts` (tolerance boundaries, junction, non-drivable, speed, chord, gap, RangeError, Zona Río roads fixture, measured precompute cost) and `road-guard.real-run.test.ts` (real baseline-real chunk over the real roads).
+  - [x] 52.6 Feature wiring: `session/roads.ts` keeps `allowsBus` beside the existing edge attributes, `session/road-guard-index.ts`, roads loaded and required for every replay, `ChunkLoader.window(roadIndex)` with one cached window per index, `SceneLayers` draws nothing until the index exists and gives the Camera_Controller the same guarded window, failure through the replay-data path, Scene_Summary line and note, catalog keys in `en-US` and `es-MX` (30.10, 30.11, 30.12).
+  - [x] 52.7 Web tests: `session/road-guard-index.test.ts` and the Road_Guard cases of `PlaybackView.test.tsx` (roads fetched for replay, visible failure, hidden count shown). The harness now serves a one-edge roads document under the fake vehicle by default (`roads: 'missing' | 'pending'` for the other paths); `scene-integration.test.tsx` 3.4 now expects the visible failure (30.10).
+  - [ ] 52.8 Not done: guard the Replay 2D layer (`layers2d/Replay2DLayer.tsx`) and decide whether the vehicle data status counts guarded or unguarded vehicles; amend `3d-sumo-scene` Requirement 3 criterion 4 (A-47).
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -1095,7 +1106,10 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     { "id": 54, "tasks": ["51.1"] },
     { "id": 55, "tasks": ["51.2"] },
     { "id": 56, "tasks": ["51.3", "51.4", "51.5", "51.6"] },
-    { "id": 57, "tasks": ["51.7", "51.8"] }
+    { "id": 57, "tasks": ["51.7", "51.8"] },
+    { "id": 58, "tasks": ["52.1", "52.2"] },
+    { "id": 59, "tasks": ["52.3", "52.4", "52.5"] },
+    { "id": 60, "tasks": ["52.6", "52.7", "52.8"] }
   ]
 }
 ```

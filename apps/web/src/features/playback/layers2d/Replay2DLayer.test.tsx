@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installEventBus } from '../../../shared/events/use-bus';
 import { MapProvider } from '../../../shared';
 import { jsonResponse } from '../../../shared/api/testing';
-import { FAKE_RUN_ID } from '../testing/fixtures';
+import { FAKE_RUN_ID, PRESIGNED_URL } from '../testing/fixtures';
 import {
   FakeMap,
   renderPlayback,
@@ -192,8 +192,10 @@ describe('Replay2DLayer', () => {
     const resultsCalls = h.calls.filter((c) => c.url.includes('/results')).length;
     expect(runCalls).toBe(1);
     expect(resultsCalls).toBe(1);
-    // One chunk, the same fetch the 3D view would make; the layer fetches nothing itself.
-    expect(h.chunkFetch).toHaveBeenCalledTimes(1);
+    // One chunk, the same fetch the 3D view would make; the layer fetches no chunk itself. The
+    // harness also serves the roads document now (Road_Guard, 3d-playback Requirement 30), which
+    // the selection reads, so only the chunk URL is counted here.
+    expect(h.chunkFetch.mock.calls.filter(([url]) => url === PRESIGNED_URL)).toHaveLength(1);
     expect(setItem).not.toHaveBeenCalled();
     // The shell's locale provider reads storage; the layer must not add a read of its own.
     expect(getItem.mock.calls.every(([key]) => key === 'simtj.locale')).toBe(true);

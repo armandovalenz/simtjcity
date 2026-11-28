@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installEventBus } from '../../../shared/events/use-bus';
 import { MapProvider } from '../../../shared';
-import { FAKE_RUN_ID } from '../testing/fixtures';
+import { FAKE_RUN_ID, PRESIGNED_URL } from '../testing/fixtures';
 import {
   FakeMap,
   renderPlayback,
@@ -134,7 +134,8 @@ describe('Replay_Session', () => {
     await settle();
     expect(loaderSpy.create).toHaveBeenCalledTimes(1);
     expect(h.calls.filter((c) => c.url.includes('/results'))).toHaveLength(1);
-    expect(h.chunkFetch).toHaveBeenCalledTimes(1);
+    // The chunk is fetched once; the roads document (Road_Guard, Requirement 30) is not a chunk.
+    expect(h.chunkFetch.mock.calls.filter(([url]) => url === PRESIGNED_URL)).toHaveLength(1);
     expect(FakeMap.instances.at(-1)?.hasLayer('simtj-pb2d-icons')).toBe(true);
   });
 

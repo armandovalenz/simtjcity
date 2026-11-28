@@ -2,36 +2,75 @@
    logo hue animation and thinking overlay are in base.css. Imported by theme.css in the
    `components` layer, so Tailwind utilities on the elements still win. */
 
-/* Floating launcher: a light, elevated tile (never a navy block). The 1 px border uses
-   --border-strong (3.9:1 on white) so the boundary passes WCAG 1.4.11 on any page; the layered
-   shadow adds depth. The logo is transparent and sits directly on this surface. */
+/* Floating launcher (Rovo-like): a dark, near-black rounded square with a subtle gradient and a
+   blue hairline. The border is a solid mid blue (#3b6fe0), about 4:1 against the near-black body
+   and the dark map, while the near-black body itself is above 17:1 against a white page, so the
+   boundary passes WCAG 1.4.11 on both. The emblem keeps its own colors and sits on the dark tile.
+   Hover and keyboard focus add a faint blue "road glow" underline and halo (never the only
+   focus cue: focus also draws a two-tone ring). */
 .spin-launcher {
   position: relative;
   isolation: isolate;
   display: inline-flex;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 3.75rem;
+  height: 3.75rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-strong);
-  border-radius: 1rem;
-  background: var(--surface-raised);
-  color: var(--on-surface);
-  box-shadow: var(--spin-shadow-launcher);
+  border: 1px solid var(--spin-launcher-border);
+  border-radius: 1.125rem;
+  background: linear-gradient(145deg, #0b1020 0%, #111a33 100%);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgb(37 99 235 / 22%),
+    0 2px 4px rgb(0 0 0 / 30%),
+    0 8px 20px rgb(11 16 32 / 38%);
 }
-@supports (backdrop-filter: blur(1px)) {
-  .spin-launcher {
-    background: var(--spin-launcher-bg);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
-    backdrop-filter: blur(12px) saturate(1.4);
+/* Road glow: a thin blue lane line under the tile, revealed on hover and focus. */
+.spin-launcher::before {
+  content: '';
+  position: absolute;
+  right: 14%;
+  bottom: -7px;
+  left: 14%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #3b82f6 25%,
+    #60a5fa 50%,
+    #3b82f6 75%,
+    transparent
+  );
+  box-shadow: 0 0 8px 1px rgb(59 130 246 / 55%);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin-launcher::before {
+    transition: opacity 0.25s ease-out;
   }
 }
-.spin-launcher:hover {
-  background: var(--surface-raised);
+.spin-launcher:hover,
+.spin-launcher:focus-visible {
   box-shadow:
-    0 2px 4px rgb(60 64 67 / 18%),
-    0 6px 12px rgb(60 64 67 / 14%),
-    0 14px 28px rgb(60 64 67 / 16%);
+    0 0 0 1px rgb(59 130 246 / 45%),
+    0 2px 4px rgb(0 0 0 / 30%),
+    0 0 18px 2px rgb(37 99 235 / 35%);
+}
+.spin-launcher:hover::before,
+.spin-launcher:focus-visible::before {
+  opacity: 0.85;
+}
+/* Focus ring: a light inner ring (against the dark tile and dark maps) plus a near-black outer
+   ring (against white pages); one of the two always reaches 3:1. Forced colors keep the outline. */
+.spin-launcher:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px #e0ecff,
+    0 0 0 4px #0b1020,
+    0 0 18px 4px rgb(37 99 235 / 35%);
 }
 /* Thinking glow behind the logo: a blurred halo layer, so only opacity animates. */
 .spin-launcher::after {
@@ -39,7 +78,7 @@
   position: absolute;
   inset: -4px;
   z-index: -1;
-  border-radius: 1.25rem;
+  border-radius: 1.375rem;
   background: radial-gradient(circle, var(--spin-glow) 0%, transparent 70%);
   filter: blur(8px);
   opacity: 0;
@@ -86,8 +125,7 @@
   }
 }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
-  .spin-panel,
-  .spin-launcher {
+  .spin-panel {
     background: var(--surface-raised);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

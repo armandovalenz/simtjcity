@@ -1,6 +1,6 @@
-// The Spín logo: the supplied artwork (a glowing star at a road intersection), shipped as two
-// transparent WebP files (the original navy background was keyed out into alpha, so the glow fades
-// into whatever is behind it) that Vite bundles and hashes. The browser picks the 128 px or 512 px
+// The Spín logo: the "interlocking rainbow knot" emblem (four bands, cyan, azure, royal blue and
+// violet, around a cyan four-point star), shipped as two transparent WebP files cropped to the
+// emblem (the star sits at the exact image center) that Vite bundles and hashes. The browser picks the 128 px or 512 px
 // file from `srcSet` for the rendered size and the screen density. The image is clipped to a
 // rounded square. Pass `label` for a standalone image; omit it when text next to the logo already
 // names it, and the image gets an empty alt and `aria-hidden`.

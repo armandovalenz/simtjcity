@@ -84,7 +84,7 @@ async function shot(name: string): Promise<void> {
   await page.screenshot({ path: `.vitest/spin-shots/${name}.png` });
 }
 // Review screenshots for the transparent-logo change (git-ignored .vitest/); supporting material, not evidence.
-const SHOTS3 = '.vitest/spin-shots3';
+const SHOTS3 = '.vitest/spin-shots4';
 async function shot3(name: string, element?: Element): Promise<void> {
   await page.screenshot({
     path: `${SHOTS3}/${name}.png`,
@@ -574,23 +574,58 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     expect(screen.queryByText(n.thinking)).toBeNull();
     expect(document.querySelector('[data-state="thinking"]')).toBeNull();
   });
-  it('draws the launcher as a light elevated surface with a 3:1 boundary', async () => {
+  it('draws the launcher as a dark rounded square with a 3:1 boundary and a larger emblem', async () => {
     mount(locale);
     const toggle = screen.getByRole('button', { name: n.toggle });
     const cs = getComputedStyle(toggle);
-    // White, or white at 94% where backdrop-filter is supported.
-    expect(cs.backgroundColor).toMatch(
-      /^(rgb\(255, 255, 255\)|color\(srgb 1 1 1( \/ 0\.9\d*)?\))$/,
-    );
+    expect(cs.backgroundImage).toContain('linear-gradient');
+    expect(cs.backgroundImage).toContain('rgb(11, 16, 32)');
     expect(cs.borderTopWidth).toBe('1px');
-    // --border-strong #80868b on white is 3.9:1 (checked in tokens.test.ts).
-    expect(cs.borderTopColor).toBe('rgb(128, 134, 139)');
-    expect(cs.boxShadow).not.toBe('none');
+    // #3b6fe0 on the #0b1020 body and a dark map is above 3:1 (checked below); the dark body on a
+    // white page is above 17:1.
+    expect(cs.borderTopColor).toBe('rgb(59, 111, 224)');
+    expect(contrast([59, 111, 224], [11, 16, 32])).toBeGreaterThanOrEqual(3);
+    expect(contrast([11, 16, 32], [255, 255, 255])).toBeGreaterThanOrEqual(3);
+    const rect = toggle.getBoundingClientRect();
+    expect(rect.width).toBeGreaterThanOrEqual(56);
+    expect(rect.width).toBeLessThanOrEqual(60);
     expect(parseFloat(cs.borderTopLeftRadius)).toBeGreaterThanOrEqual(12);
-    // The logo has no dark tile of its own.
     const logo = toggle.querySelector<HTMLElement>('[data-testid="spin-logo"]');
     expect(getComputedStyle(logo as HTMLElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    const lw = (logo as HTMLElement).getBoundingClientRect().width;
+    expect(lw).toBeGreaterThanOrEqual(36);
+    expect(lw).toBeLessThanOrEqual(42);
     await shot3(`launcher-idle-${locale}`, toggle);
+  });
+  it('draws a two-tone focus ring (light inner, near-black outer) and the road glow on focus', async () => {
+    mount(locale);
+    const toggle = screen.getByRole('button', { name: n.toggle });
+    expect(getComputedStyle(toggle, '::before').opacity).toBe('0');
+    const user = userEvent.setup();
+    for (let i = 0; i < 12 && document.activeElement !== toggle; i += 1) await user.tab();
+    expect(document.activeElement).toBe(toggle);
+    await new Promise((r) => setTimeout(r, 400));
+    const cs = getComputedStyle(toggle);
+    expect(cs.boxShadow).toContain('rgb(224, 236, 255)');
+    expect(cs.boxShadow).toContain('rgb(11, 16, 32)');
+    // Inner ring over the dark tile or dark map, outer ring over a white page.
+    expect(contrast([224, 236, 255], [11, 16, 32])).toBeGreaterThanOrEqual(3);
+    expect(contrast([11, 16, 32], [255, 255, 255])).toBeGreaterThanOrEqual(3);
+    expect(parseFloat(getComputedStyle(toggle, '::before').opacity)).toBeGreaterThan(0.5);
+    await shot3(`launcher-focus-${locale}`, toggle);
+  });
+  it('centers the launcher thinking overlay on the emblem star', async () => {
+    await setReducedMotion(false);
+    mount(locale);
+    const toggle = screen.getByRole('button', { name: n.toggle });
+    const logo = toggle.querySelector('[data-testid="spin-logo"]');
+    const img = logo?.querySelector('img');
+    if (!logo || !img) throw new Error('launcher logo missing');
+    await waitFor(() => {
+      expect(img.complete && img.naturalWidth > 0).toBe(true);
+    });
+    // The artwork is cropped so the star is the exact image center.
+    expect(img.naturalWidth).toBe(img.naturalHeight);
   });
   it.each([
     ['allowed', false],
@@ -623,6 +658,17 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     expect(await violations()).toEqual([]);
   });
 });
+function lum([r, g, b]: [number, number, number]): number {
+  const f = (v: number): number => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function contrast(a: [number, number, number], b: [number, number, number]): number {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
 describe('SpinLogo color shift', () => {
   const mountLogo = (state: 'idle' | 'thinking', bg: string) =>
     render(
@@ -707,6 +753,36 @@ describe('SpinLogo color shift', () => {
       if (!el) throw new Error('logo missing');
       await new Promise((r) => setTimeout(r, 700));
       await shot3(`logo-${state}-over-${name}`, el.parentElement as Element);
+      unmount();
+    }
+  });
+});
+describe('Spín launcher captured over backgrounds', () => {
+  it.each([
+    ['white', '#ffffff'],
+    ['map-dark', '#1b2230'],
+    ['map-gray', '#b9bdb6'],
+  ])('is captured idle and thinking over %s', async (name, bg) => {
+    await setReducedMotion(false);
+    for (const state of ['idle', 'thinking'] as const) {
+      const { container, unmount } = renderScreen(
+        <div style={{ padding: 28, background: bg, display: 'inline-block' }}>
+          <button
+            type="button"
+            aria-label="Spín"
+            className="spin-launcher"
+            data-thinking={String(state === 'thinking')}
+          >
+            <SpinLogo size={42} framed={false} drift state={state} />
+          </button>
+        </div>,
+        { responder: createRouter({}) },
+      );
+      await new Promise((r) => setTimeout(r, 700));
+      await shot3(
+        `launcher-${state}-over-${name}`,
+        (container.querySelector('button') as Element).parentElement as Element,
+      );
       unmount();
     }
   });

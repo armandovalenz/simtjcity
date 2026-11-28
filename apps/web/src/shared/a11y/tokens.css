@@ -54,6 +54,8 @@
      thinking glow and rings, checked against the light surfaces for 3:1 contrast. */
   --spin-star: #ffffff;
   --spin-glow: #3b82f6;
+  /* Launcher boundary: 4.1:1 on the #0b1020 body and the dark map. */
+  --spin-launcher-border: #3b6fe0;
   /* Spín floating surfaces: the launcher and the docked panel are light, elevated cards. The panel
      is translucent over the page (92%, so muted text stays above 4.5:1 even over a black map) and
      falls back to the opaque raised surface without backdrop-filter, with high contrast or with

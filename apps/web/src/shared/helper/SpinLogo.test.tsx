@@ -78,6 +78,16 @@ describe('Spín logo assets', () => {
     expect(buf.toString('ascii', 12, 16)).toBe('VP8X');
     expect((buf[20] ?? 0) & 0x10).toBe(0x10);
     expect(buf.includes(Buffer.from('ALPH'))).toBe(true);
-    expect(buf.length).toBeLessThan(80_000);
+    expect(buf.length).toBeLessThan(40_000);
+  });
+  it.each([
+    ['spin-logo-128.webp', 128],
+    ['spin-logo-512.webp', 512],
+  ])('%s is a square of the stated size', (file, size) => {
+    const buf = readFileSync(resolve(process.cwd(), 'src/shared/helper/assets', file));
+    // VP8X canvas size: 24-bit little-endian (width - 1) at 24, (height - 1) at 27.
+    const w = 1 + buf.readUIntLE(24, 3);
+    const h = 1 + buf.readUIntLE(27, 3);
+    expect([w, h]).toEqual([size, size]);
   });
 });

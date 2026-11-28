@@ -6,7 +6,7 @@
   "runId": "run-001",
   "networkRevisionId": "net-001",
   "sessionId": "session-0123456789abcdeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-  "idempotencyKey": "idem-0123456789abcdef",
+  "idempotencyKey": "idem-helper-bound-seed",
   "message": "What does a junction mean in SUMO?",
   "locale": "en-US",
   "context": {

@@ -240,6 +240,7 @@ describe('chat', () => {
         ?.querySelector('[data-state="thinking"]'),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Message to Spín').disabled).toBe(true);
     await act(async () => {
       release(reply());
       await pending;
@@ -313,7 +314,7 @@ describe('memory', () => {
     const user = userEvent.setup();
     const s = mount(table);
     await user.click(toggle());
-    await user.click(screen.getByRole('button', { name: /Memory \(context only\)/ }));
+    await user.click(screen.getByRole('button', { name: 'Memory' }));
     return s;
   }
 
@@ -519,7 +520,7 @@ describe('accessibility (axe, jsdom: color-contrast needs a browser)', () => {
       await user.click(screen.getByRole('button', { name: locale === 'en-US' ? 'Spín' : 'Spín' }));
       await user.type(screen.getByRole('textbox'), 'hi{Enter}');
       await screen.findByText(/r1/);
-      await user.click(screen.getByRole('button', { name: /^(Memory \(|Memoria \()/ }));
+      await user.click(screen.getByRole('button', { name: /^(Memory|Memoria)$/ }));
       await screen.findByText('Remember m1');
       const results = await axe.run('[data-helper-widget]', {
         rules: { 'color-contrast': { enabled: false } },
@@ -529,6 +530,21 @@ describe('accessibility (axe, jsdom: color-contrast needs a browser)', () => {
   );
 });
 
+describe('composer and views', () => {
+  it('keeps the draft while another view shows, and Shift+Enter adds a line without sending', async () => {
+    const user = userEvent.setup();
+    const s = mount({ 'POST /projects/:projectId/ai/helper/chat': () => reply() });
+    await user.click(toggle());
+    const input = screen.getByLabelText<HTMLTextAreaElement>('Message to Spín');
+    await user.type(input, 'one{Shift>}{Enter}{/Shift}two');
+    expect(input.value).toBe('one\ntwo');
+    expect(s.requests('POST', '/projects/prj-1/ai/helper/chat')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
+    expect(screen.queryByRole('log')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Chat with Spín' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Message to Spín').value).toBe('one\ntwo');
+  });
+});
 describe('help menu (toolbar)', () => {
   const menuItem = (name: string): HTMLElement => screen.getByRole('button', { name });
   it('is a labelled toolbar with the five items and one tab stop', () => {
@@ -580,13 +596,19 @@ describe('help menu (toolbar)', () => {
     mount({});
     await user.click(menuItem('Help for this page'));
     expect(screen.getByText('Your traffic-engineering assistant')).toBeTruthy();
-    const toggleBtn = screen.getByRole('button', { name: 'Help for this page', expanded: true });
-    expect(document.activeElement).toBe(toggleBtn);
+    // One view at a time: the help region replaces the conversation, and focus moves into it.
+    const view = screen.getByRole('region', { name: 'Help for this page' });
+    expect(document.activeElement).toBe(view);
+    expect(menuItem('Help for this page').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('log')).toBeNull();
     expect(screen.getByText(/Rafael Cal y Mayor Reyes Spíndola \(1923–1987\)/)).toBeTruthy();
     // No route given: the general help.
     expect(screen.getByText(/explains SUMO terms and what you see on screen/)).toBeTruthy();
-    await user.click(toggleBtn);
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    // Back to the chat, which keeps its conversation.
+    await user.click(menuItem('Chat with Spín'));
+    expect(screen.getByRole('log')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Help for this page' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Message to Spín'));
   });
   it('sends a glossary question to the chat, using road segment and intersection wording', async () => {
     const user = userEvent.setup();
@@ -688,8 +710,9 @@ describe('Layout_Shell mounting', () => {
     expect(body().dataset['helperDockInset']).toBe('0');
     await user.click(screen.getByRole('button', { name: 'Spín' }));
     expect(screen.getByRole('dialog').dataset['spinLayout']).toBe('docked');
-    expect(body().dataset['helperDockInset']).toBe('420');
-    expect(body().style.paddingRight).toBe('420px');
+    expect(body().dataset['helperDockInset']).toBe('440');
+    // The card is 420 px wide with a 10 px gap on each side.
+    expect(body().style.paddingRight).toBe('440px');
     expect(body().contains(screen.getByRole('main'))).toBe(true);
     await user.keyboard('{Escape}');
     expect(body().dataset['helperDockInset']).toBe('0');

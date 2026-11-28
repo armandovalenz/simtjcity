@@ -12,7 +12,7 @@ export function SkipLink(): ReactElement {
     <a
       href="#main"
       onClick={onClick}
-      className="sr-only rounded-md bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:text-on-primary"
+      className="sr-only rounded-md bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--z-toast) focus:text-on-primary"
     >
       {t('common.skipToMain')}
     </a>

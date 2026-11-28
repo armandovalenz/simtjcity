@@ -2,7 +2,6 @@
 // Memory has its own section (`HelperMemorySection`). Only one section is open at a time.
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../i18n/i18n';
-import { Icon } from '../icons/Icon';
 import type { SpinSection } from './SpinToolbar';
 export type SpinHelpTopic = 'editor' | 'playback' | 'comparison' | 'members' | 'general';
 /** Maps a shell route ID to its help topic; anything unlisted gets the general help. */
@@ -26,49 +25,35 @@ const GLOSSARY_KEYS = [
   'helper.glossaryQ3',
   'helper.glossaryQ4',
 ] as const satisfies readonly MessageKey[];
-export function CollapsibleSection({
+/** One view of the Spín panel (help, glossary, shortcuts, memory). The panel shows one at a time in
+ *  place of the conversation. It is a focusable region so keyboard users can scroll it, and the
+ *  panel moves focus to it when its toolbar item is chosen. */
+export function SpinView({
   id,
   title,
-  open,
-  onToggle,
   children,
 }: {
   readonly id: SpinSection;
   readonly title: string;
-  readonly open: boolean;
-  readonly onToggle: (open: boolean) => void;
   readonly children: ReactNode;
 }): ReactElement {
-  const bodyId = useId();
+  const titleId = useId();
   return (
-    <section aria-label={title} className="border-b border-line">
-      <h3 className="m-0 text-sm">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          data-section-toggle={id}
-          onClick={() => {
-            onToggle(!open);
-          }}
-          className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left font-medium"
-        >
-          <span>{title}</span>
-          <Icon name={open ? 'chevron-up' : 'chevron-down'} />
-        </button>
+    <section
+      role="region"
+      aria-labelledby={titleId}
+      tabIndex={0}
+      data-spin-view={id}
+      className="min-h-32 flex-1 overflow-auto px-4 py-4 text-[0.9375rem] leading-[1.55]"
+    >
+      <h3 id={titleId} className="m-0 mb-3 text-base font-semibold">
+        {title}
       </h3>
-      {/* Focusable so keyboard users can scroll it when the text is taller than 14 rem. */}
-      <div
-        id={bodyId}
-        hidden={!open}
-        {...(open ? { role: 'region', 'aria-label': title, tabIndex: 0 } : {})}
-        className="max-h-56 overflow-auto px-4 pb-3 text-sm"
-      >
-        {open ? children : null}
-      </div>
+      {children}
     </section>
   );
 }
+
 export function HelpBody({ topic }: { readonly topic: SpinHelpTopic }): ReactElement {
   const t = useT();
   return (

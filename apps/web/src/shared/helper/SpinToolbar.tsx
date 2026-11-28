@@ -12,7 +12,7 @@ export interface SpinToolbarProps {
   /** The section currently expanded, so its item shows `aria-pressed`. */
   readonly active: SpinSection | null;
   readonly onSelect: (item: SpinMenuItemId) => void;
-  /** Compact in-panel variant: flat, no shadow. */
+  /** Compact in-panel variant: a segmented control with a tonal selected state. */
   readonly compact?: boolean;
   /** When set, the chat item also shows `aria-pressed` (true while no section is expanded). */
   readonly chatActive?: boolean;
@@ -102,21 +102,32 @@ export function SpinToolbar({
       data-spin-toolbar=""
       onKeyDown={onKeyDown}
       className={cx(
-        'flex gap-1 rounded-full border border-line bg-surface p-1 text-on-surface',
-        compact ? 'shadow-none' : 'shadow-overlay',
-        vertical ? 'flex-col' : 'flex-row justify-center',
+        compact
+          ? 'spin-seg'
+          : 'flex gap-1 rounded-full border border-line-strong bg-surface p-1 text-on-surface shadow-overlay',
+        !compact && (vertical ? 'flex-col' : 'flex-row justify-center'),
         className,
       )}
     >
       {items.map((item, index) => (
-        <Tooltip key={item.id} label={item.label} side={vertical ? 'top' : 'bottom'}>
+        <Tooltip
+          key={item.id}
+          label={item.label}
+          side={vertical ? 'top' : 'bottom'}
+          {...(compact ? { className: 'flex-1' } : {})}
+        >
           <button
             type="button"
             aria-label={item.label}
             aria-pressed={item.id === 'chat' ? chatActive : active === item.id}
             tabIndex={index === current ? 0 : -1}
             data-spin-item={item.id}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent hover:bg-hover aria-pressed:bg-primary-container aria-pressed:text-on-primary-container motion-safe:transition-colors"
+            className={cx(
+              compact
+                ? 'spin-seg-item'
+                : 'inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent hover:bg-hover aria-pressed:bg-primary-container aria-pressed:text-on-primary-container',
+              'motion-safe:transition-colors',
+            )}
             onFocus={() => {
               setCurrent(index);
             }}

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SpinLogo } from './SpinLogo';
@@ -50,5 +52,32 @@ describe('SpinLogo', () => {
     expect(overlay.querySelectorAll('.spin-glow-pulse')).toHaveLength(1);
     rerender(<SpinLogo state="idle" />);
     expect(screen.queryByTestId('spin-thinking')).toBeNull();
+  });
+  it('shows the idle hue drift only on request and the thinking shift only while thinking', () => {
+    const { rerender } = render(<SpinLogo />);
+    expect(document.querySelector('.spin-hue-idle')).toBeNull();
+    expect(document.querySelector('.spin-hue-think')).toBeNull();
+    rerender(<SpinLogo drift />);
+    expect(document.querySelector('.spin-hue-idle')).not.toBeNull();
+    expect(document.querySelector('.spin-hue-think')?.getAttribute('data-active')).toBe('false');
+    rerender(<SpinLogo drift state="thinking" />);
+    expect(document.querySelector('.spin-hue-think')?.getAttribute('data-active')).toBe('true');
+    rerender(<SpinLogo state="thinking" />);
+    expect(document.querySelector('.spin-hue-idle')).toBeNull();
+    expect(document.querySelector('.spin-hue-think')?.getAttribute('data-active')).toBe('true');
+  });
+});
+
+describe('Spín logo assets', () => {
+  // A lossy WebP with transparency is a RIFF/WEBP file whose VP8X header sets the alpha flag
+  // (0x10) and that carries an ALPH chunk; a corner pixel of the old artwork was opaque navy.
+  it.each(['spin-logo-128.webp', 'spin-logo-512.webp'])('%s has an alpha channel', (file) => {
+    const buf = readFileSync(resolve(process.cwd(), 'src/shared/helper/assets', file));
+    expect(buf.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(buf.toString('ascii', 8, 12)).toBe('WEBP');
+    expect(buf.toString('ascii', 12, 16)).toBe('VP8X');
+    expect((buf[20] ?? 0) & 0x10).toBe(0x10);
+    expect(buf.includes(Buffer.from('ALPH'))).toBe(true);
+    expect(buf.length).toBeLessThan(80_000);
   });
 });

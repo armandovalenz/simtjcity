@@ -5,7 +5,7 @@
 //
 // Zoom: a browser page cannot be zoomed from a test. 200% zoom of a 1,280 px window is a 640 CSS px
 // viewport, and 400% (the 1.4.10 reflow case) is 320 x 256 CSS px, so the tests set those viewports.
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { cdp, page, userEvent as realUser } from 'vitest/browser';
@@ -15,6 +15,8 @@ import { CITATIONS } from '../../shared/helper/testing-citations';
 import { jsonResponse } from '../../shared/api/testing';
 import { installEventBus } from '../../shared/events/use-bus';
 import { createHelperBridge, HelperBridgeProvider } from '../../shared/helper/helper-bridge';
+import logo128 from '../../shared/helper/assets/spin-logo-128.webp';
+import logo512 from '../../shared/helper/assets/spin-logo-512.webp';
 import { SpinLogo } from '../../shared/helper/SpinLogo';
 import { HelperDockBody, HelperDockProvider } from '../../shared/helper/helper-dock';
 import { SPIN_WIDTH_STORAGE_KEY } from '../../shared/helper/use-panel-width';
@@ -34,7 +36,7 @@ interface Names {
   thinking: string;
   input: string;
   send: string;
-  memorySection: RegExp;
+  memory: string;
   toolbar: string;
   chat: string;
   help: string;
@@ -50,7 +52,7 @@ const NAMES: Record<Locale, Names> = {
     thinking: 'Spín is thinking…',
     input: 'Message to Spín',
     send: 'Send',
-    memorySection: /^Memory \(/,
+    memory: 'Memory',
     toolbar: 'Spín help menu',
     chat: 'Chat with Spín',
     help: 'Help for this page',
@@ -65,7 +67,7 @@ const NAMES: Record<Locale, Names> = {
     thinking: 'Spín está pensando…',
     input: 'Mensaje a Spín',
     send: 'Enviar',
-    memorySection: /^Memoria \(/,
+    memory: 'Memoria',
     toolbar: 'Menú de ayuda de Spín',
     chat: 'Chatear con Spín',
     help: 'Ayuda para esta página',
@@ -81,10 +83,21 @@ const MARKDOWN_REPLY =
 async function shot(name: string): Promise<void> {
   await page.screenshot({ path: `.vitest/spin-shots/${name}.png` });
 }
+// Review screenshots for the transparent-logo change (git-ignored .vitest/); supporting material, not evidence.
+const SHOTS3 = '.vitest/spin-shots3';
+async function shot3(name: string, element?: Element): Promise<void> {
+  await page.screenshot({
+    path: `${SHOTS3}/${name}.png`,
+    ...(element ? { element } : {}),
+  } as Parameters<typeof page.screenshot>[0]);
+}
 // While set, the chat endpoint waits, so the thinking state can be observed.
 let gate: Promise<void> | null = null;
 // The citations the fake chat endpoint returns; empty unless a test sets them.
 let replyCitations: readonly HelperCitation[] = [];
+// The reply text and a count of chat requests, for the composer and scrolling tests.
+let replyText = MARKDOWN_REPLY;
+let chatCalls = 0;
 function gated(inner: FakeResponder): FakeResponder {
   return (call, i) => (gate ? gate.then(() => inner(call, i)) : inner(call, i));
 }
@@ -94,6 +107,8 @@ afterEach(async () => {
   cleanup();
   window.localStorage.removeItem(SPIN_WIDTH_STORAGE_KEY);
   replyCitations = [];
+  replyText = MARKDOWN_REPLY;
+  chatCalls = 0;
   installSessionReader(null);
   installEventBus(null);
   await page.viewport(1280, 800);
@@ -141,15 +156,17 @@ function mount(locale: Locale): void {
       responder: gated(
         createRouter({
           'GET /projects/:projectId/ai/helper/memory': () => memoryPage(),
-          'POST /projects/:projectId/ai/helper/chat': () =>
-            jsonResponse(200, {
+          'POST /projects/:projectId/ai/helper/chat': () => {
+            chatCalls += 1;
+            return jsonResponse(200, {
               sessionId: 'session-helper-test-one',
-              reply: MARKDOWN_REPLY,
+              reply: replyText,
               citations: replyCitations,
               uiActions: [],
               disclosure: 'AI',
               correlationId: CORRELATION_ID,
-            }),
+            });
+          },
         }),
       ),
       locale,
@@ -163,6 +180,13 @@ function mount(locale: Locale): void {
 }
 
 async function violations(): Promise<string[]> {
+  // axe reads the live color, so let the short message enter animation finish first.
+  await Promise.all(
+    document
+      .getAnimations()
+      .filter((a) => a instanceof CSSAnimation && a.animationName === 'spin-msg-in')
+      .map((a) => a.finished),
+  );
   const results = await axe.run(document.body, {
     runOnly: { type: 'tag', values: WCAG_TAGS },
     rules: { 'color-contrast': { enabled: true } },
@@ -185,7 +209,7 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     expect(await violations()).toEqual([]);
     await user.click(screen.getByRole('button', { name: n.toggle }));
     expect(await violations()).toEqual([]);
-    await user.click(screen.getByRole('button', { name: n.memorySection }));
+    await user.click(screen.getByRole('button', { name: n.memory }));
     await screen.findByText('Prefers short answers');
     expect(await violations()).toEqual([]);
   });
@@ -197,19 +221,18 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     await user.click(toggle);
     const input = screen.getByRole('textbox', { name: n.input });
     expect(document.activeElement).toBe(input);
-    // Panel order: close, the header menu (one tab stop), memory section, conversation log,
-    // message box. The launcher is not rendered while the panel is open.
+    // Panel order: close, the header menu (one tab stop), conversation log, message box. The
+    // launcher is not rendered while the panel is open.
     const close = screen.getByRole('button', { name: n.close });
-    const memory = screen.getByRole('button', { name: n.memorySection });
     const log = screen.getByRole('log');
     const menuStop = screen.getByRole('button', { name: n.chat });
     close.focus();
     const order: Element[] = [];
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       await user.tab();
       order.push(document.activeElement as Element);
     }
-    expect(order).toEqual([menuStop, memory, log, input]);
+    expect(order).toEqual([menuStop, log, input]);
     expect(screen.queryByRole('button', { name: n.toggle })).toBeNull();
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(log);
@@ -244,6 +267,7 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     );
     await user.click(within(panel).getByRole('button', { name: n.shortcuts }));
     expect(within(panel).getByRole('button', { name: n.shortcuts, pressed: true })).toBeTruthy();
+    expect(within(panel).getByRole('region')).toBeTruthy();
     expect(await violations()).toEqual([]);
     await shot(`panel-header-menu-${locale}`);
     await user.click(within(panel).getByRole('button', { name: n.close }));
@@ -314,7 +338,7 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
       await page.viewport(width, height);
       mount(locale);
       await user.click(screen.getByRole('button', { name: n.toggle }));
-      await user.click(screen.getByRole('button', { name: n.memorySection }));
+      await user.click(screen.getByRole('button', { name: n.memory }));
       const panel = screen.getByRole('dialog');
       const box = panel.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(0);
@@ -362,7 +386,7 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     await shot(`launcher-menu-${locale}`);
     for (const name of [n.help, n.glossary, n.shortcuts]) {
       await user.click(screen.getByRole('button', { name }));
-      expect(screen.getByRole('button', { name, expanded: true })).toBeTruthy();
+      expect(screen.getByRole('button', { name, pressed: true })).toBeTruthy();
       expect(await violations()).toEqual([]);
     }
   });
@@ -384,8 +408,9 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     const panel = screen.getByRole('dialog');
     expect(panel.dataset['spinLayout']).toBe('docked');
     expect(panel.getBoundingClientRect().width).toBe(420);
-    expect(panel.getBoundingClientRect().right).toBe(window.innerWidth);
-    expect(panel.getBoundingClientRect().bottom).toBe(window.innerHeight);
+    // A floating card, 10 px in from the right and bottom edges.
+    expect(panel.getBoundingClientRect().right).toBe(window.innerWidth - 10);
+    expect(panel.getBoundingClientRect().bottom).toBe(window.innerHeight - 10);
     const main = screen.getByRole('main');
     expect(main.getBoundingClientRect().right).toBeLessThanOrEqual(
       panel.getBoundingClientRect().left,
@@ -540,6 +565,7 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
       }
       expect(await violations()).toEqual([]);
       if (!reduce) await shot(`thinking-${locale}`);
+      if (!reduce) await shot3(`thinking-indicator-${locale}`, status);
     } finally {
       release();
       gate = null;
@@ -548,13 +574,143 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     expect(screen.queryByText(n.thinking)).toBeNull();
     expect(document.querySelector('[data-state="thinking"]')).toBeNull();
   });
-  it('draws the launcher on the navy token color', () => {
+  it('draws the launcher as a light elevated surface with a 3:1 boundary', async () => {
     mount(locale);
     const toggle = screen.getByRole('button', { name: n.toggle });
-    expect(getComputedStyle(toggle).backgroundColor).toBe('rgb(11, 20, 55)');
+    const cs = getComputedStyle(toggle);
+    // White, or white at 94% where backdrop-filter is supported.
+    expect(cs.backgroundColor).toMatch(
+      /^(rgb\(255, 255, 255\)|color\(srgb 1 1 1( \/ 0\.9\d*)?\))$/,
+    );
+    expect(cs.borderTopWidth).toBe('1px');
+    // --border-strong #80868b on white is 3.9:1 (checked in tokens.test.ts).
+    expect(cs.borderTopColor).toBe('rgb(128, 134, 139)');
+    expect(cs.boxShadow).not.toBe('none');
+    expect(parseFloat(cs.borderTopLeftRadius)).toBeGreaterThanOrEqual(12);
+    // The logo has no dark tile of its own.
+    const logo = toggle.querySelector<HTMLElement>('[data-testid="spin-logo"]');
+    expect(getComputedStyle(logo as HTMLElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    await shot3(`launcher-idle-${locale}`, toggle);
+  });
+  it.each([
+    ['allowed', false],
+    ['reduced', true],
+  ])('launcher idle hue drift, motion %s', async (_name, reduce) => {
+    await setReducedMotion(reduce);
+    mount(locale);
+    const toggle = screen.getByRole('button', { name: n.toggle });
+    const idle = toggle.querySelector('.spin-hue-idle');
+    const think = toggle.querySelector('.spin-hue-think');
+    if (!idle || !think) throw new Error('hue layers missing');
+    if (reduce) {
+      expect(getComputedStyle(idle).animationName).toBe('none');
+      expect(getComputedStyle(think).animationName).toBe('none');
+    } else {
+      const a = getComputedStyle(idle);
+      expect(a.animationName).toBe('spin-hue-idle');
+      expect(parseFloat(a.animationDuration)).toBeCloseTo(12, 5);
+      expect(a.animationDirection).toBe('alternate');
+      expect(a.animationTimingFunction).toBe('ease-in-out');
+      expect(getComputedStyle(think).getPropertyValue('--spin-amp')).toBe('0');
+    }
+    // Static contexts stay still: the panel header logo has no hue layer.
+    await userEvent.setup().click(toggle);
+    const header = screen.getByRole('button', { name: n.close }).closest('header');
+    if (!header) throw new Error('panel header missing');
+    const headerLogo = header.querySelector('[data-testid="spin-logo"]');
+    expect(headerLogo?.querySelector('.spin-hue-idle, .spin-hue-think')).toBeNull();
+    if (!reduce) await shot3(`panel-header-${locale}`, header);
+    expect(await violations()).toEqual([]);
   });
 });
-
+describe('SpinLogo color shift', () => {
+  const mountLogo = (state: 'idle' | 'thinking', bg: string) =>
+    render(
+      <div style={{ padding: 16, background: bg, display: 'inline-block' }}>
+        <SpinLogo size={56} drift state={state} />
+      </div>,
+    );
+  it('thinking is faster and wider than idle, and eases back without a jump', async () => {
+    await setReducedMotion(false);
+    const { container, rerender } = mountLogo('idle', '#ffffff');
+    const root = container.querySelector<HTMLElement>('[data-testid="spin-logo"]');
+    const idle = container.querySelector('.spin-hue-idle');
+    const think = container.querySelector<HTMLElement>('.spin-hue-think');
+    if (!root || !idle || !think) throw new Error('hue layers missing');
+    expect(getComputedStyle(think).animationName).toBe('spin-hue-think');
+    expect(parseFloat(getComputedStyle(think).animationDuration)).toBeCloseTo(2.2, 5);
+    expect(parseFloat(getComputedStyle(idle).animationDuration)).toBeGreaterThanOrEqual(10);
+    expect(parseFloat(getComputedStyle(think).animationDuration)).toBeLessThan(2.5);
+    expect(Number(getComputedStyle(think).getPropertyValue('--spin-amp'))).toBe(0);
+    await shot3('launcher-logo-idle-white', root);
+    // Thinking: the amplitude eases up to 1; the idle layer keeps running underneath.
+    rerender(
+      <div style={{ padding: 16, background: '#ffffff', display: 'inline-block' }}>
+        <SpinLogo size={56} drift state="thinking" />
+      </div>,
+    );
+    await waitFor(() => {
+      expect(Number(getComputedStyle(think).getPropertyValue('--spin-amp'))).toBe(1);
+    });
+    expect(getComputedStyle(idle).animationName).toBe('spin-hue-idle');
+    // The widest swing is about -40..+70 degrees, sampled by pausing the animation at 0% and 50%.
+    const anim = think.getAnimations().find((x) => 'animationName' in x);
+    if (!anim) throw new Error('hue animation missing');
+    const hueAt = (ms: number): number => {
+      anim.pause();
+      anim.currentTime = ms;
+      const m = /hue-rotate\(([-\d.]+)deg\)/.exec(getComputedStyle(think).filter);
+      return m ? Number(m[1]) : Number.NaN;
+    };
+    expect(hueAt(0)).toBeCloseTo(-40, 0);
+    expect(hueAt(1100)).toBeCloseTo(70, 0);
+    anim.currentTime = 400;
+    anim.play();
+    await shot3('launcher-logo-thinking-white', root);
+    // Back to idle: the amplitude does not snap to 0.
+    rerender(
+      <div style={{ padding: 16, background: '#ffffff', display: 'inline-block' }}>
+        <SpinLogo size={56} drift state="idle" />
+      </div>,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const mid = Number(getComputedStyle(think).getPropertyValue('--spin-amp'));
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    await waitFor(() => {
+      expect(Number(getComputedStyle(think).getPropertyValue('--spin-amp'))).toBe(0);
+    });
+  });
+  it('under reduced motion has no animation and shows a static brighter image while thinking', async () => {
+    await setReducedMotion(true);
+    const { container } = mountLogo('thinking', '#ffffff');
+    const idle = container.querySelector('.spin-hue-idle');
+    const think = container.querySelector('.spin-hue-think');
+    if (!idle || !think) throw new Error('hue layers missing');
+    expect(getComputedStyle(idle).animationName).toBe('none');
+    expect(getComputedStyle(think).animationName).toBe('none');
+    expect(getComputedStyle(think).filter).toContain('brightness(1.1)');
+    expect(getComputedStyle(think).filter).not.toContain('hue-rotate');
+    expect(container.querySelector('.spin-glow-pulse')).not.toBeNull();
+    expect(
+      getComputedStyle(container.querySelector('.spin-glow-pulse') as Element).animationName,
+    ).toBe('none');
+  });
+  it.each([
+    ['white', '#ffffff'],
+    ['map-gray', '#b9bdb6'],
+  ])('is captured over %s', async (name, bg) => {
+    await setReducedMotion(false);
+    for (const state of ['idle', 'thinking'] as const) {
+      const { container, unmount } = mountLogo(state, bg);
+      const el = container.querySelector('[data-testid="spin-logo"]');
+      if (!el) throw new Error('logo missing');
+      await new Promise((r) => setTimeout(r, 700));
+      await shot3(`logo-${state}-over-${name}`, el.parentElement as Element);
+      unmount();
+    }
+  });
+});
 describe('SpinLogo renders', () => {
   it.each([20, 40, 96])('draws at %i px and is captured for review', async (size) => {
     const { container } = renderScreen(
@@ -575,5 +731,352 @@ describe('SpinLogo renders', () => {
       path: `.vitest/spin-shots/logo-${String(size)}.png`,
       element: svg,
     } as Parameters<typeof page.screenshot>[0]);
+  });
+});
+
+// A reply long enough to scroll the log in a docked panel.
+const LONG_REPLY = Array.from(
+  { length: 24 },
+  (_, i) => `Paragraph ${String(i + 1)} of a long answer about road segments and lanes.`,
+).join('\n\n');
+
+describe.each(LOCALES)('Spín panel design, %s', (locale) => {
+  const n = NAMES[locale];
+
+  async function sendOne(user: ReturnType<typeof userEvent.setup>, text: string): Promise<void> {
+    await user.type(screen.getByRole('textbox', { name: n.input }), text);
+    await user.keyboard('{Enter}');
+  }
+
+  it('draws a floating 16 px card with a hairline border, layered shadow and blurred surface', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    const panel = screen.getByRole('dialog');
+    const cs = getComputedStyle(panel);
+    expect(cs.borderTopLeftRadius).toBe('16px');
+    expect(cs.borderTopWidth).toBe('1px');
+    expect((cs.boxShadow.match(/rgba?\(/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(cs.backdropFilter).toContain('blur');
+    // Translucent surface, not fully opaque.
+    expect(cs.backgroundColor).toMatch(/0\.9\d*\)$/);
+    // Inset from the right and bottom edges.
+    const box = panel.getBoundingClientRect();
+    expect(window.innerWidth - box.right).toBe(10);
+    expect(window.innerHeight - box.bottom).toBe(10);
+    // Opaque with increased contrast or reduced transparency (the fallback).
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-contrast', value: 'more' }],
+    });
+    expect(getComputedStyle(panel).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(panel).backdropFilter).toBe('none');
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-contrast', value: 'no-preference' }],
+    });
+  });
+
+  it('renders user bubbles on the right and assistant text full width, with a pill, a note and a logo', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    await sendOne(user, 'hello');
+    const strong = await screen.findByText('road segment');
+    const reply = strong.closest('li') as HTMLElement;
+    const mine = screen.getByText('hello').closest('li') as HTMLElement;
+    const log = screen.getByRole('log').getBoundingClientRect();
+    const bubble = mine.querySelector('.spin-prose') as HTMLElement;
+    expect(log.right - bubble.getBoundingClientRect().right).toBeLessThan(24);
+    expect(bubble.getBoundingClientRect().left - log.left).toBeGreaterThan(40);
+    expect(getComputedStyle(bubble).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    // Assistant: no bubble, a small logo avatar, the AI pill and a one-line disclosure note.
+    expect(getComputedStyle(reply).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(reply.querySelector('[data-testid="spin-logo"]')).not.toBeNull();
+    expect(within(reply).getByText(locale === 'en-US' ? 'AI' : 'IA')).toBeTruthy();
+    const note = within(reply).getByText(
+      locale === 'en-US' ? /not a simulation result/ : /no es un resultado de simulación/,
+    );
+    expect(note.getBoundingClientRect().height).toBeLessThan(18);
+    const prose = reply.querySelector('.spin-prose') as HTMLElement;
+    const ps = getComputedStyle(prose);
+    expect(ps.fontSize).toBe('15px');
+    expect(parseFloat(ps.lineHeight) / parseFloat(ps.fontSize)).toBeCloseTo(1.55, 2);
+    // 68ch in the prose font: as wide as 68 zeros.
+    const probe = document.createElement('span');
+    probe.textContent = '0'.repeat(68);
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    prose.append(probe);
+    expect(parseFloat(ps.maxWidth)).toBeCloseTo(probe.getBoundingClientRect().width, 0);
+    probe.remove();
+    // Motion-safe enter animation.
+    expect(getComputedStyle(reply).animationName).toBe('spin-msg-in');
+    expect(await violations()).toEqual([]);
+    await page.viewport(1280, 800);
+    await shot3(`docked-conversation-${locale}`);
+  });
+
+  it('shows the panel with an animation under no-preference and none under reduce', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    await sendOne(user, 'hello');
+    const reply = (await screen.findByText('road segment')).closest('li') as HTMLElement;
+    await setReducedMotion(true);
+    expect(getComputedStyle(reply).animationName).toBe('none');
+    expect(getComputedStyle(screen.getByRole('log')).scrollBehavior).toBe('auto');
+  });
+
+  it('keeps Enter to send and Shift+Enter for a new line, grows to six lines, and locks while thinking', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: n.input });
+    const send = screen.getByRole('button', { name: n.send });
+    expect(input.getAttribute('aria-describedby')).not.toBeNull();
+    expect(send.hasAttribute('disabled')).toBe(true);
+    const oneLine = input.getBoundingClientRect().height;
+    await user.type(input, 'one{Shift>}{Enter}{/Shift}two');
+    expect(input.value).toBe('one\ntwo');
+    expect(chatCalls).toBe(0);
+    expect(input.getBoundingClientRect().height).toBeGreaterThan(oneLine + 10);
+    // Ten lines: capped at six lines of text plus padding, then it scrolls inside.
+    await user.clear(input);
+    await user.click(input);
+    await user.paste(Array.from({ length: 10 }, (_, i) => `line ${String(i)}`).join('\n'));
+    const cs = getComputedStyle(input);
+    const line = parseFloat(cs.lineHeight);
+    const chrome =
+      parseFloat(cs.paddingTop) +
+      parseFloat(cs.paddingBottom) +
+      parseFloat(cs.borderTopWidth) +
+      parseFloat(cs.borderBottomWidth);
+    expect(input.getBoundingClientRect().height).toBeLessThanOrEqual(line * 6 + chrome + 1);
+    expect(input.getBoundingClientRect().height).toBeGreaterThan(line * 5);
+    expect(input.scrollHeight).toBeGreaterThan(input.clientHeight);
+    expect(cs.overflowY).toBe('auto');
+    // The send icon button is inside the box, at its right edge.
+    const b = send.getBoundingClientRect();
+    const r = input.getBoundingClientRect();
+    expect(b.right).toBeLessThanOrEqual(r.right);
+    expect(b.left).toBeGreaterThan(r.left + r.width / 2);
+    // Enter sends; the box and the button are disabled while the reply is pending, then focus returns.
+    let release: () => void = () => undefined;
+    gate = new Promise<void>((res) => {
+      release = res;
+    });
+    try {
+      await user.clear(input);
+      await user.type(input, 'ask');
+      await user.keyboard('{Enter}');
+      await screen.findByText(n.thinking);
+      expect(chatCalls).toBe(0);
+      expect(input.disabled).toBe(true);
+      expect(send.hasAttribute('disabled')).toBe(true);
+      expect(input.value).toBe('');
+    } finally {
+      release();
+      gate = null;
+    }
+    await screen.findByText('road segment');
+    await waitFor(() => {
+      expect(input.disabled).toBe(false);
+      expect(document.activeElement).toBe(input);
+    });
+    expect(chatCalls).toBe(1);
+    // The send button also sends.
+    await user.type(input, 'again');
+    await user.click(send);
+    await waitFor(() => {
+      expect(chatCalls).toBe(2);
+    });
+  });
+
+  it('shows a sticky "jump to latest" when scrolled away and returns to the newest message', async () => {
+    const user = userEvent.setup();
+    replyText = LONG_REPLY;
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    await sendOne(user, 'long please');
+    await screen.findByText(/Paragraph 24/);
+    const log = screen.getByRole('log');
+    const atBottom = (): number => log.scrollHeight - log.scrollTop - log.clientHeight;
+    expect(log.scrollHeight).toBeGreaterThan(log.clientHeight);
+    await waitFor(() => {
+      expect(atBottom()).toBeLessThanOrEqual(2);
+    });
+    expect(document.querySelector('[data-spin-jump]')).toBeNull();
+    // Scroll to the top: the button appears, pinned over the log.
+    log.style.scrollBehavior = 'auto';
+    log.scrollTop = 0;
+    const jump = await screen.findByRole('button', {
+      name: locale === 'en-US' ? 'Jump to latest' : 'Ir al mensaje más reciente',
+    });
+    const j = jump.getBoundingClientRect();
+    const l = log.getBoundingClientRect();
+    expect(j.bottom).toBeLessThanOrEqual(l.bottom);
+    expect(j.top).toBeGreaterThan(l.top + l.height / 2);
+    const hit = document.elementFromPoint(j.left + j.width / 2, j.top + j.height / 2);
+    expect(hit !== null && jump.contains(hit)).toBe(true);
+    expect(await violations()).toEqual([]);
+    await user.click(jump);
+    await waitFor(() => {
+      expect(atBottom()).toBeLessThanOrEqual(2);
+    });
+    expect(document.querySelector('[data-spin-jump]')).toBeNull();
+  });
+
+  it('switches between chat, help, SUMO questions, shortcuts and memory in one view, chat by default', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    const panel = screen.getByRole('dialog');
+    expect(within(panel).getByRole('button', { name: n.chat, pressed: true })).toBeTruthy();
+    expect(within(panel).getByRole('log')).toBeTruthy();
+    for (const name of [n.help, n.glossary, n.shortcuts, n.memory]) {
+      await user.click(within(panel).getByRole('button', { name }));
+      expect(within(panel).getByRole('button', { name, pressed: true })).toBeTruthy();
+      // Exactly one of the views is showing, and the conversation is hidden.
+      expect(within(panel).getAllByRole('region')).toHaveLength(1);
+      expect(within(panel).queryByRole('log')).toBeNull();
+      expect(document.activeElement).toBe(within(panel).getByRole('region'));
+      expect(await violations()).toEqual([]);
+    }
+    await user.click(within(panel).getByRole('button', { name: n.chat }));
+    expect(within(panel).getByRole('log')).toBeTruthy();
+    expect(within(panel).queryByRole('region')).toBeNull();
+  });
+
+  it('draws a clearly selected segment in the header toolbar', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    const on = screen.getByRole('button', { name: n.chat, pressed: true });
+    const off = screen.getByRole('button', { name: n.help });
+    expect(getComputedStyle(on).backgroundColor).not.toBe(getComputedStyle(off).backgroundColor);
+    expect(getComputedStyle(on).boxShadow).not.toBe('none');
+    expect(on.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+    expect(
+      screen.getByRole('toolbar', { name: n.toolbar }).getBoundingClientRect().height,
+    ).toBeLessThan(48);
+  });
+
+  it('shows a thin resize handle only on hover or keyboard focus', async () => {
+    const user = userEvent.setup();
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    const handle = screen.getByRole('separator', { name: n.resize });
+    const grip = handle.firstElementChild as HTMLElement;
+    expect(getComputedStyle(grip).opacity).toBe('0');
+    expect(grip.getBoundingClientRect().width).toBeLessThanOrEqual(6);
+    await user.tab({ shift: true });
+    handle.focus();
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(handle);
+    expect(getComputedStyle(grip).opacity).toBe('1');
+    await realUser.hover(handle);
+    expect(getComputedStyle(grip).opacity).toBe('1');
+  });
+
+  it('is a bottom sheet below 900 px that reflows at 320 px, with no axe violation', async () => {
+    const user = userEvent.setup();
+    await page.viewport(800, 700);
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    const panel = screen.getByRole('dialog');
+    expect(getComputedStyle(panel).borderTopLeftRadius).toBe('16px');
+    expect(getComputedStyle(panel).borderBottomLeftRadius).toBe('0px');
+    await sendOne(user, 'hello');
+    await screen.findByText('road segment');
+    expect(await violations()).toEqual([]);
+    await shot3(`narrow-sheet-${locale}`);
+    await page.viewport(320, 568);
+    const box = panel.getBoundingClientRect();
+    expect(box.left).toBe(0);
+    expect(box.right).toBe(320);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    expect(await violations()).toEqual([]);
+  });
+
+  it('keeps the launcher animation off under reduced motion and on otherwise, while thinking', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    gate = new Promise<void>((res) => {
+      release = res;
+    });
+    try {
+      mount(locale);
+      await user.click(screen.getByRole('button', { name: n.toggle }));
+      await sendOne(user, 'hi');
+      await screen.findByText(n.thinking);
+      await user.keyboard('{Escape}');
+      const launcher = screen.getByRole('button', { name: n.toggle });
+      expect(launcher.dataset['thinking']).toBe('true');
+      const idle = launcher.querySelector('.spin-hue-idle') as HTMLElement;
+      const think = launcher.querySelector('.spin-hue-think') as HTMLElement;
+      await setReducedMotion(false);
+      expect(getComputedStyle(idle).animationName).toBe('spin-hue-idle');
+      expect(parseFloat(getComputedStyle(idle).animationDuration)).toBe(12);
+      expect(getComputedStyle(think).animationName).toBe('spin-hue-think');
+      expect(parseFloat(getComputedStyle(think).animationDuration)).toBe(2.2);
+      expect(
+        getComputedStyle(launcher.querySelector('.spin-glow-pulse') as Element).animationName,
+      ).toBe('spin-heartbeat-glow');
+      expect(getComputedStyle(launcher, '::after').opacity).not.toBe('0');
+      await new Promise((r) => setTimeout(r, 800));
+      await shot3(`launcher-thinking-${locale}`, launcher);
+      await setReducedMotion(true);
+      for (const el of [idle, think, ...Array.from(launcher.querySelectorAll('*'))]) {
+        expect(getComputedStyle(el).animationName).toBe('none');
+      }
+      // A static brighter glow (the halo and the heartbeat layer) remains, plus the status text.
+      expect(getComputedStyle(launcher, '::after').opacity).not.toBe('0');
+      expect(getComputedStyle(launcher.querySelector('.spin-glow-pulse') as Element).opacity).toBe(
+        '1',
+      );
+      expect(getComputedStyle(think).filter).toContain('brightness(1.1)');
+    } finally {
+      release();
+      gate = null;
+    }
+  });
+});
+
+describe('Spín logo assets, decoded in the browser', () => {
+  it.each([
+    ['spin-logo-128.webp', logo128],
+    ['spin-logo-512.webp', logo512],
+  ])('%s has transparent corners, an opaque star and no dark halo on white', async (_file, url) => {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const size = img.naturalWidth;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    ctx.drawImage(img, 0, 0);
+    const px = (x: number, y: number): Uint8ClampedArray => ctx.getImageData(x, y, 1, 1).data;
+    for (const [x, y] of [
+      [0, 0],
+      [size - 1, 0],
+      [0, size - 1],
+      [size - 1, size - 1],
+    ] as const) {
+      expect(px(x, y)[3]).toBe(0);
+    }
+    expect(px(Math.floor(size / 2), Math.floor(size / 2))[3]).toBeGreaterThan(240);
+    // Composite over white: no pixel may be darker than the darkest art color. A navy halo
+    // (the old background) would show as luminance near 0.
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+    let darkest = 255;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum =
+        0.2126 * (data[i] ?? 0) + 0.7152 * (data[i + 1] ?? 0) + 0.0722 * (data[i + 2] ?? 0);
+      if (lum < darkest) darkest = lum;
+    }
+    expect(darkest).toBeGreaterThan(60);
   });
 });

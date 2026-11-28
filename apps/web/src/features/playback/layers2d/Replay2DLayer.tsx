@@ -17,6 +17,7 @@ import {
 import { getEventBus } from '../../../shared/events/use-bus';
 import { bindCanvasKeys } from '../controls/canvas-keys';
 import { startPlaybackLoop } from '../controls/playback-loop';
+import { helperRunOf, useReplayHelperContext } from '../helper/replay-helper-context';
 import { useReplayT } from '../replay/replay-catalog';
 import { mountHighlightLayer, type HighlightLayer } from '../layers/highlight-layer';
 import { buildPlaybackLog } from '../logging';
@@ -37,6 +38,15 @@ export function Replay2DLayer(): null {
   const s = useReplaySessionInternal();
   const { clock, loader, loaderVersion, deps, runId, correlationId, run, loadDeps, dispatch } = s;
   const wantVehicles = s.view.replayable && clock !== null;
+  // The AI Helper's view of the 2D replay: the run and the playback state (DC-52). The 2D map has
+  // no switchable replay layers and no vehicle follow.
+  useReplayHelperContext({
+    run: helperRunOf(run),
+    clock,
+    view: '2D',
+    mode: 'REPLAY',
+    layers: [],
+  });
   const selected = mapView?.selectedFeature;
 
   const latest = useRef({ loader, loaderVersion });

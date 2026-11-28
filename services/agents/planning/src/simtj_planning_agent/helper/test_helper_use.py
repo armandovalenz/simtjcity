@@ -1,8 +1,8 @@
 """``helper.use`` gate: chat and memory list/clear (DC-50).
 The gate runs after the membership check and before any model, tool, session or memory call.
-Property 'helper.use by role' validates the contract matrix: Admin and Scenario Admin allowed,
-Scenario Runner and 3D Player (and no role) denied with FORBIDDEN; a non-member is NOT_FOUND
-whatever the role.
+Property 'helper.use by role' validates the contract matrix (DC-54 grants every role): each
+role the matrix allows reaches chat and memory when a project member; a missing role claim is
+FORBIDDEN; a non-member is NOT_FOUND whatever the role. Expectations derive from PERMISSION_MATRIX.
 """
 
 import pytest
@@ -31,8 +31,8 @@ from simtj_planning_agent.testing.helper_support import (
 )
 from simtj_planning_agent.testing.scripted_model import text_turn
 
-ALLOWED = ("simtj-admin", "simtj-scenario-admin")
-DENIED = ("simtj-scenario-runner", "simtj-player")
+ALLOWED = tuple(r for r in ROLE_NAMES if PERMISSION_MATRIX[r]["helper.use"] == "ALLOW")
+DENIED = tuple(r for r in ROLE_NAMES if PERMISSION_MATRIX[r]["helper.use"] != "ALLOW")
 CLEAR = {"projectId": PROJECT_ID, "scope": "ALL", "idempotencyKey": IDEMPOTENCY_KEY}
 
 
@@ -49,14 +49,8 @@ def _all_ops(role: str | None, sub: str = SUB_A):
     return (chat, listed, cleared), model, sessions
 
 
-def test_matrix_matches_the_agent_expectation() -> None:
-    grants = {r: PERMISSION_MATRIX[r]["helper.use"] for r in ROLE_NAMES}
-    assert grants == {
-        "simtj-admin": "ALLOW",
-        "simtj-scenario-admin": "ALLOW",
-        "simtj-scenario-runner": "DENY",
-        "simtj-player": "DENY",
-    }
+def test_matrix_grants_helper_use_to_every_role() -> None:
+    assert set(ALLOWED) == set(ROLE_NAMES) and DENIED == ()
 
 
 @pytest.mark.parametrize("role", ALLOWED)
@@ -82,7 +76,7 @@ def test_denied_clear_deletes_nothing() -> None:
     records = InMemoryRecords()
     records.add("rec-1", "x")
     deps, _ = make_deps(helper_api(), [], records)
-    result = run_memory_clear(CLEAR, make_token(SUB_A, "simtj-player"), CORRELATION_ID, deps)
+    result = run_memory_clear(CLEAR, make_token(SUB_A, None), CORRELATION_ID, deps)
     assert result.status == 403 and records.deleted == [] and len(records.records) == 1
 
 

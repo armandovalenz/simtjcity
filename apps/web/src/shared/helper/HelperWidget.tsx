@@ -27,6 +27,7 @@ import { HelperMemorySection } from './HelperMemorySection';
 import { SpinComposer } from './SpinComposer';
 import { SpinLog, type SpinLogHandle } from './SpinMessages';
 import { SpinLogo } from './SpinLogo';
+import { SpinReplayChip } from './SpinReplayChip';
 import { GlossaryBody, HelpBody, ShortcutsBody, SpinView, helpTopicForRoute } from './SpinSections';
 import { SpinToolbar, type SpinMenuItemId } from './SpinToolbar';
 import { useNarrowViewport, usePanelWidth } from './use-panel-width';
@@ -286,6 +287,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
                   <Icon name="x" size={18} />
                 </button>
               </div>
+              <SpinReplayChip bridge={bridge} />
               <SpinToolbar
                 orientation="horizontal"
                 compact

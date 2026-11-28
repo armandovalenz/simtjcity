@@ -48,6 +48,7 @@ export type HelperCitationSource = (typeof HELPER_CITATION_SOURCES)[number];
 export const HELPER_CITATION_TYPES = Object.freeze([
   'edge',
   'junction',
+  'trafficSignal',
   'transitRoute',
   'scenario',
   'scenarioVersion',
@@ -56,6 +57,12 @@ export const HELPER_CITATION_TYPES = Object.freeze([
   'run',
   'metric',
 ] as const);
+/** Where a `trafficSignal` citation may be read from (DC-53): the network or a patch set. */
+export const HELPER_SIGNAL_CITATION_SOURCES = Object.freeze([
+  'NETWORK_REVISION',
+  'PATCH_SET',
+] as const);
+export type HelperSignalCitationSource = (typeof HELPER_SIGNAL_CITATION_SOURCES)[number];
 export type HelperCitationType = (typeof HELPER_CITATION_TYPES)[number];
 
 /** The kinds of long-term memory record the Helper keeps per caller and project. */

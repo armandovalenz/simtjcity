@@ -12,11 +12,20 @@ import {
   HELPER_PLAYBACK_LAYERS,
   HELPER_PLAYBACK_MODES,
   HELPER_PLAYBACK_VIEWS,
+  HELPER_SIGNAL_CITATION_SOURCES,
 } from '../constants/helper-chat.js';
 import {
+  MAX_HELPER_FOCUS_BEARING,
+  MAX_HELPER_FOCUS_PITCH,
+  MAX_HELPER_FOCUS_SPAN_DEGREES,
+  MAX_HELPER_FOCUS_ZOOM,
   MAX_HELPER_PLAYBACK_RATE,
+  MAX_LATITUDE,
+  MAX_LONGITUDE,
   MAX_RUN_DURATION_SECONDS,
   MIN_HELPER_PLAYBACK_RATE,
+  MIN_LATITUDE,
+  MIN_LONGITUDE,
   MIN_RUN_DURATION_SECONDS,
 } from '../constants/bounds.js';
 import { D02_METRICS } from '../constants/metrics.js';
@@ -102,14 +111,49 @@ export const helperPlaybackContextArbitrary = fc.record(
     ],
   },
 );
+/** A double without negative zero, which JSON cannot carry. */
+const finiteDouble = (constraints: {
+  min: number;
+  max: number;
+  noNaN: true;
+}): fc.Arbitrary<number> =>
+  fc.double(constraints).map((value) => (Object.is(value, -0) ? 0 : value));
+/** `context.focus`: a camera over WGS84 with optional orientation and ordered, bounded bounds. */
+export const helperMapFocusArbitrary = fc.record(
+  {
+    center: fc.tuple(
+      finiteDouble({ min: MIN_LONGITUDE, max: MAX_LONGITUDE, noNaN: true }),
+      finiteDouble({ min: MIN_LATITUDE, max: MAX_LATITUDE, noNaN: true }),
+    ),
+    zoom: finiteDouble({ min: 0, max: MAX_HELPER_FOCUS_ZOOM, noNaN: true }),
+    bearing: finiteDouble({ min: 0, max: MAX_HELPER_FOCUS_BEARING, noNaN: true }),
+    pitch: finiteDouble({ min: 0, max: MAX_HELPER_FOCUS_PITCH, noNaN: true }),
+    bounds: fc
+      .tuple(
+        finiteDouble({ min: -179, max: 179, noNaN: true }),
+        finiteDouble({ min: -89, max: 89, noNaN: true }),
+        finiteDouble({ min: 0.001, max: MAX_HELPER_FOCUS_SPAN_DEGREES - 0.01, noNaN: true }),
+        finiteDouble({ min: 0.001, max: MAX_HELPER_FOCUS_SPAN_DEGREES - 0.01, noNaN: true }),
+      )
+      .map(([west, south, width, height]): [number, number, number, number] => [
+        west,
+        south,
+        west + width,
+        south + height,
+      ]),
+  },
+  { requiredKeys: ['center', 'zoom'] },
+);
 /** `context`: any selection, with or without an active tool or playback state. */
 export const helperChatContextArbitrary = fc.record(
   {
     selectedEdgeIds: idListArbitrary(0),
     selectedJunctionIds: idListArbitrary(0),
+    selectedSignalIds: idListArbitrary(0),
     selectedTransitRouteIds: idListArbitrary(0),
     activeTool: fc.constantFrom(...HELPER_ACTIVE_TOOLS),
     playback: helperPlaybackContextArbitrary,
+    focus: helperMapFocusArbitrary,
   },
   { requiredKeys: ['selectedEdgeIds', 'selectedJunctionIds', 'selectedTransitRouteIds'] },
 );
@@ -153,7 +197,10 @@ export const helperChatRequestArbitrary = fc
       context,
     ]) => {
       const needsRevision =
-        context.selectedEdgeIds.length > 0 || context.selectedJunctionIds.length > 0;
+        context.selectedEdgeIds.length > 0 ||
+        context.selectedJunctionIds.length > 0 ||
+        (context.selectedSignalIds?.length ?? 0) > 0 ||
+        context.focus !== undefined;
       const networkRevisionId = needsRevision ? (maybeRevision ?? fallbackRevision) : maybeRevision;
       // `runId` is always present when the playback context is (DC-52).
       const hasRun = includeRunId || context.playback !== undefined;
@@ -189,6 +236,12 @@ export const helperCitationArbitrary = fc.oneof(
     junctionId: sumoIdArbitrary,
     networkRevisionId: networkRevisionIdArbitrary,
     source: fc.constantFrom(...HELPER_CITATION_SOURCES),
+  }),
+  fc.record({
+    type: fc.constant('trafficSignal' as const),
+    signalId: sumoIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    source: fc.constantFrom(...HELPER_SIGNAL_CITATION_SOURCES),
   }),
   fc.record({
     type: fc.constant('transitRoute' as const),

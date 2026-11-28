@@ -609,6 +609,7 @@
   "HELPER_CITATION_TYPES": [
     "edge",
     "junction",
+    "trafficSignal",
     "transitRoute",
     "scenario",
     "scenarioVersion",
@@ -714,6 +715,10 @@
   "MAX_HEADING_DEGREES": 360,
   "MAX_HEADWAY_MINUTES": 120,
   "MAX_HELPER_CITATIONS": 20,
+  "MAX_HELPER_FOCUS_BEARING": 360,
+  "MAX_HELPER_FOCUS_PITCH": 85,
+  "MAX_HELPER_FOCUS_SPAN_DEGREES": 0.2,
+  "MAX_HELPER_FOCUS_ZOOM": 24,
   "MAX_HELPER_ID_LIST": 50,
   "MAX_HELPER_MEMORY_ID_LENGTH": 128,
   "MAX_HELPER_MEMORY_PAGE": 50,

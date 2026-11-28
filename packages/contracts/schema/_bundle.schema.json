@@ -6374,6 +6374,86 @@
           ],
           "type": "string"
         },
+        "focus": {
+          "additionalProperties": false,
+          "properties": {
+            "bearing": {
+              "maximum": 360,
+              "minimum": 0,
+              "type": "number",
+              "x-simtj-bound": "MAX_HELPER_FOCUS_BEARING"
+            },
+            "bounds": {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LONGITUDE"
+                },
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LATITUDE"
+                },
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LONGITUDE"
+                },
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LATITUDE"
+                }
+              ],
+              "type": "array"
+            },
+            "center": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LONGITUDE"
+                },
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LATITUDE"
+                }
+              ],
+              "type": "array"
+            },
+            "pitch": {
+              "maximum": 85,
+              "minimum": 0,
+              "type": "number",
+              "x-simtj-bound": "MAX_HELPER_FOCUS_PITCH"
+            },
+            "zoom": {
+              "maximum": 24,
+              "minimum": 0,
+              "type": "number",
+              "x-simtj-bound": "MAX_HELPER_FOCUS_ZOOM"
+            }
+          },
+          "required": [
+            "center",
+            "zoom"
+          ],
+          "type": "object"
+        },
         "playback": {
           "additionalProperties": false,
           "properties": {
@@ -6470,6 +6550,18 @@
           "type": "array",
           "x-simtj-bound": "MAX_HELPER_ID_LIST"
         },
+        "selectedSignalIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
         "selectedTransitRouteIds": {
           "items": {
             "maxLength": 128,
@@ -6508,6 +6600,86 @@
                 "TRANSIT"
               ],
               "type": "string"
+            },
+            "focus": {
+              "additionalProperties": false,
+              "properties": {
+                "bearing": {
+                  "maximum": 360,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_HELPER_FOCUS_BEARING"
+                },
+                "bounds": {
+                  "items": false,
+                  "maxItems": 4,
+                  "minItems": 4,
+                  "prefixItems": [
+                    {
+                      "maximum": 180,
+                      "minimum": -180,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LONGITUDE"
+                    },
+                    {
+                      "maximum": 90,
+                      "minimum": -90,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LATITUDE"
+                    },
+                    {
+                      "maximum": 180,
+                      "minimum": -180,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LONGITUDE"
+                    },
+                    {
+                      "maximum": 90,
+                      "minimum": -90,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LATITUDE"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "center": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "maximum": 180,
+                      "minimum": -180,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LONGITUDE"
+                    },
+                    {
+                      "maximum": 90,
+                      "minimum": -90,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LATITUDE"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "pitch": {
+                  "maximum": 85,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_HELPER_FOCUS_PITCH"
+                },
+                "zoom": {
+                  "maximum": 24,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_HELPER_FOCUS_ZOOM"
+                }
+              },
+              "required": [
+                "center",
+                "zoom"
+              ],
+              "type": "object"
             },
             "playback": {
               "additionalProperties": false,
@@ -6594,6 +6766,18 @@
               "x-simtj-bound": "MAX_HELPER_ID_LIST"
             },
             "selectedJunctionIds": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "maxItems": 50,
+              "type": "array",
+              "x-simtj-bound": "MAX_HELPER_ID_LIST"
+            },
+            "selectedSignalIds": {
               "items": {
                 "maxLength": 128,
                 "minLength": 1,
@@ -6774,6 +6958,41 @@
                   "source"
                 ],
                 "title": "HelperJunctionCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "signalId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "trafficSignal",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "signalId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperTrafficSignalCitation",
                 "type": "object"
               },
               {

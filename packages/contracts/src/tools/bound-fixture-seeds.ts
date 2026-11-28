@@ -2993,8 +2993,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         document: {
           selectedEdgeIds: ['e1'],
           selectedJunctionIds: ['j1'],
+          selectedSignalIds: ['tls1'],
           selectedTransitRouteIds: ['bus-01'],
           activeTool: 'TRANSIT',
+          focus: {
+            center: [-117.0178, 32.5296],
+            zoom: 15.5,
+            bearing: 30,
+            pitch: 45,
+            bounds: [-117.03, 32.52, -117.0, 32.54],
+          },
           playback: {
             mode: 'REPLAY',
             view: '3D',
@@ -3026,8 +3034,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           context: {
             selectedEdgeIds: ['e1'],
             selectedJunctionIds: ['j1'],
+            selectedSignalIds: ['tls1'],
             selectedTransitRouteIds: ['bus-01'],
             activeTool: 'SELECT',
+            focus: {
+              center: [-117.0178, 32.5296],
+              zoom: 15.5,
+              bearing: 30,
+              pitch: 45,
+              bounds: [-117.03, 32.52, -117.0, 32.54],
+            },
             playback: {
               mode: 'REPLAY',
               view: '3D',

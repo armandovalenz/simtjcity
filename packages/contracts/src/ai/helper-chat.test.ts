@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CONTRACTS,
   HELPER_CITATION_SOURCES,
+  HELPER_CITATION_TYPES,
   HELPER_PLAYBACK_LAYERS,
   HELPER_PLAYBACK_MODES,
   HELPER_PLAYBACK_VIEWS,
@@ -219,6 +220,117 @@ describe('HelperChatRequest', () => {
   });
 });
 
+describe('HelperChatRequest signals and map focus (DC-53)', () => {
+  const FOCUS = {
+    center: [-117.0178, 32.5296],
+    zoom: 16.5,
+    bearing: 30,
+    pitch: 55,
+    bounds: [-117.022, 32.527, -117.014, 32.532],
+  };
+  const withContext = (extra: Record<string, unknown>, networkRevisionId?: string) => ({
+    ...REQUEST,
+    ...(networkRevisionId === undefined ? {} : { networkRevisionId }),
+    context: { ...EMPTY_CONTEXT, ...extra },
+  });
+  it('accepts selected signals and a full focus with a network revision', () => {
+    const doc = withContext({ selectedSignalIds: ['tls-12'], focus: FOCUS }, 'net-osm001');
+    expect(fieldPairs('HelperChatRequest', doc)).toEqual([]);
+  });
+  it('is backward compatible: no selectedSignalIds and no focus still parses', () => {
+    expect(fieldPairs('HelperChatRequest', REQUEST)).toEqual([]);
+    expect(fieldPairs('HelperChatRequest', withContext({ selectedSignalIds: [] }))).toEqual([]);
+  });
+  it('accepts a focus with only a center and a zoom, at the limits', () => {
+    const focus = { center: [-180, -90], zoom: 24, bearing: 360, pitch: 85 };
+    expect(fieldPairs('HelperChatRequest', withContext({ focus }, 'net-osm001'))).toEqual([]);
+    expect(
+      fieldPairs(
+        'HelperChatRequest',
+        withContext({ focus: { center: [180, 90], zoom: 0 } }, 'net-osm001'),
+      ),
+    ).toEqual([]);
+  });
+  it('rejects a selected signal or a focus without a network revision', () => {
+    for (const extra of [{ selectedSignalIds: ['tls-12'] }, { focus: FOCUS }]) {
+      expect(fieldPairs('HelperChatRequest', withContext(extra))).toEqual([
+        ['/networkRevisionId', 'INVARIANT_VIOLATED'],
+      ]);
+    }
+  });
+  it.each([
+    [
+      { ...FOCUS, bounds: [-117.014, 32.527, -117.022, 32.532] },
+      '/context/focus/bounds',
+      'INVARIANT_VIOLATED',
+    ],
+    [
+      { ...FOCUS, bounds: [-117.022, 32.532, -117.014, 32.527] },
+      '/context/focus/bounds',
+      'INVARIANT_VIOLATED',
+    ],
+    [
+      { ...FOCUS, bounds: [-117.2, 32.5, -116.9, 32.6] },
+      '/context/focus/bounds',
+      'INVARIANT_VIOLATED',
+    ],
+    [
+      { ...FOCUS, bounds: [-117.02, 32.5, -117.0, 32.8] },
+      '/context/focus/bounds',
+      'INVARIANT_VIOLATED',
+    ],
+    [
+      { ...FOCUS, bounds: [-180.05, 32.5, -179.95, 32.6] },
+      '/context/focus/bounds/0',
+      'OUT_OF_RANGE',
+    ],
+    [{ ...FOCUS, center: [-117, 91] }, '/context/focus/center/1', 'OUT_OF_RANGE'],
+    [{ ...FOCUS, center: [181, 32] }, '/context/focus/center/0', 'OUT_OF_RANGE'],
+    [{ ...FOCUS, zoom: 25 }, '/context/focus/zoom', 'OUT_OF_RANGE'],
+    [{ ...FOCUS, zoom: -1 }, '/context/focus/zoom', 'OUT_OF_RANGE'],
+    [{ ...FOCUS, bearing: 361 }, '/context/focus/bearing', 'OUT_OF_RANGE'],
+    [{ ...FOCUS, pitch: 86 }, '/context/focus/pitch', 'OUT_OF_RANGE'],
+    [{ ...FOCUS, label: 'near the mall' }, '/context/focus/label', 'UNDECLARED_PROPERTY'],
+  ])('rejects focus %j at %s', (focus, path, code) => {
+    expect(fieldPairs('HelperChatRequest', withContext({ focus }, 'net-osm001'))).toEqual([
+      [path, code],
+    ]);
+  });
+  it('accepts a span just under MAX_HELPER_FOCUS_SPAN_DEGREES', () => {
+    const focus = { ...FOCUS, bounds: [-117.25, 32.5, -117.06, 32.69] };
+    expect(fieldPairs('HelperChatRequest', withContext({ focus }, 'net-osm001'))).toEqual([]);
+  });
+  it('bounds selectedSignalIds at MAX_HELPER_ID_LIST', () => {
+    const ids = (n: number): string[] => Array.from({ length: n }, (_, i) => `tls-${String(i)}`);
+    expect(
+      fieldPairs('HelperChatRequest', withContext({ selectedSignalIds: ids(50) }, 'net-osm001')),
+    ).toEqual([]);
+    expect(
+      fieldPairs('HelperChatRequest', withContext({ selectedSignalIds: ids(51) }, 'net-osm001')),
+    ).toEqual([['/context/selectedSignalIds', 'TOO_MANY_ITEMS']]);
+  });
+  it('cites a traffic signal from the network revision or a patch set only', () => {
+    const response = (source: string) => ({
+      sessionId: 'session-0123456789abcdef',
+      reply: 'Signal tls-12.',
+      citations: [
+        { type: 'trafficSignal', signalId: 'tls-12', networkRevisionId: 'net-osm001', source },
+      ],
+      uiActions: [],
+      disclosure: 'AI',
+      correlationId: '11111111-2222-3333-4444-555555555555',
+    });
+    expect(HELPER_CITATION_TYPES).toContain('trafficSignal');
+    for (const ok of ['NETWORK_REVISION', 'PATCH_SET']) {
+      expect(fieldPairs('HelperChatResponse', response(ok))).toEqual([]);
+    }
+    for (const bad of ['RUN', 'TRANSIT_CATALOG', 'MEMORY']) {
+      expect(fieldPairs('HelperChatResponse', response(bad))).toEqual([
+        ['/citations/0/source', 'INVALID_ENUM'],
+      ]);
+    }
+  });
+});
 describe('HelperChatRequest playback context (DC-52)', () => {
   const PLAYBACK = {
     mode: 'REPLAY',
@@ -573,7 +685,9 @@ describe('Helper properties', () => {
       fc.property(helperChatRequestArbitrary, (request) => {
         const needsRevision =
           request.context.selectedEdgeIds.length > 0 ||
-          request.context.selectedJunctionIds.length > 0;
+          request.context.selectedJunctionIds.length > 0 ||
+          (request.context.selectedSignalIds?.length ?? 0) > 0 ||
+          request.context.focus !== undefined;
         const pairs = fieldPairs('HelperChatRequest', omit(request, 'networkRevisionId'));
         if (needsRevision) {
           expect(pairs).toEqual([['/networkRevisionId', 'INVARIANT_VIOLATED']]);

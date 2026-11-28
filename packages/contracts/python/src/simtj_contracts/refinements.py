@@ -2206,6 +2206,8 @@ def check_helper_chat_request(
     has_scenario_id: bool = False,
     has_run_id: bool = False,
     has_playback: bool = False,
+    has_selected_signal: bool = False,
+    has_focus: bool = False,
 ) -> list[RefinementIssue]:
     """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``.
     The Python twin of the TS ``HelperChatRequestSchema`` ``.superRefine``. An edge or
@@ -2216,13 +2218,33 @@ def check_helper_chat_request(
     without a ``runId`` is one ``INVARIANT_VIOLATED`` at ``/runId`` (DC-52).
     """
     issues: list[RefinementIssue] = []
-    if has_selected_network_feature and not has_network_revision_id:
+    selects = has_selected_network_feature or has_selected_signal or has_focus
+    if selects and not has_network_revision_id:
         issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
     if (has_scenario_version_id or has_run_id) and not has_scenario_id:
         issues.append(RefinementIssue(path=("scenarioId",), field_code="INVARIANT_VIOLATED"))
     if has_playback and not has_run_id:
         issues.append(RefinementIssue(path=("runId",), field_code="INVARIANT_VIOLATED"))
     return issues
+
+
+def check_helper_focus_bounds(
+    bounds: tuple[float, float, float, float], max_span_degrees: float
+) -> list[RefinementIssue]:
+    """``HelperMapFocus.bounds`` (DC-53): ``west < east``, ``south < north`` and a span of at
+    most ``max_span_degrees`` on each axis. The Python twin of the TS
+    ``HelperFocusBoundsSchema`` ``.superRefine``: one ``INVARIANT_VIOLATED`` at ``()``, which
+    the caller prefixes with the path of the bounds.
+    """
+    west, south, east, north = bounds
+    if (
+        west < east
+        and south < north
+        and east - west <= max_span_degrees
+        and (north - south <= max_span_degrees)
+    ):
+        return []
+    return [RefinementIssue(path=(), field_code="INVARIANT_VIOLATED")]
 
 
 def check_helper_memory_clear_request(scope: str, has_record_ids: bool) -> list[RefinementIssue]:

@@ -397,3 +397,12 @@ No `schemaVersion` change (request views carry none, DC-9). `HelperChatRequest` 
 `HELPER_PLAYBACK_LAYERS` and the bounds `MAX_HELPER_PLAYBACK_LAYERS`,
 `MIN_HELPER_PLAYBACK_RATE` (0.25) and `MAX_HELPER_PLAYBACK_RATE` (16). No new citation type: no
 per-time-step series exists to cite.
+### AI Helper selected signals and map focus (DC-53)
+No `schemaVersion` change (request and view shapes carry none, DC-9). `HelperChatContext` gains
+optional `selectedSignalIds` (SUMO traffic-light IDs, at most `MAX_HELPER_ID_LIST`) and optional
+`focus` (`HelperMapFocus`: `center`, `zoom`, optional `bearing`, `pitch` and `bounds`).
+`networkRevisionId` is now also required when a signal is selected or a focus is present
+(`INVARIANT_VIOLATED`). `HelperCitation` gains the `trafficSignal` type (`NETWORK_REVISION` or
+`PATCH_SET` source only). New constants `HELPER_SIGNAL_CITATION_SOURCES`,
+`MAX_HELPER_FOCUS_ZOOM` (24), `MAX_HELPER_FOCUS_BEARING` (360), `MAX_HELPER_FOCUS_PITCH` (85) and
+`MAX_HELPER_FOCUS_SPAN_DEGREES` (0.2). A request without the new fields parses as before.

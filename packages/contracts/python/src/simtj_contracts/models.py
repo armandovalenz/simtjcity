@@ -38,6 +38,9 @@ from simtj_contracts._generated import models as _gen
 from simtj_contracts._generated.constants import (
     MAX_FRAMES_PER_TRAJECTORY_CHUNK as _MAX_FRAMES_PER_TRAJECTORY_CHUNK,
 )
+from simtj_contracts._generated.constants import (
+    MAX_HELPER_FOCUS_SPAN_DEGREES as _MAX_HELPER_FOCUS_SPAN_DEGREES,
+)
 from simtj_contracts.refinements import RefinementIssue
 from simtj_contracts.validation import REFINEMENT_ERROR_TYPE, field_error_message
 
@@ -1542,6 +1545,30 @@ ScenarioPage = _gen.ScenarioPage
 # ---------------------------------------------------------------------------
 # AI Helper chat and memory (DC-49)
 # ---------------------------------------------------------------------------
+def _helper_focus_issues(context: Any, prefix: tuple[str | int, ...]) -> list[RefinementIssue]:
+    """The ``focus.bounds`` ordering and span rule of a generated Helper context (DC-53)."""
+    focus = context.focus
+    if not _present(focus) or not _present(focus.bounds):
+        return []
+    return _prefixed(
+        refinements.check_helper_focus_bounds(
+            tuple(focus.bounds),  # type: ignore[arg-type]
+            _MAX_HELPER_FOCUS_SPAN_DEGREES,
+        ),
+        (*prefix, "focus", "bounds"),
+    )
+
+
+class HelperChatContext(_gen.HelperChatContext):
+    """``HelperChatContext``: ``focus.bounds`` is ordered and within the maximum span
+    (DC-53), reported at ``/focus/bounds``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _helper_focus_issues(self, ()))
+        return self
+
+
 class HelperChatRequest(_gen.HelperChatRequest):
     """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``,
     reported at ``/networkRevisionId``."""
@@ -1550,16 +1577,22 @@ class HelperChatRequest(_gen.HelperChatRequest):
     def _refine(self) -> Self:
         raise_refinement_issues(
             type(self).__name__,
-            refinements.check_helper_chat_request(
-                has_selected_network_feature=bool(
-                    self.context.selected_edge_ids or self.context.selected_junction_ids
+            [
+                *_helper_focus_issues(self.context, ("context",)),
+                *refinements.check_helper_chat_request(
+                    has_selected_network_feature=bool(
+                        self.context.selected_edge_ids or self.context.selected_junction_ids
+                    ),
+                    has_selected_signal=_present(self.context.selected_signal_ids)
+                    and bool(self.context.selected_signal_ids),
+                    has_focus=_present(self.context.focus),
+                    has_network_revision_id=_present(self.network_revision_id),
+                    has_scenario_version_id=_present(self.scenario_version_id),
+                    has_scenario_id=_present(self.scenario_id),
+                    has_run_id=_present(self.run_id),
+                    has_playback=_present(self.context.playback),
                 ),
-                has_network_revision_id=_present(self.network_revision_id),
-                has_scenario_version_id=_present(self.scenario_version_id),
-                has_scenario_id=_present(self.scenario_id),
-                has_run_id=_present(self.run_id),
-                has_playback=_present(self.context.playback),
-            ),
+            ],
         )
         return self
 
@@ -1580,7 +1613,6 @@ class HelperMemoryClearRequest(_gen.HelperMemoryClearRequest):
 
 
 # No refinements: re-exported unchanged.
-HelperChatContext = _gen.HelperChatContext
 HelperChatResponse = _gen.HelperChatResponse
 HelperMemoryRecord = _gen.HelperMemoryRecord
 HelperMemoryListRequest = _gen.HelperMemoryListRequest

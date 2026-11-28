@@ -1,0 +1,21 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "The selected traffic signal tls-12 is defined in network revision net-osm001.",
+  "citations": [
+    {
+      "type": "trafficSignal",
+      "signalId": "tls-12",
+      "networkRevisionId": "net-osm001",
+      "source": "NETWORK_REVISION"
+    },
+    {
+      "type": "trafficSignal",
+      "signalId": "tls-12",
+      "networkRevisionId": "net-osm001",
+      "source": "PATCH_SET"
+    }
+  ],
+  "uiActions": [],
+  "disclosure": "AI",
+  "correlationId": "11111111-2222-3333-4444-555555555555"
+}

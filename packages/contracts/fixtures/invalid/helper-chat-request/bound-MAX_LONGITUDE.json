@@ -1,0 +1,54 @@
+{
+  "projectId": "prj-001",
+  "areaId": "area-001",
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000001",
+  "runId": "run-001",
+  "networkRevisionId": "net-001",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-bound-seed",
+  "message": "What does a junction mean in SUMO?",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [
+      "e1"
+    ],
+    "selectedJunctionIds": [
+      "j1"
+    ],
+    "selectedSignalIds": [
+      "tls1"
+    ],
+    "selectedTransitRouteIds": [
+      "bus-01"
+    ],
+    "activeTool": "SELECT",
+    "focus": {
+      "center": [
+        181,
+        32.5296
+      ],
+      "zoom": 15.5,
+      "bearing": 30,
+      "pitch": 45,
+      "bounds": [
+        -117.03,
+        32.52,
+        -117,
+        32.54
+      ]
+    },
+    "playback": {
+      "mode": "REPLAY",
+      "view": "3D",
+      "simTimeSeconds": 120.5,
+      "durationSeconds": 900,
+      "playbackRate": 1,
+      "paused": false,
+      "layers": [
+        "congestion"
+      ],
+      "followedVehicleId": "veh-1"
+    }
+  }
+}

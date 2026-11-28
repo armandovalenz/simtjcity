@@ -2969,6 +2969,35 @@ class FixtureBoundaryResponse(ContractModel):
     max_study_area_km2: Annotated[float, Field(alias="maxStudyAreaKm2", gt=0.0, le=10.0)]
 
 
+type Bound = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Bound2 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound3 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type CenterItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type CenterItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+class Focus(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bearing: Annotated[float | MISSING, Field(ge=0.0, le=360.0)] = MISSING
+    bounds: tuple[Bound, Bound1, Bound2, Bound3] | MISSING = MISSING
+    center: tuple[CenterItem, CenterItem1]
+    pitch: Annotated[float | MISSING, Field(ge=0.0, le=85.0)] = MISSING
+    zoom: Annotated[float, Field(ge=0.0, le=24.0)]
+
+
 class Playback(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3004,6 +3033,11 @@ type SelectedJunctionId = Annotated[
 ]
 
 
+type SelectedSignalId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
 type SelectedTransitRouteId = Annotated[
     str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
 ]
@@ -3017,6 +3051,7 @@ class HelperChatContext(ContractModel):
         Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
         Field(alias="activeTool"),
     ] = MISSING
+    focus: Focus | MISSING = MISSING
     playback: Playback | MISSING = MISSING
     selected_edge_ids: Annotated[
         list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
@@ -3024,10 +3059,43 @@ class HelperChatContext(ContractModel):
     selected_junction_ids: Annotated[
         list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
     ]
+    selected_signal_ids: Annotated[
+        list[SelectedSignalId] | MISSING,
+        Field(alias="selectedSignalIds", max_length=50),
+    ] = MISSING
     selected_transit_route_ids: Annotated[
         list[SelectedTransitRouteId],
         Field(alias="selectedTransitRouteIds", max_length=50),
     ]
+
+
+type Bound4 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound5 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Bound6 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound7 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type CenterItem2 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type CenterItem3 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+class Focus1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bearing: Annotated[float | MISSING, Field(ge=0.0, le=360.0)] = MISSING
+    bounds: tuple[Bound4, Bound5, Bound6, Bound7] | MISSING = MISSING
+    center: tuple[CenterItem2, CenterItem3]
+    pitch: Annotated[float | MISSING, Field(ge=0.0, le=85.0)] = MISSING
+    zoom: Annotated[float, Field(ge=0.0, le=24.0)]
 
 
 class Context(ContractModel):
@@ -3038,6 +3106,7 @@ class Context(ContractModel):
         Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
         Field(alias="activeTool"),
     ] = MISSING
+    focus: Focus1 | MISSING = MISSING
     playback: Playback | MISSING = MISSING
     selected_edge_ids: Annotated[
         list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
@@ -3045,6 +3114,10 @@ class Context(ContractModel):
     selected_junction_ids: Annotated[
         list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
     ]
+    selected_signal_ids: Annotated[
+        list[SelectedSignalId] | MISSING,
+        Field(alias="selectedSignalIds", max_length=50),
+    ] = MISSING
     selected_transit_route_ids: Annotated[
         list[SelectedTransitRouteId],
         Field(alias="selectedTransitRouteIds", max_length=50),
@@ -3149,6 +3222,21 @@ class HelperJunctionCitation(ContractModel):
         "RESULT_MANIFEST",
     ]
     type: Literal["junction"]
+
+
+class HelperTrafficSignalCitation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    signal_id: Annotated[
+        str,
+        Field(alias="signalId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    source: Literal["NETWORK_REVISION", "PATCH_SET"]
+    type: Literal["trafficSignal"]
 
 
 class HelperTransitRouteCitation(ContractModel):
@@ -3333,6 +3421,7 @@ class HelperChatResponse(ContractModel):
             Annotated[
                 HelperEdgeCitation
                 | HelperJunctionCitation
+                | HelperTrafficSignalCitation
                 | HelperTransitRouteCitation
                 | HelperScenarioCitation
                 | HelperScenarioVersionCitation

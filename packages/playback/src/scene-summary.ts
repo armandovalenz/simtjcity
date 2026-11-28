@@ -48,6 +48,11 @@ export interface SceneSummaryModel {
     /** Dogs walked by some figures, counted apart from the people (25.7). */ dogs?: number;
   } | null;
   camera: SceneSummaryCamera;
+  /**
+   * Vehicles active now that the Road_Guard did not draw (Requirement 30.11); `null` when no guard
+   * is applied. They exist in the simulation and are not drawn.
+   */
+  hiddenByRoadGuard: number | null;
 }
 
 /** `HH:MM:SS`, floored, from 0 up to `24:00:00`. */
@@ -69,6 +74,7 @@ export function buildSceneSummary(i: {
   ambientCount?: number | null;
   ambientDogCount?: number | null;
   camera?: SceneSummaryCamera;
+  hiddenByRoadGuard?: number | null;
 }): SceneSummaryModel {
   const perGroup = i.groups.order
     .map((key) => ({ key, count: i.groups.counts.get(key) ?? 0 }))
@@ -93,5 +99,6 @@ export function buildSceneSummary(i: {
               : { dogs: i.ambientDogCount }),
           },
     camera: i.camera ?? { mode: 'free' },
+    hiddenByRoadGuard: i.hiddenByRoadGuard ?? null,
   };
 }

@@ -225,12 +225,15 @@ describe('the scene in PlaybackView', () => {
     expect(sceneLayers()).toEqual(['scene-roads']);
   });
 
-  it('with no readable roads either, says so, draws no network layer and keeps the replay (3.4)', async () => {
+  it('with no readable roads either, draws no network layer and ends the replay visibly (3.4, 3d-playback 30.10)', async () => {
+    // 3d-playback Requirement 30.10 (Road_Guard) supersedes "keep the vehicles replayable": with no
+    // roads there is nothing to check a position against, so no unguarded vehicle is drawn and the
+    // replay ends with the replay-data failure and its reference.
     renderPlayback(options({ geometry: 'absent', roads: 'unreadable' }));
     await settle();
-    expect(screen.getByText(/The road network could not be loaded\./)).toBeTruthy();
+    expect(screen.getAllByText('Replay data could not be loaded.').length).toBeGreaterThan(0);
     expect(sceneLayers()).toEqual([]);
-    expect(map().hasLayer('simtj-pb-vehicles')).toBe(true);
+    expect(map().hasLayer('simtj-pb-vehicles')).toBe(false);
   });
 
   it('renders no lanes, signals or vehicles for a failed run (16.4)', async () => {

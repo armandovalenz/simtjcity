@@ -97,6 +97,8 @@ export interface FrameStats {
   shownCount: number;
   totalCount: number;
   groups: VehicleGroups;
+  /** Vehicles active now that the Road_Guard did not draw (Requirement 30.11). */
+  hiddenByRoadGuard: number;
 }
 
 /** Where the model load stands (24.11, 24.12). `fallback`: no model loaded, every class is a box. */
@@ -566,7 +568,12 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     const now = nowMs();
     if (now - lastStatsAt >= STATS_INTERVAL_MS) {
       lastStatsAt = now;
-      o.onFrameStats({ shownCount: visible.length, totalCount: total, groups });
+      o.onFrameStats({
+        shownCount: visible.length,
+        totalCount: total,
+        groups,
+        hiddenByRoadGuard: interpolator.hiddenByRoadGuard(),
+      });
     }
   }
 

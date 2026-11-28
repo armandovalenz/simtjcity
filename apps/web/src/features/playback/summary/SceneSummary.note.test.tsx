@@ -17,6 +17,7 @@ const model = (ambient: SceneSummaryModel['ambient']): SceneSummaryModel => ({
   terrainNote: false,
   ambient,
   camera: { mode: 'free' },
+  hiddenByRoadGuard: null,
 });
 const view = (m: SceneSummaryModel, note: PedestrianNote) =>
   render(

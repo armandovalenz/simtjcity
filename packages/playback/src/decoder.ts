@@ -22,7 +22,16 @@ export interface DecodedTrack {
   readonly speedMps: Float64Array;
   /** Normalized to [0, 360). */
   readonly headingDeg: Float64Array;
+  /**
+   * Largest time difference between consecutive frames that the Interpolator will
+   * bridge. Set by the decoder to `GAP_FACTOR * sampleIntervalSeconds`; absent means
+   * no gap guard (hand-built tracks).
+   */
+  readonly maxGapSeconds?: number;
 }
+
+/** Consecutive frames further apart than this many sample intervals are a gap (4.13). */
+export const GAP_FACTOR = 1.5;
 
 export interface DecodedChunk {
   readonly runId: RunId;
@@ -126,6 +135,7 @@ export function decodeChunk(input: unknown, expectedRunId: RunId): DecodeResult 
       lat,
       speedMps,
       headingDeg,
+      maxGapSeconds: GAP_FACTOR * value.sampleIntervalSeconds,
     };
   });
   return {

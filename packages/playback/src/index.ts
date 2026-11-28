@@ -6,6 +6,7 @@ export * from './constants.js';
 export * from './decoder.js';
 export * from './clock.js';
 export * from './track-window.js';
+export * from './road-guard.js';
 export * from './interpolator.js';
 export * from './height.js';
 export * from './grouper.js';

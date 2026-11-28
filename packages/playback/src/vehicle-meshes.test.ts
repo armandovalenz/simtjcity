@@ -24,13 +24,28 @@ describe('VEHICLE_MESH_SPECS', () => {
       expect(VEHICLE_MESH_SPECS[c].lengthMeters).toBe(VTYPE_DEFAULTS[c].length);
     expect(VEHICLE_MESH_SPECS.bus.lengthMeters).toBe(TRANSIT_BUS_LENGTH_METERS);
   });
+  it('rests every silhouette on the ground: the lowest part base is z = 0 (no hovering bodies)', () => {
+    for (const k of KEYS) {
+      expect(Math.min(...VEHICLE_MESH_SPECS[k].parts.map((p) => p.offsetUp))).toBe(0);
+    }
+  });
+  it('anchors the front bumper at the origin: the foremost part ends at y = 0 and the rearmost at -length', () => {
+    for (const k of KEYS) {
+      const spec = VEHICLE_MESH_SPECS[k];
+      const front = Math.max(...spec.parts.map((p) => p.offsetForward + p.length / 2));
+      const rear = Math.min(...spec.parts.map((p) => p.offsetForward - p.length / 2));
+      expect(front).toBeCloseTo(0, 9);
+      expect(rear).toBeGreaterThanOrEqual(-spec.lengthMeters - 1e-9);
+      expect(rear).toBeLessThan(-spec.lengthMeters * 0.5);
+    }
+  });
   it('scales the parts along the vehicle length and keeps them on the ground plane', () => {
     for (const k of KEYS) {
       const spec = VEHICLE_MESH_SPECS[k];
       for (const p of spec.parts) {
-        expect(Math.abs(p.offsetForward) + p.length / 2).toBeLessThanOrEqual(
-          spec.lengthMeters / 2 + 1e-9,
-        );
+        // Origin is the front bumper: every part lies within [-length, 0] along y.
+        expect(p.offsetForward + p.length / 2).toBeLessThanOrEqual(1e-9);
+        expect(p.offsetForward - p.length / 2).toBeGreaterThanOrEqual(-spec.lengthMeters - 1e-9);
         expect(p.offsetUp).toBeGreaterThanOrEqual(0);
       }
       expect(spec.labelKey).toBe(`playback.vehicleType.${k}`);

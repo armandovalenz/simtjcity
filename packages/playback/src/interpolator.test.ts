@@ -79,3 +79,37 @@ describe('Interpolator', () => {
     expect(out[0]).toEqual(interpolateAt(w, 2)[0]);
   });
 });
+
+describe('Interpolator gap guard (4.14)', () => {
+  // Interval 1 s, so maxGapSeconds = 1.5. Frames at 0, 1, 2 (contiguous), then 8 (a 6 s gap), 9.
+  const guarded: DecodedTrack = {
+    ...track('a', [0, 1, 2, 8, 9], [-117, -116.999, -116.998, -116.99, -116.989], [0, 0, 0, 0, 0]),
+    maxGapSeconds: 1.5,
+  };
+  const gw = buildTrackWindow([chunk(1, 0, 9, [guarded])]);
+
+  it('draws the vehicle across contiguous frames', () => {
+    expect(interpolateAt(gw, 0.5)[0]?.lon).toBeCloseTo(-116.9995, 12);
+  });
+
+  it('omits the vehicle strictly inside a gap, in both implementations', () => {
+    for (const t of [2.001, 5, 7.999]) {
+      expect(interpolateAt(gw, t)).toEqual([]);
+      expect(createInterpolator(gw).sample(t, [])).toBe(0);
+    }
+  });
+
+  it('still draws the frames on either side of the gap exactly', () => {
+    expect(interpolateAt(gw, 2)[0]?.lon).toBe(-116.998);
+    expect(interpolateAt(gw, 8)[0]?.lon).toBe(-116.99);
+    expect(interpolateAt(gw, 8.5)).toHaveLength(1);
+  });
+
+  it('does not guard a hand-built track that carries no maxGapSeconds', () => {
+    expect(interpolateAt(w2(), 5)).toHaveLength(1);
+  });
+});
+
+function w2() {
+  return buildTrackWindow([chunk(1, 0, 10, [track('a', [0, 10], [-117, -116.9], [0, 0])])]);
+}

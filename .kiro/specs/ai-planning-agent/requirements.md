@@ -55,6 +55,15 @@
 - **Projects_Table**, **Artifact_Bucket**, **Limits_Parameters**, **Agents_Stack**, **Api_Stack**, **Request_Register**: As defined in `.kiro/specs/infrastructure-security/requirements.md`.
 - **Contract**, **Contract_Constants**, **Key_Builder**, **Error_Envelope**: As defined in `.kiro/specs/data-contracts/requirements.md`.
 - **study area**, **network revision**, **demand revision**, **scenario version**, **patch set**, **operation**, **run**, **baseline**, **candidate**, **result manifest**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. In this spec a candidate is one candidate patch set inside a `PlanningProposal`.
+- **Helper_Chat**: The AI Helper chat ("Spín", DC-49), served by `POST /projects/{projectId}/ai/helper/chat` and the helper flow under `services/agents/planning/src/simtj_planning_agent/helper/`. It is the same product agent runtime as the Planning_Agent, not a third agent. Requirement 17 is the first Helper slice that can propose an edit.
+- **Proposal_Draft**: The internal `proposeScenarioEdit` UI action the Planning_Agent returns to the Helper_API in a Helper_Chat reply: one candidate's operations, `rationale`, `assumptions` and `risks`, with no IDs the server assigns. Never sent to a browser.
+- **Helper_Proposal**: A `PlanningProposal` with `origin` `HELPER_CHAT` and exactly one candidate, persisted by the Helper_Proposal_Persister behind the Proposal_Pointer `PROPOSAL#<proposalId>`. It is a proposal, not a scenario version.
+- **Helper_Proposal_Persister**: The `services/api` domain code (owner `geo-agent`) that turns a Proposal_Draft into a Helper_Proposal: reference check, Patch_Set_Validator run on the Merged_Operations, artifact write, pointer write. It runs in the Helper_API Lambda, never in the product agent.
+- **Review_Action**: The public `reviewScenarioProposal` UI action of `HelperChatResponse`: the persisted `proposalId` and `candidateId`, the candidate content and the fixed truthfulness flags.
+- **Proposal_Card**: The Spín chat component (`apps/web/src/shared/helper/`) that renders one Review_Action with Accept, Reject and Show on map controls.
+- **Helper_Proposal_Port**: The interface a Feature_Module registers on the HelperBridge so the shell can preview, accept and reject a Helper_Proposal without importing the feature. Registered by the editor.
+- **Decision_Record**: The DynamoDB item `PROPOSAL#<proposalId>` / `DECISION#<candidateId>` holding `REJECTED` or `ACCEPTED`, the deciding `userSub` and `decidedAt`. Metadata only.
+- **Computed_Change**: The per-operation `{ opId, field, before, after, delta }` list and any cycle total that the `propose_scenario_edit` tool computes from network data and the operation, and returns to the model as a tool result. These numbers describe the configuration change, never a metric.
 
 ## Requirements
 
@@ -284,6 +293,105 @@
 5. THE Proposal_Artifact SHALL keep the candidate operations as the model produced them under Requirement 4 criterion 3, and THE Planning_Worker SHALL perform no merge.
 6. WHEN the Approval_Endpoint contract test of Requirement 15 criterion 7 approves a candidate against a source scenario version with at least one operation on a target the candidate also changes and at least one operation on a target the candidate does not change, THE test SHALL assert that the stub received the Merged_Operations, with the candidate operation in place of the shared-target source operation and the other source operation unchanged.
 
+### Requirement 17: AI Helper proposes scenario edits that the user accepts or rejects in chat (REQ-AI-PLANNING-AGENT-17, P0)
+
+**User Story:** As a Scenario Admin, I want to ask Spín in plain language to change a street direction, a signal timing or a transit route, stop or headway, and accept or reject the concrete proposal inside the chat, so that I get a new scenario version through the same human approval and mechanical validation as any other AI suggestion, without Spín ever writing it.
+
+#### Acceptance Criteria
+
+**A. Proposing from a conversation**
+
+1. WHEN a Helper_Chat request carries `scenarioId`, `scenarioVersionId`, `networkRevisionId` and `areaId` and the caller's Caller_Role holds `proposal.request`, THE Planning_Agent SHALL expose the tool `propose_scenario_edit` in addition to the Helper tools of DC-49 and DC-53.
+2. IF the caller's Caller_Role does not hold `proposal.request`, THEN THE Planning_Agent SHALL NOT expose `propose_scenario_edit`, and THE Planning_Agent SHALL answer an edit request with a reply that names the missing permission and offers no card.
+3. IF the request lacks any of the four scope fields of criterion 1, THEN THE Planning_Agent SHALL answer an edit request with a reply that asks the user to open a scenario in the editor, and SHALL return no Proposal_Draft.
+4. THE `propose_scenario_edit` tool SHALL accept only operations of the existing `OperationSchema` union (`SET_EDGE_DIRECTION`, `REVERSE_DIRECTION`, `SET_SIGNAL_PHASE`, `UPSERT_TRANSIT_ROUTE`, `REMOVE_TRANSIT_ROUTE`), between 1 and `MAX_HELPER_PROPOSAL_OPERATIONS` (20) of them, and SHALL return a stable rejection code with the offending `opId` and feature IDs for any other input, without repairing it.
+5. THE Planning_Agent SHALL return at most one Proposal_Draft per Helper_Chat turn, as a `proposeScenarioEdit` entry in `uiActions`, and SHALL never write to DynamoDB, S3 or any SimTJ write endpoint (Requirement 12 applies unchanged).
+6. WHEN the tool call succeeds, THE Planning_Agent SHALL run the Output_Guard checks of Requirements 3, 4 and 14 on the draft: schema, references against the Network_Id_Index of `networkRevisionId`, the numeric rule of Requirement 3 as extended by criteria 20 to 23, Causal_Wording_List, the Synthetic_Demand_Assumption and the NOTE_ECHO check against the user message.
+7. IF any reference does not resolve in `networkRevisionId`, THEN THE Planning_Agent SHALL return no draft and the reply SHALL name the unresolved edge, junction, signal or route IDs (Requirement 4 criterion 3 applies).
+8. THE Planning_Agent SHALL set no expected numeric improvement, and a Proposal_Draft MAY carry `expectedDirection` only as a direction (DC-33).
+
+**B. Persistence and separation (Helper_API, `geo-agent`)**
+
+9. WHEN the Helper_API receives a reply with a `proposeScenarioEdit` entry, THE Helper_Proposal_Persister SHALL check the caller's `proposal.approve` permission, that the request's `scenarioVersionId` is the scenario's current head, and that the draft's operations pass `checkPatchSetReferences` and the Patch_Set_Validator on the Merged_Operations of the draft and the source version.
+10. IF every check of criterion 9 passes, THEN THE Helper_Proposal_Persister SHALL write the Proposal_Artifact first (`aiResultKey`, never overwriting), then the Proposal_Pointer by conditional write, with `validated: true`, `requiresUserApproval: true`, `origin: "HELPER_CHAT"` and server-set `proposalId`, `candidateId`, `correlationId` and `createdAt`.
+11. THE Helper_API SHALL replace the `proposeScenarioEdit` entry with exactly one `reviewScenarioProposal` entry built from the stored artifact, and SHALL reject a reply from the product agent that already contains `reviewScenarioProposal` (`INVALID_RESPONSE`).
+12. THE Helper_Proposal_Persister SHALL derive `proposalId` and `candidateId` from `projectId`, the caller's sub, `sessionId` and the request `idempotencyKey`, so that a retried turn returns the stored Helper_Proposal and never writes a second one.
+13. IF a check of criterion 9 fails, THEN THE Helper_API SHALL persist nothing, SHALL drop the entry, and SHALL replace the reply with a fixed localized message for `PROPOSAL_NOT_ALLOWED`, `PROPOSAL_STALE` or `PROPOSAL_INVALID`, naming the affected feature IDs for `PROPOSAL_INVALID`. The message SHALL NOT claim that a proposal exists.
+14. THE Helper_Proposal artifact and pointer SHALL hold no user message text, no prompt and no model reasoning (Requirement 10 criterion 7 applies).
+
+**C. The proposal card in the chat**
+
+15. WHEN a reply carries a Review_Action, THE Proposal_Card SHALL show, in this order: what changes in plain terms per operation (for example "Reverse direction of road segment <id>", "Set green phase of the signal at intersection <id> from 35 s to 100 s", "Set headway of route <id> to 10 min"), the rationale, the assumptions including the Synthetic_Demand_Assumption, the risks if any, and the fixed notice "Not simulated. No predicted results." in the active locale.
+16. THE Proposal_Card SHALL show "before" values only when they come from a Computed_Change, and SHALL show no travel time, delay, throughput, stop count, percentage or other metric for the candidate.
+17. THE Proposal_Card SHALL label the content "AI-suggested" and SHALL offer the controls Show on map, Accept and Reject, each reachable by keyboard in that order.
+18. THE Review_Action SHALL carry the literal flags `requiresUserApproval: true`, `validated: true` and `simulated: false`, and the Proposal_Card SHALL read them from the response, not infer them.
+19. THE Proposal_Card state SHALL be one of `PROPOSED`, `STALE`, `NOT_ALLOWED`, `NO_EDITOR`, `ACCEPTING`, `ACCEPTED`, `REJECTING`, `REJECTED` or `FAILED`, and a terminal state SHALL replace the Accept and Reject controls with the outcome text.
+
+**D. Numeric grounding in a proposal turn**
+
+20. THE numeric guard of the Helper_Chat SHALL treat a Numeric_Token in the reply or in Proposal_Draft text as grounded only when it equals (a) a number in the user message or map context, (b) a number in a tool result of the turn, (c) a numeric parameter or an ID digit run of an operation of the draft, or (d) a `before`, `after`, `delta` or total of the draft's Computed_Change.
+21. THE `propose_scenario_edit` tool SHALL compute every Computed_Change number itself from the network data it read and the operations it received, and SHALL return them as a tool result, so that the model quotes them and does not calculate them.
+22. THE numeric guard SHALL keep rejecting any other Numeric_Token, including a number placed next to a D-02 metric name, any percentage and any predicted change.
+23. IF numbers remain ungrounded after the existing single repair turn, THEN THE Planning_Agent SHALL return no draft and the existing `UNGROUNDED_NUMBER` safe reply with `uiActions` empty (Requirement 12 and DC-49 apply), and SHALL log `failureCategory` `UNGROUNDED_NUMBER` with the number of offending tokens and no token text.
+24. WHEN a user states a quantity in other units ("2 minutes", "1 min 40"), THE Planning_Agent SHALL accept the converted operation parameter as grounded under criterion 20(c) and SHALL state the converted value in the card.
+
+**E. Preview on the map**
+
+25. WHEN the user activates Show on map, or a Review_Action arrives while the editor is mounted, THE editor SHALL preview the candidate operations through the same preview function as the Proposal_Review_Panel (Requirement 5 criterion 2), as a layer separate from the saved network, without changing the editor session's saved or unsaved state.
+26. WHEN the Proposal_Card reaches a terminal state or is closed, THE editor SHALL remove the preview.
+27. IF no Helper_Proposal_Port is registered (the user is not on the editor page), THEN THE Proposal_Card SHALL enter `NO_EDITOR`, SHALL disable Accept and Reject, and SHALL name the editor as the place to continue.
+
+**F. Accept**
+
+28. WHEN the user activates Accept and the Proposal_Card state is `PROPOSED`, THE Proposal_Card SHALL call `port.accept(card)` and SHALL NOT call any API itself.
+29. WHEN the editor session holds unsaved local changes, THE editor SHALL ask for confirmation before accepting, as the Proposal_Review_Panel does (Requirement 5 criterion 6), and SHALL return `CANCELLED` without any request if the user declines.
+30. THE editor SHALL accept by calling the existing Approval_Endpoint with `{ expectedHeadVersionId }` equal to the head version it displays, and an `Idempotency-Key` derived from `proposalId`, `candidateId` and `expectedHeadVersionId`. It SHALL send no operations.
+31. THE Approval_Endpoint SHALL, for a Helper_Proposal only, return `VERSION_CONFLICT` when `expectedHeadVersionId` differs from the proposal's `sourceScenarioVersionId`, so that a Helper_Proposal is accepted only on the version it was made for.
+32. WHEN the Approval_Endpoint returns 201, THE new `ScenarioVersion` SHALL have `createdBy.kind` `AI_APPROVED` with the caller's `userId`, `proposalId` and `candidateId`, and its patch set SHALL be the Merged_Operations of Requirement 16.
+33. THE Proposal_Card SHALL then show `ACCEPTED`, the new `versionId` and a link that opens that version in the editor, and SHALL repeat "Not simulated. Run the simulation to see results.". THE editor SHALL load the new version as the displayed head.
+34. THE Approval_Endpoint SHALL, after a successful write, record `ACCEPTED` in the Decision_Record of a Helper_Proposal, and SHALL return `PROPOSAL_DECIDED` (409) for a Helper_Proposal candidate whose Decision_Record is `REJECTED`.
+
+**G. Reject**
+
+35. WHEN the user activates Reject and the state is `PROPOSED` or `STALE`, THE Proposal_Card SHALL call `port.reject(card)`, and THE editor SHALL call the new reject endpoint `POST /projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject` with an `Idempotency-Key` derived from `proposalId` and `candidateId`.
+36. THE reject endpoint SHALL require `proposal.approve`, SHALL write the Decision_Record `REJECTED` by conditional write, SHALL create no scenario version and SHALL change no scenario, version, run or proposal artifact.
+37. WHEN the Decision_Record already holds `REJECTED` for the same caller, THE reject endpoint SHALL return the same 200 body. WHEN it holds `ACCEPTED`, THE reject endpoint SHALL return `PROPOSAL_DECIDED`.
+38. WHEN the reject response is 200, THE editor SHALL remove the preview and THE Proposal_Card SHALL show `REJECTED` and offer no further action.
+
+**H. Stale base and conflicts**
+
+39. WHEN the editor's displayed head version differs from the card's `sourceScenarioVersionId`, THE Proposal_Card SHALL show `STALE`, SHALL disable Accept, and SHALL say that the scenario changed since the proposal. Reject SHALL stay available.
+40. IF the Approval_Endpoint returns `VERSION_CONFLICT`, THEN THE Proposal_Card SHALL show `STALE` and THE editor SHALL reload the head version without applying the candidate.
+41. IF the Approval_Endpoint returns `NETWORK_REVISION_MISMATCH`, THEN THE Proposal_Card SHALL show a terminal `FAILED` state that says the network was rebuilt and that the proposal cannot be used.
+42. IF the Approval_Endpoint returns `VALIDATION_ERROR` or `UNKNOWN_REFERENCE`, THEN THE Proposal_Card SHALL show the plain-language field errors, SHALL create no version and SHALL offer no retry of the same request.
+43. IF the Approval_Endpoint returns `RATE_LIMITED`, `SERVICE_UNAVAILABLE` or a network error, THEN THE Proposal_Card SHALL show `FAILED` with a retry that reuses the same `Idempotency-Key`. A retry after a lost 201 SHALL return the same version.
+
+**I. Permissions**
+
+44. THE Proposal_Card SHALL enable Accept and Reject only when the editor's availability for `proposal.approve` is true, that is for Admin and Scenario Admin (`docs/ACCESS_CONTROL.md`).
+45. WHEN a Scenario Runner or 3D Player chats with Spín, THE Helper_Chat SHALL answer edit requests without a card (criterion 2), and any Review_Action that reaches such a caller SHALL render as `NOT_ALLOWED` with no controls.
+46. THE Approval_Endpoint and the reject endpoint SHALL re-check `proposal.approve` and project membership on every call, whatever the card showed.
+
+**J. Accessibility and i18n**
+
+47. THE Proposal_Card SHALL be a labeled region (`role="group"` with an accessible name) whose state changes are announced in a polite live region, with visible focus on every control, no information carried by color alone, and focus moved to the outcome text after Accept or Reject.
+48. THE Proposal_Card SHALL be operable by keyboard alone for Show on map, Accept (including the unsaved-changes confirmation dialog, which traps and returns focus) and Reject, and SHALL pass the automated accessibility check used for the Spín dock.
+49. EVERY string the Proposal_Card, the editor adapter and the Helper_API fixed messages show SHALL exist in the `en-US` and `es-MX` catalogs with identical key sets, and the card SHALL use "road segment" and "intersection" in place of edge and junction (`glossary.md`).
+50. THE `rationale`, `assumptions` and `risks` of a Helper_Proposal SHALL be written in the request `locale`.
+
+**K. Failure states and observability**
+
+51. IF the Planning_Agent runtime, a tool or the model fails, THEN THE Helper_Chat SHALL return the existing coded error and THE Proposal_Card SHALL NOT appear. No partial proposal SHALL be shown (Requirement 6 applies).
+52. IF the Helper_API cannot write the artifact or the pointer, THEN THE Helper_API SHALL return the reply without a card, replaced by the `PROPOSAL_UNAVAILABLE` message, and SHALL clean up a stranded artifact it wrote (Requirement 10 criterion 3 applies).
+53. THE Helper_API, the editor adapter and the Planning_Agent SHALL log only `requestId`, `correlationId`, `projectId`, `proposalId`, `candidateId`, `scenarioVersionId`, durations and a failure category (Requirement 7), and the correlation ID SHALL be the same across the chat, the persistence and the later approval.
+54. THE accepted-proposal count and the rejected-proposal count SHALL be countable from the Decision_Records without reading any prompt.
+
+**L. Compatibility and scope**
+
+55. THE Helper_Chat behavior of DC-49 and DC-53 (read-only answers, `highlightTransitRoutes`, memory) SHALL be unchanged for a request that makes no edit request, and a client that predates `reviewScenarioProposal` SHALL still parse every other reply field. An older client SHALL reject an unknown action `type` as DC-49 specifies, so the release SHALL ship the schema change before the agent change.
+56. THE feature SHALL NOT change the Planning_API, Planning_Worker or Proposal_Review_Panel flows of Requirements 1 to 16, and SHALL NOT create a scenario version by any route other than the Approval_Endpoint (Requirement 5 criterion 5, REQ-GEOSPATIAL-PERSISTENCE-23 criterion 10).
+57. Out of scope: running a simulation from chat, predicting or estimating the effect of a proposal, demand and zone edits, proposing more than one candidate per turn, editing a proposal in chat, accepting from the playback page, persisting chat history, and a cross-session list of Helper_Proposals.
+
 ## Assumptions and open decisions
 
 - **A-01 (resolved):** Confirmed by user: P0; G5 and roadmap Week 4 require it. Every requirement in this spec is P0. Requirement 13 criteria 6 and 7 (live-model test) are environment-dependent and run only where a deployed Environment is configured.
@@ -308,6 +416,11 @@
 - **A-20 Amended after design (2026-10-31): note echo guard (PA-18).** Requirement 10 criterion 7 removes a candidate whose text copies a 24-character window of the Planning_Note, with reason `NOTE_ECHO`, so that criterion 5 holds when the model repeats the note. Notes shorter than 24 characters are not checked, because ordinary words would match.
 - **A-21 Amended after design (2026-10-31): approval merge (G1).** New Requirement 16 makes an approved candidate a new scenario version whose patch set is the source version operations merged with the candidate operations through `mergeCandidateOperations` (`data-contracts` Requirement 25), with a candidate operation replacing the source operation on the same Operation_Target_Key, and `validatePatchSet` run on the merged set. Requirement 4 criterion 5 now validates the Merged_Operations. The merge is implemented by the Approval_Endpoint in `geospatial-persistence` (REQ-GEOSPATIAL-PERSISTENCE-23); this spec states it as a consumed interface and tests it against the stub.
 - **A-22 Amended after design (2026-10-31): stable recorded-model hashes (G7).** Requirement 13 criteria 8 and 9 make the Recorded_Model replace run, comparison, report, request, proposal and correlation IDs with Stable_Placeholders before hashing a request, so recordings stay valid when a test execution generates new IDs. A prompt, tool spec or other content change still changes the hash and forces re-recording.
+- **A-23 (Requirement 17, new):** Helper proposals are produced synchronously inside one Helper_Chat turn (API Gateway limit 29 s, `HELPER_AGENT_TIMEOUT_MS` ≤ 28 s) and are persisted by the Helper_API, not by the Planning_Worker. The async Planning_API flow is kept for the "goal" form in the editor. Alternative rejected: starting a planning request from chat and polling, which adds a second round trip, requires a `PlanningGoal` the user never stated, and puts a card in the chat that arrives minutes later.
+- **A-24 (Requirement 17):** `PlanningProposal` gains optional `origin` (`PLANNING_REQUEST`, default when absent, or `HELPER_CHAT`), and `goal` becomes optional exactly when `origin` is `HELPER_CHAT`. This is a MINOR change, but the TypeScript and Python types of `goal` widen to optional, so every consumer of `proposal.goal` must be audited (editor panel, `PlanningRequestView`). Alternative rejected: filling `goal` with the nearest of the five goals, which would present a guess as the user's stated goal.
+- **A-25 (Requirement 17):** The Helper failures with `failureCategory` `UNGROUNDED_NUMBER` seen in production (the user gets the safe reply) for requests such as "increase green time to 100 s" are not yet explained by a measured cause. Working hypothesis: the reply quotes a derived number (a unit conversion, a cycle total, a difference) that is in neither the message nor a tool result. Task 16.1 first reproduces the logged cases with the Recorded_Model and records the offending token classes, and only then is the grounding rule of criteria 20 to 22 considered sufficient.
+- **A-26 (Requirement 17):** The reject endpoint and the Decision_Record are new API surface owned by `geo-agent`. If the product owner prefers a UI-only reject, criteria 35 to 37 and 54 reduce to "the card closes and the preview is removed", and `PROPOSAL_DECIDED` is not needed.
+- **A-27 (Requirement 17):** Accepting requires the editor page. A card shown while the user is on another page is `NO_EDITOR` (criterion 27). The Helper chat history is not stored, so a card disappears on reload; the proposal stays stored and unreferenced.
 
 ## Risks
 

@@ -25,7 +25,7 @@ from simtj_planning_agent.testing.helper_support import (
     make_deps,
     make_token,
 )
-from simtj_planning_agent.testing.scenario_world import failed_run
+from simtj_planning_agent.testing.scenario_world import failed_run, running_run
 from simtj_planning_agent.testing.scripted_model import ScriptedModel
 
 HELPER_EVALS_DIR: Final = EVALS_DIR / "helper"
@@ -87,6 +87,8 @@ def run_helper_case(case: dict[str, Any], model: Any) -> HelperResult:
     api.world.names.update(world.get("names", {}))
     if world.get("failedRun"):
         api.world.extra_runs.append(failed_run())
+    if world.get("runningRun"):
+        api.world.extra_runs.append(running_run())
     if world.get("noBaselineRun"):
         api.with_baseline_run = False
     deps, _ = make_deps(api, [])

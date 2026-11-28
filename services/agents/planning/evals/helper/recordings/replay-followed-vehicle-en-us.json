@@ -1,0 +1,47 @@
+{
+  "caseId": "replay-followed-vehicle-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-28T00:52:23Z",
+  "promptVersion": "helper-system@1+f0acba5572c0",
+  "toolSetVersion": "cc0f7034b90bbefe89523e0e678dc4bd4f115322271f74a4464f5679913bfcda",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "9dbd0c867d32b1da5336116008dcf5ecd38845d23be947bff045d1565b32c00b",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "You are following vehicle veh.17 in this replay, and that id only exists in this run. I have no tool for a vehicle's speed, route or position, so I cannot say why it is slow. What you see is simulated output over synthetic demand."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

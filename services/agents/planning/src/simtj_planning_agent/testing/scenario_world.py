@@ -180,6 +180,22 @@ def failed_run(message: str = "SUMO stopped.") -> dict[str, Any]:
     }
 
 
+RUNNING_RUN_ID: Final = "run-fixture-running"
+
+
+def running_run() -> dict[str, Any]:
+    """A SYNTHETIC RUNNING run of the bound scenario (newer than the baseline run): no results."""
+    run = {k: v for k, v in failed_run().items() if k != "failure"}
+    run.update(
+        runId=RUNNING_RUN_ID,
+        status="RUNNING",
+        idempotencyKey="idem-helper-scenario-world-live",
+        createdAt="2026-11-02T10:00:00Z",
+        updatedAt="2026-11-02T10:01:00Z",
+    )
+    return run
+
+
 @dataclass
 class ScenarioWorld:
     """Mutable knobs for one test; the defaults are the happy path."""

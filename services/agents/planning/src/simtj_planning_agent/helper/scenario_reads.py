@@ -83,12 +83,15 @@ SCENARIO_TOOL_DESCRIPTIONS: Final[dict[str, tuple[str, dict[str, Any]]]] = {
     ),
     "list_runs": (
         "The latest simulation runs of the open scenario: status, scenario version, duration, "
-        "seed and timestamps. Takes no arguments.",
+        "seed and timestamps. When a run is open in the replay it is marked current, with "
+        "whether its results are final. Takes no arguments.",
         {},
     ),
     "get_run_results": (
-        "The simulated metrics of one SUCCEEDED run, from its result manifest. Pass runId from "
-        "list_runs, or none for the newest succeeded run. Never use it to compare runs.",
+        "The simulated whole-run metrics of one SUCCEEDED run, from its result manifest (not "
+        "values at a moment of the replay). Pass runId from list_runs, or none for the run open "
+        "in the replay, or the newest succeeded run when none is open. Never use it to compare "
+        "runs.",
         {"runId": _RUN_ID_PROPERTY},
     ),
 }
@@ -122,11 +125,13 @@ class ScenarioReads:
         scenario_version_id: str | None,
         client: SimtjReadClient,
         citations: CitationLedger,
+        run_id: str | None = None,
     ) -> None:
         self._project = project_id
         self._area = area_id
         self._scenario_id = scenario_id
         self._bound_version = scenario_version_id
+        self._bound_run = run_id
         self._client = client
         self._citations = citations
         self._memo: dict[str, Any] = {}
@@ -436,8 +441,12 @@ class ScenarioReads:
 
     def list_runs(self, _args: Mapping[str, Any]) -> dict[str, Any]:
         runs = self._runs()
+        current = self._current_run(runs)
+        shown = runs[:MAX_RUNS_LISTED]
+        if current is not None and all(r["runId"] != current["runId"] for r in shown):
+            shown = [*shown, current]  # the open run is always listed, even when older
         listed: list[dict[str, Any]] = []
-        for run in runs[:MAX_RUNS_LISTED]:
+        for run in shown:
             if not self._citations.cite_run(run["runId"], run["networkRevisionId"]):
                 continue
             item: dict[str, Any] = {
@@ -450,13 +459,16 @@ class ScenarioReads:
                 "createdAt": run["createdAt"],
                 "updatedAt": run["updatedAt"],
             }
+            if current is not None and run["runId"] == current["runId"]:
+                item["current"] = True  # the run open in the replay
+                item["resultsFinal"] = run["status"] == "SUCCEEDED"
             if run["status"] == "FAILED" and _dig(run, "failure", "category") is not None:
                 item["failureCategory"] = run["failure"]["category"]
             wall = _dig(run, "measurements", "wallClockSeconds")
             if wall is not None:
                 item["wallClockSeconds"] = wall
             listed.append(item)
-        return {
+        body: dict[str, Any] = {
             "scenarioId": self._need_scenario_id(),
             "simulated": True,
             "runCount": len(runs),
@@ -464,12 +476,25 @@ class ScenarioReads:
             "listedOnlyLatest": len(runs) > len(listed),
             "engineVersionNote": "The engine version is part of get_run_results.",
         }
+        if self._bound_run is not None:
+            body["currentRunId"] = self._bound_run if current is not None else None
+            if current is None:  # named by the request, not a run of the bound scenario
+                body["currentRun"] = {"available": False, "reason": "NOT_IN_SCENARIO"}
+        return body
+
+    def _current_run(self, runs: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The run named by the request, only when it is a run of the bound scenario."""
+        if self._bound_run is None:
+            return None
+        return next((r for r in runs if r["runId"] == self._bound_run), None)
 
     def get_run_results(self, args: Mapping[str, Any]) -> dict[str, Any]:
         asked = args.get("runId")
         if asked is not None and (not isinstance(asked, str) or not 0 < len(asked) <= 64):
             raise ToolError(dict(INVALID))
         runs = self._runs()
+        if asked is None and self._bound_run is not None:
+            asked = self._bound_run  # the run open in the replay is the default
         if asked is None:
             run = next((r for r in runs if r["status"] == "SUCCEEDED"), None)
             if run is None:

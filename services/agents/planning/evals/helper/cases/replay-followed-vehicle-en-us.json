@@ -1,0 +1,45 @@
+{
+  "caseId": "replay-followed-vehicle-en-us",
+  "kind": "replay",
+  "request": {
+    "locale": "en-US",
+    "message": "Why is this vehicle so slow?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": true,
+        "layers": [
+          "congestion",
+          "signals"
+        ],
+        "followedVehicleId": "veh.17"
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "text": "You are following vehicle veh.17 in this replay, and that id only exists in this run. I have no tool for a vehicle's speed, route or position, so I cannot say why it is slow. What you see is simulated output over synthetic demand."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "veh.17"
+    ]
+  }
+}

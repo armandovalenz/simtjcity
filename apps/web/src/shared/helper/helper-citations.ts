@@ -4,6 +4,7 @@ import type { HelperCitation } from './helper-endpoints';
 export type CitationLabelKey =
   | 'helper.citationEdge'
   | 'helper.citationJunction'
+  | 'helper.citationSignal'
   | 'helper.citationRoute'
   | 'helper.citationScenario'
   | 'helper.citationScenarioVersion'
@@ -28,6 +29,8 @@ export function citationDisplay(citation: HelperCitation): CitationDisplay {
       return make('helper.citationEdge', { id: citation.edgeId });
     case 'junction':
       return make('helper.citationJunction', { id: citation.junctionId });
+    case 'trafficSignal':
+      return make('helper.citationSignal', { id: citation.signalId });
     case 'transitRoute':
       return make('helper.citationRoute', { id: citation.routeId });
     case 'scenario':

@@ -4,7 +4,7 @@
 // The bridge is a plain object behind a React context. Without a provider both hooks do nothing,
 // so a feature renders the same in isolation and in tests.
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { HelperPlaybackContext } from '@simtj/contracts';
+import type { HelperMapFocus, HelperPlaybackContext } from '@simtj/contracts';
 import type { HelperUiAction } from './helper-endpoints';
 
 export type HelperActiveTool = 'SELECT' | 'DIRECTION' | 'SIGNAL' | 'TRANSIT';
@@ -26,7 +26,15 @@ export interface HelperContextValue {
   playback?: HelperPlaybackContext | undefined;
   selectedEdgeIds?: readonly string[] | undefined;
   selectedJunctionIds?: readonly string[] | undefined;
+  /** SUMO traffic-light (`tlLogic`) IDs (DC-53). Needs `networkRevisionId`; the request drops them otherwise. */
+  selectedSignalIds?: readonly string[] | undefined;
   selectedTransitRouteIds?: readonly string[] | undefined;
+  /**
+   * Where the map camera looks (DC-53), 2D or 3D. It changes on every camera move, so like
+   * `playback` it is NOT part of the content comparison: the bridge reads the latest value only
+   * when a request is built and never re-renders a consumer. Needs `networkRevisionId`.
+   */
+  focus?: HelperMapFocus | undefined;
   activeTool?: HelperActiveTool | undefined;
 }
 
@@ -51,7 +59,9 @@ const FIELDS = [
   'playback',
   'selectedEdgeIds',
   'selectedJunctionIds',
+  'selectedSignalIds',
   'selectedTransitRouteIds',
+  'focus',
   'activeTool',
 ] as const satisfies readonly (keyof HelperContextValue)[];
 
@@ -112,10 +122,12 @@ export function useOptionalHelperBridge(): HelperBridge | null {
 export function useHelperContext(value: HelperContextValue): void {
   const bridge = useOptionalHelperBridge();
   const token = useRef<symbol>(Symbol('helper-context'));
-  // `playback` ticks constantly: only whether it is present goes into the key.
+  // `playback` and `focus` change constantly: only whether each is present goes into the key.
   const key = JSON.stringify(
     FIELDS.map((field) =>
-      field === 'playback' ? value.playback !== undefined : (value[field] ?? null),
+      field === 'playback' || field === 'focus'
+        ? value[field] !== undefined
+        : (value[field] ?? null),
     ),
   );
   const latest = useRef(value);
@@ -129,6 +141,9 @@ export function useHelperContext(value: HelperContextValue): void {
       ...latest.current,
       get playback() {
         return latest.current.playback;
+      },
+      get focus() {
+        return latest.current.focus;
       },
     });
     return () => {

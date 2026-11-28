@@ -307,6 +307,21 @@ const AI_WORKER_RETRIES = 0 as const;
 
 /** Every AI component id this stack builds (the two APIs and the two workers). */
 type AiFunctionId = AiApiId | AiWorkerId;
+/**
+ * The Lambda handler of each AI function: `<python module path>.<function>`.
+ * The AI zips hold packages (`simtj_planning_agent/...`), not a root `index.py`,
+ * so `index.handler` fails with `Runtime.ImportModuleError`.
+ *
+ * Source of truth: `HANDLERS` in `services/agents/planning/build.py` and
+ * `COMPONENTS` in `services/agents/evaluation/build.py`. `api-stack.test.ts`
+ * parses both files and fails if this map drifts from them.
+ */
+export const AI_HANDLERS: Readonly<Record<AiFunctionId, string>> = {
+  'planning-api': 'simtj_planning_agent.api.handler.lambda_handler',
+  'planning-worker': 'simtj_planning_agent.worker.handler.lambda_handler',
+  'evaluation-api': 'simtj_evaluation_agent.api.handler.lambda_handler',
+  'evaluation-worker': 'simtj_evaluation_agent.worker.handler.lambda_handler',
+};
 
 /**
  * Props for the Api_Stack.
@@ -671,7 +686,7 @@ export class ApiStack extends SimtjStack {
         arnContext,
         componentId: id,
         codeDir: this.codeDir(id),
-        handler: 'index.handler',
+        handler: AI_HANDLERS[id],
         runtime: 'python3.12',
         timeoutSeconds: AI_WORKER_TIMEOUT_SECONDS,
         environment: this.aiFunctionEnvironment(id, props),
@@ -689,7 +704,7 @@ export class ApiStack extends SimtjStack {
         arnContext,
         componentId: id,
         codeDir: this.codeDir(id),
-        handler: 'index.handler',
+        handler: AI_HANDLERS[id],
         runtime: 'python3.12',
         timeoutSeconds: REQUEST_TIMEOUT_SECONDS,
         environment: this.aiFunctionEnvironment(id, props),

@@ -19,7 +19,12 @@ import type { ChunkLoader } from './chunks/chunk-loader';
 import type { PlaybackDeps } from './deps';
 import { buildPlaybackLog } from './logging';
 import { findBuildingSpec, mountBuildingLayer, type BuildingSpec } from './layers/building-layer';
-import { buildCongestionGeoJson, mountCongestionLayer } from './layers/congestion-layer';
+import { buildFlowBuffers } from './layers/congestion-flow-data';
+import {
+  createCongestionFlowLayer,
+  mountCongestionFlow,
+  type CongestionFlowLayer,
+} from './layers/congestion-flow-layer';
 import { CongestionLegend } from './layers/CongestionLegend';
 import { CongestionSwitch } from './layers/CongestionSwitch';
 import { mountHighlightLayer, type HighlightLayer } from './layers/highlight-layer';
@@ -130,6 +135,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const latest = useRef(p);
   latest.current = p;
   const vehicleRef = useRef<VehicleLayer | null>(null);
+  const congestionRef = useRef<CongestionFlowLayer | null>(null);
   const statsRef = useRef({ shown: 0, total: 0 });
   const [buildingSpec, setBuildingSpec] = useState<BuildingSpec | null>(null);
   const [terrain, setTerrain] = useState<TerrainController | null>(null);
@@ -266,11 +272,42 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     if (!found && p.roads !== null) announce(t('playback.selectionNotInNetwork'));
   }, [p.selected, p.roads, wantHighlight, t]);
 
-  // Congestion (P1): mounted only with contract-validated per-edge metrics (X-02).
+  // Congestion (P1): mounted only with contract-validated per-edge metrics (X-02). The flat flow
+  // ribbons read the Simulation_Clock, so they need it; without one the layer stays off.
   useEffect(() => {
-    if (!ready || !p.congestionOn || p.edgeMetrics === null || p.roads === null) return undefined;
-    return mountCongestionLayer(map, buildCongestionGeoJson(p.roads, p.edgeMetrics));
-  }, [ready, map, p.congestionOn, p.edgeMetrics, p.roads]);
+    if (
+      !ready ||
+      !p.congestionOn ||
+      p.edgeMetrics === null ||
+      p.roads === null ||
+      p.clock === null
+    ) {
+      return undefined;
+    }
+    const layer = createCongestionFlowLayer({
+      id: LAYER_IDS.congestion,
+      origin: [p.origin[0], p.origin[1]],
+      clock: p.clock,
+      buffers: buildFlowBuffers(p.roads, p.edgeMetrics),
+      reducedMotion: () => latest.current.reducedMotion,
+      elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
+      onError: (e) => {
+        latest.current.onLayerError(e);
+      },
+    });
+    const unmount = mountCongestionFlow(map, layer);
+    congestionRef.current = layer;
+    layer.setTerrainOn(map.getTerrain() !== null);
+    map.triggerRepaint();
+    return () => {
+      congestionRef.current = null;
+      unmount();
+    };
+  }, [ready, map, p.congestionOn, p.edgeMetrics, p.roads, p.clock, p.origin[0], p.origin[1]]);
+  // Reduced motion is read on every frame; a change while paused still needs one repaint.
+  useEffect(() => {
+    if (ready) map.triggerRepaint();
+  }, [ready, map, p.reducedMotion]);
 
   // Terrain (14).
   useEffect(() => {
@@ -283,6 +320,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       setTerrainState(controller.state());
       vehicleRef.current?.setTerrainOn(on);
       pedestrianRef.current?.setTerrainOn(on);
+      congestionRef.current?.setTerrainOn(on);
       latest.current.onTerrainChange(on);
       const source = map.getSource(TERRAIN_SOURCE_ID) as { attribution?: string } | undefined;
       setAttribution(on ? (source?.attribution ?? null) : null);
@@ -292,6 +330,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       if ('sourceId' in e && e.sourceId === TERRAIN_SOURCE_ID) {
         vehicleRef.current?.invalidate();
         pedestrianRef.current?.invalidate();
+        congestionRef.current?.invalidate();
         map.triggerRepaint();
       }
     };

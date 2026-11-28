@@ -13,6 +13,10 @@ export interface RoadFeature {
   id: string;
   kind: 'edge' | 'junction';
   name: string | null;
+  /** Edge lane count from the roads artifact, when it carries one (the congestion ribbons use it). */
+  laneCount?: number;
+  /** False for edges no motor vehicle may use (footways, steps); absent when the artifact is silent. */
+  allowsVehicles?: boolean;
   geometry:
     | { type: 'LineString'; coordinates: readonly Position[] }
     | { type: 'Point'; coordinates: Position };
@@ -46,6 +50,16 @@ export function parseRoads(json: unknown): RoadsIndex | null {
     if (typeof f.id !== 'string' || (kind !== 'edge' && kind !== 'junction')) continue;
     const g = f.geometry;
     const name = typeof f.properties?.['name'] === 'string' ? f.properties['name'] : null;
+    const rawLanes = f.properties?.['laneCount'];
+    const laneCount =
+      typeof rawLanes === 'number' && Number.isInteger(rawLanes) && rawLanes >= 1 && rawLanes <= 16
+        ? rawLanes
+        : undefined;
+    const rawAllows = f.properties?.['allowsVehicles'];
+    const extras = {
+      ...(laneCount === undefined ? {} : { laneCount }),
+      ...(typeof rawAllows === 'boolean' ? { allowsVehicles: rawAllows } : {}),
+    };
     if (
       g?.type === 'LineString' &&
       Array.isArray(g.coordinates) &&
@@ -55,6 +69,7 @@ export function parseRoads(json: unknown): RoadsIndex | null {
         id: f.id,
         kind,
         name,
+        ...extras,
         geometry: { type: 'LineString', coordinates: g.coordinates },
       });
     } else if (g?.type === 'Point' && isPosition(g.coordinates)) {

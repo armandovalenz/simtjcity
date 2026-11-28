@@ -58,6 +58,11 @@ const SMOOTH_HEADING = process.env['SIMTJ_BENCH_SMOOTH_HEADING'] !== '0';
  * cost of the models can be measured by comparing two runs (task 47.12). Read through `models=0`.
  */
 const MODELS = process.env['SIMTJ_BENCH_MODELS'] !== '0';
+/**
+ * `SIMTJ_BENCH_CONGESTION=1` turns the Congestion_Layer on before the timed play, so its cost is the
+ * difference between two runs (needs the real source: the synthetic one has no edge metrics).
+ */
+const CONGESTION = process.env['SIMTJ_BENCH_CONGESTION'] === '1';
 const SOURCE = (process.env['SIMTJ_BENCH_SOURCE'] ?? 'synthetic') === 'real' ? 'real' : 'synthetic';
 const PLAY_SECONDS = Math.max(5, Number(process.env['SIMTJ_BENCH_PLAY_SECONDS'] ?? 60));
 const SAMPLE_EVERY_SECONDS = 5;
@@ -124,7 +129,12 @@ interface ServedRun {
   readonly chunkBytes: ReadonlyMap<string, Buffer>;
 }
 
-function buildRun(manifest: Record<string, unknown>, chunkBuffers: readonly Buffer[]): ServedRun {
+function buildRun(
+  manifest: Record<string, unknown>,
+  chunkBuffers: readonly Buffer[],
+  /** Real source with the congestion knob: edge metrics and roads, served from the committed fixtures. */
+  congestion?: { edgeMetrics: Buffer; roads: Buffer },
+): ServedRun {
   const runId = String(manifest['runId']);
   const keys = manifest['trajectoryKeys'] as string[];
   const run = {
@@ -152,6 +162,17 @@ function buildRun(manifest: Record<string, unknown>, chunkBuffers: readonly Buff
     chunkBytes.set(path, chunkBuffers[i] as Buffer);
     return { s3Key, url: `${path}?X-Amz-Signature=bench`, expiresAt: '2099-01-01T00:00:00Z' };
   });
+  const edgeKey = manifest['edgeMetricsKey'];
+  if (congestion !== undefined && typeof edgeKey === 'string') {
+    const edgePath = `${CHUNKS}/${runId}/edge-metrics.json`;
+    chunkBytes.set(edgePath, congestion.edgeMetrics);
+    urls.push({
+      s3Key: edgeKey,
+      url: `${edgePath}?X-Amz-Signature=bench`,
+      expiresAt: '2099-01-01T00:00:00Z',
+    });
+    chunkBytes.set(`${CHUNKS}/${runId}/roads.geojson`, congestion.roads);
+  }
   const results = { run, manifest, urls };
   if (!parseContract('Run', run).ok) throw new Error('the bench Run is not contract-valid');
   if (!parseContract('RunResultsView', results).ok) {
@@ -173,7 +194,16 @@ function prepare(
       string,
       unknown
     >;
-    return buildRun(manifest, [readFileSync(join(dir, 'trajectories-0001.json.gz'))]);
+    return buildRun(
+      manifest,
+      [readFileSync(join(dir, 'trajectories-0001.json.gz'))],
+      CONGESTION
+        ? {
+            edgeMetrics: readFileSync(join(dir, 'edge-metrics.json')),
+            roads: readFileSync(join(findRepoRoot(), 'fixtures/zona-rio/reference/roads.geojson')),
+          }
+        : undefined,
+    );
   }
   const fixture = generateBenchFixture({
     vehicles: scenario.vehicles,
@@ -263,6 +293,26 @@ async function installRoutes(page: Page, served: ServedRun): Promise<void> {
         createdBy: '11111111-2222-3333-4444-555555555555',
         name: 'Benchmark project',
         createdAt: '2026-11-11T09:00:00Z',
+      });
+    }
+    if (path.startsWith(`/projects/${PROJECT_ID}/scenarios/`)) {
+      return json(route, 200, {
+        schemaVersion: '1.0.0',
+        scenarioId: 'scn-fixture-zona-rio',
+        projectId: PROJECT_ID,
+        areaId: 'area-fixture-zona-rio',
+        networkRevisionId: (served.run as { networkRevisionId: string }).networkRevisionId,
+        name: 'Baseline',
+        headVersionId: 'v000001',
+        createdBy: '11111111-2222-3333-4444-555555555555',
+        createdAt: '2026-11-11T09:00:00Z',
+      });
+    }
+    if (path.endsWith('/artifacts/roads')) {
+      return json(route, 200, {
+        role: 'roads',
+        url: `${CHUNKS}/${served.runId}/roads.geojson?X-Amz-Signature=bench`,
+        expiresAt: '2099-01-01T00:00:00Z',
       });
     }
     if (path === `/runs/${served.runId}/results`) return json(route, 200, served.results);
@@ -380,6 +430,13 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   }
+  if (CONGESTION) {
+    const toggle = page.getByRole('switch', { name: 'Congestion overlay' });
+    await expect(toggle).toBeEnabled({ timeout: 60_000 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.waitForTimeout(3000); // roads fetch and first build
+  }
   if (scenario.vehicles === null) await slider.fill(String(REAL_START_SECONDS));
   await page.getByRole('button', { name: 'Play' }).click();
   await page.evaluate(() => {
@@ -409,7 +466,7 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
 
   const first = [...loaded].sort((a, b) => a.chunkIndex - b.chunkIndex)[0];
   return {
-    source: SMOOTH_HEADING ? scenario.source : `${scenario.source} (raw heading)`,
+    source: `${SMOOTH_HEADING ? scenario.source : `${scenario.source} (raw heading)`}${CONGESTION ? ' + congestion' : ''}`,
     vehiclesTarget: scenario.vehicles,
     terrain: scenario.terrain,
     pedestrians: scenario.pedestrians,

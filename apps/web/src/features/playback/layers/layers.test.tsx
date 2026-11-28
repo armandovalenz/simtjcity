@@ -2,17 +2,14 @@
 // of a vector-tile style (a `building` source layer, symbol layers on top), not any paid style.
 import type { StyleSpecification } from 'maplibre-gl';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { DEFAULT_CONGESTION_RAMP } from '@simtj/playback';
+import { DEFAULT_CONGESTION_RAMP, hexToRgb01 } from '@simtj/playback';
 import { describe, expect, it } from 'vitest';
 import { I18nProvider, type LocaleEnvironment } from '../../../shared/i18n/i18n';
 import { FakeStyleMap } from '../testing/fake-style-map';
 import { parseRoads, roadKey } from '../session/roads';
-import {
-  CONGESTION_LINE_BLUR,
-  buildCongestionGeoJson,
-  chooseCongestionAnchor,
-  mountCongestionLayer,
-} from './congestion-layer';
+import { chooseCongestionAnchor } from './congestion-layer';
+import { buildFlowBuffers } from './congestion-flow-data';
+import { mountCongestionFlow, type CongestionFlowLayer } from './congestion-flow-layer';
 import { CongestionSwitch } from './CongestionSwitch';
 import { CongestionLegend } from './CongestionLegend';
 import { findBuildingSpec, mountBuildingLayer } from './building-layer';
@@ -170,69 +167,67 @@ describe('congestion layer', () => {
     items: [{ edgeId: 'e1', meanSpeedMps: 5, meanWaitingTimeSeconds: 1, occupancyPercent: 10 }],
   };
 
-  it('draws an edge without a value in the neutral gray #9E9E9E (5.4)', () => {
-    const data = buildCongestionGeoJson(ROADS as NonNullable<typeof ROADS>, metrics) as {
-      features: Array<{ properties: { edgeId: string; color: string; opacity: number } }>;
+  it('draws an edge without a value in the neutral gray #9E9E9E and static (5.4)', () => {
+    const buffers = buildFlowBuffers(ROADS as NonNullable<typeof ROADS>, metrics);
+    const colorOf = (edge: 'e1' | 'e2'): { rgba: number[]; flow: number[] } => {
+      // The ribbons come in feature order: e1 first, e2 second. Find each one's first vertex.
+      const first = edge === 'e1' ? 0 : buffers.vertexCount - 1;
+      return {
+        rgba: [...buffers.color.slice(4 * first, 4 * first + 4)],
+        flow: [...buffers.flow.slice(4 * first, 4 * first + 4)],
+      };
     };
-    const colors = Object.fromEntries(
-      data.features.map((f) => [f.properties.edgeId, f.properties.color]),
-    );
-    expect(colors['e2']).toBe('#9E9E9E');
-    expect(colors['e1']).toBe('#EE8F45'); // the 10 % breakpoint is the Heavy level, exactly
-    const opacity = Object.fromEntries(
-      data.features.map((f) => [f.properties.edgeId, f.properties.opacity]),
-    );
-    expect(opacity['e2']).toBe(0.25); // No data is the faintest
-    expect(opacity['e1']).toBe(0.68);
-  });
-  it('draws thin, semi-transparent lines: zoom width, opacity below 1, tiny blur (28.2)', () => {
-    const map = new FakeStyleMap();
-    mountCongestionLayer(map, { type: 'FeatureCollection', features: [] });
-    const spec = map.layers[0]?.spec as {
-      layout: Record<string, unknown>;
-      paint: Record<string, unknown>;
-    };
-    expect(spec.layout).toEqual({ 'line-cap': 'round', 'line-join': 'round' });
-    const width = spec.paint['line-width'] as unknown[];
-    expect(width.slice(0, 3)).toEqual(['interpolate', ['linear'], ['zoom']]);
-    expect(width.slice(3)).toEqual([13, 1.5, 18, 4]);
-    expect(spec.paint['line-color']).toEqual(['get', 'color']);
-    expect(spec.paint['line-opacity']).toEqual(['get', 'opacity']);
-    expect(CONGESTION_LINE_BLUR).toBeGreaterThan(0);
-    expect(spec.paint['line-blur']).toBeLessThanOrEqual(0.5);
+    const [nr, ng, nb] = hexToRgb01('#9E9E9E');
+    const noData = colorOf('e2');
+    expect(noData.rgba[0]).toBeCloseTo(nr, 6);
+    expect(noData.rgba[1]).toBeCloseTo(ng, 6);
+    expect(noData.rgba[2]).toBeCloseTo(nb, 6);
+    expect(noData.rgba[3]).toBeCloseTo(0.25, 6); // No data is the faintest
+    expect(noData.flow[3]).toBe(0); // and carries no flow
+    const heavy = colorOf('e1');
+    const [hr, hg, hb] = hexToRgb01('#EE8F45'); // the 10 % breakpoint is the Heavy level, exactly
+    expect(heavy.rgba[0]).toBeCloseTo(hr, 6);
+    expect(heavy.rgba[1]).toBeCloseTo(hg, 6);
+    expect(heavy.rgba[2]).toBeCloseTo(hb, 6);
+    expect(heavy.rgba[3]).toBeCloseTo(0.68, 6);
+    expect(heavy.flow[3]).toBe(1);
     // Every opacity the data can carry is below 1.
     for (const l of DEFAULT_CONGESTION_RAMP.levels) expect(l.opacity).toBeLessThan(1);
     expect(DEFAULT_CONGESTION_RAMP.noDataOpacity).toBeLessThan(0.3);
-    expect(spec.paint).not.toHaveProperty('line-gap-width');
   });
-  it('sits under the lane markings and above the lane surfaces (28.4)', () => {
+  it('sits above the lane markings and arrows and under signals and the playback layers (28.4)', () => {
     const map = new FakeStyleMap();
     for (const id of [
       'scene-surface-lane',
       'scene-marking-solid',
       'scene-arrows',
+      'scene-heads',
       'simtj-pb-buildings',
     ])
       map.addLayer({ id, type: 'line' });
-    mountCongestionLayer(map, { type: 'FeatureCollection', features: [] });
+    mountCongestionFlow(map, { id: 'simtj-pb-congestion' } as CongestionFlowLayer);
     expect(map.layers.map((l) => l.id)).toEqual([
       'scene-surface-lane',
-      'simtj-pb-congestion',
       'scene-marking-solid',
       'scene-arrows',
+      'simtj-pb-congestion',
+      'scene-heads',
       'simtj-pb-buildings',
     ]);
-    expect(chooseCongestionAnchor(map)).toBe('scene-marking-solid');
+    expect(chooseCongestionAnchor(map)).toBe('scene-heads');
   });
-
-  it('paints from the color property so no other input reaches the color (5.6)', () => {
-    const map = new FakeStyleMap();
-    const unmount = mountCongestionLayer(map, { type: 'FeatureCollection', features: [] });
-    expect(map.layers[0]?.spec['paint']).toMatchObject({ 'line-color': ['get', 'color'] });
+  it('goes under the first label when no anchor layer exists, and unmounts cleanly', () => {
+    const map = new FakeStyleMap() as FakeStyleMap & {
+      getStyle: () => { layers: Array<{ id: string; type: string }> };
+    };
+    map.addLayer({ id: 'bg', type: 'background' });
+    map.addLayer({ id: 'label', type: 'symbol' });
+    map.getStyle = () => ({ layers: map.layers.map((l) => ({ id: l.id, type: l.type })) });
+    const unmount = mountCongestionFlow(map, { id: 'simtj-pb-congestion' } as CongestionFlowLayer);
+    expect(map.layers.map((l) => l.id)).toEqual(['bg', 'simtj-pb-congestion', 'label']);
     unmount();
-    expect(map.layers).toHaveLength(0);
+    expect(map.layers.map((l) => l.id)).toEqual(['bg', 'label']);
   });
-
   it('shows the metric, four levels with names and ranges, No data and the disclaimer (5.2, 5.3, 28.7)', () => {
     render(
       <I18nProvider environment={env}>

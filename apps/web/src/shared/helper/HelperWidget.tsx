@@ -47,6 +47,8 @@ interface FocusRequest {
 }
 
 const LAUNCHER_GAP_PX = 16;
+/** Launcher emblem size: 42 px scaled by 1.2 and rounded. The button in spin-panel.css scales with it. */
+const LAUNCHER_LOGO_PX = 50;
 /** Gap between the docked card and the viewport edge, and between the card and the page. */
 export const SPIN_PANEL_GAP_PX = 10;
 /** The sheet never takes more than this share of a short viewport for the header above it. */
@@ -270,7 +272,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
           <div className="spin-panel-inner">
             <header className="flex flex-col gap-3 border-b border-line px-4 pt-3 pb-3">
               <div className="flex items-center gap-3">
-                <SpinLogo size={32} framed={false} />
+                <SpinLogo size={32} framed={false} state={chat.pending ? 'thinking' : 'idle'} />
                 <div className="min-w-0 flex-1">
                   <h2 id={titleId} className="m-0 text-base">
                     {t('helper.title')}
@@ -377,7 +379,12 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
               requestFocus('input');
             }}
           >
-            <SpinLogo size={42} framed={false} drift state={chat.pending ? 'thinking' : 'idle'} />
+            <SpinLogo
+              size={LAUNCHER_LOGO_PX}
+              framed={false}
+              drift
+              state={chat.pending ? 'thinking' : 'idle'}
+            />
           </button>
         </div>
       )}

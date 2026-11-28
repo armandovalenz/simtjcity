@@ -636,10 +636,14 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
       const status = (await screen.findByText(n.thinking)).closest('[role="status"]');
       if (!status) throw new Error('thinking status missing');
       expect(status.textContent).toContain(n.thinking);
-      // The launcher is hidden while the panel is open; the in-panel logo shows the state.
+      // The launcher is hidden while the panel is open; the header logo and the pending-row logo
+      // show the state.
       expect(
         document.querySelectorAll('[data-testid="spin-logo"][data-state="thinking"]').length,
-      ).toBe(1);
+      ).toBe(2);
+      expect(
+        document.querySelector('header [data-testid="spin-logo"]')?.getAttribute('data-state'),
+      ).toBe('thinking');
       const glow = status.querySelector('.spin-glow-pulse');
       const ring = status.querySelector('.spin-ring');
       if (!glow || !ring) throw new Error('thinking logo parts missing');
@@ -685,14 +689,14 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     expect(contrast([59, 111, 224], [11, 16, 32])).toBeGreaterThanOrEqual(3);
     expect(contrast([11, 16, 32], [255, 255, 255])).toBeGreaterThanOrEqual(3);
     const rect = toggle.getBoundingClientRect();
-    expect(rect.width).toBeGreaterThanOrEqual(56);
-    expect(rect.width).toBeLessThanOrEqual(60);
+    expect(rect.width).toBeGreaterThanOrEqual(72);
+    expect(rect.width).toBeLessThanOrEqual(72);
     expect(parseFloat(cs.borderTopLeftRadius)).toBeGreaterThanOrEqual(12);
     const logo = toggle.querySelector<HTMLElement>('[data-testid="spin-logo"]');
     expect(getComputedStyle(logo as HTMLElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     const lw = (logo as HTMLElement).getBoundingClientRect().width;
-    expect(lw).toBeGreaterThanOrEqual(36);
-    expect(lw).toBeLessThanOrEqual(42);
+    expect(lw).toBeGreaterThanOrEqual(50);
+    expect(lw).toBeLessThanOrEqual(50);
     await shot3(`launcher-idle-${locale}`, toggle);
   });
   it('draws a two-tone focus ring (light inner, near-black outer) and the road glow on focus', async () => {
@@ -871,7 +875,7 @@ describe('Spín launcher captured over backgrounds', () => {
             className="spin-launcher"
             data-thinking={String(state === 'thinking')}
           >
-            <SpinLogo size={42} framed={false} drift state={state} />
+            <SpinLogo size={50} framed={false} drift state={state} />
           </button>
         </div>,
         { responder: createRouter({}) },

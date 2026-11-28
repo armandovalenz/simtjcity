@@ -40,9 +40,12 @@ export interface SpinProposalWiring {
 function AssistantMessage({
   message,
   wiring,
+  thinking,
 }: {
   readonly message: HelperMessage;
   readonly wiring: SpinProposalWiring | undefined;
+  /** This reply is still arriving. */
+  readonly thinking: boolean;
 }): ReactElement {
   const t = useT();
   const card = reviewActionOf(message.uiActions);
@@ -53,7 +56,12 @@ function AssistantMessage({
   );
   return (
     <li className="spin-msg-in flex gap-3" data-role="assistant">
-      <SpinLogo size={24} framed={false} className="mt-0.5" />
+      <SpinLogo
+        size={24}
+        framed={false}
+        className="mt-0.5"
+        state={thinking ? 'thinking' : 'idle'}
+      />
       <div className="min-w-0 flex-1">
         <p className="m-0 mb-1 flex items-center gap-2 text-xs font-semibold">
           <span>{t('helper.assistantName')}</span>
@@ -157,6 +165,9 @@ export const SpinLog = forwardRef<SpinLogHandle, SpinLogProps>(function SpinLog(
     }
   }, [messages, pending, last?.role, toBottom]);
 
+  // Only a reply that is still arriving thinks; while the user waits on a new question the pending
+  // row below the log carries the thinking state, not the previous, finished answer.
+  const streamingId = pending && last?.role === 'assistant' ? last.id : undefined;
   return (
     <div className="relative flex min-h-32 flex-1 flex-col">
       <div
@@ -175,7 +186,12 @@ export const SpinLog = forwardRef<SpinLogHandle, SpinLogProps>(function SpinLog(
           <ol className="m-0 flex list-none flex-col gap-5 p-0">
             {messages.map((m) =>
               m.role === 'assistant' ? (
-                <AssistantMessage key={m.id} message={m} wiring={proposals} />
+                <AssistantMessage
+                  key={m.id}
+                  message={m}
+                  wiring={proposals}
+                  thinking={m.id === streamingId}
+                />
               ) : (
                 <UserMessage key={m.id} message={m} />
               ),

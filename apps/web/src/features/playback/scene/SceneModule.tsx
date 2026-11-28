@@ -33,6 +33,7 @@ import { scenariosGet } from '../endpoints';
 import { buildPlaybackLog } from '../logging';
 import { loadRoads, type RoadsIndex } from '../session/roads';
 import { loadSceneGeometry, type GeometryResult, type LoadedGeometry } from './geometry-loader';
+import type { SignalRef } from './geometry-protocol';
 import {
   mountScene,
   mountSimplifiedRoads,
@@ -62,6 +63,8 @@ export interface SceneModuleProps {
   statsRef: RefObject<{ groups: VehicleGroups; total: number }>;
   /** Called at about 1 Hz and on changes with the summary facts, `null` when there is no scene. */
   onSummary: (scene: SceneSummaryScene | null) => void;
+  /** The traffic signals of the loaded geometry (`[]` while it loads or is absent), for the selection. */
+  onSignals?: (signals: readonly SignalRef[]) => void;
   /** Called when a layer switch changes (and once at mount), for the Helper context. */
   onSwitchesChange?: (switches: SceneSwitches) => void;
   /** Floating-panel slots (`null` until mounted). All three `undefined` keeps the original block at
@@ -210,6 +213,9 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   // The SUMO layers (12). `signalStateKeys` empty means no heads at all (10.2).
   const signalKeys = p.results?.manifest.signalStateKeys;
   const readyGeometry = geometry.kind === 'ready' ? geometry.geometry : null;
+  useEffect(() => {
+    latest.current.onSignals?.(readyGeometry?.signals ?? []);
+  }, [readyGeometry]);
   useEffect(() => {
     if (!ready || readyGeometry === null) return undefined;
     const mounted = mountScene(

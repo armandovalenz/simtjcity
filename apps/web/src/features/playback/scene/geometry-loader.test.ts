@@ -89,6 +89,24 @@ describe('geometry loader', () => {
     });
   });
 
+  it('lists the traffic signals for the replay selection: id, controlled intersections, position, link count', async () => {
+    const result = await setup({}).run();
+    expect(result.kind).toBe('ready');
+    if (result.kind !== 'ready') return;
+    const signals = result.geometry.signals;
+    expect([...result.geometry.knownTlsIds].sort()).toEqual(signals.map((s) => s.tlsId).sort());
+    const j1 = signals.find((s) => s.tlsId === 'j1');
+    expect(j1).toBeDefined();
+    expect(j1?.junctionIds).toContain('j1');
+    // WGS84 [longitude, latitude]: a Tijuana position, longitude first.
+    expect(j1?.position[0]).toBeLessThan(-116);
+    expect(j1?.position[1]).toBeGreaterThan(32);
+    // One link count per head the scene draws for that signal.
+    const heads = JSON.parse(result.geometry.heads) as {
+      features: { properties: { tlsId: string } }[];
+    };
+    expect(j1?.linkCount).toBe(heads.features.filter((f) => f.properties.tlsId === 'j1').length);
+  });
   it('NOT_FOUND from the presign gives absent (3.1)', async () => {
     const t = setup({ presign: notFound });
     expect(await t.run()).toEqual({ kind: 'absent' });

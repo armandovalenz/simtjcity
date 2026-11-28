@@ -8,6 +8,7 @@ import type {
   GeometryRequest,
   GeometryResponse,
   HeadRef,
+  SignalRef,
 } from './geometry-protocol';
 
 export function processGeometry(request: GeometryRequest, now: () => number): GeometryResponse {
@@ -39,6 +40,7 @@ export function processGeometry(request: GeometryRequest, now: () => number): Ge
     tlsId: String(f.properties['tlsId']),
     tlsLinkIndex: Number(f.properties['tlsLinkIndex']),
   }));
+  const signals = buildSignalRefs(geometry.junctions, scene.heads.features);
   const response: GeometryResponse = {
     id: request.id,
     ok: true,
@@ -48,9 +50,53 @@ export function processGeometry(request: GeometryRequest, now: () => number): Ge
     heads: JSON.stringify(scene.heads),
     counts: scene.counts,
     headRefs,
+    signals,
     knownTlsIds: [...known],
     parseMs,
     buildMs: 0,
   };
   return { ...response, buildMs: now() - buildStart };
+}
+
+interface HeadFeatureLike {
+  properties: Record<string, unknown>;
+  geometry: { coordinates: readonly unknown[] } | { type: string; coordinates?: unknown };
+}
+
+/** One entry per signal that has a position: a controlled junction or, failing that, a head. */
+function buildSignalRefs(
+  junctions: readonly { junctionId: string; tlsId: string | null; position: readonly number[] }[],
+  heads: readonly HeadFeatureLike[],
+): SignalRef[] {
+  const byTls = new Map<string, SignalRef>();
+  for (const j of junctions) {
+    if (j.tlsId === null) continue;
+    const existing = byTls.get(j.tlsId);
+    if (existing === undefined) {
+      byTls.set(j.tlsId, {
+        tlsId: j.tlsId,
+        junctionIds: [j.junctionId],
+        position: [j.position[0] as number, j.position[1] as number],
+        linkCount: null,
+      });
+    } else {
+      existing.junctionIds.push(j.junctionId);
+    }
+  }
+  const counts = new Map<string, number>();
+  for (const h of heads) {
+    const tlsId = String(h.properties['tlsId']);
+    counts.set(tlsId, (counts.get(tlsId) ?? 0) + 1);
+    const c = h.geometry.coordinates;
+    if (
+      !byTls.has(tlsId) &&
+      Array.isArray(c) &&
+      typeof c[0] === 'number' &&
+      typeof c[1] === 'number'
+    ) {
+      byTls.set(tlsId, { tlsId, junctionIds: [], position: [c[0], c[1]], linkCount: null });
+    }
+  }
+  for (const [tlsId, ref] of byTls) ref.linkCount = counts.get(tlsId) ?? null;
+  return [...byTls.values()];
 }

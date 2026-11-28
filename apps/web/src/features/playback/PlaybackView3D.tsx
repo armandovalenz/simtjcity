@@ -67,6 +67,12 @@ import { buildPlaybackLog } from './logging';
 import { useReplaySessionInternal } from './replay/ReplaySessionProvider';
 import { SceneLayers } from './SceneLayers';
 import { SceneModule } from './scene/SceneModule';
+import type { SignalRef } from './scene/geometry-protocol';
+import { HEAD_LAYER_IDS } from './scene/scene-layers';
+import { useClearSelectionOnUnmount } from './selection/use-clear-on-unmount';
+import { SelectionBinding } from './selection/SelectionBinding';
+import { SelectionInfoCard } from './selection/SelectionInfoCard';
+import { SelectionPanel } from './selection/SelectionPanel';
 import { DEFAULT_SWITCHES, type SceneSwitches } from './scene/SceneControls';
 import {
   helperRunOf,
@@ -155,6 +161,7 @@ function PlaybackScene3D(): ReactElement {
     loaderVersion,
     waitingChunk,
     sampleInterval,
+    selection,
   } = useReplaySessionInternal();
   const accept = grants.replay && grants.viewLive;
 
@@ -292,6 +299,17 @@ function PlaybackScene3D(): ReactElement {
   const [seekSignal, setSeekSignal] = useState(0);
   const [sceneSwitches, setSceneSwitches] = useState<SceneSwitches>(DEFAULT_SWITCHES);
   const helperRefresh = useRef<() => void>(() => undefined);
+  // Selection of signals, intersections and road segments (3D and 2D share the store). The signals
+  // come from the network geometry SceneModule loads; the vehicle probe from the camera mount.
+  const [signals, setSignals] = useState<readonly SignalRef[]>([]);
+  const vehicleProbe = useRef<((point: { x: number; y: number }) => boolean) | null>(null);
+  const onVehicleProbe = useCallback(
+    (probe: ((point: { x: number; y: number }) => boolean) | null) => {
+      vehicleProbe.current = probe;
+    },
+    [],
+  );
+  useClearSelectionOnUnmount(selection);
   const onSidewalksUnavailable = useCallback(
     (outcome: { httpStatus?: number }) => {
       logger.log(
@@ -493,6 +511,7 @@ function PlaybackScene3D(): ReactElement {
       const state = cameraRef.current?.state();
       return state?.mode === 'follow' ? state.vehicleId : null;
     },
+    selection,
   });
   // Selection facts that are not camera announcements (27.14). Camera announcements keep their one
   // path above (Live_Region plus a silent snackbar); these show a snackbar, or only speak.
@@ -850,6 +869,7 @@ function PlaybackScene3D(): ReactElement {
               </div>
             ) : null}
             <div ref={setLegendSlot} className="empty:hidden" />
+            {showControls ? <SelectionPanel controller={selection} /> : null}
             {showControls && camera !== null ? (
               <div className="flex flex-col gap-2">
                 <h3 className="m-0 text-xs font-medium text-muted">{ot('ui.section.activity')}</h3>
@@ -917,6 +937,7 @@ function PlaybackScene3D(): ReactElement {
                 seekSignal={seekSignal}
                 pedestrianPlan={pedestriansMounted ? pedestrians.plan : null}
                 onPedestriansAutoOff={onPedestriansAutoOff}
+                onVehicleProbe={onVehicleProbe}
                 onVehicleModels={onVehicleModels}
                 onPedestrianModels={onPedestrianModels}
                 controlsSlot={controlsSlot}
@@ -935,8 +956,22 @@ function PlaybackScene3D(): ReactElement {
                 statsRef={statsRef}
                 onSummary={setSceneFacts}
                 onSwitchesChange={setSceneSwitches}
+                onSignals={setSignals}
                 slots={{ switches: switchesSlot, legend: legendSlot, notices: noticesSlot }}
               />
+              {showControls ? (
+                <SelectionBinding
+                  controller={selection}
+                  roads={roads}
+                  signals={signals}
+                  headLayerIds={Object.values(HEAD_LAYER_IDS)}
+                  vehicleAt={vehicleProbe}
+                  keyTarget={mapContainerRef}
+                  raf={deps.raf}
+                  caf={deps.caf}
+                  nowMs={deps.nowMs}
+                />
+              ) : null}
             </MapProvider>
           </div>
           {showControls ? (
@@ -982,6 +1017,9 @@ function PlaybackScene3D(): ReactElement {
                   mapContainerRef.current?.focus();
                 }}
               />
+            ) : null}
+            {showControls ? (
+              <SelectionInfoCard controller={selection} edgeMetrics={edgeMetrics} />
             ) : null}
             {pedestriansMounted ? (
               <div className={cx(MAP_CARD, 'pointer-events-auto px-3 py-2 text-sm')}>

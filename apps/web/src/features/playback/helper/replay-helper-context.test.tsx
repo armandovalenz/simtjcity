@@ -4,11 +4,15 @@ import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSimulationClock, type SimulationClock } from '@simtj/playback';
 import { HELPER_PLAYBACK_LAYERS } from '@simtj/contracts';
+import { HelperChatRequestSchema } from '@simtj/contracts';
+import { createSelectionController } from '../selection/selection-controller';
+import { useClearSelectionOnUnmount } from '../selection/use-clear-on-unmount';
 import {
   buildReplayHelperValue,
   toHelperLayers,
   useReplayHelperContext,
   validFollowedId,
+  validIds,
   type ReplayHelperValue,
   type UseReplayHelperContextInput,
 } from './replay-helper-context';
@@ -282,5 +286,175 @@ describe('useReplayHelperContext', () => {
     mount({ clock: null });
     expect(last()?.runId).toBe('run-1');
     expect(last()?.playback).toBeUndefined();
+  });
+});
+
+describe('selection and focus registration (DC-53)', () => {
+  const sample = { simTimeSeconds: 42, playbackRate: 1, paused: true };
+  const FOCUS = {
+    center: [-117.01, 32.51] as [number, number],
+    zoom: 16,
+    bearing: 30,
+    pitch: 55,
+    bounds: [-117.02, 32.5, -117.0, 32.52] as [number, number, number, number],
+  };
+
+  it('carries the selected ids of each kind and the focus, always with networkRevisionId', () => {
+    const v = buildReplayHelperValue({
+      run: RUN,
+      sample,
+      view: '3D',
+      mode: 'REPLAY',
+      layers: [],
+      selection: { edgeIds: ['e1', 'e2'], junctionIds: ['j1'], signalIds: ['tls-1'] },
+      focus: FOCUS,
+    });
+    expect(v).toMatchObject({
+      networkRevisionId: 'net-1',
+      runId: 'run-1',
+      selectedEdgeIds: ['e1', 'e2'],
+      selectedJunctionIds: ['j1'],
+      selectedSignalIds: ['tls-1'],
+      focus: FOCUS,
+    });
+    // The playback registration is untouched.
+    expect(v.playback).toMatchObject({ view: '3D', simTimeSeconds: 42 });
+  });
+
+  it('registers empty lists after a clear, so a stale selection is not kept', () => {
+    const v = buildReplayHelperValue({
+      run: RUN,
+      sample,
+      view: '2D',
+      mode: 'REPLAY',
+      layers: [],
+      selection: { edgeIds: [], junctionIds: [], signalIds: [] },
+    });
+    expect(v.selectedEdgeIds).toEqual([]);
+    expect(v.selectedSignalIds).toEqual([]);
+    expect(v).not.toHaveProperty('focus');
+  });
+
+  it('drops ids the contract would reject and caps each list at 50', () => {
+    expect(validIds(['ok', 'has space', '', 'also-ok'])).toEqual(['ok', 'also-ok']);
+    const many = Array.from({ length: 80 }, (_, i) => `e${String(i)}`);
+    expect(validIds(many)).toHaveLength(50);
+  });
+
+  it('is a valid HelperChatRequest context, for 2D and 3D alike', () => {
+    for (const view of ['2D', '3D'] as const) {
+      const v = buildReplayHelperValue({
+        run: RUN,
+        sample,
+        view,
+        mode: 'REPLAY',
+        layers: [],
+        selection: { edgeIds: ['e1'], junctionIds: ['j1'], signalIds: ['tls-1'] },
+        focus: FOCUS,
+      });
+      const parsed = HelperChatRequestSchema.safeParse({
+        projectId: 'prj-abc123',
+        scenarioId: v.scenarioId,
+        scenarioVersionId: v.scenarioVersionId,
+        runId: v.runId,
+        networkRevisionId: v.networkRevisionId,
+        sessionId: 'a'.repeat(32),
+        idempotencyKey: 'k'.repeat(16),
+        message: 'What did I select?',
+        locale: 'en-US',
+        context: {
+          selectedEdgeIds: v.selectedEdgeIds,
+          selectedJunctionIds: v.selectedJunctionIds,
+          selectedSignalIds: v.selectedSignalIds,
+          selectedTransitRouteIds: [],
+          playback: v.playback,
+          focus: v.focus,
+        },
+      });
+      if (!parsed.success) throw new Error(JSON.stringify(parsed.error.issues));
+      expect(parsed.success).toBe(true);
+    }
+  });
+});
+
+describe('useReplayHelperContext with a selection store', () => {
+  let clock: SimulationClock;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    bridge.registrations.length = 0;
+    bridge.removed = 0;
+    clock = createSimulationClock({ durationSeconds: 600 });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const registrations = bridge.registrations as ReplayHelperValue[];
+  const last = (): ReplayHelperValue | undefined => registrations[registrations.length - 1];
+
+  it('re-registers when the selection changes and when the focus is published, not otherwise', () => {
+    const selection = createSelectionController();
+    function Probe(): ReactElement {
+      useReplayHelperContext({
+        run: RUN,
+        clock,
+        view: '3D',
+        mode: 'REPLAY',
+        layers: [],
+        selection,
+      });
+      return <div />;
+    }
+    render(<Probe />);
+    expect(last()).toMatchObject({
+      selectedEdgeIds: [],
+      selectedJunctionIds: [],
+      selectedSignalIds: [],
+    });
+    const n = registrations.length;
+    act(() => {
+      selection.select({ kind: 'edge', id: 'e1' }, false);
+      selection.select({ kind: 'signal', id: 'tls-1' }, true);
+    });
+    expect(last()).toMatchObject({ selectedEdgeIds: ['e1'], selectedSignalIds: ['tls-1'] });
+    // A hover-like change that leaves the ids alone (the active item) does not re-register.
+    const m = registrations.length;
+    expect(m).toBeGreaterThan(n);
+    act(() => {
+      selection.setActive({ kind: 'edge', id: 'e1' });
+    });
+    expect(registrations.length).toBe(m);
+    act(() => {
+      selection.setFocus({ center: [-117, 32.5], zoom: 15 });
+    });
+    expect(last()?.focus).toEqual({ center: [-117, 32.5], zoom: 15 });
+    expect(last()).toMatchObject({ networkRevisionId: 'net-1', selectedEdgeIds: ['e1'] });
+  });
+
+  it('unmount drops every registration and clears the selection', () => {
+    const selection = createSelectionController();
+    function Probe(): ReactElement {
+      useReplayHelperContext({
+        run: RUN,
+        clock,
+        view: '2D',
+        mode: 'REPLAY',
+        layers: [],
+        selection,
+      });
+      useClearSelectionOnUnmount(selection);
+      return <div />;
+    }
+    const view = render(<Probe />);
+    act(() => {
+      selection.select({ kind: 'junction', id: 'j1' }, false);
+      selection.setFocus({ center: [-117, 32.5], zoom: 15 });
+    });
+    expect(selection.snapshot().ids.junctions).toEqual(['j1']);
+    view.unmount();
+    expect(bridge.removed).toBe(bridge.registrations.length);
+    expect(selection.snapshot().ids).toEqual({ edges: [], junctions: [], signals: [] });
+    expect(selection.snapshot().focus).toBeNull();
+    expect(selection.snapshot().active).toBeNull();
   });
 });

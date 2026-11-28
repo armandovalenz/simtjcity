@@ -99,6 +99,8 @@ export interface SceneLayersProps {
   /** Where the terrain, congestion and attribution controls render: an element of the left panel
    *  (`null` until it mounts), or `undefined` for the original absolutely positioned block. */
   controlsSlot?: HTMLElement | null;
+  /** Hands the vehicle hit test to the selection picking so a vehicle click stays the camera's. */
+  onVehicleProbe?: (probe: ((point: { x: number; y: number }) => boolean) | null) => void;
   /** Where the vehicle model load stands (24.11, 24.12). */
   onVehicleModels?: (state: ModelsState) => void;
   /** Where the people and dog model load stands (25.11, 25.12). */
@@ -401,6 +403,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     });
     cameraRef.current = mounted.controller;
     latest.current.onCamera(mounted.controller);
+    latest.current.onVehicleProbe?.(mounted.vehicleAt);
     pushSelection(mounted.controller, vehicleRef.current);
     const offSelection = mounted.controller.subscribe(() => {
       pushSelection(mounted.controller, vehicleRef.current);
@@ -409,6 +412,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       offSelection();
       cameraRef.current = null;
       latest.current.onCamera(null);
+      latest.current.onVehicleProbe?.(null);
       mounted.dispose();
     };
   }, [ready, map, p.clock, p.deps.nowMs]);

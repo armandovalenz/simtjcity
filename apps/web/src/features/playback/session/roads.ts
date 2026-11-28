@@ -17,6 +17,10 @@ export interface RoadFeature {
   laneCount?: number;
   /** False for edges no motor vehicle may use (footways, steps); absent when the artifact is silent. */
   allowsVehicles?: boolean;
+  /** Edge end junctions and the junction's signalized flag, when the artifact carries them. */
+  fromJunctionId?: string;
+  toJunctionId?: string;
+  signalized?: boolean;
   geometry:
     | { type: 'LineString'; coordinates: readonly Position[] }
     | { type: 'Point'; coordinates: Position };
@@ -56,9 +60,15 @@ export function parseRoads(json: unknown): RoadsIndex | null {
         ? rawLanes
         : undefined;
     const rawAllows = f.properties?.['allowsVehicles'];
+    const rawFrom = f.properties?.['fromJunctionId'];
+    const rawTo = f.properties?.['toJunctionId'];
+    const rawSignalized = f.properties?.['signalized'];
     const extras = {
       ...(laneCount === undefined ? {} : { laneCount }),
       ...(typeof rawAllows === 'boolean' ? { allowsVehicles: rawAllows } : {}),
+      ...(typeof rawFrom === 'string' ? { fromJunctionId: rawFrom } : {}),
+      ...(typeof rawTo === 'string' ? { toJunctionId: rawTo } : {}),
+      ...(typeof rawSignalized === 'boolean' ? { signalized: rawSignalized } : {}),
     };
     if (
       g?.type === 'LineString' &&
@@ -77,6 +87,7 @@ export function parseRoads(json: unknown): RoadsIndex | null {
         id: f.id,
         kind,
         name,
+        ...(extras.signalized === undefined ? {} : { signalized: extras.signalized }),
         geometry: { type: 'Point', coordinates: g.coordinates },
       });
     }

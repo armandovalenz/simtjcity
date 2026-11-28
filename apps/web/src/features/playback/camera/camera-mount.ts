@@ -2,7 +2,9 @@
 // pointer mapping. Kept apart from the controller so the controller is tested over a spy map.
 import type { BboxWgs84 } from '@simtj/contracts';
 import {
+  VEHICLE_PICK_RADIUS_PIXELS,
   createInterpolator,
+  nearestByScreen,
   type CameraView,
   type ClockSnapshot,
   type EdgeMetricRow,
@@ -48,6 +50,8 @@ export interface MountCameraOptions {
 
 export interface MountedCamera {
   controller: CameraController;
+  /** True when a click at this canvas point would pick a vehicle (the same test as the pick). */
+  vehicleAt: (point: { x: number; y: number }) => boolean;
   dispose: () => void;
 }
 
@@ -262,8 +266,17 @@ export function mountCamera(o: MountCameraOptions): MountedCamera {
             };
           },
         });
+  const vehicleAt = (point: { x: number; y: number }): boolean => {
+    const n = currentInterpolator().sample(o.clock.snapshot().timeSeconds, scratch);
+    const points = scratch.slice(0, n).map((v) => {
+      const p = o.map.project([v.lon, v.lat]);
+      return { id: v.vehicleId, x: p.x, y: p.y };
+    });
+    return nearestByScreen(points, point, VEHICLE_PICK_RADIUS_PIXELS) !== null;
+  };
   return {
     controller,
+    vehicleAt,
     dispose: () => {
       offHover?.();
       offPointer();

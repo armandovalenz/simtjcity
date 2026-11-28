@@ -11,7 +11,7 @@ import type { ClientLogger } from '../../../shared/logging/types';
 import { networkArtifact } from '../endpoints';
 import { buildPlaybackLog } from '../logging';
 import type { GeometryWorkerPort } from './geometry-worker-port';
-import type { HeadRef } from './geometry-protocol';
+import type { HeadRef, SignalRef } from './geometry-protocol';
 
 type PresignedArtifact = ContractOf<'PresignedArtifact'>;
 
@@ -37,6 +37,7 @@ export interface LoadedGeometry {
   heads: string;
   counts: SceneCounts;
   headRefs: readonly HeadRef[];
+  signals: readonly SignalRef[];
   knownTlsIds: ReadonlySet<string>;
 }
 
@@ -126,6 +127,7 @@ export async function loadSceneGeometry(
       heads: answer.heads,
       counts: answer.counts,
       headRefs: answer.headRefs,
+      signals: answer.signals,
       knownTlsIds: new Set(answer.knownTlsIds),
     },
   };

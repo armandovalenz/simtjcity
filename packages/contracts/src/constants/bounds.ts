@@ -104,6 +104,13 @@ export const MAX_HELPER_UI_ACTIONS = 5;
 export const MAX_HELPER_MEMORY_TEXT_LENGTH = 1_000;
 export const MAX_HELPER_MEMORY_ID_LENGTH = 128;
 export const MAX_HELPER_MEMORY_PAGE = 50;
+// AI Helper map focus (DC-53): the camera the user is looking through. Zoom runs 0 to 24,
+// bearing 0 to 360 degrees, pitch 0 to 85 degrees, and the visible bounds span at most
+// 0.2 degrees on each axis. All †.
+export const MAX_HELPER_FOCUS_ZOOM = 24;
+export const MAX_HELPER_FOCUS_BEARING = 360;
+export const MAX_HELPER_FOCUS_PITCH = 85;
+export const MAX_HELPER_FOCUS_SPAN_DEGREES = 0.2;
 // scenario-comparison CR-04 / DC-31: the largest |deltaPercent| a delta carries. A
 // larger (or non-finite) percentage is not representable and is declared with
 // `deltaPercentReason: "OUT_OF_RANGE"` and `deltaPercent: null`, never clamped.
@@ -335,6 +342,10 @@ export const BOUNDS = Object.freeze({
   MAX_HELPER_MEMORY_TEXT_LENGTH,
   MAX_HELPER_MEMORY_ID_LENGTH,
   MAX_HELPER_MEMORY_PAGE,
+  MAX_HELPER_FOCUS_ZOOM,
+  MAX_HELPER_FOCUS_BEARING,
+  MAX_HELPER_FOCUS_PITCH,
+  MAX_HELPER_FOCUS_SPAN_DEGREES,
   MAX_DELTA_PERCENT,
   MAX_OCCUPANCY_PERCENT,
   PROJECT_DELETION_RECORD_RETENTION_SECONDS,

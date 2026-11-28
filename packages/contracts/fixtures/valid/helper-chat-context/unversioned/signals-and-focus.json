@@ -1,0 +1,28 @@
+{
+  "selectedEdgeIds": [
+    "edge-105"
+  ],
+  "selectedJunctionIds": [
+    ":cluster_1_0"
+  ],
+  "selectedSignalIds": [
+    "tls-12"
+  ],
+  "selectedTransitRouteIds": [],
+  "activeTool": "SIGNAL",
+  "focus": {
+    "center": [
+      -117.0178,
+      32.5296
+    ],
+    "zoom": 16.5,
+    "bearing": 30,
+    "pitch": 55,
+    "bounds": [
+      -117.022,
+      32.527,
+      -117.014,
+      32.532
+    ]
+  }
+}

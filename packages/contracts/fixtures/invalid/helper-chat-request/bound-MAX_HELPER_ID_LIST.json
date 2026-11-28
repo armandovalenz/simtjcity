@@ -66,10 +66,28 @@
     "selectedJunctionIds": [
       "j1"
     ],
+    "selectedSignalIds": [
+      "tls1"
+    ],
     "selectedTransitRouteIds": [
       "bus-01"
     ],
     "activeTool": "SELECT",
+    "focus": {
+      "center": [
+        -117.0178,
+        32.5296
+      ],
+      "zoom": 15.5,
+      "bearing": 30,
+      "pitch": 45,
+      "bounds": [
+        -117.03,
+        32.52,
+        -117,
+        32.54
+      ]
+    },
     "playback": {
       "mode": "REPLAY",
       "view": "3D",

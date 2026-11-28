@@ -342,3 +342,90 @@ def test_playback_vocabularies() -> None:
     assert HELPER_PLAYBACK_MODES == ("REPLAY", "LIVE")
     assert HELPER_PLAYBACK_VIEWS == ("2D", "3D")
     assert HELPER_PLAYBACK_LAYERS == ("congestion", "lanes", "arrows", "signals", "pedestrians")
+
+
+FOCUS: dict[str, Any] = {
+    "center": [-117.0178, 32.5296],
+    "zoom": 16.5,
+    "bearing": 30,
+    "pitch": 55,
+    "bounds": [-117.022, 32.527, -117.014, 32.532],
+}
+
+
+def _with_context(extra: dict[str, Any], network_revision: bool = False) -> dict[str, Any]:
+    doc: dict[str, Any] = {**REQUEST, "context": {**EMPTY_CONTEXT, **extra}}
+    if network_revision:
+        doc["networkRevisionId"] = "net-osm001"
+    return doc
+
+
+def test_signals_and_focus_parse_and_old_requests_still_do() -> None:
+    doc = _with_context({"selectedSignalIds": ["tls-12"], "focus": FOCUS}, network_revision=True)
+    assert _pairs("HelperChatRequest", doc) == set()
+    assert _pairs("HelperChatRequest", REQUEST) == set()
+    assert _pairs("HelperChatContext", {**EMPTY_CONTEXT, "focus": FOCUS}) == set()
+
+
+@pytest.mark.parametrize("extra", [{"selectedSignalIds": ["tls-12"]}, {"focus": FOCUS}])
+def test_signal_or_focus_without_network_revision_is_an_invariant_violation(
+    extra: dict[str, Any],
+) -> None:
+    assert _pairs("HelperChatRequest", _with_context(extra)) == {
+        ("/networkRevisionId", "INVARIANT_VIOLATED")
+    }
+
+
+@pytest.mark.parametrize(
+    ("focus", "path", "code"),
+    [
+        (
+            {**FOCUS, "bounds": [-117.014, 32.527, -117.022, 32.532]},
+            "/context/focus/bounds",
+            "INVARIANT_VIOLATED",
+        ),
+        (
+            {**FOCUS, "bounds": [-117.022, 32.532, -117.014, 32.527]},
+            "/context/focus/bounds",
+            "INVARIANT_VIOLATED",
+        ),
+        (
+            {**FOCUS, "bounds": [-117.2, 32.5, -116.9, 32.6]},
+            "/context/focus/bounds",
+            "INVARIANT_VIOLATED",
+        ),
+        (
+            {**FOCUS, "bounds": [-180.05, 32.5, -179.95, 32.6]},
+            "/context/focus/bounds/0",
+            "OUT_OF_RANGE",
+        ),
+        ({**FOCUS, "center": [-117, 91]}, "/context/focus/center/1", "OUT_OF_RANGE"),
+        ({**FOCUS, "zoom": 25}, "/context/focus/zoom", "OUT_OF_RANGE"),
+        ({**FOCUS, "bearing": 361}, "/context/focus/bearing", "OUT_OF_RANGE"),
+        ({**FOCUS, "pitch": 86}, "/context/focus/pitch", "OUT_OF_RANGE"),
+        ({**FOCUS, "label": "near the mall"}, "/context/focus/label", "UNDECLARED_PROPERTY"),
+    ],
+)
+def test_focus_rejections(focus: dict[str, Any], path: str, code: str) -> None:
+    doc = _with_context({"focus": focus}, network_revision=True)
+    assert _pairs("HelperChatRequest", doc) == {(path, code)}
+
+
+def test_focus_bounds_issue_is_at_focus_bounds_on_a_bare_context() -> None:
+    context = {**EMPTY_CONTEXT, "focus": {**FOCUS, "bounds": [-117.014, 32.527, -117.022, 32.532]}}
+    assert _pairs("HelperChatContext", context) == {("/focus/bounds", "INVARIANT_VIOLATED")}
+
+
+@pytest.mark.parametrize(
+    ("source", "ok"),
+    [("NETWORK_REVISION", True), ("PATCH_SET", True), ("RUN", False), ("TRANSIT_CATALOG", False)],
+)
+def test_traffic_signal_citation_sources(source: str, ok: bool) -> None:
+    citation = {
+        "type": "trafficSignal",
+        "signalId": "tls-12",
+        "networkRevisionId": "net-osm001",
+        "source": source,
+    }
+    pairs = _pairs("HelperChatResponse", {**RESPONSE, "citations": [citation]})
+    assert pairs == (set() if ok else {("/citations/0/source", "INVALID_ENUM")})

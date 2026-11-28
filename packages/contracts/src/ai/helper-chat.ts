@@ -34,6 +34,12 @@
 //   `networkRevisionId` is present whenever `selectedEdgeIds` or `selectedJunctionIds` is
 //   not empty (an edge ID is meaningless without its revision). `INVARIANT_VIOLATED` at
 //   `/networkRevisionId`.
+// - `HelperChatRequest`: a selected signal (DC-53) and the map `focus` also name a network
+//   revision: `networkRevisionId` is present whenever `selectedSignalIds` is not empty or
+//   `context.focus` is present. `INVARIANT_VIOLATED` at `/networkRevisionId`.
+// - `HelperMapFocus.bounds`: west < east, south < north and a span of at most
+//   MAX_HELPER_FOCUS_SPAN_DEGREES on each axis. `INVARIANT_VIOLATED` at
+//   `/context/focus/bounds`.
 // - `HelperChatRequest`: a scenario version ID is scoped to its scenario, so `scenarioId`
 //   is present whenever `scenarioVersionId` is (DC-51). `INVARIANT_VIOLATED` at
 //   `/scenarioId`.
@@ -45,7 +51,7 @@
 //   `INVARIANT_VIOLATED` at `/recordIds`.
 import { z } from 'zod';
 import { CursorSchema } from '../access/member-view.js';
-import { MAX_HELPER_MEMORY_ID_LENGTH } from '../constants/bounds.js';
+import { MAX_HELPER_FOCUS_SPAN_DEGREES, MAX_HELPER_MEMORY_ID_LENGTH } from '../constants/bounds.js';
 import { D02_METRICS } from '../constants/metrics.js';
 import {
   HELPER_ACTIVE_TOOLS,
@@ -56,6 +62,7 @@ import {
   HELPER_PLAYBACK_LAYERS,
   HELPER_PLAYBACK_MODES,
   HELPER_PLAYBACK_VIEWS,
+  HELPER_SIGNAL_CITATION_SOURCES,
 } from '../constants/helper-chat.js';
 import {
   boundedArray,
@@ -72,6 +79,7 @@ import {
   UuidSchema,
   VersionIdSchema,
 } from '../primitives/ids.js';
+import { PositionSchema } from '../primitives/geo.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 import { AiUsageSchema } from './ai-requests.js';
@@ -125,16 +133,64 @@ export const HelperPlaybackContextSchema = z.strictObject({
 });
 export type HelperPlaybackContext = z.infer<typeof HelperPlaybackContextSchema>;
 /**
- * What the user has selected in the 2D editor when the message is sent. Edge, junction
- * and transit route IDs are SUMO IDs of the stated network revision; each list has at
- * most MAX_HELPER_ID_LIST entries. Strict.
+ * The visible map bounds `[west, south, east, north]` in WGS84 (DC-53): four finite
+ * numbers in longitude and latitude range, `west < east`, `south < north`, and a span of
+ * at most MAX_HELPER_FOCUS_SPAN_DEGREES on each axis. A failure is one
+ * `INVARIANT_VIOLATED` issue at the tuple.
+ */
+export const HelperFocusBoundsSchema = z
+  .tuple([
+    boundedNumber('MIN_LONGITUDE', 'MAX_LONGITUDE'),
+    boundedNumber('MIN_LATITUDE', 'MAX_LATITUDE'),
+    boundedNumber('MIN_LONGITUDE', 'MAX_LONGITUDE'),
+    boundedNumber('MIN_LATITUDE', 'MAX_LATITUDE'),
+  ])
+  .superRefine(([west, south, east, north], ctx) => {
+    if (!(
+      west < east &&
+      south < north &&
+      east - west <= MAX_HELPER_FOCUS_SPAN_DEGREES &&
+      north - south <= MAX_HELPER_FOCUS_SPAN_DEGREES
+    )) {
+      addRefinementIssue(
+        ctx,
+        [],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The focus bounds must be ordered west to east and south to north, within the maximum span.',
+      );
+    }
+  });
+export type HelperFocusBounds = z.infer<typeof HelperFocusBoundsSchema>;
+/**
+ * Where the user is looking on the map, 2D or 3D (DC-53): the camera `center` as WGS84
+ * `[longitude, latitude]`, `zoom` (0 to MAX_HELPER_FOCUS_ZOOM), and optional `bearing`
+ * (0 to MAX_HELPER_FOCUS_BEARING degrees), `pitch` (0 to MAX_HELPER_FOCUS_PITCH degrees)
+ * and visible `bounds`. Numbers only, no free text. Strict. It names a network revision,
+ * so the request carries `networkRevisionId` whenever it carries a focus.
+ */
+export const HelperMapFocusSchema = z.strictObject({
+  center: PositionSchema,
+  zoom: boundedNumber(0, 'MAX_HELPER_FOCUS_ZOOM'),
+  bearing: boundedNumber(0, 'MAX_HELPER_FOCUS_BEARING').optional(),
+  pitch: boundedNumber(0, 'MAX_HELPER_FOCUS_PITCH').optional(),
+  bounds: HelperFocusBoundsSchema.optional(),
+});
+export type HelperMapFocus = z.infer<typeof HelperMapFocusSchema>;
+/**
+ * What the user has selected in the 2D editor or the replay, and where the map is looking,
+ * when the message is sent. Edge, junction, traffic signal and transit route IDs are SUMO
+ * IDs of the stated network revision; each list has at most MAX_HELPER_ID_LIST entries.
+ * `selectedSignalIds` (DC-53) holds SUMO traffic-light (`tlLogic`) IDs and is optional, so a
+ * client that predates it still parses. Strict.
  */
 export const HelperChatContextSchema = z.strictObject({
   selectedEdgeIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
   selectedJunctionIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
+  selectedSignalIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST').optional(),
   selectedTransitRouteIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
   activeTool: HelperActiveToolSchema.optional(),
   playback: HelperPlaybackContextSchema.optional(),
+  focus: HelperMapFocusSchema.optional(),
 });
 export type HelperChatContext = z.infer<typeof HelperChatContextSchema>;
 
@@ -162,13 +218,16 @@ export const HelperChatRequestSchema = z
   })
   .superRefine((value, ctx) => {
     const selectsNetworkFeature =
-      value.context.selectedEdgeIds.length > 0 || value.context.selectedJunctionIds.length > 0;
+      value.context.selectedEdgeIds.length > 0 ||
+      value.context.selectedJunctionIds.length > 0 ||
+      (value.context.selectedSignalIds?.length ?? 0) > 0 ||
+      value.context.focus !== undefined;
     if (selectsNetworkFeature && value.networkRevisionId === undefined) {
       addRefinementIssue(
         ctx,
         ['networkRevisionId'],
         { fieldCode: 'INVARIANT_VIOLATED' },
-        'A selected edge or junction needs the network revision it belongs to.',
+        'A selected edge, junction or signal, or a map focus, needs the network revision it belongs to.',
       );
     }
     if (
@@ -205,6 +264,7 @@ const citationBase = {
 /**
  * One reference to the data a reply used, in the network revision it was read from.
  * Discriminated on `type`: an `edge` carries `edgeId`, a `junction` `junctionId`, a
+ * `trafficSignal` `signalId` (DC-53; `source` `NETWORK_REVISION` or `PATCH_SET` only), a
  * `transitRoute` `routeId`, a `scenario` `scenarioId`, a `scenarioVersion` `scenarioId` +
  * `scenarioVersionId`, a `demandRevision` `demandRevisionId`, a `zoneSet`
  * `zoneSetRevisionId`, a `run` `runId` and a `metric` a D-02 `metric` + `runId` (DC-51). `source` says where the fact was read: the network revision,
@@ -225,6 +285,14 @@ export const HelperCitationSchema = z.discriminatedUnion('type', [
       ...citationBase,
     })
     .meta({ title: 'HelperJunctionCitation' }),
+  z
+    .strictObject({
+      type: z.literal('trafficSignal'),
+      signalId: SumoIdSchema,
+      networkRevisionId: ID_SCHEMAS.net,
+      source: z.enum(HELPER_SIGNAL_CITATION_SOURCES),
+    })
+    .meta({ title: 'HelperTrafficSignalCitation' }),
   z
     .strictObject({
       type: z.literal('transitRoute'),

@@ -1,0 +1,15 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "Signal tls-12.",
+  "citations": [
+    {
+      "type": "trafficSignal",
+      "signalId": "tls-12",
+      "networkRevisionId": "net-osm001",
+      "source": "RUN"
+    }
+  ],
+  "uiActions": [],
+  "disclosure": "AI",
+  "correlationId": "11111111-2222-3333-4444-555555555555"
+}

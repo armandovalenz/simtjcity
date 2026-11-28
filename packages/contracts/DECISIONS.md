@@ -1817,3 +1817,53 @@ views carry none, DC-9).
 - **Follow-ups (owned elsewhere).** `web-shell-agent` / `3d-agent`: send `runId`, `scenarioId`
   and `playback` from the replay page. `planning-agent`: ground replay answers in the run
   and its manifest.
+
+### DC-53 — AI Helper knows the selected signals and where the user is looking (map focus)
+Additive extension of DC-49 and DC-52 so the Helper can answer about the traffic signals the
+user selected and the part of the map in view, in the editor and in the 2D or 3D replay. No new
+contract and no `schemaVersion` move (request and view shapes carry none, DC-9).
+- **Signals.** `HelperChatContext` gains `selectedSignalIds`: at most `MAX_HELPER_ID_LIST` (50)
+  SUMO traffic-light (`tlLogic`) IDs, each a `SumoIdSchema`. No dedicated `TlsIdSchema` exists and a
+  tlLogic ID is a SUMO ID, so none was added. It is **optional with no default**, so a client that
+  predates it, and a stored context, parse and round-trip unchanged. The three existing arrays stay
+  required.
+- **Focus.** `HelperChatContext` gains optional `focus` (`HelperMapFocus`, strict):
+  `center` (the repo's `PositionSchema`, WGS84 `[longitude, latitude]`, longitude -180 to 180,
+  latitude -90 to 90), `zoom` (finite number 0 to `MAX_HELPER_FOCUS_ZOOM` = 24), optional
+  `bearing` (0 to `MAX_HELPER_FOCUS_BEARING` = 360 degrees), optional `pitch` (0 to
+  `MAX_HELPER_FOCUS_PITCH` = 85 degrees) and optional `bounds` (`HelperFocusBoundsSchema`).
+  There is no free text and no other field.
+- **Bounds.** `[west, south, east, north]`, each in longitude or latitude range, with `west < east`,
+  `south < north` and `east - west` and `north - south` both at most
+  `MAX_HELPER_FOCUS_SPAN_DEGREES` = 0.2. A violation is one `INVARIANT_VIOLATED` at
+  `/context/focus/bounds` (`/focus/bounds` on a bare context). The existing `BboxWgs84Schema` was not
+  reused: it has no coordinate range and no span cap. Python enforces the rule in
+  `check_helper_focus_bounds` and in the `HelperChatContext` and `HelperChatRequest` validators; a
+  bounds value that already fails a range check reports only the range issue in Python, while TS
+  also reports the ordering or span issue when both apply.
+- **Revision.** `networkRevisionId` is present whenever `selectedEdgeIds`, `selectedJunctionIds`
+  or `selectedSignalIds` is not empty, or `context.focus` is present: `INVARIANT_VIOLATED` at
+  `/networkRevisionId`. The rule extends DC-49 in place (TS `superRefine`; Python
+  `check_helper_chat_request`, new keyword parameters `has_selected_signal` and `has_focus`, default
+  `False`). A focus names a revision because it is the view of that network, not of the basemap.
+- **Citation.** `HelperCitation` gains `trafficSignal` (`signalId`, `networkRevisionId`, `source`);
+  `source` is `NETWORK_REVISION` or `PATCH_SET` only (`HELPER_SIGNAL_CITATION_SOURCES`), so a signal
+  cannot be cited from a run, the transit catalog or memory. `HELPER_CITATION_TYPES` gains
+  `trafficSignal`, placed after `junction`.
+- **Constants.** `MAX_HELPER_FOCUS_ZOOM`, `MAX_HELPER_FOCUS_BEARING`, `MAX_HELPER_FOCUS_PITCH` and
+  `MAX_HELPER_FOCUS_SPAN_DEGREES` are new †-bounds, exported in TS and Python.
+- **Compatibility.** A client that sends neither field is unaffected. A strict old parser rejects a
+  new `selectedSignalIds` or `focus` as undeclared, so deploy consumers before producers.
+- **Arbitraries, tests, fixtures.** `helperMapFocusArbitrary`; the context arbitrary emits both new
+  fields and the request arbitrary adds `networkRevisionId` whenever either is present. Examples in
+  `src/ai/helper-chat.test.ts` and `test_helper_chat.py`; fixtures
+  `valid/helper-chat-context/unversioned/{signals-and-focus,focus-center-only}.json`,
+  `valid/helper-chat-request/unversioned/signal-and-focus.json` (idempotency key
+  `idem-helper-focus-context`), `valid/helper-chat-response/unversioned/reply-with-traffic-signal-citation.json`,
+  `invalid/helper-chat-request/{signal-selected-without-network-revision,focus-without-network-revision,
+  focus-bounds-reversed,focus-bounds-too-wide,focus-zoom-too-high,focus-free-text}` and
+  `invalid/helper-chat-response/citation-traffic-signal-from-run`. The generated `bound-*`
+  fixtures gain the new bounds, with readable seeds in `bound-fixture-seeds.ts`.
+- **Follow-ups (owned elsewhere).** `web-shell-agent`, `map-editor-agent`, `3d-agent`: send
+  `selectedSignalIds`, `focus` and `networkRevisionId` from the editor and replay pages.
+  `planning-agent`: ground signal answers in the network revision and cite `trafficSignal`.

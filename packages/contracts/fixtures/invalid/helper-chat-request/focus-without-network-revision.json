@@ -1,0 +1,20 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-focus-context",
+  "message": "Que hace este semaforo?",
+  "locale": "es-MX",
+  "areaId": "area-demo",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [],
+    "focus": {
+      "center": [
+        -117.0178,
+        32.5296
+      ],
+      "zoom": 12
+    }
+  }
+}

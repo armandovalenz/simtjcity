@@ -237,3 +237,39 @@ describe('Feature: infrastructure-security', () => {
     );
   });
 });
+
+describe('Feature: infrastructure-security (demoPasswordLogin, ADR-016)', () => {
+  const inputs: RuntimeConfigInputs = {
+    executeApiBaseUrl: 'https://abc123.execute-api.us-west-2.amazonaws.com',
+    cognitoUserPoolId: 'us-west-2_AbCdEf123',
+    cognitoClientId: '1h57kf5cpq17m0eml12example',
+    iotEndpoint: 'a1b2c3d4e5f6-ats.iot.us-west-2.amazonaws.com',
+    fallbackMode: 'off',
+  };
+  const build = (env: EnvName, extra: Record<string, unknown>) =>
+    buildRuntimeConfig(
+      loadConfig(
+        reader(
+          {
+            env,
+            region: 'us-west-2',
+            webOrigins:
+              env === 'dev'
+                ? ['https://simtjcity.forkork.com', 'http://localhost:5173']
+                : ['https://simtjcity.forkork.com'],
+            ...extra,
+          },
+          { [env]: validBlock() },
+        ),
+        {},
+      ),
+      inputs,
+    );
+  it('emits demoPasswordLogin: true only when the flag is set (dev)', () => {
+    expect(build('dev', { demoPasswordLogin: true }).demoPasswordLogin).toBe(true);
+  });
+  it('omits the key when the flag is unset, in dev and demo', () => {
+    expect(build('dev', {})).not.toHaveProperty('demoPasswordLogin');
+    expect(build('demo', {})).not.toHaveProperty('demoPasswordLogin');
+  });
+});

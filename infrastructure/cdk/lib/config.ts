@@ -127,6 +127,11 @@ export interface InfraConfig {
     readonly refreshTokenValidityHours: number;
     /** `env === 'dev'` (design `InfraConfig`). */
     readonly e2eClient: boolean;
+    /**
+     * Dev-only web password sign-in (ADR-016). `true` only when the
+     * `demoPasswordLogin` context key is set in `dev`; always `false` in `demo`.
+     */
+    readonly demoPasswordLogin: boolean;
   };
   readonly ses: {
     readonly mode: SesMode;
@@ -224,6 +229,7 @@ export const CONTEXT_KEYS = [
   'authDomainPrefix',
   'authCallbackPath',
   'authLogoutPath',
+  'demoPasswordLogin',
   'refreshTokenValidityHours',
   'sesSenderDomain',
   'sesSenderLocalPart',
@@ -504,6 +510,9 @@ export function loadConfig(
           Number.MAX_SAFE_INTEGER,
         );
   const emailSandbox = asBoolean(get('emailSandbox'), 'emailSandbox', true);
+  // demoPasswordLogin: dev-only (ADR-016); rejected outside dev.
+  const demoPasswordLogin = asBoolean(get('demoPasswordLogin'), 'demoPasswordLogin', false);
+  if (demoPasswordLogin && env !== 'dev') throw new ConfigError('INVALID', 'demoPasswordLogin');
 
   // Budget and alert emails.
   const budgetRaw = get('monthlyBudgetUsd');
@@ -649,6 +658,7 @@ export function loadConfig(
       logoutPath,
       refreshTokenValidityHours,
       e2eClient: env === 'dev',
+      demoPasswordLogin,
     },
     ses: {
       mode: sesMode,

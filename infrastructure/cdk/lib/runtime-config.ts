@@ -67,6 +67,8 @@ export interface RuntimeConfig {
   emailSandbox: boolean;
   /** Present only when `cfg.tiles.terrainSourceUrl` is set (21.16, 21.26). */
   terrainSourceUrl?: string;
+  /** Present (`true`) only when `cfg.auth.demoPasswordLogin` is set, dev only (ADR-016). */
+  demoPasswordLogin?: true;
 }
 
 /**
@@ -113,5 +115,8 @@ export function buildRuntimeConfig(cfg: InfraConfig, inputs: RuntimeConfigInputs
     config.terrainSourceUrl = cfg.tiles.terrainSourceUrl;
   }
 
+  if (cfg.auth.demoPasswordLogin) {
+    config.demoPasswordLogin = true;
+  }
   return config;
 }

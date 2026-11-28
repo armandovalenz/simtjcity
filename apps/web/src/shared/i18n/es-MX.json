@@ -1002,7 +1002,7 @@
     "aiLabel": "IA",
     "assistantName": "Spín",
     "you": "Tú",
-    "disclosureNote": "Escrito por IA. Es una explicación, no un resultado de simulación.",
+    "disclosureNote": "Escrito por IA, no es un resultado de simulación.",
     "conversation": "Conversación con Spín",
     "empty": "Pregunta por un término de SUMO o por la configuración del mapa que estás viendo. Spín es de solo lectura. Las respuestas son explicaciones escritas por IA, no resultados de simulación.",
     "inputLabel": "Mensaje a Spín",
@@ -1066,6 +1066,7 @@
     "keyArrows": "Teclas de flecha",
     "keyHomeEnd": "Inicio / Fin",
     "keyLeftRight": "Izquierda / Derecha",
+    "jumpToLatest": "Ir al mensaje más reciente",
     "resizeLabel": "Cambiar el tamaño del panel de Spín",
     "aboutTitle": "Acerca de Spín",
     "aboutBody": "Spín lleva el nombre de Rafael Cal y Mayor Reyes Spíndola (1923–1987), ingeniero civil mexicano y pionero de la ingeniería de tránsito en México y Latinoamérica."

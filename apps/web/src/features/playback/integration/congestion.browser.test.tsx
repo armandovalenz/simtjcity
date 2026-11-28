@@ -1,18 +1,18 @@
-// Congestion_Layer over the REAL SUMO baseline (Requirement 5, X-02): the edge metrics presigned in
+// Congestion flow ribbons over the REAL SUMO baseline (Requirement 5, X-02): the edge metrics presigned in
 // the Results_Response are checksummed, parsed with the EdgeMetrics contract and drawn on the
 // committed Zona Río roads. Real MapLibre and real WebGL2; only the API and presigned URLs are stubbed.
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { DEFAULT_CONGESTION_RAMP } from '@simtj/playback';
+import { DEFAULT_CONGESTION_RAMP, levelForValue } from '@simtj/playback';
 import type { Map as MlMap } from 'maplibre-gl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONGESTION_SOURCE_ID } from '../layers/congestion-layer';
+import type { FlowBuffers } from '../layers/congestion-flow-data';
 import { LAYER_IDS } from '../layers/layer-ids';
 import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
 import { installEventBus } from '../../../shared/events/use-bus';
 
 const captured = vi.hoisted(() => ({
   maps: [] as unknown[],
-  geojson: [] as Array<{ features: Array<{ properties: { edgeId: string; color: string } }> }>,
+  buffers: [] as FlowBuffers[],
 }));
 vi.mock('../../../shared/map/maplibre', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../shared/map/maplibre')>();
@@ -25,13 +25,13 @@ vi.mock('../../../shared/map/maplibre', async (importOriginal) => {
     },
   };
 });
-vi.mock('../layers/congestion-layer', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../layers/congestion-layer')>();
+vi.mock('../layers/congestion-flow-data', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../layers/congestion-flow-data')>();
   return {
     ...actual,
-    buildCongestionGeoJson: (...args: Parameters<typeof actual.buildCongestionGeoJson>) => {
-      const data = actual.buildCongestionGeoJson(...args);
-      captured.geojson.push(data as (typeof captured.geojson)[number]);
+    buildFlowBuffers: (...args: Parameters<typeof actual.buildFlowBuffers>) => {
+      const data = actual.buildFlowBuffers(...args);
+      captured.buffers.push(data);
       return data;
     },
   };
@@ -40,7 +40,7 @@ afterEach(() => {
   cleanup();
   installEventBus(null);
   captured.maps.length = 0;
-  captured.geojson.length = 0;
+  captured.buffers.length = 0;
 });
 
 const toggle = (): Promise<HTMLElement> =>
@@ -73,18 +73,22 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
       () => {
         const map = captured.maps.at(-1) as MlMap;
         expect(map.getLayer(LAYER_IDS.congestion)).toBeDefined();
-        expect(map.getSource(CONGESTION_SOURCE_ID)).toBeDefined();
       },
       { timeout: 30_000 },
     );
-    const data = captured.geojson.at(-1);
-    if (data === undefined) throw new Error('no congestion GeoJSON was built');
-    // 3,027 road edges in the Zona Río roads; 645 of them carried traffic in the run.
-    expect(data.features).toHaveLength(3027);
-    const noData = data.features.filter(
-      (x) => x.properties.color === DEFAULT_CONGESTION_RAMP.noDataColor,
-    );
-    expect(data.features.length - noData.length).toBe(645);
+    const data = captured.buffers.at(-1);
+    if (data === undefined) throw new Error('no congestion ribbons were built');
+    // The committed Zona Río roads carry 1,464 edges a car may drive on; 645 of them carried traffic
+    // in the run, and every measured edge is drawn.
+    const metrics = JSON.parse(new TextDecoder().decode(f.edgeMetricsBytes)) as {
+      items: Array<{ occupancyPercent: number }>;
+    };
+    expect(metrics.items).toHaveLength(645);
+    expect(data.edgeCount).toBeGreaterThanOrEqual(645);
+    expect(data.edgeCount).toBeLessThanOrEqual(1464 + 645);
+    expect(data.animatedRibbons).toBeGreaterThanOrEqual(645);
+    expect(data.ribbonCount).toBeGreaterThan(data.edgeCount - 1);
+    expect(data.indices.length / 3).toBeGreaterThan(10_000);
     expect(screen.getByText('Mean occupancy over the run (%)')).toBeTruthy();
     expect(button.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('No data')).toBeTruthy();
@@ -92,7 +96,10 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     for (const level of ['Free-flowing', 'Moderate', 'Heavy', 'Congested'])
       expect(screen.getByText(level)).toBeTruthy();
     const levelCounts = DEFAULT_CONGESTION_RAMP.levels.map(
-      (l) => data.features.filter((x) => x.properties.color === l.color).length,
+      (_, level) =>
+        metrics.items.filter(
+          (i) => levelForValue(DEFAULT_CONGESTION_RAMP, i.occupancyPercent) === level,
+        ).length,
     );
     expect(levelCounts).toEqual([628, 10, 4, 3]);
     expect(screen.getByText(/^Whole-run averages for each road segment/)).toBeTruthy();
@@ -125,7 +132,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     expect(
       screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
-    expect(captured.geojson).toHaveLength(0);
+    expect(captured.buffers).toHaveLength(0);
   });
 
   it('keeps the toggle disabled when the Results_Response has no edge metrics URL (5.5)', async () => {

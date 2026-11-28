@@ -1,11 +1,12 @@
 // Account_Menu (Requirements 1.14, 1.17, 1.18, 17.9, 19.1, 19.2). A disclosure button with a list.
 // The menu stays in the DOM and is hidden while closed, so "Sign out" is always present.
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
 import { useCurrentRole, useSessionClaims } from '../../shared/session/permission-check';
 import { Icon } from '../../shared/icons';
-import { Button } from '../../shared/ui';
+import { Button, useAnchoredPosition } from '../../shared/ui';
 import { decideRoute } from '../guard/route-decision';
 import { ADMIN_ROUTE } from '../guard/route-permissions';
 import { ABOUT_PATH } from '../paths';
@@ -29,7 +30,9 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
   const role = useCurrentRole();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const position = useAnchoredPosition(open, button);
 
   const close = (): void => {
     setOpen(false);
@@ -42,6 +45,32 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
     }
   };
 
+  // The menu is in a portal, so it is not next to the button in the tab order: Tab from the button
+  // enters the menu, and Tab past its last control (or Shift+Tab before its first) returns to the
+  // button and closes it.
+  const focusables = (): HTMLElement[] =>
+    Array.from(
+      menu.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
+    );
+  const onButtonTab = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key !== 'Tab' || event.shiftKey || !open) return;
+    const first = focusables()[0];
+    if (first === undefined) return;
+    event.preventDefault();
+    first.focus();
+  };
+  const onMenuTab = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'Tab') return;
+    const items = focusables();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (event.shiftKey && at <= 0) {
+      event.preventDefault();
+      button.current?.focus();
+    } else if (!event.shiftKey && at === items.length - 1) {
+      event.preventDefault();
+      close();
+    }
+  };
   const canManageUsers = decideRoute(role, ADMIN_ROUTE.permission) === 'render';
 
   return (
@@ -50,6 +79,7 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
         ref={button}
         aria-expanded={open}
         aria-controls={menuId}
+        onKeyDown={onButtonTab}
         onClick={() => {
           setOpen((value) => !value);
         }}
@@ -63,53 +93,59 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
         {t('nav.accountMenu')}
         <Icon name="chevron-down" size={14} />
       </Button>
-      <div
-        id={menuId}
-        hidden={!open}
-        className="absolute right-0 top-full z-30 mt-2 w-72 rounded-lg border border-line bg-raised p-3 shadow-overlay"
-      >
-        <ul className="m-0 flex list-none flex-col gap-1 whitespace-normal p-0 break-words">
-          {claims?.name === undefined ? null : <li className="font-medium">{claims.name}</li>}
-          {claims?.email === undefined ? null : <li className="text-muted">{claims.email}</li>}
-          <li className="text-muted">{t(role === null ? 'roles.none' : `roles.${role}`)}</li>
-          {claims?.origin === 'managedLogin' ? (
-            <li className="text-muted">{t('auth.signedInWithEmailCode')}</li>
-          ) : null}
-          {canManageUsers ? (
+      {createPortal(
+        <div
+          ref={menu}
+          id={menuId}
+          hidden={!open}
+          style={position}
+          onKeyDown={onMenuTab}
+          className="w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-raised p-3 shadow-overlay"
+        >
+          <ul className="m-0 flex list-none flex-col gap-1 whitespace-normal p-0 break-words">
+            {claims?.name === undefined ? null : <li className="font-medium">{claims.name}</li>}
+            {claims?.email === undefined ? null : <li className="text-muted">{claims.email}</li>}
+            <li className="text-muted">{t(role === null ? 'roles.none' : `roles.${role}`)}</li>
+            {claims?.origin === 'managedLogin' ? (
+              <li className="text-muted">{t('auth.signedInWithEmailCode')}</li>
+            ) : null}
+            {canManageUsers ? (
+              <li>
+                <Link
+                  to={ADMIN_ROUTE.path}
+                  onClick={() => {
+                    setOpen(false);
+                  }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Icon name="user-circle" />
+                    {t('nav.users')}
+                  </span>
+                </Link>
+              </li>
+            ) : null}
             <li>
               <Link
-                to={ADMIN_ROUTE.path}
+                to={ABOUT_PATH}
                 onClick={() => {
                   setOpen(false);
                 }}
               >
                 <span className="inline-flex items-center gap-2">
-                  <Icon name="user-circle" />
-                  {t('nav.users')}
+                  <Icon name="info" />
+                  {t('nav.about')}
                 </span>
               </Link>
             </li>
-          ) : null}
-          <li>
-            <Link
-              to={ABOUT_PATH}
-              onClick={() => {
-                setOpen(false);
-              }}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Icon name="info" />
-                {t('nav.about')}
-              </span>
-            </Link>
-          </li>
-          <li className="mt-2">
-            <Button className="w-full" icon="log-out" onClick={onSignOut}>
-              {t('common.signOut')}
-            </Button>
-          </li>
-        </ul>
-      </div>
+            <li className="mt-2">
+              <Button className="w-full" icon="log-out" onClick={onSignOut}>
+                {t('common.signOut')}
+              </Button>
+            </li>
+          </ul>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

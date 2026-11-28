@@ -162,7 +162,7 @@ export function Tooltip({
                 left: position?.left ?? 0,
                 top: position?.top ?? 0,
                 visibility: position === null ? 'hidden' : 'visible',
-                zIndex: 2147483647,
+                zIndex: 'var(--z-tooltip)',
               }}
               className="pointer-events-auto w-max max-w-64 rounded-md bg-on-surface px-2 py-1 text-xs font-medium leading-4 text-surface shadow-overlay"
             >

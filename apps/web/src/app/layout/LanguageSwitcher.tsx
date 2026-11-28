@@ -4,9 +4,11 @@
 // Enter or Space picks; Escape closes and returns focus to the button; Tab closes. Focus stays on
 // the listbox and `aria-activedescendant` names the active option.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocale, useT, type MessageKey } from '../../shared/i18n/i18n';
 import { isSupportedLocale, type Locale } from '../../shared/i18n/locale';
 import { Flag, Icon } from '../../shared/icons';
+import { useAnchoredPosition } from '../../shared/ui';
 const NAME_KEY: Readonly<Record<Locale, MessageKey>> = {
   'es-MX': 'locale.esMX',
   'en-US': 'locale.enUS',
@@ -21,6 +23,7 @@ export function LanguageSwitcher(): ReactElement {
   const button = useRef<HTMLButtonElement>(null);
   const listbox = useRef<HTMLUListElement>(null);
   const baseId = useId();
+  const position = useAnchoredPosition(open, button);
   const optionId = (index: number): string => `${baseId}-opt-${String(index)}`;
   const options = ORDER;
   const openList = (): void => {
@@ -42,7 +45,11 @@ export function LanguageSwitcher(): ReactElement {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent): void => {
-      if (root.current !== null && !root.current.contains(event.target as Node)) setOpen(false);
+      // The list is in a portal, so it is not inside `root`.
+      const target = event.target as Node;
+      if (root.current?.contains(target) === true || listbox.current?.contains(target) === true)
+        return;
+      setOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => {
@@ -113,38 +120,42 @@ export function LanguageSwitcher(): ReactElement {
         <span>{currentName}</span>
         <Icon name="chevron-down" size={14} />
       </button>
-      <ul
-        ref={listbox}
-        id={`${baseId}-list`}
-        role="listbox"
-        tabIndex={-1}
-        aria-label={language}
-        aria-activedescendant={open ? optionId(active) : undefined}
-        hidden={!open}
-        onKeyDown={onListKeyDown}
-        className="absolute right-0 top-full z-30 m-0 mt-2 min-w-48 list-none rounded-lg border border-line bg-raised p-1 shadow-overlay"
-      >
-        {options.map((value, index) => (
-          <li
-            key={value}
-            id={optionId(index)}
-            role="option"
-            lang={value}
-            aria-selected={value === locale}
-            onClick={() => {
-              choose(index);
-            }}
-            onMouseMove={() => {
-              setActive(index);
-            }}
-            className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-on-surface ${index === active ? 'bg-hover' : ''}`}
-          >
-            <Flag locale={value} />
-            <span className="flex-1">{t(NAME_KEY[value])}</span>
-            {value === locale ? <Icon name="check" size={16} /> : null}
-          </li>
-        ))}
-      </ul>
+      {createPortal(
+        <ul
+          ref={listbox}
+          id={`${baseId}-list`}
+          role="listbox"
+          tabIndex={-1}
+          aria-label={language}
+          aria-activedescendant={open ? optionId(active) : undefined}
+          hidden={!open}
+          style={position}
+          onKeyDown={onListKeyDown}
+          className="m-0 min-w-48 list-none rounded-lg border border-line bg-raised p-1 shadow-overlay"
+        >
+          {options.map((value, index) => (
+            <li
+              key={value}
+              id={optionId(index)}
+              role="option"
+              lang={value}
+              aria-selected={value === locale}
+              onClick={() => {
+                choose(index);
+              }}
+              onMouseMove={() => {
+                setActive(index);
+              }}
+              className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-on-surface ${index === active ? 'bg-hover' : ''}`}
+            >
+              <Flag locale={value} />
+              <span className="flex-1">{t(NAME_KEY[value])}</span>
+              {value === locale ? <Icon name="check" size={16} /> : null}
+            </li>
+          ))}
+        </ul>,
+        document.body,
+      )}
     </div>
   );
 }

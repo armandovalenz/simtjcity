@@ -112,11 +112,11 @@ function renderInline(nodes: readonly Inline[]): ReactNode {
 }
 export function Markdown({ text }: { readonly text: string }): ReactElement {
   return (
-    <div className="max-w-[70ch] break-words" data-markdown="">
+    <div className="max-w-[68ch] break-words" data-markdown="">
       {parseMarkdown(text).map((block, index) => {
         if (block.kind === 'p') {
           return (
-            <p key={index} className="m-0 mb-2 leading-relaxed last:mb-0">
+            <p key={index} className="m-0 mb-2 leading-[1.55] last:mb-0">
               {block.lines.map((line, n) => (
                 <Fragment key={n}>
                   {n > 0 ? <br /> : null}
@@ -130,7 +130,7 @@ export function Markdown({ text }: { readonly text: string }): ReactElement {
         return (
           <List
             key={index}
-            className={`m-0 mb-2 pl-5 leading-relaxed last:mb-0 ${block.kind === 'ul' ? 'list-disc' : 'list-decimal'}`}
+            className={`m-0 mb-2 pl-5 leading-[1.55] last:mb-0 ${block.kind === 'ul' ? 'list-disc' : 'list-decimal'}`}
           >
             {block.items.map((item, n) => (
               <li key={n}>{renderInline(item)}</li>

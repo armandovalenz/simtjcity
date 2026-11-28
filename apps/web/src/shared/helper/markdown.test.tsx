@@ -28,7 +28,7 @@ describe('Markdown', () => {
     expect(host.textContent).toContain('**open [a](http://x.test) <img src=x onerror=alert(1)>');
   });
   it('limits line length for readability', () => {
-    expect(renderToStaticMarkup(<Markdown text="x" />)).toContain('max-w-[70ch]');
+    expect(renderToStaticMarkup(<Markdown text="x" />)).toContain('max-w-[68ch]');
   });
   it('returns no blocks for blank input', () => {
     expect(parseMarkdown(' \n\n')).toEqual([]);

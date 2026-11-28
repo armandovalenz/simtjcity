@@ -69,7 +69,7 @@ export function LayoutShell({
               <main
                 id="main"
                 tabIndex={-1}
-                className={fullHeight ? 'min-h-0 flex-1 overflow-auto' : undefined}
+                className={`relative z-(--z-map-controls) ${fullHeight ? 'min-h-0 flex-1 overflow-auto' : ''}`}
               >
                 <RouteFocus routeId={routeId} />
                 {children ?? <Outlet />}

@@ -581,6 +581,7 @@ Worst case: five rejections with ten SumoIds each, at the contract's maximum ID 
 | planning runtime role | Bedrock invoke on `bedrockModelArns`; ECR pull on repository `simtj-<env>-planning`; logs on its log group; `ssm:GetParameter` on `/simtj/<env>/planning/apiBaseUrl`. **No S3, no DynamoDB** (12.1). Runtime name `simtj_<env>_planning` (underscores, AgentCore naming) | removes `GetObject` on `networkRevision/*/network-id-index.json` and `scenarioVersion` |
 | planning runtime | `RequestHeaderConfiguration` allowlist: `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token` (PA-1) | new; resolves G-08 |
 | Api_Stack | SSM parameter `/simtj/<env>/planning/apiBaseUrl` = `api.apiUrl` (PA-13) | new |
+| Helper Lambda (IR-H2, 2026-11-28) | `ssm:GetParameter` on `maxAiRequestsPerUserPerDay`; DDB `UpdateItem` with `LeadingKeys` `AIRATE#*` and transactional use together with the `PROPOSAL#*` `PutItem` of IR-H1 | adds to IR-H1; no new service |
 | CDK assertion test | the planning runtime role has no `s3:*` or `dynamodb:*` action; the worker's `PutObject` resource is exactly `…/projects/*/ai/*/result.json` (12.1, 12.2) | new test in `infrastructure/cdk` |
 
 ## AI Helper scenario edits (Requirement 17)
@@ -689,7 +690,7 @@ HelperAgentChatResponse = HelperChatResponse with uiActions of HelperAgentUiActi
 
 ### Planning_Agent: Helper flow (`helper/`, owner `planning-agent`)
 
-- **Tool `propose_scenario_edit`** (the 14th Helper tool, registered only for roles with `proposal.request` and a full scope; the tool set version constant `TOOL_SET_VERSION` changes). Arguments: `operations[]` and text fields. It reads, through the existing read client, the signal programs, edges and transit catalog it needs for before values. It does not persist: it validates and stores the draft in a turn-scoped holder, and returns `{ ok: true, computedChange }` or `{ ok: false, rejections: [{ code, opId, ids }] }`. A failed call leaves the model one retry inside the existing tool budget (`MAX_HELPER_TOOL_CALLS` rises from 6 to 8; the latency effect is measured in task 16.6, not assumed).
+- **Tool `propose_scenario_edit`** (the 14th Helper tool, registered only for roles with `proposal.request` and a full scope; the tool set version constant `TOOL_SET_VERSION` changes). Arguments: `operations[]` and text fields. It reads, through the existing read client, the signal programs, edges and transit catalog it needs for before values. It does not persist: it validates and stores the draft in a turn-scoped holder, and returns `{ ok: true, computedChange }` or `{ ok: false, rejections: [{ code, opId, ids }] }`. A failed call leaves the model one retry inside the existing tool budget (`MAX_HELPER_TOOL_CALLS` rises from 6 to 8, decided 2026-11-28; the latency effect is measured in task 16.6 and the number recorded here, not assumed).
 - **Checks it reuses from `guard/`**: `references.py` (Network_Id_Index), `assumptions.py` (synthetic entry), `wording.py` (Causal_Wording_List) and the NOTE_ECHO window check against the user message. `numeric.py` is reused with the grounding sources of the next section. No new guard is written for these.
 - **opIds** come from the injected `IdSource`, as for planning candidates. The agent never mints `proposalId` or `candidateId`.
 - At turn end, if a draft exists and the reply passed the reply guard, `ui_actions()` returns `[proposeScenarioEdit]`. A blocked, guardrail-intervened or ungrounded turn returns `uiActions: []` exactly as today (the draft is dropped with the rest of partial output).
@@ -719,10 +720,10 @@ New domain module `domain/helper-proposals.ts`, called from `handlers/helper.ts`
 3. Read the scenario with a consistent read. If `request.scenarioVersionId` is not its head, `PROPOSAL_STALE`.
 4. Build the candidate with server-set `proposalId`/`candidateId` (deterministic hash of `projectId`, caller sub, `sessionId`, `idempotencyKey`; same ID format as `prop-`). If the pointer already exists for that `proposalId`, return the stored card (idempotent replay).
 5. `mergeCandidateOperations(sourceOps, draftOps)`, `checkPatchSetReferences`, then the injected `PatchSetValidator`, the same functions `approveCandidate` calls. Any error: `PROPOSAL_INVALID` with feature IDs from the issues.
-6. Write the Proposal_Artifact with `put_if_absent`, then the pointer by conditional write (`attribute_not_exists`), the order of Requirement 10. A failed pointer write deletes the artifact this call wrote and yields `PROPOSAL_UNAVAILABLE`.
+6. Read `maxAiRequestsPerUserPerDay` from the Limits_Parameters (failure: `PROPOSAL_UNAVAILABLE`, nothing written). Write the Proposal_Artifact with `put_if_absent`, then one DynamoDB transaction: the pointer put (`attribute_not_exists`) and the `AIRATE#<sub>` / `DAY#<utc date>` counter update with the condition of Requirement 9 (decided 2026-11-28, Requirement 17 criteria 58 to 62). Cancellation reasons by entry index: pointer exists means idempotent replay (no second count, return the stored card); counter means `PROPOSAL_RATE_LIMITED`; anything else means `PROPOSAL_UNAVAILABLE`. On a cancellation or error the artifact this call wrote is deleted. Because the counter moves only with the pointer, a refused, failed or replayed turn is never charged, and approve and reject never touch the counter.
 7. Return the reply with `uiActions` replaced by `reviewScenarioProposal` built from the stored artifact.
 
-The fixed messages for the four failures live in the API as an `en-US`/`es-MX` table with a key-parity test. The Helper Lambda needs write access it does not have today (artifact bucket `ai/` prefix, `PROPOSAL#` pointer items): requested from `infra-agent` (Request_Register row IR-H1).
+The fixed messages for the five failures (`PROPOSAL_NOT_ALLOWED`, `PROPOSAL_STALE`, `PROPOSAL_INVALID`, `PROPOSAL_UNAVAILABLE`, `PROPOSAL_RATE_LIMITED`) live in the API as an `en-US`/`es-MX` table with a key-parity test. The Helper Lambda needs write access it does not have today (artifact bucket `ai/` prefix, `PROPOSAL#` pointer items): requested from `infra-agent` (Request_Register row IR-H1).
 
 ### Approval and reject (`services/api`, owner `geo-agent`)
 
@@ -777,6 +778,8 @@ Whether a failed (non-2xx) approval is cached by the Idempotency_Record is verif
 | Agent | reference unresolved, schema, wording | no draft; reply names IDs |
 | Agent | `UNGROUNDED_NUMBER` after repair | existing safe reply, `uiActions: []`, logged with category |
 | Helper_API | role, stale head, invalid, write failure | fixed message `PROPOSAL_*`, nothing persisted (or artifact cleaned) |
+| Helper_API | daily counter exhausted | HTTP 200, fixed message `PROPOSAL_RATE_LIMITED` ("daily AI limit reached; Spín still answers questions"), no card, artifact deleted, logged as `RATE_LIMITED` (17.60) |
+| Helper_API | Limits_Parameters read fails | fixed message `PROPOSAL_UNAVAILABLE`, nothing persisted (17.61) |
 | Approve | `VERSION_CONFLICT` | card `STALE`, editor reloads head |
 | Approve | `NETWORK_REVISION_MISMATCH` | card `FAILED`, final |
 | Approve | `VALIDATION_ERROR`, `UNKNOWN_REFERENCE` | card `FAILED` with field errors, no retry |
@@ -784,9 +787,16 @@ Whether a failed (non-2xx) approval is cached by the Idempotency_Record is verif
 | Approve/Reject | `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, network | card `FAILED`, retry with same key |
 | Approve/Reject | `FORBIDDEN`, `NOT_FOUND` | card `NOT_ALLOWED` / `FAILED`, no detail |
 
+### Decisions of 2026-11-28 (Requirement 17 questions, all resolved)
+1. **Reject is server-side** (A-26): reject endpoint and Decision_Record stay; the UI-only fallback is rejected.
+2. **`goal` optional exactly when `origin` is `HELPER_CHAT`** (A-24); consumer audit stays in task 15.3.
+3. **Helper proposals count against the daily limit** (A-28): one unit per turn that persists a new Helper_Proposal, enforced in the persist step above, shared `AIRATE#` counter, failure code `PROPOSAL_RATE_LIMITED`. Needs from `infra-agent`: `ssm:GetParameter` on the limit and `UpdateItem` with `LeadingKeys` `AIRATE#*` for the Helper Lambda (IR-H2, task 18.2). Web-shell shows the fixed reply and the unsaved-card notice (task 20.5).
+4. **Card lost on reload is accepted** (A-27, criteria 63 and 64): the card shows a fixed "not saved" notice; the stored proposal is harmless.
+5. **Accept only from the editor** (A-27): `NO_EDITOR` stays.
+6. **`MAX_HELPER_TOOL_CALLS` is 8** (A-29): latency measured in 16.6; measured value: _not yet recorded_.
 ### Out of scope
 
-Simulation from chat or any predicted effect; demand and zone edits; multi-candidate proposals; editing a proposal in chat; accepting outside the editor; stored chat history or a list of past Helper_Proposals; counting Helper proposals against `maxAiRequestsPerUserPerDay` (open question); changes to the Planning_API, Planning_Worker or Proposal_Review_Panel.
+Simulation from chat or any predicted effect; demand and zone edits; multi-candidate proposals; editing a proposal in chat; accepting outside the editor; stored chat history or a list of past Helper_Proposals; changes to the Planning_API, Planning_Worker or Proposal_Review_Panel.
 
 ## Correctness Properties
 
@@ -1016,6 +1026,9 @@ Every property is one Hypothesis test, 100 examples under the root `conftest.py`
 
 **Validates: Requirements 17.15, 17.49**
 
+### Property 38: Helper proposals count once per persisted proposal against the shared daily limit
+*For all* generated sequences of Helper_Chat turns (text only, refused, failed, replayed with the same `idempotencyKey`, proposal persisted), planning admissions, approve and reject calls, subjects, UTC days and a limit in 1..500, the subject's counter for a UTC day equals the number of admitted planning requests plus the number of newly persisted Helper_Proposals, a proposal turn with the counter at the limit persists no pointer and no artifact and returns the `PROPOSAL_RATE_LIMITED` message with no card, and no other event changes the counter.
+**Validates: Requirements 17.58, 17.59, 17.60, 17.62**
 ## Error Handling
 
 Every error response is an `ErrorEnvelope` built with `to_error_envelope`, so `retryable` comes from `ERROR_CODE_TABLE` and no exception text, stack or AWS detail reaches a client.

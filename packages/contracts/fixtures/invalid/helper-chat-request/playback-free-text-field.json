@@ -1,0 +1,27 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-free-text",
+  "message": "x",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [],
+    "playback": {
+      "mode": "REPLAY",
+      "view": "3D",
+      "simTimeSeconds": 120.5,
+      "durationSeconds": 900,
+      "playbackRate": 1,
+      "paused": false,
+      "layers": [
+        "congestion",
+        "signals"
+      ],
+      "note": "the bus is stuck"
+    }
+  },
+  "scenarioId": "scn-001",
+  "runId": "run-001"
+}

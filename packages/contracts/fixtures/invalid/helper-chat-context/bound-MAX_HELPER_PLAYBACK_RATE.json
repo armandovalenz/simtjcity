@@ -1,0 +1,24 @@
+{
+  "selectedEdgeIds": [
+    "e1"
+  ],
+  "selectedJunctionIds": [
+    "j1"
+  ],
+  "selectedTransitRouteIds": [
+    "bus-01"
+  ],
+  "activeTool": "TRANSIT",
+  "playback": {
+    "mode": "REPLAY",
+    "view": "3D",
+    "simTimeSeconds": 120.5,
+    "durationSeconds": 900,
+    "playbackRate": 17,
+    "paused": false,
+    "layers": [
+      "congestion"
+    ],
+    "followedVehicleId": "veh-1"
+  }
+}

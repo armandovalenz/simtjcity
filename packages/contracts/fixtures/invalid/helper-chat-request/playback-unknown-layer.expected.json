@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/context/playback/layers/0"
+  ],
+  "fieldCodes": {
+    "/context/playback/layers/0": "INVALID_ENUM"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

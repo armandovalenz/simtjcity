@@ -1771,3 +1771,49 @@ what it read. No new contract, no `schemaVersion` move.
 - **Follow-ups (owned elsewhere).** `planning-agent`: read-only tools for scenario, version
   and patch set summary, demand revision, zone set, runs and result manifests; cite per the
   shapes above. `geo-agent` / `infra-agent`: route authorization for those reads.
+### DC-52 — AI Helper understands the replay being watched (run and playback context)
+Additive extension of DC-49 and DC-51 so the Helper can answer about the 2D or 3D replay of a
+finished run, not only the editor. No new contract and no `schemaVersion` move (request
+views carry none, DC-9).
+- **Request.** `HelperChatRequest` gains optional `runId` (the `run-` ID schema). A run belongs
+  to a scenario, so `scenarioId` is present whenever `runId` is: `INVARIANT_VIOLATED` at
+  `/scenarioId`, the same rule as DC-51 (one issue even when `scenarioVersionId` is also
+  present). `scenarioVersionId` is not required with `runId`.
+- **Context.** `HelperChatContext` gains optional `playback` (`HelperPlaybackContext`, strict):
+  `mode` (`REPLAY` | `LIVE`), `view` (`2D` | `3D`), `simTimeSeconds` (finite number in
+  `[0, MAX_RUN_DURATION_SECONDS]`), `durationSeconds` (integer in `[MIN_RUN_DURATION_SECONDS,
+  MAX_RUN_DURATION_SECONDS]`, as on a run), `playbackRate` (finite number in `[MIN_HELPER_PLAYBACK_RATE, MAX_HELPER_PLAYBACK_RATE]` = 0.25 to 16),
+  `paused` (boolean), `layers` (at most `MAX_HELPER_PLAYBACK_LAYERS` = 5 of `congestion`,
+  `lanes`, `arrows`, `signals`, `pedestrians`) and optional `followedVehicleId` (a SUMO ID).
+  `playback` requires `runId`: `INVARIANT_VIOLATED` at `/runId`. There is no free text and no
+  other number. The check order is `/networkRevisionId`, `/scenarioId`, `/runId`, in TS and in
+  the Python twin `check_helper_chat_request` (new keyword parameters `has_run_id`,
+  `has_playback`, default `False`).
+- **Vocabulary.** The contracts had no LIVE/REPLAY constant (only the playback app's local
+  type), so `HELPER_PLAYBACK_MODES` is new. The rate is a range, not a set: the
+  playback app offers 0.25, 0.5, 1, 2, 4, 8 and 16 (`PLAYBACK_SPEEDS` in `@simtj/playback`), but a
+  set of fractional literals generates a Pydantic type that accepts any float (`Literal[1, 2, 4, 8, 16]
+  | float`), so the range is the only form both languages enforce alike. Layer names follow the playback
+  feature: the congestion overlay, the three scene switches `lanes`, `arrows`, `signals`
+  (`DEFAULT_SWITCHES` in `SceneControls.tsx`) and the pedestrian layer. The suggested name
+  `directionArrows` was not used because the feature calls the switch `arrows`.
+- **No timeline citation.** `RunMetrics` is five scalars (D-02), `EdgeMetrics` is one
+  aggregate per edge, and trajectory chunks are per-vehicle frames. No artifact holds a
+  per-time-step aggregate such as stopped vehicles or mean speed. A `timeline` citation would
+  point at a number no result manifest contains, so it is not added. Until a run artifact
+  defines such a series (a contracts PR plus `simulation-agent` output), the Helper can name
+  the moment (`simTimeSeconds`) and the view, and can cite whole-run D-02 metrics, but cannot
+  cite "at this moment" aggregates. Anything it says about the current instant is not backed
+  by a citation and must not be stated as a number.
+- **Truthfulness.** `mode` is passed so the reply can say LIVE or REPLAY (product rule 3).
+  The output is simulated, and the demand behind it synthetic; the planning agent's grounding
+  rules apply to replay answers as to the others.
+- **Compatibility.** Fully additive: a client that sends neither field is unaffected.
+- **Arbitraries, tests, fixtures.** `helperPlaybackContextArbitrary`; request arbitrary emits
+  `runId` and `scenarioId` whenever `playback` is present. Examples in
+  `src/ai/helper-chat.test.ts` and `test_helper_chat.py`; fixtures `valid/helper-chat-request/
+  unversioned/replay-*.json`, `run-without-playback.json`, `valid/helper-chat-context/
+  unversioned/replay-live.json` and `invalid/helper-chat-request/{run-*,playback-*}`.
+- **Follow-ups (owned elsewhere).** `web-shell-agent` / `3d-agent`: send `runId`, `scenarioId`
+  and `playback` from the replay page. `planning-agent`: ground replay answers in the run
+  and its manifest.

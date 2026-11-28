@@ -627,6 +627,21 @@
     "semantic",
     "preference"
   ],
+  "HELPER_PLAYBACK_LAYERS": [
+    "congestion",
+    "lanes",
+    "arrows",
+    "signals",
+    "pedestrians"
+  ],
+  "HELPER_PLAYBACK_MODES": [
+    "REPLAY",
+    "LIVE"
+  ],
+  "HELPER_PLAYBACK_VIEWS": [
+    "2D",
+    "3D"
+  ],
   "HELPER_UI_ACTION_TYPES": [
     "highlightTransitRoutes"
   ],
@@ -704,6 +719,8 @@
   "MAX_HELPER_MEMORY_PAGE": 50,
   "MAX_HELPER_MEMORY_TEXT_LENGTH": 1000,
   "MAX_HELPER_MESSAGE_LENGTH": 2000,
+  "MAX_HELPER_PLAYBACK_LAYERS": 5,
+  "MAX_HELPER_PLAYBACK_RATE": 16,
   "MAX_HELPER_SESSION_ID_LENGTH": 128,
   "MAX_HELPER_UI_ACTIONS": 5,
   "MAX_IDEMPOTENCY_KEY_LENGTH": 128,
@@ -808,6 +825,7 @@
     "throughputVehicles": "vehicles",
     "totalDelaySeconds": "seconds"
   },
+  "MIN_HELPER_PLAYBACK_RATE": 0.25,
   "MIN_HELPER_SESSION_ID_LENGTH": 16,
   "MIN_IDEMPOTENCY_KEY_LENGTH": 16,
   "MIN_LATITUDE": -90,

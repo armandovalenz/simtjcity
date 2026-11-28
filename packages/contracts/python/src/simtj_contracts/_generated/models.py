@@ -2969,6 +2969,31 @@ class FixtureBoundaryResponse(ContractModel):
     max_study_area_km2: Annotated[float, Field(alias="maxStudyAreaKm2", gt=0.0, le=10.0)]
 
 
+class Playback(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    followed_vehicle_id: Annotated[
+        str | MISSING,
+        Field(
+            alias="followedVehicleId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ] = MISSING
+    layers: Annotated[
+        list[Literal["congestion", "lanes", "arrows", "signals", "pedestrians"]],
+        Field(max_length=5),
+    ]
+    mode: Literal["REPLAY", "LIVE"]
+    paused: bool
+    playback_rate: Annotated[float, Field(alias="playbackRate", ge=0.25, le=16.0)]
+    sim_time_seconds: Annotated[float, Field(alias="simTimeSeconds", ge=0.0, le=7200.0)]
+    view: Literal["2D", "3D"]
+
+
 type SelectedEdgeId = Annotated[
     str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
 ]
@@ -2992,6 +3017,7 @@ class HelperChatContext(ContractModel):
         Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
         Field(alias="activeTool"),
     ] = MISSING
+    playback: Playback | MISSING = MISSING
     selected_edge_ids: Annotated[
         list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
     ]
@@ -3012,6 +3038,7 @@ class Context(ContractModel):
         Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
         Field(alias="activeTool"),
     ] = MISSING
+    playback: Playback | MISSING = MISSING
     selected_edge_ids: Annotated[
         list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
     ]
@@ -3048,6 +3075,9 @@ class HelperChatRequest(ContractModel):
         Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
     ] = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    run_id: Annotated[
+        str | MISSING, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
     scenario_id: Annotated[
         str | MISSING,
         Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$"),

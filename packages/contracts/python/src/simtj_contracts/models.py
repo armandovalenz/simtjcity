@@ -1557,6 +1557,8 @@ class HelperChatRequest(_gen.HelperChatRequest):
                 has_network_revision_id=_present(self.network_revision_id),
                 has_scenario_version_id=_present(self.scenario_version_id),
                 has_scenario_id=_present(self.scenario_id),
+                has_run_id=_present(self.run_id),
+                has_playback=_present(self.context.playback),
             ),
         )
         return self

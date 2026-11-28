@@ -1,0 +1,27 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-replay-follow",
+  "message": "Why is this vehicle slowing down?",
+  "locale": "en-US",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [],
+    "playback": {
+      "mode": "REPLAY",
+      "view": "2D",
+      "simTimeSeconds": 120.5,
+      "durationSeconds": 900,
+      "playbackRate": 0.25,
+      "paused": true,
+      "layers": [],
+      "followedVehicleId": "veh-12"
+    }
+  },
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000002",
+  "runId": "run-001",
+  "networkRevisionId": "net-osm001",
+  "areaId": "area-demo"
+}

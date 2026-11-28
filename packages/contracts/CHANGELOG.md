@@ -387,3 +387,13 @@ No `schemaVersion` change (the Helper contracts are unversioned, DC-9).
 - `HELPER_CITATION_SOURCES` gains `SCENARIO`, `SCENARIO_VERSION`, `DEMAND_REVISION`,
   `ZONE_SET`, `RUN`, `RESULT_MANIFEST`; `HELPER_CITATION_TYPES` gains the six type names.
   Memory is still not a source.
+### AI Helper replay context (DC-52)
+No `schemaVersion` change (request views carry none, DC-9). `HelperChatRequest` gains optional
+`runId`; `HelperChatContext` gains optional `playback` (`HelperPlaybackContext`: `mode`, `view`,
+`simTimeSeconds`, `durationSeconds`, `playbackRate`, `paused`, `layers`, optional
+`followedVehicleId`). `runId` requires `scenarioId`; `playback` requires `runId`. Both are
+`INVARIANT_VIOLATED`. A request without either field parses as before. New constants
+`HELPER_PLAYBACK_MODES`, `HELPER_PLAYBACK_VIEWS`,
+`HELPER_PLAYBACK_LAYERS` and the bounds `MAX_HELPER_PLAYBACK_LAYERS`,
+`MIN_HELPER_PLAYBACK_RATE` (0.25) and `MAX_HELPER_PLAYBACK_RATE` (16). No new citation type: no
+per-time-step series exists to cite.

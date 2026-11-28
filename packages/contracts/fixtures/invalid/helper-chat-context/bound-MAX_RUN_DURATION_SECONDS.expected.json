@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/playback/simTimeSeconds"
+  ],
+  "fieldCodes": {
+    "/playback/simTimeSeconds": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

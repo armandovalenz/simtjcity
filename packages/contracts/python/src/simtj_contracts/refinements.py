@@ -2204,19 +2204,24 @@ def check_helper_chat_request(
     has_network_revision_id: bool,
     has_scenario_version_id: bool = False,
     has_scenario_id: bool = False,
+    has_run_id: bool = False,
+    has_playback: bool = False,
 ) -> list[RefinementIssue]:
     """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``.
     The Python twin of the TS ``HelperChatRequestSchema`` ``.superRefine``. An edge or
     junction ID is meaningless without its network revision, so a non-empty
     ``selectedEdgeIds`` or ``selectedJunctionIds`` without one is one ``INVARIANT_VIOLATED``
-    at ``/networkRevisionId``. A ``scenarioVersionId`` without a ``scenarioId`` is one
-    ``INVARIANT_VIOLATED`` at ``/scenarioId`` (DC-51).
+    at ``/networkRevisionId``. A ``scenarioVersionId`` or a ``runId`` without a ``scenarioId``
+    is one ``INVARIANT_VIOLATED`` at ``/scenarioId`` (DC-51, DC-52). A ``context.playback``
+    without a ``runId`` is one ``INVARIANT_VIOLATED`` at ``/runId`` (DC-52).
     """
     issues: list[RefinementIssue] = []
     if has_selected_network_feature and not has_network_revision_id:
         issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
-    if has_scenario_version_id and not has_scenario_id:
+    if (has_scenario_version_id or has_run_id) and not has_scenario_id:
         issues.append(RefinementIssue(path=("scenarioId",), field_code="INVARIANT_VIOLATED"))
+    if has_playback and not has_run_id:
+        issues.append(RefinementIssue(path=("runId",), field_code="INVARIANT_VIOLATED"))
     return issues
 
 

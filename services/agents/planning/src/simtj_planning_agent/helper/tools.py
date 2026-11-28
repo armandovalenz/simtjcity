@@ -1,9 +1,12 @@
 """The AI Helper tools: read-only, bound to one request.
 
-Eleven tools, all created from code (no MCP, no tool loading):
+Thirteen tools, all created from code (no MCP, no tool loading):
 
 - ``get_network_facts``    edges and junctions of the bound network revision by id
-- ``get_signal_programs``  signal phases of junctions by id
+- ``get_signal_programs``  signal phases by traffic signal (``tlLogic``) id or junction id
+- ``get_focus_area``       road segments and intersections in the map area the user is looking at,
+  with whole-run congestion when a run is open (``focus_reads.py``)
+- ``find_streets``         street and roundabout names of the network revision (``focus_reads.py``)
 - ``get_transit_catalog``  transit routes (and their stops) of the bound network revision
 - ``highlight_transit_routes``  asks the UI to highlight routes that exist in the catalog
 - ``lookup_sumo_term``     the static SUMO glossary
@@ -30,6 +33,12 @@ from strands.types.tools import AgentTool, ToolResult, ToolSpec, ToolUse
 
 from simtj_planning_agent.agent.untrusted import wrap_untrusted
 from simtj_planning_agent.helper.citations import CitationLedger
+from simtj_planning_agent.helper.focus_reads import (
+    FOCUS_TOOL_DESCRIPTIONS,
+    FOCUS_TOOL_NAMES,
+    FocusReads,
+    FocusScope,
+)
 from simtj_planning_agent.helper.geometry import edge_geometry_facts
 from simtj_planning_agent.helper.glossary import known_terms, lookup_term
 from simtj_planning_agent.helper.scenario_reads import (
@@ -73,6 +82,7 @@ TOOL_NAMES: Final = (
     "get_transit_catalog",
     "highlight_transit_routes",
     "lookup_sumo_term",
+    *FOCUS_TOOL_NAMES,
     *SCENARIO_TOOL_NAMES,
 )
 
@@ -104,8 +114,10 @@ TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
     ),
     _spec(
         "get_signal_programs",
-        "Signal phases and cycle length (seconds) of signalized junctions, by junction id.",
-        {"junctionIds": _STR_LIST},
+        "Signal phases and cycle length (seconds) of traffic signals. Pass signalIds (the "
+        "selected traffic signal ids in the map context) or junctionIds. With no arguments it "
+        "reads the signals the user selected.",
+        {"signalIds": _STR_LIST, "junctionIds": _STR_LIST},
     ),
     _spec(
         "get_transit_catalog",
@@ -123,6 +135,7 @@ TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
         "Definition of a SUMO or SimTJ term (edge, junction, phase, headway, seed...).",
         {"term": {"type": "string", "maxLength": 64}},
     ),
+    *(_spec(name, *FOCUS_TOOL_DESCRIPTIONS[name]) for name in FOCUS_TOOL_NAMES),
     *(_spec(name, *SCENARIO_TOOL_DESCRIPTIONS[name]) for name in SCENARIO_TOOL_NAMES),
 )
 TOOL_SET_VERSION: Final = hashlib.sha256(
@@ -142,6 +155,8 @@ class HelperScope:
     scenario_id: str | None = None
     scenario_version_id: str | None = None
     run_id: str | None = None  # the run open in the replay (DC-52); needs a scenario
+    selected_signal_ids: tuple[str, ...] = ()  # tlLogic ids the user selected (DC-53)
+    focus: FocusScope = FocusScope()  # where the map is looking (DC-53)
 
 
 def _ids(args: Mapping[str, Any], name: str) -> list[str]:
@@ -180,6 +195,12 @@ class HelperToolset:
             scenario_version_id=scope.scenario_version_id,
             run_id=scope.run_id,
             client=client,
+            citations=citations,
+        )
+        self._focus_reads = FocusReads(
+            scope=scope.focus,
+            roads=self._roads,
+            scenario_reads=self._scenario_reads,
             citations=citations,
         )
         self.tool_text: list[str] = []  # every string the model saw from tools (numeric guard)
@@ -287,7 +308,9 @@ class HelperToolset:
         }
 
     def _signal_programs(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        junction_ids = _ids(args, "junctionIds")
+        signal_ids, junction_ids = _ids(args, "signalIds"), _ids(args, "junctionIds")
+        if not signal_ids and not junction_ids:
+            signal_ids = list(self.scope.selected_signal_ids)[:MAX_IDS_PER_CALL]
         roads = self._roads()
         if roads is None:
             return dict(NO_NETWORK_REVISION)
@@ -296,32 +319,52 @@ class HelperToolset:
         programs: list[dict[str, Any]] = []
         missing: list[str] = []
         unsignalized: list[str] = []
+
+        def program(junction_id: str, signal_id: str | None) -> bool:
+            """Append the program of a signalized junction; ``False`` when it cannot be cited."""
+            junction = junctions[junction_id]
+            phases = junction.properties.signal_phases or []
+            cited = (
+                self.citations.cite_signal(signal_id, revision)
+                if signal_id is not None
+                else self.citations.cite_junction(junction_id, revision)
+            )
+            if not cited:
+                return False
+            item: dict[str, Any] = {"junctionId": junction_id}
+            if signal_id is not None:
+                item["signalId"] = signal_id
+            item.update(
+                phases=[
+                    {"phaseId": p.phase_id, "durationSeconds": p.duration_seconds} for p in phases
+                ],
+                phaseCount=len(phases),
+                cycleSeconds=sum(p.duration_seconds for p in phases),
+            )
+            programs.append(item)
+            return True
+
+        for signal_id in signal_ids:  # a tlLogic id is the id of its signalized junction
+            junction = junctions.get(signal_id)
+            if (
+                junction is None
+                or not junction.properties.signalized
+                or not junction.properties.signal_phases
+            ):
+                missing.append(signal_id)
+            elif not program(signal_id, signal_id):
+                missing.append(signal_id)
         for junction_id in junction_ids:
             junction = junctions.get(junction_id)
             if junction is None:
                 missing.append(junction_id)
-                continue
-            phases = junction.properties.signal_phases
-            if not junction.properties.signalized or not phases:
+            elif not junction.properties.signalized or not junction.properties.signal_phases:
                 if self.citations.cite_junction(junction_id, revision):
                     unsignalized.append(junction_id)
                 else:
                     missing.append(junction_id)
-                continue
-            if not self.citations.cite_junction(junction_id, revision):
+            elif not program(junction_id, None):
                 missing.append(junction_id)
-                continue
-            programs.append(
-                {
-                    "junctionId": junction_id,
-                    "phases": [
-                        {"phaseId": p.phase_id, "durationSeconds": p.duration_seconds}
-                        for p in phases
-                    ],
-                    "phaseCount": len(phases),
-                    "cycleSeconds": sum(p.duration_seconds for p in phases),
-                }
-            )
         return {
             "networkRevisionId": revision,
             "programs": programs,
@@ -402,6 +445,7 @@ class HelperToolset:
             "get_transit_catalog": self._transit_catalog,
             "highlight_transit_routes": self._highlight,
             "lookup_sumo_term": self._glossary,
+            **self._focus_reads.bodies(),
             **self._scenario_reads.bodies(),
         }
         if name not in bodies:

@@ -1,0 +1,64 @@
+{
+  "caseId": "selected-signal-timing-es-mx",
+  "kind": "focus",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuánto dura el ciclo de este semáforo?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      },
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    }
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {
+        "signalIds": [
+          "14073401563"
+        ]
+      }
+    },
+    {
+      "text": "El semáforo seleccionado 14073401563 tiene 4 fases y un ciclo de 90 segundos en la revisión de red net-fixture-zona-rio-v1."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_signal_programs"
+    ],
+    "replyContainsAny": [
+      "90"
+    ],
+    "toolResultContains": [
+      "signalId"
+    ],
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "14073401563"
+      }
+    ]
+  }
+}

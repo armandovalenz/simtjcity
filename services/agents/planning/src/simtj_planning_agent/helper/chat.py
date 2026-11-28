@@ -1,7 +1,7 @@
 """AI Helper chat turn and memory operations (slice 1, read-only).
 
 ``run_helper_chat`` is one whole turn: strict ``HelperChatRequest`` parse, caller identity from
-the access token, project access check as the caller, a Strands ``Agent`` with exactly the eleven
+the access token, project access check as the caller, a Strands ``Agent`` with exactly the thirteen
 Helper tools, the AgentCore session manager (sanitizing, namespaced by project and caller) and
 the Budget_Hook, then the response built from the citation ledger and the numeric guard. The
 model and the session manager are injected: the live paths build ``BedrockModel`` and
@@ -29,6 +29,7 @@ from simtj_planning_agent.agent.budget import BudgetExceeded, BudgetTracker
 from simtj_planning_agent.agent.budget_hook import BudgetHook
 from simtj_planning_agent.agent.untrusted import new_nonce
 from simtj_planning_agent.helper.citations import CitationLedger
+from simtj_planning_agent.helper.focus_reads import focus_scope
 from simtj_planning_agent.helper.identity import (
     InvalidIdentity,
     actor_id,
@@ -394,6 +395,8 @@ def _chat_turn(
         scenario_id=wire.get("scenarioId"),
         scenario_version_id=wire.get("scenarioVersionId"),
         run_id=wire.get("runId"),
+        selected_signal_ids=tuple(wire["context"].get("selectedSignalIds", ())),
+        focus=focus_scope(wire["context"]),
     )
     toolset = HelperToolset(scope, client, ledger, citations, nonce)
     tracker = BudgetTracker(

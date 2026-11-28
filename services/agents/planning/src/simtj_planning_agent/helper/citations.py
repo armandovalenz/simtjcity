@@ -80,6 +80,12 @@ class CitationLedger:
     ) -> bool:
         return self._add("junction", {"junctionId": (junction_id, SUMO_ID)}, revision, source)
 
+    def cite_signal(self, signal_id: str, revision: str, source: str = "NETWORK_REVISION") -> bool:
+        """A traffic signal (``tlLogic`` id, DC-53); source: network revision or patch set."""
+        if source not in ("NETWORK_REVISION", "PATCH_SET"):
+            return False
+        return self._add("trafficSignal", {"signalId": (signal_id, SUMO_ID)}, revision, source)
+
     def cite_route(self, route_id: str, revision: str, source: str = "TRANSIT_CATALOG") -> bool:
         return self._add("transitRoute", {"routeId": (route_id, SUMO_ID)}, revision, source)
 

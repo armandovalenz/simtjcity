@@ -506,20 +506,8 @@ class ScenarioReads:
         if run["status"] != "SUCCEEDED":
             # A failed or unfinished run is shown as it is; it has no results to cite.
             raise DataMissing("RUN_NOT_SUCCEEDED", runId=run["runId"], status=run["status"])
-        outcome = self._client.get_json(f"/runs/{run['runId']}/results")
-        if outcome.status == 409:  # results not verified yet
-            raise DataMissing("NOT_READY", runId=run["runId"])
-        view = _checked("RunResultsView", ok_or_raise(outcome))
+        view = self._results_view(run)
         manifest = view["manifest"]
-        in_scope = (
-            view["run"]["runId"] == run["runId"]
-            and view["run"]["projectId"] == self._project
-            and view["run"]["scenarioId"] == self._need_scenario_id()
-            and manifest["runId"] == run["runId"]
-            and manifest["status"] == "SUCCEEDED"
-        )
-        if not in_scope:
-            raise ToolError(dict(NOT_FOUND))
         metrics = self._metrics(view, run["runId"])
         revision = run["networkRevisionId"]
         if not self._citations.cite_run(run["runId"], revision):
@@ -545,6 +533,56 @@ class ScenarioReads:
             "metrics": shown,
             "comparisonNote": "Comparisons are made in the Compare step; this is one run only.",
         }
+
+    def _results_view(self, run: Mapping[str, Any]) -> dict[str, Any]:
+        """``GET /runs/{r}/results`` of a SUCCEEDED run of the bound scenario, scope-checked."""
+        outcome = self._client.get_json(f"/runs/{run['runId']}/results")
+        if outcome.status == 409:  # results not verified yet
+            raise DataMissing("NOT_READY", runId=run["runId"])
+        view = _checked("RunResultsView", ok_or_raise(outcome))
+        manifest = view["manifest"]
+        in_scope = (
+            view["run"]["runId"] == run["runId"]
+            and view["run"]["projectId"] == self._project
+            and view["run"]["scenarioId"] == self._need_scenario_id()
+            and manifest["runId"] == run["runId"]
+            and manifest["status"] == "SUCCEEDED"
+        )
+        if not in_scope:
+            raise ToolError(dict(NOT_FOUND))
+        return view
+
+    def edge_metrics(self, revision_id: str) -> dict[str, Any]:
+        """The whole-run ``EdgeMetrics`` of the run bound by the request (DC-52), memoized.
+        Raises ``DataMissing`` when no run is bound, it did not succeed, or the document is not
+        listed, not readable or for another network revision. Never raises for a missing file.
+        """
+        return self._once("edge-metrics", lambda: self._read_edge_metrics(revision_id))
+
+    def _read_edge_metrics(self, revision_id: str) -> dict[str, Any]:
+        if self._bound_run is None:
+            raise DataMissing("NO_RUN")
+        run = next((r for r in self._runs() if r["runId"] == self._bound_run), None)
+        if run is None:
+            raise ToolError(dict(NOT_FOUND))
+        if run["status"] != "SUCCEEDED":
+            raise DataMissing("RUN_NOT_SUCCEEDED", runId=run["runId"], status=run["status"])
+        if run["networkRevisionId"] != revision_id:
+            raise DataMissing("RUN_OTHER_NETWORK_REVISION", runId=run["runId"])
+        view = self._results_view(run)
+        key = view["manifest"].get("edgeMetricsKey")
+        urls = [u["url"] for u in view["urls"] if u["s3Key"] == key] if key else []
+        if not urls:
+            raise DataMissing("NO_EDGE_METRICS", runId=run["runId"])
+        body = self._client.get_presigned(urls[0])
+        doc = body.body if body.status is not None and 200 <= body.status <= 299 else None
+        if not (
+            isinstance(doc, dict)
+            and parse_contract("EdgeMetrics", doc).ok
+            and doc["networkRevisionId"] == revision_id
+        ):
+            raise DataMissing("NO_EDGE_METRICS", runId=run["runId"])
+        return {"runId": run["runId"], "items": doc["items"]}
 
     def _metrics(self, view: Mapping[str, Any], run_id: str) -> dict[str, Any]:
         key = view["manifest"]["metricsKey"]

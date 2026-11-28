@@ -3,6 +3,7 @@ import type { HelperCitation } from './helper-endpoints';
 export const CITATIONS: readonly HelperCitation[] = [
   { type: 'edge', edgeId: 'e1', networkRevisionId: 'net-1', source: 'NETWORK_REVISION' },
   { type: 'junction', junctionId: 'j1', networkRevisionId: 'net-1', source: 'NETWORK_REVISION' },
+  { type: 'trafficSignal', signalId: 'tl1', networkRevisionId: 'net-1', source: 'PATCH_SET' },
   { type: 'transitRoute', routeId: 'r1', networkRevisionId: 'net-1', source: 'TRANSIT_CATALOG' },
   { type: 'scenario', scenarioId: 'scn-1', networkRevisionId: 'net-1', source: 'SCENARIO' },
   {

@@ -57,6 +57,15 @@ export const PERMISSION_KIND: Readonly<Record<Permission, PermissionKind>> = Obj
   ) as Record<Permission, PermissionKind>,
 );
 
+/**
+ * The only Write_Permissions the 3D Player may hold (23.23, DC-54). `helper.use`
+ * writes only the caller's own Helper memory (clearing it). Defined once; a test
+ * pins it to exactly `['helper.use']`.
+ */
+export const PLAYER_WRITE_EXCEPTIONS: readonly Permission[] = Object.freeze([
+  'helper.use',
+] as const);
+
 /** Grant value of one Role/Permission cell (23.5). */
 export type Grant = 'ALLOW' | 'DENY' | 'ALLOW_IF_RUN_CREATOR';
 
@@ -96,16 +105,20 @@ const SCENARIO_RUNNER_ALLOW: readonly Permission[] = [
   'comparison.create',
   'comparison.view',
   'evaluation.view',
+  'helper.use',
 ];
 const PLAYER_ALLOW: readonly Permission[] = [
   'project.view',
   'run.replay',
   'comparison.view',
   'evaluation.view',
+  'helper.use',
 ];
 
-function rowFor(allow: readonly Permission[], creatorOnly: readonly Permission[] = []):
-  Readonly<Record<Permission, Grant>> {
+function rowFor(
+  allow: readonly Permission[],
+  creatorOnly: readonly Permission[] = [],
+): Readonly<Record<Permission, Grant>> {
   return Object.freeze(
     Object.fromEntries(
       PERMISSIONS.map((p) => {

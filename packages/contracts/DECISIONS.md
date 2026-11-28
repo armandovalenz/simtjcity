@@ -1867,3 +1867,18 @@ contract and no `schemaVersion` move (request and view shapes carry none, DC-9).
 - **Follow-ups (owned elsewhere).** `web-shell-agent`, `map-editor-agent`, `3d-agent`: send
   `selectedSignalIds`, `focus` and `networkRevisionId` from the editor and replay pages.
   `planning-agent`: ground signal answers in the network revision and cite `trafficSignal`.
+
+### DC-54 — `helper.use` granted to every role (supersedes the role part of DC-50)
+- **Decision.** `simtj-scenario-runner` and `simtj-player` now `ALLOW` `helper.use`; every
+  role can use the AI Helper (Spín). User decision. `evaluation.request`, `proposal.request`
+  and `proposal.approve` are unchanged.
+- **Reason.** Helper cost is bounded by the chat route throttle (1 rps, burst 3) and the
+  per-turn tool and token caps, so withholding it by role is no longer needed. DC-50's
+  permission, one-permission-three-routes rule and placement stand; only its Runner and
+  Player `DENY` is superseded.
+- **Doc and tests.** `docs/ACCESS_CONTROL.md` row is `Y | Y | Y | Y`; the exhaustive TS and
+  Python access tests and the authorize property test follow it.
+- **Amendment (2026-11-28): Requirement 23.23 and Property 33.** The 3D Player is denied every
+  Write_Permission except `helper.use`, whose only write is clearing the caller's own Helper
+  memory. The exception list is the exported `PLAYER_WRITE_EXCEPTIONS` (`['helper.use']`); a test
+  pins it so it cannot grow silently.

@@ -1273,9 +1273,9 @@ The other fields are drawn valid.
 
 **Validates: Requirements 23.22**
 
-### Property 33: The 3D Player never gets a write (exhaustive)
+### Property 33: The 3D Player gets no write beyond the allowlist (exhaustive)
 
-*For all* Permissions p with `PERMISSION_KIND[p] = WRITE`, and all `isProjectMember` and `isRunCreator` values, `authorize({ role: 'simtj-player', permission: p, … }).allowed` is false.
+*For all* Permissions p with `PERMISSION_KIND[p] = WRITE`, and all `isProjectMember` and `isRunCreator` values, `authorize({ role: 'simtj-player', permission: p, … }).allowed` is false unless `p` is in `PLAYER_WRITE_EXCEPTIONS`, exactly `['helper.use']` (amended 2026-11-28, DC-54: every role may use Spín, and its only write is clearing the caller's own Helper memory). Complement: every permission the Player is ever allowed is READ or in `PLAYER_WRITE_EXCEPTIONS`.
 
 **Validates: Requirements 23.23**
 

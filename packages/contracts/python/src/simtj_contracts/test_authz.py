@@ -53,7 +53,7 @@ _DESIGN_TABLE: dict[str, tuple[str, str, str, str]] = {
     "comparison.view": (_A, _A, _A, _A),
     "evaluation.request": (_A, _A, _D, _D),
     "evaluation.view": (_A, _A, _A, _A),
-    "helper.use": (_A, _A, _D, _D),
+    "helper.use": (_A, _A, _A, _A),
     "admin.limits": (_A, _D, _D, _D),
     "admin.fallbackFlag": (_A, _D, _D, _D),
     "admin.users.manage": (_A, _D, _D, _D),

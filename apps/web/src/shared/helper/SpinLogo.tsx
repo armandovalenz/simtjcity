@@ -1,5 +1,6 @@
-// The Spín logo: the supplied artwork (a glowing star at a road intersection on dark navy),
-// shipped as two WebP files that Vite bundles and hashes. The browser picks the 128 px or 512 px
+// The Spín logo: the supplied artwork (a glowing star at a road intersection), shipped as two
+// transparent WebP files (the original navy background was keyed out into alpha, so the glow fades
+// into whatever is behind it) that Vite bundles and hashes. The browser picks the 128 px or 512 px
 // file from `srcSet` for the rendered size and the screen density. The image is clipped to a
 // rounded square. Pass `label` for a standalone image; omit it when text next to the logo already
 // names it, and the image gets an empty alt and `aria-hidden`.
@@ -19,6 +20,8 @@ export interface SpinLogoProps {
   readonly className?: string;
   /** `thinking` shows the heartbeat glow and radiating rings (a chat request is in flight). */
   readonly state?: 'idle' | 'thinking';
+  /** Slow idle hue drift. For the floating launcher only; static text contexts leave it off. */
+  readonly drift?: boolean;
 }
 const RING_COUNT = 3;
 export function SpinLogo({
@@ -27,6 +30,7 @@ export function SpinLogo({
   framed = true,
   className,
   state = 'idle',
+  drift = false,
 }: SpinLogoProps): ReactElement {
   const labelled = label !== undefined && label !== '';
   const style: CSSProperties = {
@@ -39,19 +43,31 @@ export function SpinLogo({
     borderRadius: framed ? '22%' : 0,
     verticalAlign: 'middle',
   };
+  const thinking = state === 'thinking';
+  const image = (
+    <img
+      src={logo512}
+      srcSet={`${logo128} 128w, ${logo512} 512w`}
+      sizes={`${String(size)}px`}
+      width={size}
+      height={size}
+      alt={labelled ? label : ''}
+      {...(labelled ? {} : { 'aria-hidden': true })}
+      draggable={false}
+      style={{ display: 'block', width: '100%', height: '100%' }}
+    />
+  );
+  const shifted =
+    drift || thinking ? (
+      <span className="spin-hue-think" data-active={thinking ? 'true' : 'false'}>
+        {image}
+      </span>
+    ) : (
+      image
+    );
   return (
     <span className={className} style={style} data-testid="spin-logo" data-state={state}>
-      <img
-        src={logo512}
-        srcSet={`${logo128} 128w, ${logo512} 512w`}
-        sizes={`${String(size)}px`}
-        width={size}
-        height={size}
-        alt={labelled ? label : ''}
-        {...(labelled ? {} : { 'aria-hidden': true })}
-        draggable={false}
-        style={{ display: 'block', width: '100%', height: '100%' }}
-      />
+      {drift ? <span className="spin-hue-idle">{shifted}</span> : shifted}
       {state === 'thinking' ? (
         <span
           data-testid="spin-thinking"

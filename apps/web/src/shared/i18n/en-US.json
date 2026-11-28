@@ -1002,7 +1002,7 @@
     "aiLabel": "AI",
     "assistantName": "Spín",
     "you": "You",
-    "disclosureNote": "Written by AI. This is an explanation, not a simulation result.",
+    "disclosureNote": "Written by AI, not a simulation result.",
     "conversation": "Spín conversation",
     "empty": "Ask about a SUMO term or the map setup you are looking at. Spín is read-only. Answers are explanations written by AI, not simulation results.",
     "inputLabel": "Message to Spín",
@@ -1066,6 +1066,7 @@
     "keyArrows": "Arrow keys",
     "keyHomeEnd": "Home / End",
     "keyLeftRight": "Left / Right",
+    "jumpToLatest": "Jump to latest",
     "resizeLabel": "Resize Spín panel",
     "aboutTitle": "About Spín",
     "aboutBody": "Spín is named after Rafael Cal y Mayor Reyes Spíndola (1923–1987), a Mexican civil engineer and pioneer of traffic engineering in Mexico and Latin America."

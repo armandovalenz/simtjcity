@@ -36,7 +36,10 @@ export function Header({
   const t = useT();
   const showProject = variant === 'full' && projectId !== null;
   return (
-    <header className="min-w-0 whitespace-nowrap border-b border-line bg-surface text-on-surface max-[1279px]:overflow-x-auto">
+    <header
+      data-app-header=""
+      className="relative z-(--z-header) min-w-0 whitespace-nowrap border-b border-line bg-surface text-on-surface max-[1279px]:overflow-x-auto"
+    >
       <div className="flex min-w-0 items-center gap-4 px-6 py-2">
         {/* The logo and name are the home link: the project list (see `paths.ts`). */}
         <Tooltip label={t('nav.home')}>

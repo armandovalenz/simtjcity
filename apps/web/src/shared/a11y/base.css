@@ -49,14 +49,19 @@ button:not(:disabled) {
 }
 
 /* Spin thinking overlay ("search heartbeat"), drawn over the logo image and centered on its star.
-   The glow beats twice per 1.2 s cycle and rings radiate outward and fade. Without motion: no
-   animation, a static brighter glow and hidden rings. Idle: no overlay at all. */
+   The logo is transparent, so the glow uses normal blending and reads on light surfaces. The glow
+   beats twice per 1.2 s cycle and rings radiate outward and fade. Without motion: no animation,
+   a static brighter glow and hidden rings. Idle: no overlay at all. */
 .spin-glow-pulse {
   position: absolute;
   inset: 22%;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--spin-star) 0%, var(--spin-glow) 28%, transparent 70%);
-  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle,
+    var(--spin-star) 0%,
+    color-mix(in srgb, var(--spin-glow) 55%, transparent) 30%,
+    transparent 70%
+  );
   opacity: 0.6;
 }
 .spin-ring {
@@ -66,12 +71,62 @@ button:not(:disabled) {
   border: 1.5px solid var(--spin-glow);
   opacity: 0;
 }
+/* Color shift. Two filter layers around the image, so state changes never jump:
+   - .spin-hue-idle drifts slowly within the brand range (cyan, blue, violet). Floating launcher only.
+   - .spin-hue-think adds a faster, wider shift scaled by --spin-amp. --spin-amp is a registered
+     number that transitions between 0 (idle) and 1 (thinking), so the extra shift fades in and out
+     instead of restarting. Both layers use filter only. Reduced motion: no hue animation, just a
+     static brighter, more saturated image while thinking. */
+@property --spin-amp {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+.spin-hue-idle,
+.spin-hue-think {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.spin-hue-think {
+  --spin-amp: 0;
+  filter: saturate(calc(1 + var(--spin-amp) * 0.3)) brightness(calc(1 + var(--spin-amp) * 0.1));
+  transition: --spin-amp 0.8s ease-in-out;
+}
+.spin-hue-think[data-active='true'] {
+  --spin-amp: 1;
+}
 @media (prefers-reduced-motion: no-preference) {
   .spin-glow-pulse {
     animation: spin-heartbeat-glow 1.2s ease-in-out infinite;
   }
   .spin-ring {
     animation: spin-ring 1.8s ease-out infinite;
+  }
+  .spin-hue-idle {
+    animation: spin-hue-idle 12s ease-in-out infinite alternate;
+  }
+  .spin-hue-think {
+    animation: spin-hue-think 2.2s ease-in-out infinite;
+  }
+  @keyframes spin-hue-idle {
+    from {
+      filter: hue-rotate(-20deg) saturate(1);
+    }
+    to {
+      filter: hue-rotate(35deg) saturate(1.12);
+    }
+  }
+  @keyframes spin-hue-think {
+    0%,
+    100% {
+      filter: hue-rotate(calc(var(--spin-amp) * -40deg)) saturate(calc(1 + var(--spin-amp) * 0.3))
+        brightness(calc(1 + var(--spin-amp) * 0.1));
+    }
+    50% {
+      filter: hue-rotate(calc(var(--spin-amp) * 70deg)) saturate(calc(1 + var(--spin-amp) * 0.3))
+        brightness(calc(1 + var(--spin-amp) * 0.1));
+    }
   }
   @keyframes spin-heartbeat-glow {
     0%,

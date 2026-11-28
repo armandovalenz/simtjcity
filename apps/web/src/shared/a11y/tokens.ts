@@ -35,9 +35,8 @@ export const COLOR_TOKENS = {
   '--synthetic-bg': '#fcecb5',
   '--simulated-fg': '#174ea6',
   '--simulated-bg': '#e8f0fe',
-  '--spin-navy': '#0b1437',
   '--spin-star': '#ffffff',
-  '--spin-glow': '#60a5fa',
+  '--spin-glow': '#3b82f6',
   '--map-overlay-bg': '#ffffff',
   '--map-overlay-fg': '#202124',
   '--map-overlay-border': '#dadce0',
@@ -95,6 +94,20 @@ export const UI_PAIRS: readonly (readonly [ColorTokenName, ColorTokenName])[] = 
   ...(['--surface', '--surface-raised', '--surface-sunken'] as const).map(
     (bg) => ['--border-strong', bg] as const,
   ),
-  // Spín thinking overlay: the star and glow colors against the navy image they sit on.
-  ...(['--spin-star', '--spin-glow'] as const).map((fg) => [fg, '--spin-navy'] as const),
+  // Spín thinking rings and glow against the light surfaces the transparent logo sits on.
+  ...(['--surface', '--surface-raised', '--surface-sunken'] as const).map(
+    (bg) => ['--spin-glow', bg] as const,
+  ),
 ];
+
+/** The z-index scale from `tokens.css`, lowest layer first. Never use a bare number in shell code. */
+export const Z_INDEX = {
+  '--z-base': 0,
+  '--z-map-controls': 10,
+  '--z-docked': 20,
+  '--z-header': 30,
+  '--z-dropdown': 40,
+  '--z-tooltip': 45,
+  '--z-toast': 50,
+  '--z-modal': 60,
+} as const;

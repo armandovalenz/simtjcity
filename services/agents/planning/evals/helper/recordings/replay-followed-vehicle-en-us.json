@@ -1,13 +1,13 @@
 {
   "caseId": "replay-followed-vehicle-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T00:52:23Z",
-  "promptVersion": "helper-system@1+f0acba5572c0",
-  "toolSetVersion": "cc0f7034b90bbefe89523e0e678dc4bd4f115322271f74a4464f5679913bfcda",
+  "recordedAt": "2026-11-28T06:43:32Z",
+  "promptVersion": "helper-system@1+3e04bf5a7be2",
+  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "9dbd0c867d32b1da5336116008dcf5ecd38845d23be947bff045d1565b32c00b",
+      "requestHash": "8d601f977d122ec60cfd4e04d04839a1c6c81f9b655e183ae200536d67694400",
       "events": [
         {
           "messageStart": {

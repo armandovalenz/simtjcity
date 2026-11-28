@@ -1,0 +1,145 @@
+{
+  "caseId": "selected-intersection-jam-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-28T06:43:32Z",
+  "promptVersion": "helper-system@1+3e04bf5a7be2",
+  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "f538cdca1b045347e5320ecc44ef078c587bc292b0c78b8421fe774ffcad0d8e",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_network_facts"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"junctionIds\": [\"14073401563\"]}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "2ae06653481643ad60663fe62bba95d3bccadb49da881fd41c683e2ceee7e436",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t2",
+                "name": "get_focus_area"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"rankBy\": \"congestion\", \"radiusMeters\": 100}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "88397142afa36c21d1768c2dec3850b516bea8792e1a5ff10effebaaf8d7874c",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "Intersection 14073401563 is signalized. Around it, the road segment with the highest whole-run congestion class is 29511754#4 (Avenida Sintetica Uno), Congested. That class is simulated from synthetic demand, not observed traffic. It could be worth checking the signal timing and the lane counts of the road segments that meet there."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

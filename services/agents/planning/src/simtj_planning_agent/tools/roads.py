@@ -55,9 +55,16 @@ class EdgeFeature(_Lenient):
     geometry: LineGeometry | None = None
 
 
+class PointGeometry(_Lenient):
+    """The ``Point`` of a junction: one ``[longitude, latitude]`` position, WGS84."""
+
+    coordinates: list[float] = Field(default_factory=list)
+
+
 class JunctionFeature(_Lenient):
     id: str
     properties: JunctionProps
+    geometry: PointGeometry | None = None
 
 
 class StopFeature(_Lenient):

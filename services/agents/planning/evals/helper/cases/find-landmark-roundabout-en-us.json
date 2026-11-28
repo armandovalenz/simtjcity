@@ -1,0 +1,66 @@
+{
+  "caseId": "find-landmark-roundabout-en-us",
+  "kind": "focus",
+  "request": {
+    "locale": "en-US",
+    "message": "where is Monumento Cuauhtemoc?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "focus": {
+        "center": [
+          -117.0280101,
+          32.5262971
+        ],
+        "zoom": 17.2,
+        "bounds": [
+          -117.03,
+          32.5245,
+          -117.026,
+          32.528
+        ]
+      }
+    }
+  },
+  "edgeNames": {
+    "776469296#0": "Glorieta Monumento Cuauhtémoc"
+  },
+  "turns": [
+    {
+      "tool": "find_streets",
+      "id": "t1",
+      "input": {
+        "name": "Monumento Cuauhtemoc"
+      }
+    },
+    {
+      "text": "The monument itself is a basemap label and is not in the network data, but the network has a road segment named Glorieta Monumento Cuauhtémoc, matched by name in network revision net-fixture-zona-rio-v1. It is among the road segments in the area you are looking at."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "find_streets"
+    ],
+    "replyContainsAny": [
+      "Glorieta"
+    ],
+    "toolResultContains": [
+      "776469296#0"
+    ],
+    "citations": [
+      {
+        "type": "edge",
+        "id": "776469296#0"
+      },
+      {
+        "type": "junction",
+        "id": "cluster_14073401564_14073401565_285735071"
+      }
+    ]
+  }
+}

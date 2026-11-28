@@ -1,6 +1,6 @@
 # Helper evaluation set
 
-52 cases, en-US and es-MX, in `cases/`. Kinds: scenario setup and run results (`replay`: DC-52 replay context, run scope, no "now" counts; `scenario`: what is
+63 cases, en-US and es-MX, in `cases/`. Kinds: map focus and selection (`focus`: DC-53 selected signals and map focus, `get_focus_area` with whole-run congestion of the open run, `find_streets` landmark vs roundabout-name match; the street names and per-edge occupancy are SYNTHETIC `world`/`edgeNames` overrides), scenario setup and run results (`replay`: DC-52 replay context, run scope, no "now" counts; `scenario`: what is
 configured, what changed in a version, what demand, the last run, a failed run; DC-51), SUMO term explanations (`term`), map setup grounded
 on the Zona Río fixture (`map`), transit highlight, valid and nonexistent route (`transit`),
 refusal of causal or predictive claims (`refusal`), synthetic and simulated labeling

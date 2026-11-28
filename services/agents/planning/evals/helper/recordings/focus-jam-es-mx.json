@@ -1,0 +1,96 @@
+{
+  "caseId": "focus-jam-es-mx",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-28T06:43:30Z",
+  "promptVersion": "helper-system@1+3e04bf5a7be2",
+  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "ab3a0b5fe447d5e94343e03bd3cebf1f2e49ca5b837f489db91f269673683978",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_focus_area"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"rankBy\": \"congestion\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "776f022b3f635e9db3a54903283b4c205a29d431db083a72855307646f3e9304",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "En el área que estás viendo, los tramos con la clase de congestión más alta en toda la corrida son 29511754#4 (Avenida Sintetica Uno), en clase Congested, y 788663356 (Calle Sintetica Dos), en clase Heavy. Esas clases son simuladas con demanda sintética y promediadas en la corrida, tal como las dibuja la capa; no es tráfico observado. Como hipótesis por revisar: el tiempo del semáforo 14073401563 o un cambio en el número de carriles entre tramos conectados."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

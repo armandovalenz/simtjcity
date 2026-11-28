@@ -44,6 +44,19 @@ def _playback_context(playback: Mapping[str, Any] | None) -> dict[str, Any] | No
     return out
 
 
+def _focus_context(focus: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Where the map is looking (DC-53): centre and bounds rounded, zoom. Data, not instructions."""
+    if focus is None:
+        return None
+    out: dict[str, Any] = {
+        "center": [round(v, 5) for v in focus["center"]],
+        "zoom": round(focus["zoom"], 1),
+    }
+    if focus.get("bounds") is not None:
+        out["bounds"] = [round(v, 5) for v in focus["bounds"]]
+    return out
+
+
 def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
     """The request fields the model may see, in one JSON-able mapping."""
     context = wire["context"]
@@ -57,7 +70,9 @@ def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
         "activeTool": context.get("activeTool"),
         "selectedEdgeIds": context["selectedEdgeIds"],
         "selectedJunctionIds": context["selectedJunctionIds"],
+        "selectedSignalIds": context.get("selectedSignalIds", []),
         "selectedTransitRouteIds": context["selectedTransitRouteIds"],
+        "focus": _focus_context(context.get("focus")),
     }
 
 

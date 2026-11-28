@@ -81,6 +81,8 @@ def test_happy_path_explains_an_edge_with_a_citation() -> None:
         "get_transit_catalog",
         "highlight_transit_routes",
         "lookup_sumo_term",
+        "get_focus_area",
+        "find_streets",
         "get_scenario",
         "get_scenario_version",
         "get_demand_revision",

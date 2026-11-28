@@ -1,8 +1,13 @@
 // Chat state for the AI Helper widget: the transcript, one pending turn, and retry with the same
 // idempotency key. History lives in memory only; nothing is written to storage.
 import {
+  MAX_HELPER_FOCUS_BEARING,
+  MAX_HELPER_FOCUS_PITCH,
+  MAX_HELPER_FOCUS_SPAN_DEGREES,
+  MAX_HELPER_FOCUS_ZOOM,
   MAX_HELPER_ID_LIST,
   MAX_HELPER_PLAYBACK_LAYERS,
+  type HelperMapFocus,
   type HelperPlaybackContext,
 } from '@simtj/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -51,6 +56,48 @@ function snapshotPlayback(playback: HelperPlaybackContext): HelperPlaybackContex
     layers: playback.layers.slice(0, MAX_HELPER_PLAYBACK_LAYERS),
   };
 }
+const inRange = (value: number, min: number, max: number): boolean =>
+  Number.isFinite(value) && value >= min && value <= max;
+
+/**
+ * The map focus as sent (DC-53): center to 6 decimals, zoom, bearing and pitch to 0.1. Bounds are
+ * dropped when they break the contract (order, range, span); an unusable center or zoom drops the
+ * whole focus. Never throws: a bad camera must not fail a chat turn.
+ */
+export function snapshotFocus(focus: HelperMapFocus): HelperMapFocus | null {
+  const [lng, lat] = focus.center;
+  if (!inRange(lng, -180, 180) || !inRange(lat, -90, 90)) return null;
+  if (!inRange(focus.zoom, 0, MAX_HELPER_FOCUS_ZOOM)) return null;
+  const r6 = (n: number): number => Math.round(n * 1e6) / 1e6;
+  const r1 = (n: number): number => Math.round(n * 10) / 10;
+  const out: { -readonly [K in keyof HelperMapFocus]: HelperMapFocus[K] } = {
+    center: [r6(lng), r6(lat)],
+    zoom: Math.min(r1(focus.zoom), MAX_HELPER_FOCUS_ZOOM),
+  };
+  if (focus.bearing !== undefined && inRange(focus.bearing, 0, MAX_HELPER_FOCUS_BEARING)) {
+    out.bearing = Math.min(r1(focus.bearing), MAX_HELPER_FOCUS_BEARING);
+  }
+  if (focus.pitch !== undefined && inRange(focus.pitch, 0, MAX_HELPER_FOCUS_PITCH)) {
+    out.pitch = Math.min(r1(focus.pitch), MAX_HELPER_FOCUS_PITCH);
+  }
+  if (focus.bounds !== undefined) {
+    const [w, s, e, n] = focus.bounds;
+    if (
+      inRange(w, -180, 180) &&
+      inRange(e, -180, 180) &&
+      inRange(s, -90, 90) &&
+      inRange(n, -90, 90) &&
+      w < e &&
+      s < n &&
+      e - w <= MAX_HELPER_FOCUS_SPAN_DEGREES &&
+      n - s <= MAX_HELPER_FOCUS_SPAN_DEGREES
+    ) {
+      out.bounds = [w, s, e, n];
+    }
+  }
+  return out;
+}
+
 /** The request body for one turn. Pure, so it can be tested without React. */
 export function buildChatRequest(args: {
   projectId: string;
@@ -68,6 +115,7 @@ export function buildChatRequest(args: {
   const hasRun = context.scenarioId !== undefined && context.runId !== undefined;
   const playback =
     hasRun && context.playback !== undefined ? snapshotPlayback(context.playback) : null;
+  const focus = hasRevision && context.focus !== undefined ? snapshotFocus(context.focus) : null;
   return {
     projectId: args.projectId,
     ...(context.areaId === undefined ? {} : { areaId: context.areaId }),
@@ -88,9 +136,14 @@ export function buildChatRequest(args: {
     context: {
       selectedEdgeIds: hasRevision ? cap(context.selectedEdgeIds) : [],
       selectedJunctionIds: hasRevision ? cap(context.selectedJunctionIds) : [],
+      // Optional on the wire: omitted rather than sent empty, so an older server still parses it.
+      ...(hasRevision && cap(context.selectedSignalIds).length > 0
+        ? { selectedSignalIds: cap(context.selectedSignalIds) }
+        : {}),
       selectedTransitRouteIds: cap(context.selectedTransitRouteIds),
       ...(context.activeTool === undefined ? {} : { activeTool: context.activeTool }),
       ...(playback === null ? {} : { playback }),
+      ...(focus === null ? {} : { focus }),
     },
   };
 }

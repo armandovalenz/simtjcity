@@ -999,6 +999,8 @@
     "toggle": "Spín",
     "close": "Cerrar Spín",
     "subtitle": "Tu asistente de ingeniería de tránsito",
+    "contextReplay": "Repetición · {view} · {clock}",
+    "contextLive": "EN VIVO · {view} · {clock}",
     "aiLabel": "IA",
     "assistantName": "Spín",
     "you": "Tú",

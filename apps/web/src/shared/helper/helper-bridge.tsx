@@ -4,6 +4,7 @@
 // The bridge is a plain object behind a React context. Without a provider both hooks do nothing,
 // so a feature renders the same in isolation and in tests.
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import type { HelperPlaybackContext } from '@simtj/contracts';
 import type { HelperUiAction } from './helper-endpoints';
 
 export type HelperActiveTool = 'SELECT' | 'DIRECTION' | 'SIGNAL' | 'TRANSIT';
@@ -15,6 +16,14 @@ export interface HelperContextValue {
   /** The scenario that `scenarioVersionId` belongs to. Register both together. */
   scenarioId?: string | undefined;
   scenarioVersionId?: string | undefined;
+  /** The run on the playback page. Needs `scenarioId`; the request drops it otherwise. */
+  runId?: string | undefined;
+  /**
+   * What the playback page shows (DC-52). It changes with every simulation tick, so it is NOT part
+   * of the content comparison: the bridge reads the latest value only when a request is built, and
+   * it never re-renders a consumer. Needs `runId`; the request drops it otherwise.
+   */
+  playback?: HelperPlaybackContext | undefined;
   selectedEdgeIds?: readonly string[] | undefined;
   selectedJunctionIds?: readonly string[] | undefined;
   selectedTransitRouteIds?: readonly string[] | undefined;
@@ -38,6 +47,8 @@ const FIELDS = [
   'areaId',
   'scenarioId',
   'scenarioVersionId',
+  'runId',
+  'playback',
   'selectedEdgeIds',
   'selectedJunctionIds',
   'selectedTransitRouteIds',
@@ -101,13 +112,25 @@ export function useOptionalHelperBridge(): HelperBridge | null {
 export function useHelperContext(value: HelperContextValue): void {
   const bridge = useOptionalHelperBridge();
   const token = useRef<symbol>(Symbol('helper-context'));
-  const key = JSON.stringify(FIELDS.map((field) => value[field] ?? null));
+  // `playback` ticks constantly: only whether it is present goes into the key.
+  const key = JSON.stringify(
+    FIELDS.map((field) =>
+      field === 'playback' ? value.playback !== undefined : (value[field] ?? null),
+    ),
+  );
   const latest = useRef(value);
   latest.current = value;
   useEffect(() => {
     if (bridge === null) return;
     const current = token.current;
-    bridge.register(current, latest.current);
+    // The registration reads `playback` from the ref when the snapshot is taken (send time or the
+    // chip's 1 s poll), so a tick needs neither a re-registration nor a re-render.
+    bridge.register(current, {
+      ...latest.current,
+      get playback() {
+        return latest.current.playback;
+      },
+    });
     return () => {
       bridge.unregister(current);
     };

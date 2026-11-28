@@ -36,6 +36,7 @@ describe('Feature: 2d-editor AI Helper context', () => {
     expect(out.context).toEqual({
       selectedEdgeIds: ['e1'],
       selectedJunctionIds: [],
+      selectedSignalIds: [],
       selectedTransitRouteIds: ['osm-route-1'],
       activeTool: 'DIRECTION',
     });

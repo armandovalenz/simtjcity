@@ -4,7 +4,7 @@ import { useOptionalApiClient } from '../api/use-api-client';
 import { useCan } from '../session/permission-check';
 import { HelperWidget } from './HelperWidget';
 
-/** `helper.use` is granted to Admin and Scenario Admin; the server enforces it too. */
+/** `helper.use` is granted to all four roles (DC-54); the server enforces it too. */
 const HELPER_PERMISSION = 'helper.use' as const;
 
 export function HelperWidgetMount({

@@ -406,3 +406,6 @@ optional `selectedSignalIds` (SUMO traffic-light IDs, at most `MAX_HELPER_ID_LIS
 `PATCH_SET` source only). New constants `HELPER_SIGNAL_CITATION_SOURCES`,
 `MAX_HELPER_FOCUS_ZOOM` (24), `MAX_HELPER_FOCUS_BEARING` (360), `MAX_HELPER_FOCUS_PITCH` (85) and
 `MAX_HELPER_FOCUS_SPAN_DEGREES` (0.2). A request without the new fields parses as before.
+### Access: `helper.use` granted to all roles (DC-54)
+No `schemaVersion` change. `helper.use` is now `ALLOW` for `simtj-scenario-runner` and
+`simtj-player` as well. Consumers that asserted a Runner or Player `DENY` must update.

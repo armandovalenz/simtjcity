@@ -1,16 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  AUTHZ_REASON_ERROR_CODE,
-  authorize,
-  type AuthzReason,
-} from './authorize.js';
-import {
-  PERMISSIONS,
-  PERMISSION_MATRIX,
-  type Grant,
-  type Permission,
-} from './permissions.js';
+import { AUTHZ_REASON_ERROR_CODE, authorize, type AuthzReason } from './authorize.js';
+import { PERMISSIONS, PERMISSION_MATRIX, type Grant, type Permission } from './permissions.js';
 import { ROLES, resolveRole, type Role } from './roles.js';
 
 // Example-based unit tests for the access-control family (Requirements 23.6,
@@ -55,7 +46,10 @@ function parseDocMatrix(): Map<Permission, Record<Role, Grant>> {
   // Rows look like: | `perm.a`, `perm.b` (desc) | Y | Y | – | – |
   for (const line of lines) {
     if (!line.trimStart().startsWith('|')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (cells.length !== 1 + DOC_ROLE_ORDER.length) continue; // perm column + 4 roles
     // Extract every `code`-quoted permission token in the first column.
     const firstColumn = cells[0] ?? '';
@@ -63,7 +57,9 @@ function parseDocMatrix(): Map<Permission, Record<Role, Grant>> {
       .map((m) => m[1] ?? '')
       .filter((p) => permissionSet.has(p)) as Permission[];
     if (perms.length === 0) continue;
-    const grants = DOC_ROLE_ORDER.map((role, i) => [role, cellToGrant(cells[i + 1], role)] as const);
+    const grants = DOC_ROLE_ORDER.map(
+      (role, i) => [role, cellToGrant(cells[i + 1], role)] as const,
+    );
     for (const perm of perms) {
       result.set(perm, Object.fromEntries(grants) as Record<Role, Grant>);
     }
@@ -94,7 +90,7 @@ const DESIGN_TABLE: Record<Permission, [Grant, Grant, Grant, Grant]> = {
   'comparison.view': ['ALLOW', 'ALLOW', 'ALLOW', 'ALLOW'],
   'evaluation.request': ['ALLOW', 'ALLOW', 'DENY', 'DENY'],
   'evaluation.view': ['ALLOW', 'ALLOW', 'ALLOW', 'ALLOW'],
-  'helper.use': ['ALLOW', 'ALLOW', 'DENY', 'DENY'],
+  'helper.use': ['ALLOW', 'ALLOW', 'ALLOW', 'ALLOW'],
   'admin.limits': ['ALLOW', 'DENY', 'DENY', 'DENY'],
   'admin.fallbackFlag': ['ALLOW', 'DENY', 'DENY', 'DENY'],
   'admin.users.manage': ['ALLOW', 'DENY', 'DENY', 'DENY'],
@@ -187,8 +183,9 @@ describe('access modules are pure (23.16)', () => {
   // Mirrors src/primitives/time.test.ts: parse each module's source and assert it
   // imports no I/O/clock/environment module and uses no Date/process in code.
   const ACCESS_DIR = new URL('.', import.meta.url);
-  const sourceFiles = readdirSync(ACCESS_DIR)
-    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+  const sourceFiles = readdirSync(ACCESS_DIR).filter(
+    (f) => f.endsWith('.ts') && !f.endsWith('.test.ts'),
+  );
 
   it.each(['roles.ts', 'permissions.ts', 'authorize.ts'])(
     '%s imports no I/O, clock or environment module',
@@ -213,7 +210,14 @@ describe('access modules are pure (23.16)', () => {
   it('authorize.ts and friends are the only non-test TS files checked', () => {
     // Guards against a new access source file silently escaping the purity check.
     expect(new Set(sourceFiles)).toEqual(
-      new Set(['roles.ts', 'permissions.ts', 'authorize.ts', 'membership.ts', 'allowlist.ts', 'member-view.ts']),
+      new Set([
+        'roles.ts',
+        'permissions.ts',
+        'authorize.ts',
+        'membership.ts',
+        'allowlist.ts',
+        'member-view.ts',
+      ]),
     );
   });
 });

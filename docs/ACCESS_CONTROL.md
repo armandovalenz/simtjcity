@@ -53,7 +53,7 @@ Y = allowed in projects where the user is a member (Admin: all projects).
 | `comparison.view` | Y | Y | Y | Y |
 | `evaluation.request` (evaluation agent) | Y | Y | – | – |
 | `evaluation.view` | Y | Y | Y | Y |
-| `helper.use` (AI Helper chat, and listing and clearing Helper memory) | Y | Y | – | – |
+| `helper.use` (AI Helper chat, and listing and clearing Helper memory) | Y | Y | Y | Y |
 | `admin.users.manage` (allowlist: add user, change role, disable, enable) | Y | – | – | – |
 | `admin.limits`, `admin.fallbackFlag` | via deploy only | – | – | – |
 
@@ -86,7 +86,8 @@ Y = allowed in projects where the user is a member (Admin: all projects).
   Before real users: a domain with DKIM and SES production access (P1).
 - Email one-time code is a single factor; MFA cannot be required with it.
   Passkeys are a later option.
-- `evaluation.request` and `helper.use` are withheld from Scenario Runner and 3D Player to bound Bedrock cost.
+- `evaluation.request` is withheld from Scenario Runner and 3D Player to bound Bedrock cost.
+- Helper cost is bounded by the chat route throttle (1 rps, burst 3) and the per-turn tool/token caps.
   Confirm.
 
 ## Dev demo accounts (exception to D-03, ADR-016)

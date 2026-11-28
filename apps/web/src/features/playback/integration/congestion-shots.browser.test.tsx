@@ -95,7 +95,8 @@ describe.runIf(enabled)('congestion flow screenshots (supporting material)', () 
     });
     map.resize();
     fireEvent.change(slider, { target: { value: '2600' } });
-    fireEvent.click(toggle);
+    // The overlay is on by default once the run has edge metrics; only switch it on if it is not.
+    if (toggle.getAttribute('aria-checked') !== 'true') fireEvent.click(toggle);
     await waitFor(
       () => {
         expect(map.getLayer(LAYER_IDS.congestion)).toBeDefined();
@@ -116,6 +117,29 @@ describe.runIf(enabled)('congestion flow screenshots (supporting material)', () 
       await settle(map);
       await page.screenshot({ path: `${OUT}/${name}.png`, element: container });
     };
+    // The busiest intersection: the junction with the most road ends within 30 m.
+    const nearEnds = (j: readonly [number, number]): number =>
+      roads.features.filter((r) => {
+        if (r.kind !== 'edge' || r.geometry.type !== 'LineString') return false;
+        const ends = [r.geometry.coordinates[0], r.geometry.coordinates.at(-1)] as Array<
+          readonly [number, number]
+        >;
+        return ends.some(
+          (e) =>
+            Math.hypot(
+              (e[0] - j[0]) * 111_320 * Math.cos((j[1] * Math.PI) / 180),
+              (e[1] - j[1]) * 110_540,
+            ) < 30,
+        );
+      }).length;
+    const junction = roads.features
+      .filter((r) => r.kind === 'junction' && r.geometry.type === 'Point')
+      .map((r) => ({ at: r.geometry.coordinates as unknown as [number, number] }))
+      .sort((a, b) => nearEnds(b.at) - nearEnds(a.at))[0];
+    if (junction !== undefined) {
+      await shoot('intersection-top-down', junction.at, 0, 19.2);
+      await shoot('intersection-tilted', junction.at, 60, 19);
+    }
     for (const [label, edge] of [
       ['congested', congested],
       ['free-flow', free],

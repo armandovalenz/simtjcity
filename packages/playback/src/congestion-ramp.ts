@@ -25,20 +25,22 @@ export interface ColorRamp {
  * edges the median is 0.04 %, the 95th percentile 0.86 %, the 99th 6.77 % and the maximum 37.54 %.
  * On that run 628 edges are Free-flowing, 10 Moderate, 4 Heavy and 3 Congested.
  *
- * Colors are muted, in the family of navigation apps. Their WCAG relative luminance strictly
- * decreases from Free-flowing to Congested (0.565, 0.519, 0.383, 0.202), so the order survives
- * red/green color-vision deficiencies; the legend also names every level in text.
+ * Colors are soft tints (the hue of each class is unchanged: green, amber, orange, red) drawn at a
+ * LOW body opacity (0.20 to 0.28, rising with severity) so the asphalt, lane markings and car
+ * shadows stay readable under them. Their WCAG relative luminance strictly decreases from
+ * Free-flowing to Congested, so the order survives red/green color-vision deficiencies; the
+ * legend names every level in text and the band spacing differs per level (a non-color cue).
  */
 export const DEFAULT_CONGESTION_RAMP: ColorRamp = Object.freeze({
   metric: 'occupancyPercent',
   levels: Object.freeze([
-    { id: 'free', from: 0, color: '#84D89E', opacity: 0.55 },
-    { id: 'moderate', from: 2, color: '#E8B84A', opacity: 0.62 },
-    { id: 'heavy', from: 10, color: '#EE8F45', opacity: 0.68 },
-    { id: 'congested', from: 25, color: '#D94A4F', opacity: 0.7 },
+    { id: 'free', from: 0, color: '#A0E0B4', opacity: 0.2 },
+    { id: 'moderate', from: 2, color: '#EACB6C', opacity: 0.23 },
+    { id: 'heavy', from: 10, color: '#E07A48', opacity: 0.26 },
+    { id: 'congested', from: 25, color: '#C04A58', opacity: 0.28 },
   ] as const),
   noDataColor: '#9E9E9E',
-  noDataOpacity: 0.25,
+  noDataOpacity: 0.12,
 });
 /**
  * Index of the level that holds `value`: the last level whose `from` is at or below it, and 0 for

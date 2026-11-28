@@ -182,14 +182,14 @@ describe('congestion layer', () => {
     expect(noData.rgba[0]).toBeCloseTo(nr, 6);
     expect(noData.rgba[1]).toBeCloseTo(ng, 6);
     expect(noData.rgba[2]).toBeCloseTo(nb, 6);
-    expect(noData.rgba[3]).toBeCloseTo(0.25, 6); // No data is the faintest
+    expect(noData.rgba[3]).toBeCloseTo(0.12, 6); // No data is the faintest
     expect(noData.flow[3]).toBe(0); // and carries no flow
     const heavy = colorOf('e1');
-    const [hr, hg, hb] = hexToRgb01('#EE8F45'); // the 10 % breakpoint is the Heavy level, exactly
+    const [hr, hg, hb] = hexToRgb01('#E07A48'); // the 10 % breakpoint is the Heavy level, exactly
     expect(heavy.rgba[0]).toBeCloseTo(hr, 6);
     expect(heavy.rgba[1]).toBeCloseTo(hg, 6);
     expect(heavy.rgba[2]).toBeCloseTo(hb, 6);
-    expect(heavy.rgba[3]).toBeCloseTo(0.68, 6);
+    expect(heavy.rgba[3]).toBeCloseTo(0.26, 6);
     expect(heavy.flow[3]).toBe(1);
     // Every opacity the data can carry is below 1.
     for (const l of DEFAULT_CONGESTION_RAMP.levels) expect(l.opacity).toBeLessThan(1);
@@ -254,10 +254,21 @@ describe('congestion layer', () => {
         <CongestionLegend />
       </I18nProvider>,
     );
-    const swatches = [...container.querySelectorAll<HTMLElement>('li > span[aria-hidden]')];
-    expect(swatches).toHaveLength(5);
-    expect(swatches[0]?.style.background).toBe('rgb(132, 216, 158)');
-    expect(swatches[4]?.style.background).toBe('rgb(158, 158, 158)');
+    const level = [...container.querySelectorAll<HTMLElement>('[data-swatch="level"]')];
+    expect(level).toHaveLength(4);
+    const hex = (el: HTMLElement): string =>
+      '#' +
+      (el.style.background.match(/\d+/g) ?? [])
+        .slice(0, 3)
+        .map((n) => Number(n).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+    DEFAULT_CONGESTION_RAMP.levels.forEach((l, i) => {
+      expect(hex(level[i] as HTMLElement)).toBe(l.color);
+      expect(Number(level[i]?.style.opacity)).toBeCloseTo(l.opacity, 6);
+    });
+    const noData = container.querySelector<HTMLElement>('[data-swatch="no-data"]');
+    expect(noData?.style.background).toBe('rgb(158, 158, 158)');
   });
 });
 

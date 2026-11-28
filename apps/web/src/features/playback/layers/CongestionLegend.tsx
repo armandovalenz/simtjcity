@@ -11,7 +11,9 @@ export interface CongestionLegendProps {
   /** Inside a floating panel: no card chrome of its own. */
   embedded?: boolean;
 }
-const SWATCH = 'me-2 inline-block h-1.5 w-6 shrink-0 rounded-full align-middle';
+const SWATCH = 'me-2 inline-block h-2 w-6 shrink-0 overflow-hidden rounded-full align-middle';
+/** The dark asphalt the ribbons are drawn over: the swatch shows the class tint on it, as the map does. */
+export const LEGEND_ASPHALT = '#4A4D52';
 export function CongestionLegend({
   ramp = DEFAULT_CONGESTION_RAMP,
   embedded = false,
@@ -43,11 +45,13 @@ export function CongestionLegend({
         {ramp.levels.map((level, i) => (
           <li key={level.id} className="flex items-center" data-level={level.id}>
             {/* Inline style kept: the swatch color and opacity are the runtime level values. */}
-            <span
-              aria-hidden="true"
-              className={SWATCH}
-              style={{ background: level.color, opacity: level.opacity }}
-            />
+            <span aria-hidden="true" className={SWATCH} style={{ background: LEGEND_ASPHALT }}>
+              <span
+                data-swatch="level"
+                className="block h-full w-full"
+                style={{ background: level.color, opacity: level.opacity }}
+              />
+            </span>
             <span className="font-medium">
               {ot(`ui.congestion.level.${level.id}` as OverlayKey)}
             </span>
@@ -56,11 +60,13 @@ export function CongestionLegend({
         ))}
         <li className="flex items-center" data-level="no-data">
           {/* Inline style kept: the swatch color is the runtime no-data color. */}
-          <span
-            aria-hidden="true"
-            className={SWATCH}
-            style={{ background: ramp.noDataColor, opacity: ramp.noDataOpacity }}
-          />
+          <span aria-hidden="true" className={SWATCH} style={{ background: LEGEND_ASPHALT }}>
+            <span
+              data-swatch="no-data"
+              className="block h-full w-full"
+              style={{ background: ramp.noDataColor, opacity: ramp.noDataOpacity }}
+            />
+          </span>
           {t('playback.congestion.noData')}
         </li>
       </ul>

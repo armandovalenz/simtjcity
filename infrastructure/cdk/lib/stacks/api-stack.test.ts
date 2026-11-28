@@ -44,6 +44,9 @@
 //     and the mapping-without-records path when the web hosted zone is `UNSET`
 //     (10.7, 21.23, 21.25).
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
@@ -53,7 +56,7 @@ import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
 import { ROUTES } from '../routes.js';
 import { AgentsStack } from './agents-stack.js';
 import { ImagesStack } from './images-stack.js';
-import { ApiStack } from './api-stack.js';
+import { AI_HANDLERS, ApiStack } from './api-stack.js';
 import { AuthStack } from './auth-stack.js';
 import { CostStack } from './cost-stack.js';
 import { MetadataStack } from './metadata-stack.js';
@@ -582,6 +585,48 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       }
     },
   );
+
+  it.each(ENVS)('gives each AI function its packaged python handler in %s', (env) => {
+    const expected = {
+      'planning-api': 'simtj_planning_agent.api.handler.lambda_handler',
+      'planning-worker': 'simtj_planning_agent.worker.handler.lambda_handler',
+      'evaluation-api': 'simtj_evaluation_agent.api.handler.lambda_handler',
+      'evaluation-worker': 'simtj_evaluation_agent.worker.handler.lambda_handler',
+    };
+    for (const [id, handler] of Object.entries(expected)) {
+      templateFor(env).hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: `SimTJ-${prefixWord(env)}-${id}`,
+        Runtime: 'python3.12',
+        Handler: handler,
+      });
+    }
+  });
+
+  it('keeps AI_HANDLERS equal to the two build.py handler declarations', () => {
+    const root = resolve(import.meta.dirname, '../../../..');
+    const read = (agent: string): string =>
+      readFileSync(resolve(root, `services/agents/${agent}/build.py`), 'utf8');
+    // planning: HANDLERS = {"planning-api": "pkg/api/handler.py", ...}
+    const fromPath = (src: string): Record<string, string> =>
+      Object.fromEntries(
+        [...src.matchAll(/"([a-z]+-(?:api|worker))":\s*"([\w/]+)\/handler\.py"/g)].map(
+          (m): [string, string] => [
+            m[1] ?? '',
+            `${(m[2] ?? '').replaceAll('/', '.')}.handler.lambda_handler`,
+          ],
+        ),
+      );
+    // evaluation: COMPONENTS = {"evaluation-api": "pkg.api.handler.lambda_handler", ...}
+    const fromDotted = (src: string): Record<string, string> =>
+      Object.fromEntries(
+        [...src.matchAll(/"([a-z]+-(?:api|worker))":\s*"([\w.]+\.lambda_handler)"/g)].map(
+          (m): [string, string] => [m[1] ?? '', m[2] ?? ''],
+        ),
+      );
+    const parsed = { ...fromPath(read('planning')), ...fromDotted(read('evaluation')) };
+    expect(Object.keys(parsed).sort()).toEqual(Object.keys(AI_HANDLERS).sort());
+    expect(parsed).toEqual(AI_HANDLERS);
+  });
 
   it.each(ENVS)(
     'builds comparison as nodejs24.x arm64 handler.handler with a 15 s timeout in %s (IR-014)',

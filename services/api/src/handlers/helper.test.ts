@@ -1,6 +1,12 @@
 // AI Helper routes (DC-49). The planning agent is a FAKE (`FakeHelperAgent`); no test
 // reaches AgentCore, so none of this is evidence of a live agent run.
-import { ERROR_CODES, ERROR_CODE_TABLE, type HelperChatRequest } from '@simtj/contracts';
+import {
+  ERROR_CODES,
+  ERROR_CODE_TABLE,
+  PERMISSION_MATRIX,
+  ROLES,
+  type HelperChatRequest,
+} from '@simtj/contracts';
 import {
   helperChatRequestArbitrary,
   helperChatResponseArbitrary,
@@ -617,36 +623,20 @@ describe('authorization by role (helper.use, DC-50)', () => {
       }),
     };
   };
-  it.each(['simtj-admin', 'simtj-scenario-admin'] as const)(
-    '%s is allowed on all three routes',
-    async (role) => {
-      const { h, agent, chat, list, clear } = setup();
-      await memberOf(h, USER_A_SUB);
-      const e = callers(USER_A_SUB, role);
-      expect((await chat(e.chat, h.deps)).statusCode).toBe(200);
-      expect((await list(e.list, h.deps)).statusCode).toBe(200);
-      expect((await clear(e.clear, h.deps)).statusCode).toBe(200);
-      expect(agent.calls).toHaveLength(3);
-    },
-  );
-  it.each(['simtj-scenario-runner', 'simtj-player'] as const)(
-    '%s who is a member gets 403 FORBIDDEN and the agent is not called',
-    async (role) => {
-      const { h, agent, chat, list, clear } = setup();
-      await memberOf(h, USER_A_SUB);
-      const e = callers(USER_A_SUB, role);
-      for (const res of [
-        await chat(e.chat, h.deps),
-        await list(e.list, h.deps),
-        await clear(e.clear, h.deps),
-      ]) {
-        expect(res.statusCode).toBe(403);
-        expect(json(res)['code']).toBe('FORBIDDEN');
-      }
-      expect(agent.calls).toHaveLength(0);
-    },
-  );
-  it.each(['simtj-scenario-runner', 'simtj-player'] as const)(
+  it('the permission table grants helper.use to every role (DC-54)', () => {
+    for (const role of ROLES) expect(PERMISSION_MATRIX[role]['helper.use']).toBe('ALLOW');
+  });
+  it.each(ROLES)('%s who is a member is allowed on all three routes', async (role) => {
+    const { h, agent, chat, list, clear } = setup();
+    await memberOf(h, USER_A_SUB);
+    const e = callers(USER_A_SUB, role);
+    expect((await chat(e.chat, h.deps)).statusCode).toBe(200);
+    expect((await list(e.list, h.deps)).statusCode).toBe(200);
+    expect((await clear(e.clear, h.deps)).statusCode).toBe(200);
+    expect(agent.calls).toHaveLength(3);
+  });
+  // simtj-admin is excluded: it reaches every project without membership.
+  it.each(ROLES.filter((r) => r !== 'simtj-admin'))(
     '%s who is not a member gets 404 (membership is checked before the grant)',
     async (role) => {
       const { h, agent, chat, list, clear } = setup();

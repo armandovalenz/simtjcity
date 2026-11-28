@@ -67,8 +67,10 @@ Adversarial tests: `helper/test_injection.py`.
 
 ### Permission gate (TODO)
 
-`run_helper_chat` checks project membership only. The `helper.use` permission lands in a separate
-contracts PR; the marked `TODO(helper.use)` in `helper/chat.py` is where the check goes.
+`run_helper_chat` checks project membership, then the `helper.use` permission, before any model,
+tool, session or memory call. The contracts `PERMISSION_MATRIX` allows `helper.use` for all four
+roles (DC-54), so any project member may use the helper. A non-member gets `NOT_FOUND`; a missing or
+unrecognized role gets `FORBIDDEN`.
 
 ### Helper evaluation set
 

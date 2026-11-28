@@ -448,8 +448,8 @@ CASES: Final[dict[str, Case]] = {
         "envelope",
         "UNAUTHENTICATED",
     ),
-    "error-forbidden-role-without-helper-use": (
-        lambda: _turn([], token=make_token(SUB_A, "simtj-scenario-runner")),
+    "error-forbidden-missing-role-claim": (
+        lambda: _turn([], token=make_token(SUB_A, None)),
         "envelope",
         "FORBIDDEN",
     ),

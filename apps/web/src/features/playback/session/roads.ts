@@ -17,6 +17,8 @@ export interface RoadFeature {
   laneCount?: number;
   /** False for edges no motor vehicle may use (footways, steps); absent when the artifact is silent. */
   allowsVehicles?: boolean;
+  /** True when buses may use an edge that other vehicles may not (bus-only lanes); Road_Guard reads it. */
+  allowsBus?: boolean;
   /** Edge end junctions and the junction's signalized flag, when the artifact carries them. */
   fromJunctionId?: string;
   toJunctionId?: string;
@@ -60,12 +62,14 @@ export function parseRoads(json: unknown): RoadsIndex | null {
         ? rawLanes
         : undefined;
     const rawAllows = f.properties?.['allowsVehicles'];
+    const rawAllowsBus = f.properties?.['allowsBus'];
     const rawFrom = f.properties?.['fromJunctionId'];
     const rawTo = f.properties?.['toJunctionId'];
     const rawSignalized = f.properties?.['signalized'];
     const extras = {
       ...(laneCount === undefined ? {} : { laneCount }),
       ...(typeof rawAllows === 'boolean' ? { allowsVehicles: rawAllows } : {}),
+      ...(typeof rawAllowsBus === 'boolean' ? { allowsBus: rawAllowsBus } : {}),
       ...(typeof rawFrom === 'string' ? { fromJunctionId: rawFrom } : {}),
       ...(typeof rawTo === 'string' ? { toJunctionId: rawTo } : {}),
       ...(typeof rawSignalized === 'boolean' ? { signalized: rawSignalized } : {}),

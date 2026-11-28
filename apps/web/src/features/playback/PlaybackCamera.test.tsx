@@ -349,7 +349,8 @@ describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
 
 describe('Ambient pedestrians (23.9 to 23.12)', () => {
   it('is off by default, disabled with its explanation while the roads are not loaded, and has no label', async () => {
-    await open();
+    // The harness serves roads for the Road_Guard by default; hold them back for this case.
+    await open({ roads: 'pending' });
     const toggle = screen.getByRole('button', { name: 'Ambient pedestrians (decorative)' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect((toggle as HTMLButtonElement).disabled).toBe(true);

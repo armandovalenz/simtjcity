@@ -1,8 +1,10 @@
 // Interpolator (Requirements 4.7, 4.8, 4.10, 4.12). Position is linear between
 // the bracketing frames, heading follows the shorter arc, and a time that equals a
-// frame time reproduces that frame exactly. A pure function of the track window
+// frame time reproduces that frame exactly. Frames further apart than the track's
+// maxGapSeconds are not bridged (Requirement 4.13). A pure function of the track window
 // and the simulation time.
 import { normalizeHeading, type DecodedTrack } from './decoder.js';
+import type { TrackGuard } from './road-guard.js';
 import type { TrackWindow } from './track-window.js';
 
 export interface VehicleState {
@@ -29,9 +31,16 @@ function lerpWithin(a: number, b: number, f: number): number {
   return Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
 }
 
+/** Outcome of `evaluate`: not active, drawn, or hidden by the Road_Guard (Requirement 30). */
+const INACTIVE = 0;
+const DRAWN = 1;
+const GUARD_HIDDEN = 2;
+
 /**
  * Fills `out` for track `track` at time `t`, given `i`, the largest index with
- * `times[i] <= t` (or -1). Returns false when the track is not active at `t`.
+ * `times[i] <= t` (or -1). Returns `DRAWN` and fills `out`, `INACTIVE` when the track is not
+ * active at `t`, or `GUARD_HIDDEN` when it is active but the Road_Guard hides it. Without a
+ * `guard` the result is never `GUARD_HIDDEN`.
  */
 function evaluate(
   track: DecodedTrack,
@@ -39,21 +48,32 @@ function evaluate(
   t: number,
   trackIndex: number,
   out: VehicleState,
-): boolean {
+  guard: TrackGuard | undefined,
+): number {
   const n = track.times.length;
-  if (i < 0 || n === 0) return false;
+  if (i < 0 || n === 0) return INACTIVE;
   const t0 = track.times[i] as number;
-  out.vehicleId = track.vehicleId;
-  out.vehicleType = track.vehicleType;
-  out.trackIndex = trackIndex;
   if (t0 === t) {
+    // A frame whose own point is off-road is hidden even at its exact time (30.5).
+    if (guard !== undefined && guard.pointOk[i] === 0) return GUARD_HIDDEN;
+    out.vehicleId = track.vehicleId;
+    out.vehicleType = track.vehicleType;
+    out.trackIndex = trackIndex;
     out.lon = track.lon[i] as number;
     out.lat = track.lat[i] as number;
     out.headingDeg = track.headingDeg[i] as number;
-    return true;
+    return DRAWN;
   }
-  if (i >= n - 1) return false; // after the last frame (4.8)
+  if (i >= n - 1) return INACTIVE; // after the last frame (4.8)
   const t1 = track.times[i + 1] as number;
+  // Gap guard (4.13): SUMO omitted the vehicle for several steps (teleport, removal,
+  // parking). Do not glide it across the gap; it is inactive strictly inside it.
+  if (track.maxGapSeconds !== undefined && t1 - t0 > track.maxGapSeconds) return INACTIVE;
+  // Road_Guard (16): hide only this stretch, not the rest of the trip.
+  if (guard !== undefined && guard.segmentOk[i] === 0) return GUARD_HIDDEN;
+  out.vehicleId = track.vehicleId;
+  out.vehicleType = track.vehicleType;
+  out.trackIndex = trackIndex;
   const f = (t - t0) / (t1 - t0);
   out.lon = lerpWithin(track.lon[i] as number, track.lon[i + 1] as number, f);
   out.lat = lerpWithin(track.lat[i] as number, track.lat[i + 1] as number, f);
@@ -62,7 +82,7 @@ function evaluate(
     track.headingDeg[i + 1] as number,
     f,
   );
-  return true;
+  return DRAWN;
 }
 
 function newState(): VehicleState {
@@ -86,27 +106,52 @@ function bracketIndex(times: Float64Array, t: number): number {
   return found;
 }
 
-/** Reference implementation: stateless, binary search per track. */
-export function interpolateAt(w: TrackWindow, t: number): VehicleState[] {
-  const result: VehicleState[] = [];
-  if (Number.isNaN(t)) return result;
+export interface InterpolationResult {
+  readonly vehicles: VehicleState[];
+  /** Vehicles active at `t` that the Road_Guard hid (off-road or implausible stretch). */
+  readonly hiddenByRoadGuard: number;
+}
+
+/** Reference implementation with the hidden count: stateless, binary search per track. */
+export function interpolateAtDetailed(w: TrackWindow, t: number): InterpolationResult {
+  const vehicles: VehicleState[] = [];
+  let hidden = 0;
+  if (Number.isNaN(t)) return { vehicles, hiddenByRoadGuard: 0 };
   w.tracks.forEach((track, trackIndex) => {
     const state = newState();
-    if (evaluate(track, bracketIndex(track.times, t), t, trackIndex, state)) result.push(state);
+    const r = evaluate(
+      track,
+      bracketIndex(track.times, t),
+      t,
+      trackIndex,
+      state,
+      w.guards?.[trackIndex],
+    );
+    if (r === DRAWN) vehicles.push(state);
+    else if (r === GUARD_HIDDEN) hidden += 1;
   });
-  return result;
+  return { vehicles, hiddenByRoadGuard: hidden };
+}
+
+/** Reference implementation: stateless, binary search per track. */
+export function interpolateAt(w: TrackWindow, t: number): VehicleState[] {
+  return interpolateAtDetailed(w, t).vehicles;
 }
 
 export interface Interpolator {
   /** Writes the active vehicles into `out` (reusing its objects) and returns the count. */
   sample(t: number, out: VehicleState[]): number;
+  /** Vehicles the Road_Guard hid in the last `sample` call (0 for an unguarded window). */
+  hiddenByRoadGuard(): number;
 }
 
 /** Cursor-cached sampler: O(1) per vehicle during normal playback; results equal `interpolateAt`. */
 export function createInterpolator(w: TrackWindow): Interpolator {
   const cursors = new Int32Array(w.tracks.length);
+  let hidden = 0;
   return {
     sample(t, out) {
+      hidden = 0;
       if (Number.isNaN(t)) return 0;
       let count = 0;
       for (let k = 0; k < w.tracks.length; k += 1) {
@@ -124,9 +169,12 @@ export function createInterpolator(w: TrackWindow): Interpolator {
           slot = newState();
           out[count] = slot;
         }
-        if (evaluate(track, i, t, k, slot)) count += 1;
+        const r = evaluate(track, i, t, k, slot, w.guards?.[k]);
+        if (r === DRAWN) count += 1;
+        else if (r === GUARD_HIDDEN) hidden += 1;
       }
       return count;
     },
+    hiddenByRoadGuard: () => hidden,
   };
 }

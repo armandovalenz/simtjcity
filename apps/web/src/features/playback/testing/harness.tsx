@@ -107,6 +107,12 @@ export interface HarnessOptions {
   deps?: Partial<PlaybackDeps>;
   /** Replaces the default routed 3D view, for example with the Replay 2D parts. */
   view?: (p: { projectId: string; role: Role | null; deps: PlaybackDeps }) => ReactElement;
+  /**
+   * The roads document the Road_Guard reads (Requirement 30). `'tiny'` (default): one edge under the
+   * fake chunk's vehicle. `'missing'`: it answers 404 (the failure path). `'pending'`: it never
+   * answers, so the roads stay "not loaded yet".
+   */
+  roads?: 'tiny' | 'missing' | 'pending';
   /** Wraps the view, for example in an error boundary. */
   boundary?: (children: ReactElement) => ReactElement;
 }
@@ -130,6 +136,25 @@ const env = (language: Locale): LocaleEnvironment => ({
 export { FakeMap, STYLE_WITH_BUILDINGS } from './fake-map';
 
 export const PROJECT_ID = 'prj-fixture-zona-rio';
+/** Replay needs the roads artifact for the Road_Guard (Requirement 30); this tiny one is a stand-in laid under the fake chunk's one vehicle (lat 32.5179, lon -117.0306 to -116.9533). */
+export const ROADS_URL = 'https://fixture.invalid/roads.geojson?X-Amz-Signature=fake0000';
+const TINY_ROADS = JSON.stringify({
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      id: 'e1',
+      properties: { kind: 'edge', laneCount: 2, allowsVehicles: true, allowsBus: true },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-117.032, 32.51789],
+          [-116.95, 32.51789],
+        ],
+      },
+    },
+  ],
+});
 export const PLAYBACK_URL = `/projects/${PROJECT_ID}/playback?runId=${FAKE_RUN_ID}`;
 
 /** Renders the playback view in the real providers. */
@@ -142,6 +167,26 @@ export function renderPlayback(o: HarnessOptions): Harness {
     const custom = o.api?.(call);
     if (custom !== undefined) return custom;
     if (call.url.includes('/results')) return jsonResponse(200, fakeResultsView());
+    if (call.url.includes('/scenarios/')) {
+      return jsonResponse(200, {
+        schemaVersion: '1.0.0',
+        scenarioId: 'scn-fixture-zona-rio',
+        projectId: PROJECT_ID,
+        areaId: 'area-fixture-zona-rio',
+        networkRevisionId: run.networkRevisionId,
+        name: 'Baseline',
+        headVersionId: 'v000001',
+        createdBy: '11111111-2222-3333-4444-555555555555',
+        createdAt: '2026-11-11T09:00:00Z',
+      });
+    }
+    if (call.url.includes('/artifacts/roads')) {
+      return jsonResponse(200, {
+        role: 'roads',
+        url: ROADS_URL,
+        expiresAt: '2099-01-01T00:00:00Z',
+      });
+    }
     if (call.url.includes('/runs/')) return jsonResponse(200, run);
     return jsonResponse(404, {
       code: 'NOT_FOUND',
@@ -160,17 +205,21 @@ export function renderPlayback(o: HarnessOptions): Harness {
     logger,
   });
   const chunkFetch = vi.fn((url: string) =>
-    Promise.resolve(
-      o.objectFetch?.(url) ??
-        (url === PRESIGNED_URL
-          ? new Response(
-              o.chunkStatus === undefined || o.chunkStatus === 200 ? fakeChunkBytes() : null,
-              {
-                status: o.chunkStatus ?? 200,
-              },
-            )
-          : new Response(null, { status: 404 })),
-    ),
+    url === ROADS_URL && o.roads === 'pending'
+      ? new Promise<Response>(() => undefined)
+      : Promise.resolve(
+          o.objectFetch?.(url) ??
+            (url === PRESIGNED_URL
+              ? new Response(
+                  o.chunkStatus === undefined || o.chunkStatus === 200 ? fakeChunkBytes() : null,
+                  {
+                    status: o.chunkStatus ?? 200,
+                  },
+                )
+              : url === ROADS_URL && o.roads !== 'missing'
+                ? new Response(TINY_ROADS, { status: 200 })
+                : new Response(null, { status: 404 })),
+        ),
   );
   const timers = manualTimers();
   const now = { value: 1_000 };

@@ -1,5 +1,5 @@
-// Roads for the highlight, edge names and the 1.7 membership check (fetched once per network
-// revision, only when a selection exists or the Congestion_Layer is on). A 404 from the scenario or
+// Roads for the Road_Guard (every replay, Requirement 30), the highlight, edge names and the 1.7
+// membership check, fetched once per network revision while `enabled`. A 404 from the scenario or
 // the artifact endpoint ends the session as not found (PB-15).
 import { useEffect, useState } from 'react';
 import { useApiClient } from '../../../shared';

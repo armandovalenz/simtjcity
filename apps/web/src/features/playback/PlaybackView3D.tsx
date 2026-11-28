@@ -81,6 +81,7 @@ import {
 } from './helper/replay-helper-context';
 import { bindLiveFeed } from './session/live-feed-binding';
 import { defaultView } from './session/route-run';
+import { buildRoadGuardIndex } from './session/road-guard-index';
 import { roadKey } from './session/roads';
 import { exitSharedView, setSelectedEdge } from './session/shared-view';
 import { dispatchFailure } from './session/use-run-session';
@@ -282,7 +283,9 @@ function PlaybackScene3D(): ReactElement {
   // On by default whenever the run has edge metrics; the user can turn it off for the session.
   const [congestionOn, setCongestionChoice, congestionChoice] = useCongestionOn(edgeMetrics);
   // A roads failure ends the replay only when the user asked for it; the default-on overlay just stays off.
-  roadsRequired.current = selected !== undefined || congestionChoice === true;
+  // The Road_Guard (Requirement 30) needs the roads for every replay: without them no vehicle is
+  // drawn, so a failed load ends the replay visibly.
+  roadsRequired.current = selected !== undefined || congestionChoice === true || showControls;
   const roads = useRoads(
     run,
     selected !== undefined || congestionOn || showControls,
@@ -290,6 +293,21 @@ function PlaybackScene3D(): ReactElement {
     correlationId,
     onRoadsFailure,
   );
+  // Road_Guard index: built once per roads document. Until it exists no vehicle is drawn, and a
+  // build that fails ends the replay visibly, never an unguarded one (30.10).
+  const guardBuild = useMemo(() => (roads === null ? null : buildRoadGuardIndex(roads)), [roads]);
+  const roadIndex = guardBuild?.ok === true ? guardBuild.index : null;
+  const guardBuildFailed = guardBuild?.ok === false;
+  useEffect(() => {
+    if (guardBuildFailed && runId !== null) {
+      dispatchFailure(
+        loadDeps,
+        runId,
+        { kind: 'replay', category: 'PLAYBACK_CHUNK_FETCH_FAILED', correlationId },
+        dispatch,
+      );
+    }
+  }, [guardBuildFailed, runId, loadDeps, dispatch, correlationId]);
 
   // --- Camera (16, 17) and ambient pedestrians (18) ---
   const motion = useReducedMotion(deps.matchMedia);
@@ -608,9 +626,10 @@ function PlaybackScene3D(): ReactElement {
     // One snackbar per failure (its correlation id), not per render.
   }, [invalidCategory, invalidKey]);
   // --- Summary (1 Hz) ---
-  const statsRef = useRef<{ groups: VehicleGroups; total: number }>({
+  const statsRef = useRef<{ groups: VehicleGroups; total: number; hidden: number }>({
     groups: groupVehicles([]),
     total: 0,
+    hidden: 0,
   });
   const [terrainOn, setTerrainOn] = useState(false);
   // SUMO scene facts for the summary (3d-sumo-scene 17.1), published by SceneModule.
@@ -635,6 +654,7 @@ function PlaybackScene3D(): ReactElement {
               metrics: 'unavailable',
             },
       terrainOn,
+      hiddenByRoadGuard: roadIndex === null ? null : statsRef.current.hidden,
       ambientCount: pedestriansMounted ? (pedestrians.plan?.count ?? 0) : null,
       ambientDogCount: pedestriansMounted ? (pedestrians.plan?.dogCount ?? 0) : null,
       camera: cameraSummary(camera),
@@ -646,6 +666,7 @@ function PlaybackScene3D(): ReactElement {
     vm.dataMode,
     selected,
     roads,
+    roadIndex,
     terrainOn,
     sceneFacts,
     clock,
@@ -799,6 +820,11 @@ function PlaybackScene3D(): ReactElement {
           {t('playback.openReplay')}
         </Button>
       ) : null}
+      {vm.layers.has('vehicles') && roadIndex === null && !guardBuildFailed ? (
+        <p role="status" className="m-0 text-sm text-muted">
+          {t('playback.roadGuardLoading')}
+        </p>
+      ) : null}
       {buildings === false ? (
         <p className="m-0 text-sm text-muted">{t('playback.noBuildings')}</p>
       ) : null}
@@ -908,6 +934,7 @@ function PlaybackScene3D(): ReactElement {
                 dots={dots}
                 selected={selected}
                 roads={roads}
+                roadIndex={roadIndex}
                 origin={origin}
                 edgeMetrics={edgeMetrics}
                 congestionOn={congestionOn}
@@ -925,7 +952,11 @@ function PlaybackScene3D(): ReactElement {
                 onBuildingsAvailable={setBuildings}
                 onTerrainChange={setTerrainOn}
                 onFrameStats={(s) => {
-                  statsRef.current = { groups: s.groups, total: s.totalCount };
+                  statsRef.current = {
+                    groups: s.groups,
+                    total: s.totalCount,
+                    hidden: s.hiddenByRoadGuard,
+                  };
                 }}
                 onShownLimit={setShownLimit}
                 onLayerError={onLayerError}

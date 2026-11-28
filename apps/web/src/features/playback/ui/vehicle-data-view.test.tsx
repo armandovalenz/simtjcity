@@ -41,17 +41,29 @@ vi.mock('../layers/vehicle-layer', () => ({
   },
 }));
 vi.mock('../layers/pedestrian-layer', () => ({
-  createPedestrianLayer: (o: { id: string }) => ({
-    id: o.id,
-    type: 'custom',
-    renderingMode: '3d',
-    render: () => undefined,
-    setPlan: vi.fn(),
-    setTerrainOn: vi.fn(),
-    setSelection: vi.fn(),
-    onSeek: vi.fn(),
-    invalidate: vi.fn(),
-  }),
+  createPedestrianLayer: (o: {
+    id: string;
+    onModelsState?: (s: Record<string, unknown>) => void;
+  }) => {
+    // The harness serves roads (Road_Guard), so the ambient figures are planned and the overlay
+    // waits for their models too; report them ready together with the vehicle models.
+    if (created.modelsReady) {
+      queueMicrotask(() =>
+        o.onModelsState?.({ status: 'fallback', loaded: 0, failed: 0, durationMs: 0 }),
+      );
+    }
+    return {
+      id: o.id,
+      type: 'custom',
+      renderingMode: '3d',
+      render: () => undefined,
+      setPlan: vi.fn(),
+      setTerrainOn: vi.fn(),
+      setSelection: vi.fn(),
+      onSeek: vi.fn(),
+      invalidate: vi.fn(),
+    };
+  },
 }));
 beforeEach(() => {
   FakeMap.instances = [];

@@ -1,6 +1,6 @@
 // Mesh factory (Requirements 2.4, 2.8 to 2.10). One merged geometry per vehicle mesh spec, so one
 // group is one draw call, and one InstancedMesh per group key present in the run. Meshes are in
-// metres, nose along +y, base at z = 0; the layer scales each instance per latitude.
+// metres, origin is the front bumper, nose along +y, base at z = 0; the layer scales each instance per latitude.
 import {
   BoxGeometry,
   BufferGeometry,

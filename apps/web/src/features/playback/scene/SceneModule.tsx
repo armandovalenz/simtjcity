@@ -62,6 +62,8 @@ export interface SceneModuleProps {
   statsRef: RefObject<{ groups: VehicleGroups; total: number }>;
   /** Called at about 1 Hz and on changes with the summary facts, `null` when there is no scene. */
   onSummary: (scene: SceneSummaryScene | null) => void;
+  /** Called when a layer switch changes (and once at mount), for the Helper context. */
+  onSwitchesChange?: (switches: SceneSwitches) => void;
   /** Floating-panel slots (`null` until mounted). All three `undefined` keeps the original block at
    *  the top right of the map. */
   slots?: {
@@ -381,6 +383,9 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   useEffect(() => {
     p.onSummary(summary);
   }, [summary]);
+  useEffect(() => {
+    p.onSwitchesChange?.(switches);
+  }, [switches]);
 
   const onSwitch = (group: SceneGroup, on: boolean): void => {
     setSwitches((s) => ({ ...s, [group]: on }));

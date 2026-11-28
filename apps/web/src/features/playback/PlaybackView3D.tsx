@@ -66,6 +66,12 @@ import { buildPlaybackLog } from './logging';
 import { useReplaySessionInternal } from './replay/ReplaySessionProvider';
 import { SceneLayers } from './SceneLayers';
 import { SceneModule } from './scene/SceneModule';
+import { DEFAULT_SWITCHES, type SceneSwitches } from './scene/SceneControls';
+import {
+  helperRunOf,
+  toHelperLayers,
+  useReplayHelperContext,
+} from './helper/replay-helper-context';
 import { bindLiveFeed } from './session/live-feed-binding';
 import { defaultView } from './session/route-run';
 import { roadKey } from './session/roads';
@@ -281,6 +287,8 @@ function PlaybackScene3D(): ReactElement {
   reducedMotionRef.current = motion.effective;
   const [camera, setCamera] = useState<CameraController | null>(null);
   const [seekSignal, setSeekSignal] = useState(0);
+  const [sceneSwitches, setSceneSwitches] = useState<SceneSwitches>(DEFAULT_SWITCHES);
+  const helperRefresh = useRef<() => void>(() => undefined);
   const onSidewalksUnavailable = useCallback(
     (outcome: { httpStatus?: number }) => {
       logger.log(
@@ -423,6 +431,12 @@ function PlaybackScene3D(): ReactElement {
       const vehicleLabel = (groupKey: string): string =>
         t(`playback.vehicleType.${groupKey}` as MessageKey);
       announceCamera({ t, vehicleLabel }, key, values);
+      // A follow started, switched or stopped: tell the Helper once the controller has settled.
+      if (key.includes('camera.follow')) {
+        queueMicrotask(() => {
+          helperRefresh.current();
+        });
+      }
       // The Live_Region already said it once: the snackbar shows the same fact without a second
       // announcement (`silent`).
       switch (key) {
@@ -459,6 +473,24 @@ function PlaybackScene3D(): ReactElement {
   );
   const cameraRef = useRef<CameraController | null>(null);
   cameraRef.current = camera;
+  // The AI Helper's view of this page (DC-52). Registered from state that changes on user actions,
+  // never from the render loop; the sim time is republished about once a second while playing.
+  helperRefresh.current = useReplayHelperContext({
+    run: helperRunOf(run),
+    clock,
+    view: '3D',
+    mode: vm.dataMode === 'LIVE' ? 'LIVE' : 'REPLAY',
+    layers: toHelperLayers({
+      sceneEnabled: clock !== null && vm.layers.has('vehicles'),
+      ...sceneSwitches,
+      congestion: congestionOn && edgeMetrics !== null,
+      pedestrians: pedestriansMounted,
+    }),
+    readFollowedVehicleId: () => {
+      const state = cameraRef.current?.state();
+      return state?.mode === 'follow' ? state.vehicleId : null;
+    },
+  });
   // Selection facts that are not camera announcements (27.14). Camera announcements keep their one
   // path above (Live_Region plus a silent snackbar); these show a snackbar, or only speak.
   const onSelectionNotice = useCallback(
@@ -903,6 +935,7 @@ function PlaybackScene3D(): ReactElement {
                 logger={logger}
                 statsRef={statsRef}
                 onSummary={setSceneFacts}
+                onSwitchesChange={setSceneSwitches}
                 slots={{ switches: switchesSlot, legend: legendSlot, notices: noticesSlot }}
               />
             </MapProvider>

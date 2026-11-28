@@ -166,14 +166,14 @@ describe('flow motion', () => {
 describe('legend colors are unchanged', () => {
   it('keeps the class to color mapping and thresholds of the ramp', () => {
     expect(DEFAULT_CONGESTION_RAMP.levels.map((l) => [l.from, l.color])).toEqual([
-      [0, '#84D89E'],
-      [2, '#E8B84A'],
-      [10, '#EE8F45'],
-      [25, '#D94A4F'],
+      [0, '#A0E0B4'],
+      [2, '#EACB6C'],
+      [10, '#E07A48'],
+      [25, '#C04A58'],
     ]);
     expect(colorForValue(DEFAULT_CONGESTION_RAMP, undefined)).toBe('#9E9E9E');
   });
   it('converts a legend hex to the exact sRGB components', () => {
-    expect(hexToRgb01('#D94A4F')).toEqual([217 / 255, 74 / 255, 79 / 255]);
+    expect(hexToRgb01('#C04A58')).toEqual([192 / 255, 74 / 255, 88 / 255]);
   });
 });

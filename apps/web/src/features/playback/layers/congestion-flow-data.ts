@@ -8,6 +8,7 @@ import {
   DEFAULT_CONGESTION_RAMP,
   flowStyleFor,
   hexToRgb01,
+  isInternalEdgeId,
   laneStrips,
   levelForValue,
   opacityForValue,
@@ -23,7 +24,7 @@ export interface FlowBuffers {
   readonly lngLat: Float64Array;
   /** `[u metres along travel, v across -1..1]` per vertex. */
   readonly uv: Float32Array;
-  /** sRGB `[r, g, b, opacity]` per vertex: the legend color, exactly, and the level's opacity. */
+  /** sRGB `[r, g, b, opacity]` per vertex: the legend color, exactly, and the level's body opacity. */
   readonly color: Float32Array;
   /** `[rate m/s, spacing m, pulse 0..1, animated 0|1]` per vertex. */
   readonly flow: Float32Array;
@@ -52,6 +53,8 @@ export function buildFlowBuffers(
   let animatedRibbons = 0;
   for (const f of roads.features) {
     if (f.kind !== 'edge' || f.geometry.type !== 'LineString') continue;
+    // Junction-internal lanes (`:J1_0`) get no ribbon: crossing ribbons inside an intersection are a tangle.
+    if (isInternalEdgeId(f.id)) continue;
     const item = byEdge.get(f.id);
     // Footways and the like are not roads a car drives on: no ribbon unless the run measured them.
     if (f.allowsVehicles === false && item === undefined) continue;

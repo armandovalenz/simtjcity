@@ -55,6 +55,7 @@ import {
 import { PedestrianToggle } from './pedestrians/PedestrianToggle';
 import { PlaybackLoadingGate } from './loading/PlaybackLoadingGate';
 import type { ChunkProgress } from './chunks/chunk-loader';
+import { useCongestionOn } from './layers/congestion-default';
 import type { ModelsState } from './layers/vehicle-layer';
 import type { PedestrianModelsState } from './layers/pedestrian-layer';
 import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
@@ -261,7 +262,6 @@ function PlaybackScene3D(): ReactElement {
   const selected = mapView?.selectedFeature;
   // The roads are also loaded for the camera bounds, the focus ranking and the pedestrian plan. A
   // failure of that optional load must not end the replay: those features just stay unavailable.
-  const [congestionOn, setCongestionOn] = useState(false);
   const roadsRequired = useRef(false);
   const onRoadsFailure = useCallback(
     (failure: Parameters<typeof dispatchFailure>[2]) => {
@@ -270,12 +270,15 @@ function PlaybackScene3D(): ReactElement {
     },
     [loadDeps, runId, dispatch],
   );
-  roadsRequired.current = selected !== undefined || congestionOn;
   // Edge metrics (Requirement 5): validated once per results view; null keeps the toggle disabled.
   const edgeMetrics = useEdgeMetrics(session.results, run, deps.fetchFn, logger, correlationId);
+  // On by default whenever the run has edge metrics; the user can turn it off for the session.
+  const [congestionOn, setCongestionChoice, congestionChoice] = useCongestionOn(edgeMetrics);
+  // A roads failure ends the replay only when the user asked for it; the default-on overlay just stays off.
+  roadsRequired.current = selected !== undefined || congestionChoice === true;
   const roads = useRoads(
     run,
-    selected !== undefined || (congestionOn && edgeMetrics !== null) || showControls,
+    selected !== undefined || congestionOn || showControls,
     deps.fetchFn,
     correlationId,
     onRoadsFailure,
@@ -483,7 +486,7 @@ function PlaybackScene3D(): ReactElement {
     layers: toHelperLayers({
       sceneEnabled: clock !== null && vm.layers.has('vehicles'),
       ...sceneSwitches,
-      congestion: congestionOn && edgeMetrics !== null,
+      congestion: congestionOn,
       pedestrians: pedestriansMounted,
     }),
     readFollowedVehicleId: () => {
@@ -813,11 +816,7 @@ function PlaybackScene3D(): ReactElement {
           data-fullscreen={fullscreen.active}
           className="relative min-h-[240px] min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-sunken"
         >
-          <StatusChips
-            mode={vm.dataMode}
-            simulated={showsRun}
-            congestionOn={congestionOn && edgeMetrics !== null}
-          >
+          <StatusChips mode={vm.dataMode} simulated={showsRun} congestionOn={congestionOn}>
             <VehicleDataIndicator
               loader={loader}
               loaderVersion={loaderVersion}
@@ -892,7 +891,7 @@ function PlaybackScene3D(): ReactElement {
                 origin={origin}
                 edgeMetrics={edgeMetrics}
                 congestionOn={congestionOn}
-                onCongestionChange={setCongestionOn}
+                onCongestionChange={setCongestionChoice}
                 deps={deps}
                 logger={logger}
                 runId={runId}

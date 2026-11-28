@@ -68,7 +68,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
       },
       { timeout: 30_000 },
     );
-    fireEvent.click(button);
+    // On by default once the run has edge metrics: no click needed.
     await waitFor(
       () => {
         const map = captured.maps.at(-1) as MlMap;
@@ -112,6 +112,13 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     await waitFor(() => {
       expect((captured.maps.at(-1) as MlMap).getLayer(LAYER_IDS.congestion)).toBeUndefined();
     });
+    expect(button.getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByText('Mean occupancy over the run (%)')).toBeNull();
+    // The choice sticks: turning it on again mounts the layer again.
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect((captured.maps.at(-1) as MlMap).getLayer(LAYER_IDS.congestion)).toBeDefined();
+    });
   }, 60_000);
 
   it('keeps the toggle disabled with the existing copy when the checksum fails (5.5)', async () => {
@@ -129,6 +136,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
       expect(h.logger.entries.some((e) => e.event === 'PLAYBACK_CHECKSUM_MISMATCH')).toBe(true);
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('aria-checked')).toBe('false'); // no metrics: off, never default-on
     expect(
       screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();

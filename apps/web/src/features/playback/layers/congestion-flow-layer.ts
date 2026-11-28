@@ -24,7 +24,13 @@ import {
   ShaderMaterial,
   WebGLRenderer,
 } from 'three';
-import { TERRAIN_EXAGGERATION, type ElevationSampler, type SimulationClock } from '@simtj/playback';
+import {
+  FLOW_BAND_LIGHTEN,
+  FLOW_BAND_MAX_ALPHA,
+  TERRAIN_EXAGGERATION,
+  type ElevationSampler,
+  type SimulationClock,
+} from '@simtj/playback';
 import { chooseCongestionAnchor, type CongestionMap } from './congestion-layer';
 import type { FlowBuffers } from './congestion-flow-data';
 import { LAYER_IDS } from './layer-ids';
@@ -71,34 +77,31 @@ varying vec4 vColor;
 varying vec4 vFlow;
 void main() {
   float across = abs(vUv.y);
-  float mask = 1.0 - smoothstep(0.55, 1.0, across);
-  float alpha = vColor.a;
+  // A faint soft edge only: the body is flat, then fades over the outer third of the strip.
+  float mask = 1.0 - smoothstep(0.7, 1.0, across);
+  float body = mask * vColor.a;
+  float outA = body;
   vec3 rgb = vColor.rgb;
-  float outA;
-  if (vFlow.w < 0.5) {
-    // No data: flat and static.
-    outA = mask * alpha;
-  } else {
+  if (vFlow.w > 0.5) {
     float spacing = max(vFlow.y, 1.0);
     float offset = vFlow.x * uTime * uMotion;
     // The band centre lags toward the lane edges: a chevron whose tip points the way traffic goes.
     float s = (vUv.x + across * 1.6 - offset) / spacing;
     float d = abs(fract(s + 0.5) - 0.5);
-    float w = 0.13;
-    float core = exp(-pow(d / w, 2.0));
-    float halo = 0.35 * exp(-pow(d / (w * 2.6), 2.0));
-    float band = clamp(core + halo, 0.0, 1.0);
-    float breathe = 1.0 - vFlow.z * 0.4 * (0.5 + 0.5 * sin(uTime * 2.2 * uMotion - vUv.x * 0.35));
-    outA = mask * alpha * (0.4 + 0.75 * band * breathe);
-    rgb = mix(rgb, vec3(1.0), 0.5 * core * breathe);
+    float w = 0.06;
+    float band = exp(-pow(d / w, 2.0)) * (1.0 - smoothstep(0.35, 0.8, across));
+    float breathe = 1.0 - vFlow.z * 0.3 * (0.5 + 0.5 * sin(uTime * 2.2 * uMotion - vUv.x * 0.35));
+    // A thin, low-contrast highlight: the class color lightened, never more than 0.30 alpha.
+    float bandA = ${FLOW_BAND_MAX_ALPHA.toFixed(2)} * band * breathe * mask;
+    vec3 hl = mix(rgb, vec3(1.0), ${FLOW_BAND_LIGHTEN.toFixed(2)});
+    outA = body + bandA * (1.0 - body);
+    if (outA > 0.0) rgb = (rgb * body + hl * bandA * (1.0 - body)) / outA;
   }
-  outA = min(outA, 1.0);
   if (outA < 0.004) discard;
   // The map's framebuffer holds premultiplied alpha.
   gl_FragColor = vec4(rgb * outA, outA);
 }
 `;
-
 export interface CongestionFlowOptions {
   id: typeof LAYER_IDS.congestion;
   /** Study area bounding box centre: the origin of the scene metres. */

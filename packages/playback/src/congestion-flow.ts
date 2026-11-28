@@ -7,9 +7,9 @@ import { localFrame, toLngLat, toLocal, type Pos } from './scene/local-meters.js
 /** SUMO's default lane width, used because the roads artifact carries a lane count, not a width. */
 export const DEFAULT_LANE_WIDTH_METERS = 3.2;
 /** Gap between a ribbon and the edge of its lane on each side, so the road stays readable. */
-export const RIBBON_INSET_METERS = 0.25;
+export const RIBBON_INSET_METERS = 0.6;
 /** Gap left between the end of a ribbon and the end of its edge (the junction). */
-export const RIBBON_END_GAP_METERS = 0.3;
+export const RIBBON_END_GAP_METERS = 1;
 /** Segments of each rounded end. */
 export const RIBBON_CAP_SEGMENTS = 6;
 /** Lower bound on the half miter length, so a sharp bend cannot throw a spike across the road. */
@@ -225,8 +225,8 @@ export const FLOW_RATE_PER_MPS = 1;
 export const FLOW_MIN_RATE_MPS = 1.5;
 export const FLOW_MAX_RATE_MPS = 16;
 /** Band spacing along the ribbon: sparse streaks at the free-flow end, dense bands at the congested end. */
-export const FLOW_SPARSE_SPACING_METERS = 22;
-export const FLOW_DENSE_SPACING_METERS = 6;
+export const FLOW_SPARSE_SPACING_METERS = 30;
+export const FLOW_DENSE_SPACING_METERS = 10;
 /** Mean speed assumed per level only when an edge has a level but no speed (the metrics have both). */
 const FLOW_FALLBACK_FAST_MPS = 11;
 const FLOW_FALLBACK_SLOW_MPS = 1.5;
@@ -301,4 +301,16 @@ export function flowOffsetMeters(
 export function hexToRgb01(hex: string): [number, number, number] {
   const c = (i: number): number => Number.parseInt(hex.slice(i, i + 2), 16) / 255;
   return [c(1), c(3), c(5)];
+}
+
+/** Highest total alpha a moving highlight band may add on top of the ribbon body. */
+export const FLOW_BAND_MAX_ALPHA = 0.3;
+/** How far a band's color is lightened toward white, from the class color (about +15 to 20 % lightness). */
+export const FLOW_BAND_LIGHTEN = 0.28;
+/**
+ * SUMO internal edges (`:J1_0`: the lanes inside a junction) get no ribbon: the crossing paths of an
+ * intersection would draw as a tangle, and a vehicle there is not on a road segment.
+ */
+export function isInternalEdgeId(edgeId: string): boolean {
+  return edgeId.startsWith(':');
 }

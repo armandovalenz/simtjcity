@@ -1,6 +1,10 @@
 // Chat state for the AI Helper widget: the transcript, one pending turn, and retry with the same
 // idempotency key. History lives in memory only; nothing is written to storage.
-import { MAX_HELPER_ID_LIST } from '@simtj/contracts';
+import {
+  MAX_HELPER_ID_LIST,
+  MAX_HELPER_PLAYBACK_LAYERS,
+  type HelperPlaybackContext,
+} from '@simtj/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ApiClient } from '../api/api-client';
 import type { ClientError } from '../api/types';
@@ -36,6 +40,17 @@ export interface UseHelperChat {
   readonly retry: () => void;
 }
 
+/** The playback context as sent: the position is rounded to 0.1 s and kept inside the run. */
+function snapshotPlayback(playback: HelperPlaybackContext): HelperPlaybackContext {
+  const duration = playback.durationSeconds;
+  const rounded = Math.round(playback.simTimeSeconds * 10) / 10;
+  const simTimeSeconds = Number.isFinite(rounded) ? Math.min(Math.max(rounded, 0), duration) : 0;
+  return {
+    ...playback,
+    simTimeSeconds,
+    layers: playback.layers.slice(0, MAX_HELPER_PLAYBACK_LAYERS),
+  };
+}
 /** The request body for one turn. Pure, so it can be tested without React. */
 export function buildChatRequest(args: {
   projectId: string;
@@ -50,6 +65,9 @@ export function buildChatRequest(args: {
     (ids ?? []).slice(0, MAX_HELPER_ID_LIST);
   // An edge or junction ID is meaningless without its network revision (contract invariant).
   const hasRevision = context.networkRevisionId !== undefined;
+  const hasRun = context.scenarioId !== undefined && context.runId !== undefined;
+  const playback =
+    hasRun && context.playback !== undefined ? snapshotPlayback(context.playback) : null;
   return {
     projectId: args.projectId,
     ...(context.areaId === undefined ? {} : { areaId: context.areaId }),
@@ -61,6 +79,8 @@ export function buildChatRequest(args: {
     ...(context.networkRevisionId === undefined
       ? {}
       : { networkRevisionId: context.networkRevisionId }),
+    // A run is meaningless without its scenario (contract invariant).
+    ...(hasRun ? { runId: context.runId } : {}),
     sessionId: args.sessionId,
     idempotencyKey: args.idempotencyKey,
     message: args.message,
@@ -70,6 +90,7 @@ export function buildChatRequest(args: {
       selectedJunctionIds: hasRevision ? cap(context.selectedJunctionIds) : [],
       selectedTransitRouteIds: cap(context.selectedTransitRouteIds),
       ...(context.activeTool === undefined ? {} : { activeTool: context.activeTool }),
+      ...(playback === null ? {} : { playback }),
     },
   };
 }

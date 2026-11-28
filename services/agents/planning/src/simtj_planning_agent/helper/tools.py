@@ -141,6 +141,7 @@ class HelperScope:
     correlation_id: str
     scenario_id: str | None = None
     scenario_version_id: str | None = None
+    run_id: str | None = None  # the run open in the replay (DC-52); needs a scenario
 
 
 def _ids(args: Mapping[str, Any], name: str) -> list[str]:
@@ -177,6 +178,7 @@ class HelperToolset:
             area_id=scope.area_id,
             scenario_id=scope.scenario_id,
             scenario_version_id=scope.scenario_version_id,
+            run_id=scope.run_id,
             client=client,
             citations=citations,
         )

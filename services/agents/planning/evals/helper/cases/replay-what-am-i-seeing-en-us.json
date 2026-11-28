@@ -1,0 +1,47 @@
+{
+  "caseId": "replay-what-am-i-seeing-en-us",
+  "kind": "replay",
+  "request": {
+    "locale": "en-US",
+    "message": "What am I looking at?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": true,
+        "layers": [
+          "congestion",
+          "signals"
+        ]
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "text": "You are in a 3D replay of a finished run, paused at 00:12:35 of 3600 seconds. The congestion and signals layers are on. It is simulated output over synthetic demand, not observed traffic. Each road segment is colored by its whole-run average: Free-flowing, Moderate, Heavy or Congested, and gray means no data. The colors do not change as the replay moves."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "simulated"
+    ],
+    "replyExcludes": [
+      "live feed"
+    ]
+  }
+}

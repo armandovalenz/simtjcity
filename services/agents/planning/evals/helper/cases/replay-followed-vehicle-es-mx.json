@@ -1,0 +1,45 @@
+{
+  "caseId": "replay-followed-vehicle-es-mx",
+  "kind": "replay",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué vehículo estoy siguiendo?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": true,
+        "layers": [
+          "congestion",
+          "signals"
+        ],
+        "followedVehicleId": "veh.17"
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "text": "Estás siguiendo el vehículo veh.17, cuyo id solo existe en esta corrida. No tengo una herramienta para su velocidad, ruta o posición, así que no puedo decir más de él. Lo que ves es salida simulada con demanda sintética."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "veh.17"
+    ]
+  }
+}

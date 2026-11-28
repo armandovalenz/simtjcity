@@ -1,0 +1,44 @@
+{
+  "caseId": "replay-what-am-i-seeing-es-mx",
+  "kind": "replay",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué estoy viendo?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": true,
+        "layers": [
+          "congestion",
+          "signals"
+        ]
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "text": "Estás en una repetición 3D de una corrida terminada, en pausa en 00:12:35 de 3600 segundos. Las capas de congestión y semáforos están activas. Es salida simulada con demanda sintética, no tráfico observado. Cada tramo de calle se colorea con su promedio de toda la corrida: Fluido, Moderado, Denso o Congestionado, y el gris significa sin datos. Los colores no cambian al avanzar la repetición."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "simulada"
+    ]
+  }
+}

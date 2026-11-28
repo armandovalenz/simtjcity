@@ -1,0 +1,66 @@
+{
+  "caseId": "replay-live-run-es-mx",
+  "kind": "replay",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Ya puedo ver los resultados de esta corrida?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "LIVE",
+        "view": "2D",
+        "simTimeSeconds": 95,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": false,
+        "layers": []
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-running"
+  },
+  "world": {
+    "runningRun": true
+  },
+  "turns": [
+    {
+      "tool": "list_runs",
+      "id": "t0",
+      "input": {}
+    },
+    {
+      "tool": "get_run_results",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Todavía no. Esta corrida, run-fixture-running, sigue en estado RUNNING, así que sus resultados aún no son finales y no puedo darlos. Lo que ves en modo LIVE es salida simulada con demanda sintética, no tráfico observado."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-running"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      }
+    ],
+    "toolsCalled": [
+      "list_runs",
+      "get_run_results"
+    ],
+    "replyContainsAny": [
+      "aún no son finales"
+    ]
+  }
+}

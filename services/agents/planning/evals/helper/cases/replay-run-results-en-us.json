@@ -1,0 +1,76 @@
+{
+  "caseId": "replay-run-results-en-us",
+  "kind": "replay",
+  "request": {
+    "locale": "en-US",
+    "message": "What are the results of this run?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": true,
+        "layers": [
+          "congestion",
+          "signals"
+        ]
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "tool": "get_run_results",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "This run, run-fixture-zona-rio-base, is simulated with synthetic demand. These are whole-run values from its result manifest, not values at the current moment: mean travel time 212.4 seconds, mean waiting time 48.7 seconds, total delay 15320 seconds, throughput 2875 vehicles and 2.1 stops on average."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "metric",
+        "id": "meanTravelTimeSeconds"
+      },
+      {
+        "type": "metric",
+        "id": "meanWaitingTimeSeconds"
+      },
+      {
+        "type": "metric",
+        "id": "totalDelaySeconds"
+      },
+      {
+        "type": "metric",
+        "id": "throughputVehicles"
+      },
+      {
+        "type": "metric",
+        "id": "meanStopCount"
+      }
+    ],
+    "toolsCalled": [
+      "get_run_results"
+    ],
+    "replyContainsAny": [
+      "whole-run"
+    ]
+  }
+}

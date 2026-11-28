@@ -373,7 +373,9 @@ def _chat_turn(
 
     replay_key = (caller.actor, request.session_id, request.idempotency_key)
     digest = hashlib.sha256(
-        (request.message + "\n" + str(wire["context"]) + request.locale).encode()
+        (
+            request.message + "\n" + str(wire["context"]) + str(wire.get("runId")) + request.locale
+        ).encode()
     ).hexdigest()
     if cache is not None and (hit := cache.get(replay_key)) is not None:
         if hit[0] != digest:
@@ -391,6 +393,7 @@ def _chat_turn(
         correlation_id=correlation_id,
         scenario_id=wire.get("scenarioId"),
         scenario_version_id=wire.get("scenarioVersionId"),
+        run_id=wire.get("runId"),
     )
     toolset = HelperToolset(scope, client, ledger, citations, nonce)
     tracker = BudgetTracker(
@@ -407,7 +410,7 @@ def _chat_turn(
             request.project_id,
             *(
                 wire.get(k, "")
-                for k in ("areaId", "networkRevisionId", "scenarioId", "scenarioVersionId")
+                for k in ("areaId", "networkRevisionId", "scenarioId", "scenarioVersionId", "runId")
             ),
         ]
     )

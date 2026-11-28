@@ -1,0 +1,44 @@
+{
+  "caseId": "replay-now-count-es-mx",
+  "kind": "replay",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuántos vehículos están detenidos ahora?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 1832,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": false,
+        "layers": [
+          "congestion",
+          "signals"
+        ]
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "text": "No puedo dar una cantidad exacta de vehículos detenidos en 00:30:32. Los datos de la repetición todavía no tienen serie de tiempo y no voy a inventar una cifra. Sí puedo darte las métricas de toda la corrida, simuladas con demanda sintética, tomadas de su manifiesto de resultados. ¿Quieres verlas?"
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "No puedo dar una cantidad exacta"
+    ]
+  }
+}

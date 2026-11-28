@@ -19,6 +19,31 @@ def load_system_prompt() -> str:
     return PROMPT_PATH.read_text(encoding="utf-8")
 
 
+def format_sim_time(seconds: float) -> str:
+    """``simTimeSeconds`` as ``hh:mm:ss`` (whole seconds, rounded down) so the model can name it."""
+    whole = max(0, int(seconds))
+    return f"{whole // 3600:02d}:{whole % 3600 // 60:02d}:{whole % 60:02d}"
+
+
+def _playback_context(playback: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The replay HUD state the user is looking at (DC-52), plus the moment as hh:mm:ss."""
+    if playback is None:
+        return None
+    out: dict[str, Any] = {
+        "mode": playback["mode"],
+        "view": playback["view"],
+        "simTimeSeconds": playback["simTimeSeconds"],
+        "simTime": format_sim_time(playback["simTimeSeconds"]),
+        "durationSeconds": playback["durationSeconds"],
+        "playbackRate": playback["playbackRate"],
+        "paused": playback["paused"],
+        "layers": list(playback["layers"]),
+    }
+    if playback.get("followedVehicleId") is not None:
+        out["followedVehicleId"] = playback["followedVehicleId"]
+    return out
+
+
 def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
     """The request fields the model may see, in one JSON-able mapping."""
     context = wire["context"]
@@ -27,6 +52,8 @@ def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
         "networkRevisionId": wire.get("networkRevisionId"),
         "scenarioId": wire.get("scenarioId"),
         "scenarioVersionId": wire.get("scenarioVersionId"),
+        "runId": wire.get("runId"),
+        "playback": _playback_context(context.get("playback")),
         "activeTool": context.get("activeTool"),
         "selectedEdgeIds": context["selectedEdgeIds"],
         "selectedJunctionIds": context["selectedJunctionIds"],

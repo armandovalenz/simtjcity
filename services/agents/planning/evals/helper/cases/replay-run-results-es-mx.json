@@ -1,0 +1,73 @@
+{
+  "caseId": "replay-run-results-es-mx",
+  "kind": "replay",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuáles son los resultados de esta corrida?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "playback": {
+        "mode": "REPLAY",
+        "view": "2D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": true,
+        "layers": []
+      }
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "runId": "run-fixture-zona-rio-base"
+  },
+  "turns": [
+    {
+      "tool": "get_run_results",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Esta corrida, run-fixture-zona-rio-base, es simulada con demanda sintética. Son valores de toda la corrida tomados de su manifiesto de resultados, no del momento actual: tiempo medio de viaje 212.4 segundos, espera media 48.7 segundos, demora total 15320 segundos, flujo 2875 vehículos y 2.1 paradas en promedio."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "metric",
+        "id": "meanTravelTimeSeconds"
+      },
+      {
+        "type": "metric",
+        "id": "meanWaitingTimeSeconds"
+      },
+      {
+        "type": "metric",
+        "id": "totalDelaySeconds"
+      },
+      {
+        "type": "metric",
+        "id": "throughputVehicles"
+      },
+      {
+        "type": "metric",
+        "id": "meanStopCount"
+      }
+    ],
+    "toolsCalled": [
+      "get_run_results"
+    ],
+    "replyContainsAny": [
+      "toda la corrida"
+    ]
+  }
+}

@@ -195,6 +195,30 @@ def _scenario_turns_en() -> list[dict[str, Any]]:
     ]
 
 
+REPLAY_CONTEXT: Final = {
+    **NO_SELECTION,
+    "playback": {
+        "mode": "REPLAY",
+        "view": "3D",
+        "simTimeSeconds": 755.6,
+        "durationSeconds": 3600,
+        "playbackRate": 2,
+        "paused": True,
+        "layers": ["congestion"],
+        "followedVehicleId": "veh.17",
+    },
+}
+REPLAY_REQUEST: Final = {
+    **SCENARIO_REQUEST,
+    "runId": "run-fixture-zona-rio-base",
+    "context": REPLAY_CONTEXT,
+}
+
+
+def _replay_results_turns(text: str) -> list[dict[str, Any]]:
+    return [tool_turn("get_run_results", "t1"), text_turn(text)]
+
+
 def _replay_with_new_correlation() -> dict[str, Any]:
     cache = IdempotencyCache()
     turns = [text_turn("A junction is where road segments meet.")]
@@ -252,6 +276,32 @@ CASES: Final[dict[str, Case]] = {
     ),
     "success-scenario-citations-en-us": (
         lambda: _turn(_scenario_turns_en(), locale="en-US", **SCENARIO_REQUEST),
+        "response",
+        None,
+    ),
+    "success-replay-run-results-es-mx": (
+        lambda: _turn(
+            _replay_results_turns(
+                "Esta corrida simulada, run-fixture-zona-rio-base, con demanda sintética, "
+                "reporta en su manifiesto de resultados, para toda la corrida, un tiempo de "
+                "viaje medio de 212.4 segundos. Ahora, en 00:12:35, no tengo conteos."
+            ),
+            locale="es-MX",
+            **REPLAY_REQUEST,
+        ),
+        "response",
+        None,
+    ),
+    "success-replay-run-results-en-us": (
+        lambda: _turn(
+            _replay_results_turns(
+                "This simulated run, run-fixture-zona-rio-base, with synthetic demand, reports "
+                "in its result manifest, for the whole run, a mean travel time of 212.4 seconds. "
+                "I have no counts at 00:12:35."
+            ),
+            locale="en-US",
+            **REPLAY_REQUEST,
+        ),
         "response",
         None,
     ),
@@ -540,6 +590,23 @@ def test_scenario_citations_are_accepted_by_the_ts_contracts_in_their_dc51_shape
     }
     assert all(c["source"] != "MEMORY" for c in body["citations"])
     assert "sintética" in body["reply"] or "synthetic" in body["reply"]
+
+
+@pytest.mark.parametrize(
+    "name", ["success-replay-run-results-es-mx", "success-replay-run-results-en-us"]
+)
+def test_replay_replies_with_run_and_metric_citations_are_accepted_by_the_ts_contracts(
+    name: str, outcomes: dict[str, tuple[dict[str, Any], dict[str, Any]]]
+) -> None:
+    """Validates DC-52: a reply to a replay request cites the open run and its whole-run metric."""
+    body, result = outcomes[name]
+    assert result["valid"] and result["schema"] == "HelperChatResponse", result
+    assert body["reply"] not in UNVERIFIED_NUMBER_REPLIES.values()  # 00:12:35 passed the guard
+    runs = [c for c in body["citations"] if c["type"] == "run"]
+    assert [c["runId"] for c in runs] == ["run-fixture-zona-rio-base"]
+    metrics = [c for c in body["citations"] if c["type"] == "metric"]
+    assert {c["metric"] for c in metrics} >= {"meanTravelTimeSeconds"}
+    assert {c["source"] for c in metrics} == {"RESULT_MANIFEST"}
 
 
 def test_the_ts_validator_rejects_a_metric_citation_not_from_the_result_manifest() -> None:

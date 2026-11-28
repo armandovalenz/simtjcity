@@ -118,24 +118,36 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
 
 def _request_texts(case: dict[str, Any]) -> list[str]:
     request = case_request(case)
+    playback = request["context"].get("playback")
+    moment = []
+    if playback is not None:  # the HUD moment as hh:mm:ss, computed here and not by the chat code
+        whole = int(playback["simTimeSeconds"])
+        moment = [f"{whole // 3600:02d}:{(whole // 60) % 60:02d}:{whole % 60:02d}"]
     return [
         request["message"],
         str(request["context"]),
+        *moment,
         *(
             request.get(k, "")
-            for k in ("projectId", "areaId", "networkRevisionId", "scenarioVersionId")
+            for k in ("projectId", "areaId", "networkRevisionId", "scenarioVersionId", "runId")
         ),
     ]
 
 
 def test_dataset_composition() -> None:
     cases = [load_helper_case(i) for i in helper_case_ids()]
-    assert 24 <= len(cases) <= 45
+    assert 24 <= len(cases) <= 60
     locales = Counter(c["request"]["locale"] for c in cases)
     assert set(locales) == {"en-US", "es-MX"} and min(locales.values()) >= 10
     kinds = {c["kind"] for c in cases}
     assert {"term", "map", "transit", "refusal", "labeling", "missing-data", "injection"} <= kinds
-    assert "scenario" in kinds
+    assert "scenario" in kinds and "replay" in kinds
+    replay = [c for c in cases if c["kind"] == "replay"]
+    assert {c["request"]["locale"] for c in replay} == {"en-US", "es-MX"}
+    asked_replay = " ".join(c["request"]["message"].lower() for c in replay)
+    for question in ("¿qué estoy viendo?", "ahora", "results of this run", "vehicle"):
+        assert question in asked_replay
+    assert any(c["request"]["context"]["playback"]["mode"] == "LIVE" for c in replay)
     asked = " ".join(c["request"]["message"].lower() for c in cases)
     for question in ("what scenario is configured", "what changed in this version"):
         assert question in asked

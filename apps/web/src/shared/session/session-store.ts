@@ -4,6 +4,9 @@ import type { Role } from '@simtj/contracts';
 
 export type ProjectId = string;
 
+/** How the session was established. Non-secret; absent means `emailCode`. */
+export type SignInMethod = 'emailCode' | 'password';
+
 /** Held in memory only. Claims and cache keys use `userSub`, never email or name (1.13). */
 export interface SessionClaims {
   readonly userSub: string;
@@ -11,6 +14,7 @@ export interface SessionClaims {
   readonly email?: string;
   readonly role: Role | null;
   readonly origin: string;
+  readonly signInMethod?: SignInMethod;
   readonly accessExp: number;
 }
 

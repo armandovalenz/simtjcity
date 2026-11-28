@@ -36,6 +36,8 @@ export const RuntimeConfigSchema = z
     tileAttribution: z.string().min(1).max(500),
     fallbackMode: z.enum(['off', 'precomputed']),
     emailSandbox: z.boolean(),
+    /** Dev-only demo password sign-in (exception to D-03). Absent means false. */
+    demoPasswordLogin: z.boolean().optional(),
     terrainSourceUrl: httpsUrl.optional(),
   })
   .strict()

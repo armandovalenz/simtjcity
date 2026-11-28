@@ -10,5 +10,6 @@
   "tileApiKey": "FAKEKEY1234",
   "tileAttribution": "Example attribution (fake)",
   "fallbackMode": "off",
-  "emailSandbox": true
+  "emailSandbox": true,
+  "demoPasswordLogin": false
 }

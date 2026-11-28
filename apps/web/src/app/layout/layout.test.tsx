@@ -3,6 +3,7 @@
 // 17.18, 19.1
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { useState, type ReactElement } from 'react';
 import { Link, MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +19,11 @@ import {
 import type { Locale } from '../../shared/i18n/locale';
 import { createRecordingLogger } from '../../shared/logging/testing';
 import { installSessionReader } from '../../shared/session/active-session';
-import { createSessionStore, type SessionClaims } from '../../shared/session/session-store';
+import {
+  createSessionStore,
+  type SessionClaims,
+  type SignInMethod,
+} from '../../shared/session/session-store';
 import { LayoutShell } from './LayoutShell';
 import type { TitleRouteId } from './RouteFocus';
 
@@ -33,6 +38,7 @@ function env(locale: Locale): LocaleEnvironment {
 function setup(
   role: SessionClaims['role'],
   origin: 'managedLogin' | 'sessionHook' = 'managedLogin',
+  signInMethod?: SignInMethod,
 ): void {
   const { reader, writer } = createSessionStore();
   installSessionReader(reader);
@@ -43,6 +49,7 @@ function setup(
     email: 'ada@example.invalid',
     role,
     origin,
+    ...(signInMethod === undefined ? {} : { signInMethod }),
     accessExp: 2_000_000_000,
   });
 }
@@ -140,6 +147,39 @@ describe('Account_Menu', () => {
     expect(screen.getByText('Signed in with email code')).toBeTruthy();
   });
 
+  it.each([
+    ['en-US', 'Signed in with password (demo account)'],
+    ['es-MX', 'Sesión iniciada con contraseña (cuenta demo)'],
+  ] as const)('shows the demo password line for a password session, %s', (locale, line) => {
+    setup('simtj-player', 'managedLogin', 'password');
+    renderShell(locale);
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByText(/email code|código por correo/u)).toBeNull();
+  });
+  it.each([
+    ['en-US', 'Signed in with email code'],
+    ['es-MX', 'Sesión iniciada con código por correo'],
+  ] as const)('shows the email-code line when the method is explicit, %s', (locale, line) => {
+    setup('simtj-player', 'managedLogin', 'emailCode');
+    renderShell(locale);
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+  it.each(['en-US', 'es-MX'] as const)(
+    'has no axe violations with a password session menu open, %s',
+    async (locale) => {
+      setup('simtj-admin', 'managedLogin', 'password');
+      const { container } = renderShell(locale);
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: /Account menu|Menú de cuenta/u }));
+      const results = await axe.run(document.body, {
+        // Contrast needs a browser; `region` flags the portal root, which has no page landmark here.
+        rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+      });
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html ?? ''}`)).toEqual([]);
+      expect(container).toBeTruthy();
+    },
+  );
   it('omits the email-code line for a sessionHook session', () => {
     setup('simtj-player', 'sessionHook');
     renderShell();

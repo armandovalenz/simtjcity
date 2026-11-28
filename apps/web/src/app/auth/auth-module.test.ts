@@ -77,6 +77,7 @@ describe('Auth_Module', () => {
     expect(exchange.get('redirect_uri')).toBe(`${TEST_ORIGIN}/auth/callback`);
     expect(exchange.get('client_id')).toBe(CLIENT);
     expect(env.claimsLog.at(-1)?.role).toBe('simtj-player');
+    expect(env.claimsLog.at(-1)?.signInMethod).toBe('emailCode');
   });
 
   it('uses lang=es for es-MX', async () => {

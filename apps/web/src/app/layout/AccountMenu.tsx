@@ -107,7 +107,13 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
             {claims?.email === undefined ? null : <li className="text-muted">{claims.email}</li>}
             <li className="text-muted">{t(role === null ? 'roles.none' : `roles.${role}`)}</li>
             {claims?.origin === 'managedLogin' ? (
-              <li className="text-muted">{t('auth.signedInWithEmailCode')}</li>
+              <li className="text-muted">
+                {t(
+                  claims.signInMethod === 'password'
+                    ? 'auth.signedInWithPassword'
+                    : 'auth.signedInWithEmailCode',
+                )}
+              </li>
             ) : null}
             {canManageUsers ? (
               <li>

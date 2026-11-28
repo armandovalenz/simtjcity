@@ -1,6 +1,6 @@
 // Token checks (Requirements 1.5, 13.6, 16.4). Pure; the signature is not verified (see jwt.ts).
 import { UUID_PATTERN } from '@simtj/contracts';
-import type { SessionClaims } from '../../shared/session/session-store';
+import type { SessionClaims, SignInMethod } from '../../shared/session/session-store';
 import { decodeJwtPayload } from './jwt';
 import { deriveCurrentRole } from './current-role';
 import type { TokenSet } from './token-store';
@@ -16,6 +16,8 @@ export interface TokenExpectations {
   nowSeconds: number;
   /** Defaults to `managedLogin`. */
   origin?: TokenOrigin;
+  /** Defaults to `emailCode`. */
+  signInMethod?: SignInMethod;
 }
 
 export type TokenCheck =
@@ -66,6 +68,7 @@ export function validateTokens(
       ...(typeof email === 'string' ? { email } : {}),
       role: deriveCurrentRole(id['cognito:groups']),
       origin: e.origin ?? 'managedLogin',
+      signInMethod: e.signInMethod ?? 'emailCode',
       accessExp,
     },
   };

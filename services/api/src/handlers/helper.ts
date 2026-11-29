@@ -6,7 +6,9 @@ import {
   FIELD_ERROR_MESSAGES,
   ID_SCHEMAS,
   type FieldError,
+  type HelperAgentChatResponse,
   type HelperChatRequest,
+  type HelperChatResponse,
   type HelperMemoryClearRequest,
   type HelperMemoryListRequest,
 } from '@simtj/contracts';
@@ -21,6 +23,9 @@ import {
   chatRuntimeSessionId,
   memoryRuntimeSessionId,
 } from '../domain/helper-chat.js';
+import { persistHelperProposal } from '../domain/helper-proposals.js';
+import { proposalFailureMessage } from '../domain/helper-proposal-messages.js';
+import { enginePatchSetValidator, type PatchSetValidator } from '../domain/patch-set-validation.js';
 import { readIdempotencyKey } from '../http/body.js';
 import { createDispatcher } from '../http/dispatch.js';
 import { DomainError } from '../http/errors.js';
@@ -96,8 +101,82 @@ async function callAgent<T>(
   }
 }
 
+/** `failureCategory` of a refused proposal in the log line: the key without its prefix. */
+const refusalCategory = (failure: string): string =>
+  failure === 'PROPOSAL_RATE_LIMITED' ? 'RATE_LIMITED' : failure.replace(/^PROPOSAL_/, '');
+
+/**
+ * Turns the agent's reply into the public reply (17.5, 17.9 to 17.13, 17.52, 17.60). A
+ * `proposeScenarioEdit` draft is stored and replaced by exactly one `reviewScenarioProposal`
+ * card, or dropped and replaced by a fixed message; the browser never sees the draft.
+ */
+async function publicReply(
+  ctx: RequestContext<HelperChatRequest, unknown, ProjectPath>,
+  reply: HelperAgentChatResponse,
+  validator: PatchSetValidator,
+): Promise<HelperChatResponse> {
+  const { projectId } = ctx.path;
+  const others: HelperChatResponse['uiActions'] = [];
+  let draft:
+    | Extract<HelperAgentChatResponse['uiActions'][number], { type: 'proposeScenarioEdit' }>
+    | undefined;
+  for (const action of reply.uiActions) {
+    if (action.type === 'proposeScenarioEdit') draft = action;
+    else others.push(action);
+  }
+  const rest = {
+    sessionId: reply.sessionId,
+    reply: reply.reply,
+    citations: reply.citations,
+    disclosure: reply.disclosure,
+    correlationId: reply.correlationId,
+    ...(reply.usage === undefined ? {} : { usage: reply.usage }),
+  };
+  if (draft === undefined) return { ...rest, uiActions: others };
+  const fields = {
+    requestId: ctx.requestId,
+    correlationId: ctx.correlationId,
+    projectId,
+    ...(ctx.body.scenarioVersionId === undefined
+      ? {}
+      : { scenarioVersionId: ctx.body.scenarioVersionId }),
+  };
+  const outcome = await persistHelperProposal(ctx.deps, {
+    projectId,
+    sub: ctx.caller.sub,
+    role: ctx.caller.role,
+    request: ctx.body,
+    draft,
+    correlationId: ctx.correlationId,
+    requestId: ctx.requestId,
+    validator,
+  });
+  if (outcome.kind === 'STORED') {
+    ctx.deps.logger.log('info', 'helper_proposal.persisted', {
+      ...fields,
+      proposalId: outcome.card.proposalId,
+      candidateId: outcome.card.candidateId,
+      ...(outcome.replay ? { step: 'replay' } : {}),
+    });
+    return { ...rest, uiActions: [...others, outcome.card] };
+  }
+  ctx.deps.logger.log('warn', 'helper_proposal.refused', {
+    ...fields,
+    failureCategory: refusalCategory(outcome.failure),
+  });
+  return {
+    ...rest,
+    reply: proposalFailureMessage(ctx.body.locale, outcome.failure, outcome.featureIds),
+    citations: [],
+    uiActions: others,
+  };
+}
+
 /** `POST …/ai/helper/chat`: one user turn. The agent's reply is validated before it returns. */
-export function makeHelperChatRoute(agent: HelperAgent) {
+export function makeHelperChatRoute(
+  agent: HelperAgent,
+  validator: PatchSetValidator = enginePatchSetValidator,
+) {
   return route<HelperChatRequest, undefined, ProjectPath>(
     {
       routeKey: HELPER_CHAT_ROUTE,
@@ -112,14 +191,14 @@ export function makeHelperChatRoute(agent: HelperAgent) {
       checkBodyScope(ctx);
       const { body, path, caller } = ctx;
       const call = agentCall(ctx, chatRuntimeSessionId(path.projectId, body.sessionId, caller.sub));
-      const reply = await callAgent(ctx, async () =>
-        checkAgentReply('HelperChatResponse', await agent.chat(call, body), {
+      const agentReply = await callAgent(ctx, async () =>
+        checkAgentReply('HelperAgentChatResponse', await agent.chat(call, body), {
           correlationId: ctx.correlationId,
           projectId: path.projectId,
           sessionId: body.sessionId,
         }),
       );
-      return { status: 200, body: reply };
+      return { status: 200, body: await publicReply(ctx, agentReply, validator) };
     },
   );
 }

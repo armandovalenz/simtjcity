@@ -8,8 +8,8 @@ import {
   type HelperChatRequest,
 } from '@simtj/contracts';
 import {
+  helperAgentChatResponseArbitrary,
   helperChatRequestArbitrary,
-  helperChatResponseArbitrary,
   helperMemoryClearRequestArbitrary,
   helperMemoryClearResponseArbitrary,
   helperMemoryListResponseArbitrary,
@@ -38,6 +38,11 @@ import {
 } from './helper.js';
 
 const T0 = '2026-01-01T00:00:00.000Z';
+/** An agent reply with no proposal draft: a draft is stored or refused, never returned as is. */
+const agentReplyWithoutDraft = helperAgentChatResponseArbitrary.map((reply) => ({
+  ...reply,
+  uiActions: reply.uiActions.filter((action) => action.type !== 'proposeScenarioEdit'),
+}));
 const P1 = 'prj-01aaaa';
 const P2 = 'prj-01bbbb';
 const TOKEN = 'opaque-access-token-1';
@@ -525,7 +530,7 @@ describe('properties', () => {
 
   it('Property: every contract-valid agent reply that echoes the ids is returned unchanged; any other correlationId is rejected', async () => {
     await fc.assert(
-      fc.asyncProperty(helperChatResponseArbitrary, fc.uuid(), async (generated, other) => {
+      fc.asyncProperty(agentReplyWithoutDraft, fc.uuid(), async (generated, other) => {
         const { h, agent, chat } = setup();
         await seed(h);
         agent.reply = (rec) => ({

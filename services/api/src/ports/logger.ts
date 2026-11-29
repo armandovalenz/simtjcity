@@ -18,6 +18,9 @@ export const LOG_MESSAGES = [
   'stored_contract.invalid',
   'response_contract.invalid',
   'helper_agent.failed',
+  'helper_proposal.persisted',
+  'helper_proposal.refused',
+  'helper_proposal.decided',
 ] as const;
 
 export type LogMessage = (typeof LOG_MESSAGES)[number];
@@ -54,6 +57,10 @@ export interface LogFields {
   readonly demandBuildId?: string;
   readonly scenarioId?: string;
   readonly versionId?: string;
+  /** Helper proposals (17.53): the scenario version a proposal was made for. */
+  readonly scenarioVersionId?: string;
+  readonly proposalId?: string;
+  readonly candidateId?: string;
   readonly durationMs?: number;
   readonly outcome?: string;
   readonly errorCode?: string;

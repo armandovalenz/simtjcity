@@ -78,6 +78,21 @@ export const idempotencyRecordKey = (sub: string, idempotencyKey: string): Key =
   PK: idempotencyPk(sub),
   SK: `KEY#${idempotencyKey}`,
 });
+/** `PK = PROPOSAL#<proposalId>`, `SK = META` (GP-16). Owned by `ai-planning-agent`. */
+export const proposalPointerKey = (proposalId: string): Key => ({
+  PK: `PROPOSAL#${proposalId}`,
+  SK: 'META',
+});
+/** The Decision_Record of a Helper proposal candidate (17.34, 17.36). */
+export const proposalDecisionKey = (proposalId: string, candidateId: string): Key => ({
+  PK: `PROPOSAL#${proposalId}`,
+  SK: `DECISION#${candidateId}`,
+});
+/** `AIRATE#<sub>` / `DAY#<yyyy-mm-dd>`: the daily AI counter of Requirement 9 (17.59). */
+export const aiRateCounterKey = (sub: string, utcDate: string): Key => ({
+  PK: `AIRATE#${sub}`,
+  SK: `DAY#${utcDate}`,
+});
 export { projectDeletionRecordKey };
 
 // --- Item builders ----------------------------------------------------------

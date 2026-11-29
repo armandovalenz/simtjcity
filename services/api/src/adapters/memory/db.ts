@@ -287,7 +287,8 @@ export class MemoryDb implements Db {
       existing === undefined ? { ...key } : clone({ ...existing });
     const set = update.set ?? {};
     const remove = update.remove ?? [];
-    for (const name of [...Object.keys(set), ...remove]) {
+    const add = update.add ?? {};
+    for (const name of [...Object.keys(set), ...remove, ...Object.keys(add)]) {
       if (name === 'PK' || name === 'SK') {
         throw new TypeError('ValidationException: cannot update a key attribute');
       }
@@ -300,6 +301,16 @@ export class MemoryDb implements Db {
       if (value === undefined)
         throw new TypeError('ValidationException: undefined attribute value');
       next[name] = clone(value);
+    }
+    for (const [name, amount] of Object.entries(add)) {
+      if (name in set || remove.includes(name)) {
+        throw new TypeError('ValidationException: overlapping update paths');
+      }
+      const current = next[name];
+      if (current !== undefined && typeof current !== 'number') {
+        throw new TypeError('ValidationException: ADD needs a number attribute');
+      }
+      next[name] = (current ?? 0) + amount;
     }
     return next;
   }

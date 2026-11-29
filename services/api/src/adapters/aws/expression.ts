@@ -133,12 +133,16 @@ export function compileUpdate(
   set: Readonly<Record<string, unknown>> | undefined,
   remove: readonly string[] | undefined,
   b: ExpressionBuilder,
+  add?: Readonly<Record<string, number>>,
 ): string {
   const assignments = Object.entries(set ?? {}).map(
     ([attribute, value]) => `${b.name(attribute)} = ${b.value(value)}`,
   );
   const removals = (remove ?? []).map((attribute) => b.name(attribute));
-  if (assignments.length === 0 && removals.length === 0) {
+  const additions = Object.entries(add ?? {}).map(
+    ([attribute, value]) => `${b.name(attribute)} ${b.value(value)}`,
+  );
+  if (assignments.length === 0 && removals.length === 0 && additions.length === 0) {
     // The memory adapter accepts an empty update (it upserts the key and checks the
     // condition); DynamoDB rejects an empty expression. Removing an attribute that
     // is never written has the same effect.
@@ -147,6 +151,7 @@ export function compileUpdate(
   return [
     assignments.length > 0 ? `SET ${assignments.join(', ')}` : '',
     removals.length > 0 ? `REMOVE ${removals.join(', ')}` : '',
+    additions.length > 0 ? `ADD ${additions.join(', ')}` : '',
   ]
     .filter((part) => part !== '')
     .join(' ');

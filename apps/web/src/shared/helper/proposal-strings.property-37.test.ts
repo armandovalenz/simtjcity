@@ -38,7 +38,6 @@ describe('Property 37: Proposal strings exist in both locales', () => {
         expect(NETWORK_TERM.test(b)).toBe(false);
         expect(NETWORK_TERM_ES.test(b)).toBe(false);
       }),
-      { numRuns: 100 },
     );
   });
 

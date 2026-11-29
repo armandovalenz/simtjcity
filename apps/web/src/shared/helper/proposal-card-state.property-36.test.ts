@@ -70,8 +70,6 @@ function model(
   return 'PROPOSED';
 }
 
-const run = { numRuns: 100 };
-
 describe('Property 36: Proposal_Card state follows the port outcomes and permissions', () => {
   it('Property 36 matches the reference model and is a known state (Validates: Requirements 17.19, 17.27, 17.39, 17.40, 17.41, 17.43, 17.45)', () => {
     fc.assert(
@@ -80,7 +78,6 @@ describe('Property 36: Proposal_Card state follows the port outcomes and permiss
         expect(PROPOSAL_CARD_STATES).toContain(state);
         expect(state).toBe(model(availability, pending, history));
       }),
-      run,
     );
   });
 
@@ -112,7 +109,6 @@ describe('Property 36: Proposal_Card state follows the port outcomes and permiss
           }
         }
       }),
-      run,
     );
   });
 
@@ -139,7 +135,6 @@ describe('Property 36: Proposal_Card state follows the port outcomes and permiss
           });
         }
       }),
-      run,
     );
   });
 
@@ -156,7 +151,6 @@ describe('Property 36: Proposal_Card state follows the port outcomes and permiss
           expect(last?.outcome).toMatchObject({ kind: 'FAILED', retryable: true });
         }
       }),
-      run,
     );
   });
 
@@ -172,7 +166,6 @@ describe('Property 36: Proposal_Card state follows the port outcomes and permiss
         expect(state).toBe('NOT_ALLOWED');
         expect(proposalControls(state, []).accept).toBe(false);
       }),
-      run,
     );
   });
 });

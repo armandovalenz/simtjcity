@@ -2,8 +2,10 @@
 // `reduce(state, event, env)` returns the next state and the effects to perform. It reads no clock,
 // no randomness, no storage and no network; the injected `ReducerEnv` supplies those values.
 import {
+  CURRENT_SCHEMA_VERSION,
   CreateScenarioVersionRequestSchema,
   PatchSetSchema,
+  mergeCandidateOperations,
   type ContractOf,
   type PatchSet,
   type PlanningProposal,
@@ -45,7 +47,7 @@ import {
   type ScenarioVersion,
   type StudyArea,
 } from './editor-state';
-import type { ArtifactOutcome, EditorEvent } from './events';
+import type { ArtifactOutcome, EditorEvent, HelperProposalCard } from './events';
 import { deriveRunGate } from './run-gate';
 import {
   afterLoad,
@@ -226,6 +228,22 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
       return onApproveRequested(state, env);
     case 'approveRetry':
       return onApproveRetry(state);
+    case 'helperPreviewOpened':
+      return onHelperPreviewOpened(state, event.card, env);
+    case 'helperPreviewClosed':
+      return onHelperPreviewClosed(state, event.proposalId);
+    case 'helperApproved':
+      return onHelperApproved(state, event.card, event.saved, event.correlationId, env);
+    case 'helperHeadReloadRequested':
+      return startLoad(
+        { ...state, working: null, preview: null },
+        {
+          mode: 'version',
+          ...(state.route.scenarioId === undefined ? {} : { scenarioId: state.route.scenarioId }),
+        },
+        state.projectId,
+        env,
+      );
     case 'approveReloadConfirmed':
       return state.preview?.approve.kind === 'failed' &&
         errorCode(state.preview.approve.error) === 'VERSION_CONFLICT'
@@ -1291,8 +1309,16 @@ function onPlanningPollResult(
 }
 
 function onPreviewOpened(state: EditorState, candidateId: string): Reduced {
+  if (state.planning.kind !== 'ready') return same(state);
+  return openPreviewFor(state, state.planning.proposal, candidateId);
+}
+/** One preview function for the Proposal_Review_Panel and the Helper_Proposal_Port (17.25). */
+function openPreviewFor(
+  state: EditorState,
+  proposal: PlanningProposal,
+  candidateId: string,
+): Reduced {
   if (
-    state.planning.kind !== 'ready' ||
     state.preview !== null ||
     state.load.kind !== 'ready' ||
     state.area === null ||
@@ -1300,7 +1326,6 @@ function onPreviewOpened(state: EditorState, candidateId: string): Reduced {
   ) {
     return same(state);
   }
-  const proposal: PlanningProposal = state.planning.proposal;
   const candidate = findCandidate(proposal, candidateId);
   if (candidate === null) return same(state);
   const loaded = state.version.loadedPatchSet;
@@ -1348,6 +1373,105 @@ function onPreviewClosed(state: EditorState): Reduced {
   };
 }
 
+function isHelperPreview(state: EditorState, proposalId?: string): boolean {
+  const preview = state.preview;
+  return (
+    preview !== null &&
+    preview.proposal.origin === 'HELPER_CHAT' &&
+    (proposalId === undefined || preview.proposal.proposalId === proposalId)
+  );
+}
+/** True when the loaded head is the version the card was made for, in the same scenario. */
+function cardMatchesHead(state: EditorState, card: HelperProposalCard): boolean {
+  return (
+    state.mode === 'version' &&
+    state.version !== null &&
+    state.area !== null &&
+    state.version.scenario.scenarioId === card.scenarioId &&
+    state.version.headAtLoad === card.sourceScenarioVersionId &&
+    state.area.context.networkRevisionId === card.networkRevisionId
+  );
+}
+function helperProposalOf(
+  state: EditorState,
+  card: HelperProposalCard,
+  env: ReducerEnv,
+): PlanningProposal {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION.PlanningProposal,
+    proposalId: card.proposalId,
+    projectId: state.projectId,
+    sourceScenarioVersionId: card.sourceScenarioVersionId,
+    baseNetworkRevisionId: card.networkRevisionId,
+    candidates: [
+      {
+        candidateId: card.candidateId,
+        operations: [...card.operations],
+        rationale: card.rationale,
+        assumptions: [...card.assumptions],
+        validated: true,
+        ...(card.risks === undefined ? {} : { risks: [...card.risks] }),
+      },
+    ],
+    requiresUserApproval: true,
+    origin: 'HELPER_CHAT',
+    correlationId: state.correlationId,
+    createdAt: new Date(env.now()).toISOString(),
+  };
+}
+/**
+ * Show a Helper proposal on the map through the same preview as the panel. It never touches the
+ * Working_Patch_Set or Edit_History. A card made for another head, or a panel preview already open,
+ * is left alone.
+ */
+function onHelperPreviewOpened(
+  state: EditorState,
+  card: HelperProposalCard,
+  env: ReducerEnv,
+): Reduced {
+  if (!cardMatchesHead(state, card)) return same(state);
+  if (isHelperPreview(state, card.proposalId)) return same(state);
+  let base = state;
+  if (state.preview !== null) {
+    if (!isHelperPreview(state) || state.preview.approve.kind === 'inFlight') return same(state);
+    base = { ...state, preview: null };
+  }
+  return openPreviewFor(base, helperProposalOf(base, card, env), card.candidateId);
+}
+function onHelperPreviewClosed(state: EditorState, proposalId: string): Reduced {
+  return isHelperPreview(state, proposalId) ? onPreviewClosed(state) : same(state);
+}
+/**
+ * The Approval_Endpoint answered 201 to a Helper accept: the same adoption as the panel's approval,
+ * with the merge computed from the loaded version and the card. If the head moved meanwhile, load
+ * the head instead of guessing.
+ */
+function onHelperApproved(
+  state: EditorState,
+  card: HelperProposalCard,
+  saved: ScenarioVersion,
+  correlationId: string,
+  env: ReducerEnv,
+): Reduced {
+  if (!cardMatchesHead(state, card) || state.version === null) {
+    return startLoad(
+      { ...state, working: null, preview: null },
+      {
+        mode: 'version',
+        ...(state.route.scenarioId === undefined ? {} : { scenarioId: state.route.scenarioId }),
+      },
+      state.projectId,
+      env,
+    );
+  }
+  const loaded = state.version.loadedPatchSet;
+  const merged: PatchSet = {
+    schemaVersion: CURRENT_SCHEMA_VERSION.PatchSet,
+    baseNetworkRevisionId: loaded.baseNetworkRevisionId,
+    operations: mergeCandidateOperations(loaded.operations, card.operations),
+  };
+  return adoptApprovedVersion(state, saved, merged, correlationId);
+}
 function approveEffect(state: EditorState, attempt: Attempt): Effect | null {
   const preview = state.preview;
   if (preview === null || state.version === null) return null;
@@ -1439,8 +1563,22 @@ function onApproveResult(state: EditorState, result: ApiResult<unknown>): Reduce
       ],
     };
   }
-  const saved = result.data as ScenarioVersion;
-  const patchSet = normalizePatchSet(preview.patchSet);
+  return adoptApprovedVersion(
+    state,
+    result.data as ScenarioVersion,
+    preview.patchSet,
+    result.correlationId,
+  );
+}
+/** The approved version becomes the displayed head, whichever surface approved it (17.19, 17.33). */
+function adoptApprovedVersion(
+  state: EditorState,
+  saved: ScenarioVersion,
+  mergedPatchSet: PatchSet,
+  correlationId: string,
+): Reduced {
+  if (state.version === null || state.area === null) return same(state);
+  const patchSet = normalizePatchSet(mergedPatchSet);
   return {
     state: {
       ...state,
@@ -1467,7 +1605,7 @@ function onApproveResult(state: EditorState, result: ApiResult<unknown>): Reduce
           projectId: state.projectId,
           scenarioId: saved.scenarioId,
           scenarioVersionId: saved.versionId,
-          correlationId: result.correlationId,
+          correlationId,
           operationCount: saved.operationCount,
         },
       },

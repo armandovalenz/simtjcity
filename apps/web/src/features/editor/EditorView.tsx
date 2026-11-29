@@ -36,6 +36,7 @@ import { LatestRunChip } from './run/LatestRunChip';
 import { SimulateControl } from './run/SimulateControl';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { ToolRail } from './panels/ToolRail';
+import { EditorHelperProposalPort } from './helper/proposal-port';
 import { EditorHelperBridge, EditorHelperFocus } from './helper/shell-adapter';
 import { RouteHighlightProvider } from './helper/route-highlight-store';
 import { RouteHighlightNotice } from './helper/RouteHighlightNotice';
@@ -82,6 +83,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     <ToolProvider>
       <RouteHighlightProvider>
         <EditorHelperBridge />
+        <EditorHelperProposalPort />
         <EditorViewBody {...props} />
       </RouteHighlightProvider>
     </ToolProvider>

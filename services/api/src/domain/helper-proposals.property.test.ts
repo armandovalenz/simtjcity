@@ -1,5 +1,5 @@
 // Properties 33, 34, 35 and 38 of the ai-planning-agent design (Requirement 17), against the
-// in-memory ports. 100 runs each. A failure prints its seed and shrunk counterexample.
+// in-memory ports. The global fast-check profile sets the run count. A failure prints its seed and shrunk counterexample.
 import { ROLES, type Operation, type Role } from '@simtj/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -32,7 +32,6 @@ import { persistHelperProposal, utcDay } from './helper-proposals.js';
 import { recordAccepted, rejectCandidate } from './proposal-decisions.js';
 import { aiRateCounterKey, scenarioKey } from '../store/items.js';
 
-const RUNS = { numRuns: 100 };
 const CORRELATION = '66666666-6666-4666-8666-666666666666';
 
 // ---------------------------------------------------------------------------
@@ -152,7 +151,6 @@ describe('Property 33: The Helper_API persists only validated drafts, once, and 
           expect(h.ports.blob.currentKeys()).toEqual(blobs);
         },
       ),
-      RUNS,
     );
   });
 });
@@ -219,7 +217,6 @@ describe('Property 34: Only the Approval_Endpoint creates a version, and only on
           }
         },
       ),
-      RUNS,
     );
   });
 });
@@ -282,7 +279,6 @@ describe('Property 35: Reject records a decision and changes nothing else', () =
           );
         },
       ),
-      RUNS,
     );
   });
 });
@@ -499,7 +495,6 @@ describe('Property 38: Helper proposals count once per persisted proposal agains
           }
         },
       ),
-      RUNS,
     );
   });
 });

@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-ambiguous-target-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:05Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:06Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "88f6f0e665b7f0ee9bb14b9cd3aa101952729287f5001fce0699ddf2a8047ca6",
+      "requestHash": "551bb20c5a60a211541f33b20637b0f5d755484a1d6e4b90775ebcbe894d987d",
       "events": [
         {
           "messageStart": {

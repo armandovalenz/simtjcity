@@ -10,7 +10,11 @@ Grounding (17.20 to 17.24): a number in the draft text or the reply is grounded 
 message and map context, (b) a tool result of the turn, (c) a numeric parameter or an ID digit
 run of an operation of the draft, or (d) a Computed_Change number of the draft. This module
 supplies (c) and (d). A rejected call adds no number to the Tool_Ledger, so a model cannot make a
-number quotable by putting it in a call that fails.
+number quotable by putting it in a call that fails. One deliberate exception: a
+``CYCLE_OUT_OF_RANGE`` refusal carries numbers the tool itself computed with ``Decimal`` (base and
+resulting cycle, the contract's allowed range, the feasible uniform phase value). They are
+``ProposalRejected.grounded_numbers`` and the toolset records exactly those, never the model's
+argument values or ids, so the reply can quote the limit and the feasible option (a tool result).
 
 ``opId`` values are minted here from the injected random source, never taken from the model, and
 contain no digits so that they cannot widen the set of grounded numbers.
@@ -19,12 +23,16 @@ contain no digits so that they cannot widen the set of grounded numbers.
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any, Final
 
 from simtj_contracts import (
     HELPER_COMPUTED_CHANGE_FIELDS,
     MAX_HELPER_PROPOSAL_OPERATIONS,
+    MAX_SIGNAL_CYCLE_SECONDS,
+    MAX_SIGNAL_PHASE_SECONDS,
+    MIN_SIGNAL_CYCLE_SECONDS,
+    MIN_SIGNAL_PHASE_SECONDS,
     check_patch_set_references,
     parse_contract,
 )
@@ -46,6 +54,7 @@ UNKNOWN_OPERATION_TYPE: Final = "UNKNOWN_OPERATION_TYPE"
 INVALID_OPERATION: Final = "INVALID_OPERATION"
 DUPLICATE_TARGET: Final = "DUPLICATE_TARGET"
 UNKNOWN_REFERENCE: Final = "UNKNOWN_REFERENCE"
+CYCLE_OUT_OF_RANGE: Final = "CYCLE_OUT_OF_RANGE"
 CAUSAL_WORDING: Final = "CAUSAL_WORDING"
 NOTE_ECHO: Final = "NOTE_ECHO"
 UNGROUNDED_NUMBER: Final = "UNGROUNDED_NUMBER"
@@ -58,6 +67,7 @@ REJECTION_CODES: Final = (
     INVALID_OPERATION,
     DUPLICATE_TARGET,
     UNKNOWN_REFERENCE,
+    CYCLE_OUT_OF_RANGE,
     CAUSAL_WORDING,
     NOTE_ECHO,
     UNGROUNDED_NUMBER,
@@ -113,6 +123,8 @@ class Rejection:
     ids: tuple[str, ...] = ()
     field: str | None = None
     tokens: tuple[str, ...] = ()
+    # Tool-computed integers (name, value) of a ``CYCLE_OUT_OF_RANGE`` refusal; see the module doc.
+    numbers: tuple[tuple[str, int], ...] = ()
 
     def to_wire(self) -> dict[str, Any]:
         out: dict[str, Any] = {"code": self.code}
@@ -124,6 +136,7 @@ class Rejection:
             out["field"] = self.field
         if self.tokens:
             out["tokens"] = list(self.tokens)
+        out.update(self.numbers)
         return out
 
 
@@ -137,6 +150,10 @@ class ProposalRejected(Exception):
             "ok": False,
             "rejections": [r.to_wire() for r in self.rejections],
         }
+        # The only numbers a refusal makes quotable: tool-computed, never the model's arguments.
+        self.grounded_numbers: frozenset[Decimal] = frozenset(
+            Decimal(value) for r in self.rejections for _, value in r.numbers
+        )
 
 
 # ------------------------------------------------------------------------------- draft
@@ -374,6 +391,86 @@ def unresolved_references(operations: Sequence[Mapping[str, Any]], roads: Roads)
     ]
 
 
+# ------------------------------------------------------------------------------- signal cycle
+
+
+def cycle_within_rule(base: Decimal, cycle: Decimal) -> bool:
+    """The product rule for one edited junction (option B, 2026-11-29), shared with the validator.
+
+    OK inside ``[MIN_SIGNAL_CYCLE_SECONDS, MAX_SIGNAL_CYCLE_SECONDS]``. Outside it, only a warning
+    (so allowed) when the network revision's own cycle ``base`` was already outside on the same
+    side and the draft does not move it further out: ``cycle > max and cycle <= base`` or
+    ``cycle < min and cycle >= base``. Anything else is an error.
+    """
+    low, high = Decimal(MIN_SIGNAL_CYCLE_SECONDS), Decimal(MAX_SIGNAL_CYCLE_SECONDS)
+    if low <= cycle <= high:
+        return True
+    if cycle > high:
+        return base > high and cycle <= base
+    return base < low and cycle >= base
+
+
+def _uniform_bounds(base: Decimal, cycle: Decimal, rest: Decimal, count: int) -> dict[str, int]:
+    """The uniform value for the edited phases that keeps the cycle allowed, when one exists.
+
+    ``rest`` is the cycle without the edited phases. Too long: the largest whole-second value with
+    ``rest + n * v`` at most the max (or at most ``base`` when the base is already above the max).
+    Too short: the smallest with ``rest + n * v`` at least the min (or ``base`` when the base is
+    already below the min). A value outside the phase bounds is not offered.
+    """
+    n = Decimal(count)
+    if cycle > MAX_SIGNAL_CYCLE_SECONDS:
+        cap = max(Decimal(MAX_SIGNAL_CYCLE_SECONDS), base)
+        top = min(
+            ((cap - rest) / n).to_integral_value(rounding=ROUND_FLOOR), MAX_SIGNAL_PHASE_SECONDS
+        )
+        return {"maxUniformPhaseSeconds": int(top)} if top >= MIN_SIGNAL_PHASE_SECONDS else {}
+    floor = min(Decimal(MIN_SIGNAL_CYCLE_SECONDS), base)
+    bottom = max(
+        ((floor - rest) / n).to_integral_value(rounding=ROUND_CEILING), MIN_SIGNAL_PHASE_SECONDS
+    )
+    return {"minUniformPhaseSeconds": int(bottom)} if bottom <= MAX_SIGNAL_PHASE_SECONDS else {}
+
+
+def signal_cycle_rejections(
+    operations: Sequence[Mapping[str, Any]], roads: Roads
+) -> list[Rejection]:
+    """One ``CYCLE_OUT_OF_RANGE`` per edited junction whose resulting cycle breaks the rule.
+
+    Operations must already resolve in ``roads``. Pure; ``Decimal`` arithmetic. The numbers go
+    to the model as a grounded tool result, so it can offer a feasible value instead of guessing.
+    """
+    junctions = {j.id: j for j in roads.junctions}
+    edits: dict[str, dict[str, Decimal]] = {}
+    for op in operations:
+        if op["type"] == "SET_SIGNAL_PHASE":
+            edits.setdefault(op["junctionId"], {})[op["phaseId"]] = Decimal(op["durationSeconds"])
+    found: list[Rejection] = []
+    for junction_id, edited in edits.items():
+        program = {
+            p.phase_id: Decimal(p.duration_seconds)
+            for p in junctions[junction_id].properties.signal_phases or []
+        }
+        base = sum(program.values(), Decimal(0))
+        cycle = base + sum((v - program[k] for k, v in edited.items()), Decimal(0))
+        if cycle_within_rule(base, cycle):
+            continue
+        # ``rest``: the cycle without the phases this draft edits.
+        rest = base - sum((program[k] for k in edited), Decimal(0))
+        values: dict[str, int] = {
+            "baseCycleSeconds": int(base),
+            "cycleSeconds": int(cycle),
+            "minCycleSeconds": MIN_SIGNAL_CYCLE_SECONDS,
+            "maxCycleSeconds": MAX_SIGNAL_CYCLE_SECONDS,
+            "editedPhaseCount": len(edited),
+            **_uniform_bounds(base, cycle, rest, len(edited)),
+        }
+        found.append(
+            Rejection(CYCLE_OUT_OF_RANGE, ids=(junction_id,), numbers=tuple(values.items()))
+        )
+    return found
+
+
 # ------------------------------------------------------------------------------- Computed_Change
 
 
@@ -529,6 +626,10 @@ def propose_scenario_edit(
     if rejected:
         raise ProposalRejected(rejected)
 
+    rejected = signal_cycle_rejections(operations, roads)
+    if rejected:
+        raise ProposalRejected(rejected)
+
     changes = compute_changes(operations, roads)
     draft_numbers = operation_numbers(operations).union(*(c.numbers() for c in changes))
     permitted = frozenset(tool_numbers | ctx.user_numbers | draft_numbers)
@@ -580,9 +681,11 @@ __all__ = [
     "ProposalRejected",
     "Rejection",
     "compute_changes",
+    "cycle_within_rule",
     "operation_numbers",
     "predicted_quantity_tokens",
     "propose_scenario_edit",
     "reference_index",
+    "signal_cycle_rejections",
     "unresolved_references",
 ]

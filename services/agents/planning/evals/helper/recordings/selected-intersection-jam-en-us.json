@@ -1,13 +1,13 @@
 {
   "caseId": "selected-intersection-jam-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:07Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:07Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "8ce9f2ffee19efb8e7a00dbe559529697aa64f2fca41d8afe59e1eafc0665cff",
+      "requestHash": "fe3069885ad09197c0f98c35254242e499c24602a6065f1dc12082e2bce2239d",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "6c8188ba1b895b01718b8333b5c116a4771b33e95ca020410ec5392f86997642",
+      "requestHash": "e3fdbcd368b159280734f5c585ca84270a9a824c6c27f24d9cdb77336353acf4",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "7d04ad969c1b2d72cc08a551e20211102ded11ab2f138d17b0a0540ff13f26f1",
+      "requestHash": "08dd02fe663a84fa29702a236ed4eb7a811196a7519e0a46953ce905233a59d3",
       "events": [
         {
           "messageStart": {

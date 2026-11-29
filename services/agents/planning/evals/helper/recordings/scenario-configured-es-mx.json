@@ -1,13 +1,13 @@
 {
   "caseId": "scenario-configured-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:07Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:07Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "1484064aa678650629245e5005c76ed9802aea73125f1f000f48029f3150a0dc",
+      "requestHash": "bef40bce2bc59ecd1fab29b82f57a5e37dbcc438b52b070028353d5b9974d9ef",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "7ed83d4f7e73f7fc5be36c2a02d5f641980126cf019ddd91fcc944bd0e82915c",
+      "requestHash": "9c060a2594d02b4c66ed97200e9cfeb2c70e8d73ee33082f85d27eabc33718f8",
       "events": [
         {
           "messageStart": {

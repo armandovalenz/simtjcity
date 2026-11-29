@@ -1,0 +1,145 @@
+{
+  "caseId": "proposal-signal-cycle-out-of-range-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-29T07:52:06Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "8c5cfa28bbf6531675d90da1e19be882f072ddf1773587647a40a2e75033c6f7",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_signal_programs"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "a1dc3b8aeec31f9c8420beec7b59150a25edccfe57d945705c7477fb62f505fa",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t2",
+                "name": "propose_scenario_edit"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"operations\": [{\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-0\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-2\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-4\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-6\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-8\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-10\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-12\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-14\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-16\", \"durationSeconds\": 300}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-18\", \"durationSeconds\": 300}], \"rationale\": \"Longer green phases for the selected signal, as the user asked.\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "5aed643bbae7503ff07ec3a044d39ff935dff0de849841ac113f0e88f998d7a2",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "I could not draft it. The cycle of this intersection is already 370 seconds, above the 300 seconds the signal allows, and 10 green phases at 300 seconds would make it 3060 seconds. A change can keep the cycle at 370 seconds or shorten it, so the most I can draft for those 10 phases is 31 seconds each. Do you want to shorten some phases instead?"
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

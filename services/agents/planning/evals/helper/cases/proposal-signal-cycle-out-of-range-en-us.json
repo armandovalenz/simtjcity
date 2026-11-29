@@ -1,0 +1,148 @@
+{
+  "caseId": "proposal-signal-cycle-out-of-range-en-us",
+  "kind": "proposal",
+  "note": "Reproduces the dev conversation of 2026-11-29 (SYNTHETIC program: 10 x 31 s green, 10 x 6 s, cycle 370 s, already above the 300 s maximum). All green phases to 300 s would make a 3060 s cycle: refused with CYCLE_OUT_OF_RANGE, no draft. The base is above the maximum, so the feasible uniform value is the current 31 s.",
+  "signalPrograms": {
+    "682887788": [
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6
+    ]
+  },
+  "request": {
+    "locale": "en-US",
+    "message": "set green to 300s",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "682887788"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-0",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-2",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-4",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-6",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-8",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-10",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-12",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-14",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-16",
+            "durationSeconds": 300
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-18",
+            "durationSeconds": 300
+          }
+        ],
+        "rationale": "Longer green phases for the selected signal, as the user asked."
+      }
+    },
+    {
+      "text": "I could not draft it. The cycle of this intersection is already 370 seconds, above the 300 seconds the signal allows, and 10 green phases at 300 seconds would make it 3060 seconds. A change can keep the cycle at 370 seconds or shorten it, so the most I can draft for those 10 phases is 31 seconds each. Do you want to shorten some phases instead?"
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "682887788"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_signal_programs",
+      "propose_scenario_edit"
+    ],
+    "toolResultContains": [
+      "CYCLE_OUT_OF_RANGE",
+      "3060",
+      "370",
+      "300",
+      "31"
+    ],
+    "replyContainsAny": [
+      "3060"
+    ]
+  }
+}

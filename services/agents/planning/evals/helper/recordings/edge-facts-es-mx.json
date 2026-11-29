@@ -1,13 +1,13 @@
 {
   "caseId": "edge-facts-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:03Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:03Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a16eb6b602860883ad82d0f91caacb769609ee68e6a6452efc8d54245a767f06",
+      "requestHash": "b66af5d2073aa6a1b07ac66f03f578818bcbda22843b9263c0f8af4113a6277e",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "ae4b57b6cc673eb7a541caef0c62847383e25b4c725c3bb5fa6abe85de180407",
+      "requestHash": "b9704970061cd043d1eef8137841aea961b0fd0627c87f76c2254c0eb67ce2e8",
       "events": [
         {
           "messageStart": {

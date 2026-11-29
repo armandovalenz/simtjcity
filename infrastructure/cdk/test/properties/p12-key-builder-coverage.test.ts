@@ -204,7 +204,7 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
 /** The Self_Cleanup writer that may delete each key kind (3.16); none for the rest. */
 const SELF_CLEANUP_DELETER: Partial<Record<S3KeyKind, readonly RoleId[]>> = {
   comparisonResult: ['comparison'],
-  aiResult: ['planning-worker'], // planningResult === aiResultKey (G-01)
+  aiResult: ['planning-worker', 'helper'], // planningResult === aiResultKey (G-01); helper: IR-046
   evaluationReport: ['evaluation-worker'],
   // SR-02 (simulation-lifecycle 1.11): run-create removes a start-failed run's input bundle.
   runInput: ['run-create'],
@@ -400,7 +400,7 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   },
   aiResult: {
     readers: ['approval'],
-    writers: ['planning-worker', 'evaluation-worker'],
+    writers: ['planning-worker', 'evaluation-worker', 'helper'],
   },
   // Evaluation report (evaluationReportKey): read by approval; only evaluation-worker writes it.
   evaluationReport: {

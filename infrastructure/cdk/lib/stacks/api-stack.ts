@@ -1019,6 +1019,7 @@ export class ApiStack extends SimtjStack {
       id === 'demand-input' ||
       id === 'default-demand' ||
       id === 'approval' ||
+      id === 'helper' ||
       id === 'comparison' ||
       id === 'orphan-sweeper'
     ) {
@@ -1070,6 +1071,10 @@ export class ApiStack extends SimtjStack {
     if (id === 'helper') {
       env['PLANNING_RUNTIME_ARN'] = props.agents.planning.arn;
       env['HELPER_AGENT_TIMEOUT_MS'] = String(HELPER_AGENT_TIMEOUT_MS);
+      // The Helper_Proposal daily count reads this one limit (IR-047), like the other TS functions.
+      env['MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM'] = this.limitParameterName(
+        'maxAiRequestsPerUserPerDay',
+      );
     }
     // `comparison` lists project items by the GSI1 index and reads the project
     // items partition key attribute (3.17, 3.18).

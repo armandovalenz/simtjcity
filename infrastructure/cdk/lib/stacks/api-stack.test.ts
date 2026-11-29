@@ -1287,7 +1287,9 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     const vars = envVars(template, env, 'helper');
     expect(Object.keys(vars).sort()).toEqual(
       [
+        'ARTIFACT_BUCKET',
         'HELPER_AGENT_TIMEOUT_MS',
+        'MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM',
         'PLANNING_RUNTIME_ARN',
         'PROJECTS_TABLE',
         'PROJECT_ITEMS_INDEX_NAME',
@@ -1295,6 +1297,9 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       ].sort(),
     );
     expect(vars['HELPER_AGENT_TIMEOUT_MS']).toBe('25000');
+    expect(vars['MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM']).toBe(
+      `/simtj/${env}/limits/maxAiRequestsPerUserPerDay`,
+    );
   });
   it.each(ENVS)(
     'routes the three Helper paths to helper behind the JWT authorizer in %s',
@@ -1315,7 +1320,7 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
   it.each(ENVS)(
-    'grants helper project access, idempotency and runtime invoke only in %s',
+    'grants helper project access, idempotency, runtime invoke and the proposal persist in %s',
     (env) => {
       const statements = statementsForComponent(templateFor(env), env, 'helper');
       const all = statements.flatMap((s) => actionsOf(s));
@@ -1324,8 +1329,15 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
           'bedrock-agentcore:InvokeAgentRuntime',
           'dynamodb:BatchGetItem',
           'dynamodb:GetItem',
+          'dynamodb:GetItem',
+          'dynamodb:PutItem',
           'dynamodb:PutItem',
           'dynamodb:UpdateItem',
+          'dynamodb:UpdateItem',
+          's3:DeleteObject',
+          's3:GetObject',
+          's3:PutObject',
+          'ssm:GetParameter',
         ].sort(),
       );
       const invoke = only(
@@ -1335,8 +1347,80 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       expect(resources).toHaveLength(2);
       expect(resources.some((r) => r.endsWith('/runtime-endpoint/*'))).toBe(true);
       for (const resource of resources) expect(resource).toContain('runtime/');
-      // No bucket and no Bedrock model access on the API role.
-      expect(all.some((a) => a.startsWith('s3:') || a.startsWith('bedrock:'))).toBe(false);
+      // Writes only the aiResultKey object, never a wildcard under the bucket (IR-046).
+      for (const action of ['s3:PutObject', 's3:DeleteObject']) {
+        const stmt = only(statements.filter((s) => actionsOf(s).includes(action)));
+        const res = resourceTexts(stmt);
+        expect(res).toHaveLength(1);
+        expect(res[0]).toMatch(/\/projects\/\*\/ai\/\*\/result\.json$/);
+      }
+      // No Bedrock model access and no ListBucket on the API role.
+      expect(all.some((a) => a.startsWith('bedrock:') || a === 's3:ListBucket')).toBe(false);
+      // Persist-path reads (IR-048): exactly the four keys, never a bucket wildcard.
+      const s3Get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
+      const getRes = resourceTexts(s3Get).map((r) => r.slice(r.indexOf('/projects/')));
+      expect(getRes.sort()).toEqual(
+        [
+          '/projects/*/ai/*/result.json',
+          '/projects/*/areas/*/revisions/*/network-id-index.json',
+          '/projects/*/areas/*/revisions/*/roads.geojson',
+          '/projects/*/scenarios/*/versions/*/interventions.json',
+        ].sort(),
+      );
+      const itemGet = only(
+        statements.filter(
+          (s) =>
+            actionsOf(s).includes('dynamodb:GetItem') &&
+            toArray(s.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys']).includes(
+              'SCENARIO#*',
+            ),
+        ),
+      );
+      expect(
+        toArray(itemGet.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys']).sort(),
+      ).toEqual(['PROJECT#*', 'PROPOSAL#*', 'SCENARIO#*']);
+      // The pointer put is scoped to PROPOSAL#*, the counter update to AIRATE#* (IR-046, IR-047).
+      const leading = (stmt: Statement): unknown =>
+        stmt.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'];
+      const proposalPut = only(
+        statements.filter(
+          (s) =>
+            actionsOf(s).includes('dynamodb:PutItem') && toArray(leading(s)).includes('PROPOSAL#*'),
+        ),
+      );
+      expect(actionsOf(proposalPut)).toEqual(['dynamodb:PutItem']);
+      expect(toArray(leading(proposalPut))).toEqual(['PROPOSAL#*']);
+      const rateUpdate = only(
+        statements.filter(
+          (s) =>
+            actionsOf(s).includes('dynamodb:UpdateItem') &&
+            toArray(leading(s)).includes('AIRATE#*'),
+        ),
+      );
+      expect(actionsOf(rateUpdate)).toEqual(['dynamodb:UpdateItem']);
+      expect(toArray(leading(rateUpdate))).toEqual(['AIRATE#*']);
+      // The limit read is exactly one parameter.
+      const ssm = only(statements.filter((s) => actionsOf(s).includes('ssm:GetParameter')));
+      const ssmResources = resourceTexts(ssm);
+      expect(ssmResources).toHaveLength(1);
+      expect(ssmResources[0]).toMatch(
+        /parameter\/simtj\/[a-z]+\/limits\/maxAiRequestsPerUserPerDay$/,
+      );
     },
   );
+  it.each(ENVS)('routes the reject route to approval, JWT, default throttle in %s', (env) => {
+    const template = templateFor(env);
+    const key =
+      'POST /projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject';
+    const route = Object.values(template.findResources('AWS::ApiGatewayV2::Route'))
+      .map((r) => r.Properties as { RouteKey: string; AuthorizationType?: string })
+      .find((r) => r.RouteKey === key);
+    expect(route).toBeDefined();
+    expect(route?.AuthorizationType).toBe('JWT');
+    expect(Object.keys(stageProps(template).RouteSettings ?? {})).not.toContain(key);
+  });
 });
+
+function toArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : value === undefined ? [] : [value];
+}

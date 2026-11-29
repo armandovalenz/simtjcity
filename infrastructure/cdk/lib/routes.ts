@@ -261,6 +261,14 @@ export const ROUTES: readonly RouteDefinition[] = [
     component: 'approval',
     source: 'IR-005',
   },
+  // Reject of a Helper_Proposal candidate (task 17.4, IR-046): the same `approval` function and
+  // JWT authorizer, default throttle, as the approve route; the handler requires `proposal.approve`.
+  {
+    methods: ['POST'],
+    path: '/projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject',
+    component: 'approval',
+    source: 'IR-046',
+  },
 
   // `allowlist-admin` — IR-004
   {

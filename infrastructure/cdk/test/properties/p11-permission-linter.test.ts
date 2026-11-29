@@ -62,6 +62,7 @@ const ALLOWED_NARROW_DELETE: Readonly<Record<string, ReadonlySet<S3PatternName>>
   'run-create': new Set<S3PatternName>(['runInputs']),
   'demand-build-task': new Set<S3PatternName>(['demand']),
   'planning-worker': new Set<S3PatternName>(['planningResult']),
+  helper: new Set<S3PatternName>(['planningResult']),
   'evaluation-worker': new Set<S3PatternName>(['evaluationReport']),
 };
 

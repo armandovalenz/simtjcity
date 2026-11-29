@@ -13,16 +13,39 @@ import {
 } from 'react';
 import { useT } from '../i18n/i18n';
 import { Icon } from '../icons/Icon';
+import type { HelperBridge, HelperReviewAction } from './helper-bridge';
 import { citationDisplay } from './helper-citations';
 import { Markdown } from './markdown';
 import { SpinLogo } from './SpinLogo';
-import type { HelperMessage } from './use-helper-chat';
+import { SpinProposalCard } from './SpinProposalCard';
+import {
+  proposalKey,
+  reviewActionOf,
+  type HelperMessage,
+  type ProposalIntent,
+  type ProposalRecord,
+} from './use-helper-chat';
 
 /** Within this many pixels of the bottom counts as "at the bottom". */
 const BOTTOM_SLACK_PX = 48;
+const noop = (): void => undefined;
 
-function AssistantMessage({ message }: { readonly message: HelperMessage }): ReactElement {
+/** What the log needs to draw and drive Proposal_Cards. Without it, a card still renders, inert. */
+export interface SpinProposalWiring {
+  readonly bridge: HelperBridge | null;
+  readonly proposals: ReadonlyMap<string, ProposalRecord>;
+  readonly onDecide: (action: HelperReviewAction, intent: ProposalIntent) => void;
+  readonly onPreview: (action: HelperReviewAction) => void;
+}
+function AssistantMessage({
+  message,
+  wiring,
+}: {
+  readonly message: HelperMessage;
+  readonly wiring: SpinProposalWiring | undefined;
+}): ReactElement {
   const t = useT();
+  const card = reviewActionOf(message.uiActions);
   const highlighted = (message.uiActions ?? []).reduce(
     (sum, action) =>
       action.type === 'highlightTransitRoutes' ? sum + action.routeIds.length : sum,
@@ -41,6 +64,15 @@ function AssistantMessage({ message }: { readonly message: HelperMessage }): Rea
         <div className="spin-prose">
           <Markdown text={message.text} />
         </div>
+        {card === undefined ? null : (
+          <SpinProposalCard
+            action={card}
+            bridge={wiring?.bridge ?? null}
+            record={wiring?.proposals.get(proposalKey(card))}
+            onDecide={wiring?.onDecide ?? noop}
+            onPreview={wiring?.onPreview ?? noop}
+          />
+        )}
         {(message.citations ?? []).length > 0 ? (
           <div className="mt-2 text-xs">
             <p className="m-0 font-medium">{t('helper.citationsTitle')}</p>
@@ -84,10 +116,11 @@ export interface SpinLogProps {
   readonly messages: readonly HelperMessage[];
   /** A reply is in flight; the log keeps following while the reader is at the bottom. */
   readonly pending: boolean;
+  readonly proposals?: SpinProposalWiring;
 }
 
 export const SpinLog = forwardRef<SpinLogHandle, SpinLogProps>(function SpinLog(
-  { messages, pending },
+  { messages, pending, proposals },
   ref,
 ): ReactElement {
   const t = useT();
@@ -142,7 +175,7 @@ export const SpinLog = forwardRef<SpinLogHandle, SpinLogProps>(function SpinLog(
           <ol className="m-0 flex list-none flex-col gap-5 p-0">
             {messages.map((m) =>
               m.role === 'assistant' ? (
-                <AssistantMessage key={m.id} message={m} />
+                <AssistantMessage key={m.id} message={m} wiring={proposals} />
               ) : (
                 <UserMessage key={m.id} message={m} />
               ),

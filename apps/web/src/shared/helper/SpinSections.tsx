@@ -60,7 +60,12 @@ export function HelpBody({ topic }: { readonly topic: SpinHelpTopic }): ReactEle
     <>
       <p className="m-0 mb-3 max-w-[70ch] leading-relaxed">{t(HELP_KEY[topic])}</p>
       <h4 className="m-0 mb-1 text-xs font-semibold">{t('helper.aboutTitle')}</h4>
-      <p className="m-0 max-w-[70ch] text-xs leading-relaxed text-muted">{t('helper.aboutBody')}</p>
+      <p className="m-0 mb-3 max-w-[70ch] text-xs leading-relaxed text-muted">
+        {t('helper.aboutBody')}
+      </p>
+      <p className="m-0 max-w-[70ch] text-xs leading-relaxed text-muted">
+        {t('helper.proposal.limitation')}
+      </p>
     </>
   );
 }

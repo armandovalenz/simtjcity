@@ -94,12 +94,17 @@ export type {
 // AI Helper: features register context and react to UI actions; they never import the widget.
 export {
   useHelperContext,
+  useHelperProposalPort,
   useHelperUiActions,
   HelperMascot,
   SpinLogo,
   type HelperActiveTool,
   type HelperContextValue,
   type HelperMascotProps,
+  type HelperProposalAvailability,
+  type HelperProposalOutcome,
+  type HelperProposalPort,
+  type HelperReviewAction,
   type SpinLogoProps,
   type HelperUiAction,
 } from './helper';

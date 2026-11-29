@@ -111,6 +111,10 @@ export const MAX_HELPER_FOCUS_ZOOM = 24;
 export const MAX_HELPER_FOCUS_BEARING = 360;
 export const MAX_HELPER_FOCUS_PITCH = 85;
 export const MAX_HELPER_FOCUS_SPAN_DEGREES = 0.2;
+// AI Helper scenario edits (DC-55): the most operations one Helper proposal carries.
+// At most MAX_OPERATIONS_PER_PATCH_SET. Also the most Computed_Change entries (one per
+// operation).
+export const MAX_HELPER_PROPOSAL_OPERATIONS = 20;
 // scenario-comparison CR-04 / DC-31: the largest |deltaPercent| a delta carries. A
 // larger (or non-finite) percentage is not representable and is declared with
 // `deltaPercentReason: "OUT_OF_RANGE"` and `deltaPercent: null`, never clamped.
@@ -346,6 +350,7 @@ export const BOUNDS = Object.freeze({
   MAX_HELPER_FOCUS_BEARING,
   MAX_HELPER_FOCUS_PITCH,
   MAX_HELPER_FOCUS_SPAN_DEGREES,
+  MAX_HELPER_PROPOSAL_OPERATIONS,
   MAX_DELTA_PERCENT,
   MAX_OCCUPANCY_PERCENT,
   PROJECT_DELETION_RECORD_RETENTION_SECONDS,

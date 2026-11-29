@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.1.0",
+  "proposalId": "prop-helper01",
+  "projectId": "prj-tijuana",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-osm001",
+  "candidates": [
+    {
+      "candidateId": "cand-a",
+      "operations": [
+        {
+          "opId": "op-1",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": "j-12",
+          "phaseId": "p2",
+          "durationSeconds": 100
+        },
+        {
+          "opId": "op-2",
+          "type": "UPSERT_TRANSIT_ROUTE",
+          "routeId": "bus-01",
+          "name": "Ruta 1",
+          "mode": "BUS",
+          "stopIds": [
+            "stop-a",
+            "stop-b"
+          ],
+          "headwayMinutes": 10
+        }
+      ],
+      "rationale": "Mas tiempo de verde en la interseccion j-12 a peticion del usuario.",
+      "assumptions": [
+        "La demanda es sintetica y no se modifica."
+      ],
+      "risks": [
+        "El ciclo mas largo puede aumentar la espera en las calles transversales."
+      ],
+      "validated": true
+    }
+  ],
+  "requiresUserApproval": true,
+  "locale": "es-MX",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-11-28T18:29:00.000Z"
+}

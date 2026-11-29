@@ -1,0 +1,31 @@
+{
+  "type": "proposeScenarioEdit",
+  "operations": [],
+  "rationale": "Mas tiempo de verde en la interseccion j-12 a peticion del usuario.",
+  "assumptions": [
+    "La demanda es sintetica y no se modifica."
+  ],
+  "risks": [
+    "El ciclo mas largo puede aumentar la espera en las calles transversales."
+  ],
+  "computedChange": [
+    {
+      "opId": "op-1",
+      "field": "phaseDurationSeconds",
+      "before": 35,
+      "after": 100,
+      "delta": 65
+    },
+    {
+      "opId": "op-2",
+      "field": "headwayMinutes",
+      "before": null,
+      "after": 10,
+      "delta": null
+    }
+  ],
+  "expectedDirection": {
+    "metric": "meanWaitingTimeSeconds",
+    "direction": "DECREASE"
+  }
+}

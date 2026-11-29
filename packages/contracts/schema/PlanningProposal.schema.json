@@ -320,6 +320,13 @@
       ],
       "type": "string"
     },
+    "origin": {
+      "enum": [
+        "PLANNING_REQUEST",
+        "HELPER_CHAT"
+      ],
+      "type": "string"
+    },
     "projectId": {
       "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
       "type": "string"
@@ -334,7 +341,7 @@
     },
     "schemaVersion": {
       "maxLength": 32,
-      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
     },
@@ -349,7 +356,6 @@
     "projectId",
     "sourceScenarioVersionId",
     "baseNetworkRevisionId",
-    "goal",
     "candidates",
     "requiresUserApproval",
     "correlationId",

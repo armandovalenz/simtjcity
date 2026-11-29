@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "after": {
+      "type": "number"
+    },
+    "before": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "delta": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "field": {
+      "enum": [
+        "phaseDurationSeconds",
+        "cycleSeconds",
+        "headwayMinutes"
+      ],
+      "type": "string"
+    },
+    "opId": {
+      "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "opId",
+    "field",
+    "before",
+    "after",
+    "delta"
+  ],
+  "title": "HelperComputedChange",
+  "type": "object"
+}

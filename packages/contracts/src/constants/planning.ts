@@ -30,3 +30,15 @@ export type PlanningGoal = (typeof PLANNING_GOALS)[number];
 export const PLANNING_LOCALES = Object.freeze(['es-MX', 'en-US'] as const);
 
 export type PlanningLocale = (typeof PLANNING_LOCALES)[number];
+
+/**
+ * Proposal_Origins (DC-55): how a `PlanningProposal` came to exist. `PLANNING_REQUEST` is
+ * the asynchronous planning flow (a `goal` is required); `HELPER_CHAT` is a proposal the
+ * AI Helper made inside one chat turn (no `goal`, exactly one validated candidate). An
+ * absent `origin` means `PLANNING_REQUEST`, so a proposal stored before DC-55 still parses.
+ */
+export const PROPOSAL_ORIGINS = Object.freeze(['PLANNING_REQUEST', 'HELPER_CHAT'] as const);
+export type ProposalOrigin = (typeof PROPOSAL_ORIGINS)[number];
+/** What a user decided about a Helper proposal candidate (DC-55). */
+export const PROPOSAL_DECISIONS = Object.freeze(['ACCEPTED', 'REJECTED'] as const);
+export type ProposalDecision = (typeof PROPOSAL_DECISIONS)[number];

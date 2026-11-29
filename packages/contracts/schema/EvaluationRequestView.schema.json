@@ -70,7 +70,8 @@
             "EVENT_SEQUENCE_STALE",
             "TOPIC_ID_INVALID",
             "PROJECT_HAS_ACTIVE_RUNS",
-            "PROJECT_DELETION_FAILED"
+            "PROJECT_DELETION_FAILED",
+            "PROPOSAL_DECIDED"
           ],
           "type": "string"
         },
@@ -129,6 +130,7 @@
                   "TOPIC_ID_INVALID",
                   "PROJECT_HAS_ACTIVE_RUNS",
                   "PROJECT_DELETION_FAILED",
+                  "PROPOSAL_DECIDED",
                   "NOT_A_BOX",
                   "INVALID_POLYGON",
                   "SELF_INTERSECTING",

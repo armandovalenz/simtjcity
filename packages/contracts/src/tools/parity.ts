@@ -97,6 +97,12 @@ import {
   helperChatContextArbitrary,
   helperChatRequestArbitrary,
   helperChatResponseArbitrary,
+  helperAgentChatResponseArbitrary,
+  helperComputedChangeArbitrary,
+  helperProposeScenarioEditActionArbitrary,
+  helperReviewScenarioProposalActionArbitrary,
+  rejectCandidateRequestArbitrary,
+  candidateDecisionArbitrary,
   helperMemoryRecordArbitrary,
   helperMemoryListRequestArbitrary,
   helperMemoryListResponseArbitrary,
@@ -919,6 +925,12 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   HelperMemoryListResponse: helperMemoryListResponseArbitrary,
   HelperMemoryClearRequest: helperMemoryClearRequestArbitrary,
   HelperMemoryClearResponse: helperMemoryClearResponseArbitrary,
+  HelperComputedChange: helperComputedChangeArbitrary,
+  HelperReviewScenarioProposalAction: helperReviewScenarioProposalActionArbitrary,
+  HelperProposeScenarioEditAction: helperProposeScenarioEditActionArbitrary,
+  HelperAgentChatResponse: helperAgentChatResponseArbitrary,
+  RejectCandidateRequest: rejectCandidateRequestArbitrary,
+  CandidateDecision: candidateDecisionArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

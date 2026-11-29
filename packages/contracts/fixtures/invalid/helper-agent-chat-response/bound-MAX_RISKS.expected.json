@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/uiActions/0/risks"
+  ],
+  "fieldCodes": {
+    "/uiActions/0/risks": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

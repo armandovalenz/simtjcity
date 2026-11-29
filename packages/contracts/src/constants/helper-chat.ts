@@ -24,8 +24,42 @@ export type HelperActiveTool = (typeof HELPER_ACTIVE_TOOLS)[number];
  * is rejected, so a client never runs an action it does not understand. Later slices
  * add members in a MINOR change.
  */
-export const HELPER_UI_ACTION_TYPES = Object.freeze(['highlightTransitRoutes'] as const);
+export const HELPER_UI_ACTION_TYPES = Object.freeze([
+  'highlightTransitRoutes',
+  'reviewScenarioProposal',
+] as const);
 export type HelperUiActionType = (typeof HELPER_UI_ACTION_TYPES)[number];
+/**
+ * The UI action types the product agent may return to the Helper_API (DC-55). Agent to
+ * API only: the public set minus `reviewScenarioProposal`, plus `proposeScenarioEdit`.
+ * The Helper_API replaces a `proposeScenarioEdit` entry with a `reviewScenarioProposal`
+ * entry built from the stored artifact, so a browser never receives the internal member.
+ */
+export const HELPER_AGENT_UI_ACTION_TYPES = Object.freeze([
+  'highlightTransitRoutes',
+  'proposeScenarioEdit',
+] as const);
+export type HelperAgentUiActionType = (typeof HELPER_AGENT_UI_ACTION_TYPES)[number];
+/**
+ * Why the Helper_API returned a reply without a proposal card (DC-55). These are the
+ * keys of the fixed localized messages, not error codes: the chat reply is HTTP 200.
+ * `PROPOSAL_RATE_LIMITED` is the daily AI limit (decided 2026-11-28).
+ */
+export const HELPER_PROPOSAL_FAILURES = Object.freeze([
+  'PROPOSAL_NOT_ALLOWED',
+  'PROPOSAL_STALE',
+  'PROPOSAL_INVALID',
+  'PROPOSAL_UNAVAILABLE',
+  'PROPOSAL_RATE_LIMITED',
+] as const);
+export type HelperProposalFailure = (typeof HELPER_PROPOSAL_FAILURES)[number];
+/** What a Computed_Change number measures: a signal phase, a signal cycle or a headway. */
+export const HELPER_COMPUTED_CHANGE_FIELDS = Object.freeze([
+  'phaseDurationSeconds',
+  'cycleSeconds',
+  'headwayMinutes',
+] as const);
+export type HelperComputedChangeField = (typeof HELPER_COMPUTED_CHANGE_FIELDS)[number];
 
 /**
  * Where a cited fact came from. Long-term memory is deliberately not a source: memory

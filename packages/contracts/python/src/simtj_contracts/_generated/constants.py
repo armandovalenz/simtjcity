@@ -78,6 +78,7 @@ MAX_HELPER_FOCUS_ZOOM = 24
 MAX_HELPER_FOCUS_BEARING = 360
 MAX_HELPER_FOCUS_PITCH = 85
 MAX_HELPER_FOCUS_SPAN_DEGREES = 0.2
+MAX_HELPER_PROPOSAL_OPERATIONS = 20
 MAX_DELTA_PERCENT = 1000000000000000
 MAX_OCCUPANCY_PERCENT = 100
 PROJECT_DELETION_RECORD_RETENTION_SECONDS = 2592000
@@ -218,6 +219,7 @@ ERROR_CODES = (
     "TOPIC_ID_INVALID",
     "PROJECT_HAS_ACTIVE_RUNS",
     "PROJECT_DELETION_FAILED",
+    "PROPOSAL_DECIDED",
 )
 ERROR_CODE_TABLE = MappingProxyType(
     {
@@ -266,6 +268,7 @@ ERROR_CODE_TABLE = MappingProxyType(
         "TOPIC_ID_INVALID": MappingProxyType({"http": 400, "retryable": False}),
         "PROJECT_HAS_ACTIVE_RUNS": MappingProxyType({"http": 409, "retryable": False}),
         "PROJECT_DELETION_FAILED": MappingProxyType({"http": 503, "retryable": True}),
+        "PROPOSAL_DECIDED": MappingProxyType({"http": 409, "retryable": False}),
     }
 )
 FIELD_ERROR_CODES = MappingProxyType(
@@ -360,6 +363,7 @@ FIELD_ERROR_ENTRY_CODES = (
     "TOPIC_ID_INVALID",
     "PROJECT_HAS_ACTIVE_RUNS",
     "PROJECT_DELETION_FAILED",
+    "PROPOSAL_DECIDED",
     "NOT_A_BOX",
     "INVALID_POLYGON",
     "SELF_INTERSECTING",
@@ -770,7 +774,16 @@ EVALUATION_SUGGESTED_ACTIONS = ("RERUN",)
 EXPECTED_DIRECTIONS = ("DECREASE", "INCREASE", "UNCERTAIN")
 HELPER_DISCLOSURE = "AI"
 HELPER_ACTIVE_TOOLS = ("SELECT", "DIRECTION", "SIGNAL", "TRANSIT")
-HELPER_UI_ACTION_TYPES = ("highlightTransitRoutes",)
+HELPER_UI_ACTION_TYPES = ("highlightTransitRoutes", "reviewScenarioProposal")
+HELPER_AGENT_UI_ACTION_TYPES = ("highlightTransitRoutes", "proposeScenarioEdit")
+HELPER_PROPOSAL_FAILURES = (
+    "PROPOSAL_NOT_ALLOWED",
+    "PROPOSAL_STALE",
+    "PROPOSAL_INVALID",
+    "PROPOSAL_UNAVAILABLE",
+    "PROPOSAL_RATE_LIMITED",
+)
+HELPER_COMPUTED_CHANGE_FIELDS = ("phaseDurationSeconds", "cycleSeconds", "headwayMinutes")
 HELPER_CITATION_SOURCES = (
     "NETWORK_REVISION",
     "PATCH_SET",
@@ -800,6 +813,8 @@ HELPER_PLAYBACK_MODES = ("REPLAY", "LIVE")
 HELPER_PLAYBACK_VIEWS = ("2D", "3D")
 HELPER_PLAYBACK_LAYERS = ("congestion", "lanes", "arrows", "signals", "pedestrians")
 PLANNING_LOCALES = ("es-MX", "en-US")
+PROPOSAL_ORIGINS = ("PLANNING_REQUEST", "HELPER_CHAT")
+PROPOSAL_DECISIONS = ("ACCEPTED", "REJECTED")
 PROJECT_DELETION_STATUSES = ("DELETING", "DELETED", "FAILED")
 RUN_STATUSES = (
     "CREATED",
@@ -1001,7 +1016,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "RunEvent": "1.0.0",
         "TrajectoryChunk": "1.0.0",
         "ComparisonResult": "1.0.0",
-        "PlanningProposal": "1.0.0",
+        "PlanningProposal": "1.1.0",
         "EvaluationReport": "1.0.0",
         "ProjectMembership": "1.0.0",
         "ZoneSet": "1.0.0",

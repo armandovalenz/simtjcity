@@ -128,6 +128,29 @@ class ApproveCandidateRequest(ContractModel):
     ]
 
 
+class CandidateDecision(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    decided_at: Annotated[
+        str,
+        Field(
+            alias="decidedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    decision: Literal["ACCEPTED", "REJECTED"]
+    proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
 type OpId = Annotated[str, Field(pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
 
 
@@ -1319,6 +1342,7 @@ class Failure(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     retryable: bool
 
@@ -1498,6 +1522,7 @@ class Failure1(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     details: Details | MISSING = MISSING
     message: Annotated[str, Field(max_length=500)]
@@ -1638,6 +1663,7 @@ class Failure2(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
 
 
@@ -2219,6 +2245,7 @@ class FieldError(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
         "NOT_A_BOX",
         "INVALID_POLYGON",
         "SELF_INTERSECTING",
@@ -2313,6 +2340,7 @@ class ErrorEnvelope(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     correlation_id: Annotated[
         str,
@@ -2600,6 +2628,7 @@ class Failure3(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     correlation_id: Annotated[
         str,
@@ -2969,206 +2998,6 @@ class FixtureBoundaryResponse(ContractModel):
     max_study_area_km2: Annotated[float, Field(alias="maxStudyAreaKm2", gt=0.0, le=10.0)]
 
 
-type Bound = Annotated[float, Field(ge=-180.0, le=180.0)]
-
-
-type Bound1 = Annotated[float, Field(ge=-90.0, le=90.0)]
-
-
-type Bound2 = Annotated[float, Field(ge=-180.0, le=180.0)]
-
-
-type Bound3 = Annotated[float, Field(ge=-90.0, le=90.0)]
-
-
-type CenterItem = Annotated[float, Field(ge=-180.0, le=180.0)]
-
-
-type CenterItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
-
-
-class Focus(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    bearing: Annotated[float | MISSING, Field(ge=0.0, le=360.0)] = MISSING
-    bounds: tuple[Bound, Bound1, Bound2, Bound3] | MISSING = MISSING
-    center: tuple[CenterItem, CenterItem1]
-    pitch: Annotated[float | MISSING, Field(ge=0.0, le=85.0)] = MISSING
-    zoom: Annotated[float, Field(ge=0.0, le=24.0)]
-
-
-class Playback(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
-    followed_vehicle_id: Annotated[
-        str | MISSING,
-        Field(
-            alias="followedVehicleId",
-            max_length=128,
-            min_length=1,
-            pattern="^[!-.0-~]{1,128}$",
-        ),
-    ] = MISSING
-    layers: Annotated[
-        list[Literal["congestion", "lanes", "arrows", "signals", "pedestrians"]],
-        Field(max_length=5),
-    ]
-    mode: Literal["REPLAY", "LIVE"]
-    paused: bool
-    playback_rate: Annotated[float, Field(alias="playbackRate", ge=0.25, le=16.0)]
-    sim_time_seconds: Annotated[float, Field(alias="simTimeSeconds", ge=0.0, le=7200.0)]
-    view: Literal["2D", "3D"]
-
-
-type SelectedEdgeId = Annotated[
-    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
-]
-
-
-type SelectedJunctionId = Annotated[
-    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
-]
-
-
-type SelectedSignalId = Annotated[
-    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
-]
-
-
-type SelectedTransitRouteId = Annotated[
-    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
-]
-
-
-class HelperChatContext(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    active_tool: Annotated[
-        Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
-        Field(alias="activeTool"),
-    ] = MISSING
-    focus: Focus | MISSING = MISSING
-    playback: Playback | MISSING = MISSING
-    selected_edge_ids: Annotated[
-        list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
-    ]
-    selected_junction_ids: Annotated[
-        list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
-    ]
-    selected_signal_ids: Annotated[
-        list[SelectedSignalId] | MISSING,
-        Field(alias="selectedSignalIds", max_length=50),
-    ] = MISSING
-    selected_transit_route_ids: Annotated[
-        list[SelectedTransitRouteId],
-        Field(alias="selectedTransitRouteIds", max_length=50),
-    ]
-
-
-type Bound4 = Annotated[float, Field(ge=-180.0, le=180.0)]
-
-
-type Bound5 = Annotated[float, Field(ge=-90.0, le=90.0)]
-
-
-type Bound6 = Annotated[float, Field(ge=-180.0, le=180.0)]
-
-
-type Bound7 = Annotated[float, Field(ge=-90.0, le=90.0)]
-
-
-type CenterItem2 = Annotated[float, Field(ge=-180.0, le=180.0)]
-
-
-type CenterItem3 = Annotated[float, Field(ge=-90.0, le=90.0)]
-
-
-class Focus1(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    bearing: Annotated[float | MISSING, Field(ge=0.0, le=360.0)] = MISSING
-    bounds: tuple[Bound4, Bound5, Bound6, Bound7] | MISSING = MISSING
-    center: tuple[CenterItem2, CenterItem3]
-    pitch: Annotated[float | MISSING, Field(ge=0.0, le=85.0)] = MISSING
-    zoom: Annotated[float, Field(ge=0.0, le=24.0)]
-
-
-class Context(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    active_tool: Annotated[
-        Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
-        Field(alias="activeTool"),
-    ] = MISSING
-    focus: Focus1 | MISSING = MISSING
-    playback: Playback | MISSING = MISSING
-    selected_edge_ids: Annotated[
-        list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
-    ]
-    selected_junction_ids: Annotated[
-        list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
-    ]
-    selected_signal_ids: Annotated[
-        list[SelectedSignalId] | MISSING,
-        Field(alias="selectedSignalIds", max_length=50),
-    ] = MISSING
-    selected_transit_route_ids: Annotated[
-        list[SelectedTransitRouteId],
-        Field(alias="selectedTransitRouteIds", max_length=50),
-    ]
-
-
-class HelperChatRequest(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    area_id: Annotated[
-        str | MISSING, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")
-    ] = MISSING
-    context: Context
-    idempotency_key: Annotated[
-        str,
-        Field(
-            alias="idempotencyKey",
-            max_length=128,
-            min_length=16,
-            pattern="^[A-Za-z0-9_-]{16,128}$",
-        ),
-    ]
-    locale: Literal["es-MX", "en-US"]
-    message: Annotated[str, Field(max_length=2000, min_length=1)]
-    network_revision_id: Annotated[
-        str | MISSING,
-        Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
-    ] = MISSING
-    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
-    run_id: Annotated[
-        str | MISSING, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
-    ] = MISSING
-    scenario_id: Annotated[
-        str | MISSING,
-        Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$"),
-    ] = MISSING
-    scenario_version_id: Annotated[
-        str | MISSING, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")
-    ] = MISSING
-    session_id: Annotated[
-        str,
-        Field(
-            alias="sessionId",
-            max_length=128,
-            min_length=16,
-            pattern="^[A-Za-z0-9_-]{16,128}$",
-        ),
-    ]
-
-
 class HelperEdgeCitation(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3409,7 +3238,522 @@ class HelperHighlightTransitRoutesAction(ContractModel):
     type: Literal["highlightTransitRoutes"]
 
 
-type UiActions = Annotated[HelperHighlightTransitRoutesAction, Field(discriminator="type")]
+type Assumption = Annotated[str, Field(max_length=500, min_length=1)]
+
+
+class HelperComputedChange(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    after: float
+    before: float | None
+    delta: float | None
+    field: Literal["phaseDurationSeconds", "cycleSeconds", "headwayMinutes"]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class ExpectedDirection(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["DECREASE", "INCREASE", "UNCERTAIN"]
+    metric: Literal[
+        "meanTravelTimeSeconds",
+        "meanWaitingTimeSeconds",
+        "totalDelaySeconds",
+        "throughputVehicles",
+        "meanStopCount",
+    ]
+
+
+class Operations7(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations8(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations9(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+class Operations10(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations11(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+type Risk = Annotated[str, Field(max_length=2000, min_length=1)]
+
+
+class HelperProposeScenarioEditAction(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions: Annotated[list[Assumption], Field(max_length=10)]
+    computed_change: Annotated[
+        list[HelperComputedChange] | MISSING,
+        Field(alias="computedChange", max_length=20),
+    ] = MISSING
+    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
+        MISSING
+    )
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations7 | Operations8 | Operations9 | Operations10 | Operations11,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20, min_length=1),
+    ]
+    rationale: Annotated[str, Field(max_length=2000)]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    type: Literal["proposeScenarioEdit"]
+
+
+class HelperAgentChatResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    citations: Annotated[
+        list[
+            Annotated[
+                HelperEdgeCitation
+                | HelperJunctionCitation
+                | HelperTrafficSignalCitation
+                | HelperTransitRouteCitation
+                | HelperScenarioCitation
+                | HelperScenarioVersionCitation
+                | HelperDemandRevisionCitation
+                | HelperZoneSetCitation
+                | HelperRunCitation
+                | HelperMetricCitation,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20),
+    ]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    disclosure: Literal["AI"]
+    reply: Annotated[str, Field(max_length=8000, min_length=1)]
+    session_id: Annotated[
+        str,
+        Field(
+            alias="sessionId",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    ui_actions: Annotated[
+        list[
+            Annotated[
+                HelperHighlightTransitRoutesAction | HelperProposeScenarioEditAction,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(alias="uiActions", max_length=5),
+    ]
+    usage: Usage | MISSING = MISSING
+
+
+type Bound = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Bound2 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound3 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type CenterItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type CenterItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+class Focus(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bearing: Annotated[float | MISSING, Field(ge=0.0, le=360.0)] = MISSING
+    bounds: tuple[Bound, Bound1, Bound2, Bound3] | MISSING = MISSING
+    center: tuple[CenterItem, CenterItem1]
+    pitch: Annotated[float | MISSING, Field(ge=0.0, le=85.0)] = MISSING
+    zoom: Annotated[float, Field(ge=0.0, le=24.0)]
+
+
+class Playback(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    followed_vehicle_id: Annotated[
+        str | MISSING,
+        Field(
+            alias="followedVehicleId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ] = MISSING
+    layers: Annotated[
+        list[Literal["congestion", "lanes", "arrows", "signals", "pedestrians"]],
+        Field(max_length=5),
+    ]
+    mode: Literal["REPLAY", "LIVE"]
+    paused: bool
+    playback_rate: Annotated[float, Field(alias="playbackRate", ge=0.25, le=16.0)]
+    sim_time_seconds: Annotated[float, Field(alias="simTimeSeconds", ge=0.0, le=7200.0)]
+    view: Literal["2D", "3D"]
+
+
+type SelectedEdgeId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+type SelectedJunctionId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+type SelectedSignalId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+type SelectedTransitRouteId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+class HelperChatContext(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    active_tool: Annotated[
+        Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
+        Field(alias="activeTool"),
+    ] = MISSING
+    focus: Focus | MISSING = MISSING
+    playback: Playback | MISSING = MISSING
+    selected_edge_ids: Annotated[
+        list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
+    ]
+    selected_junction_ids: Annotated[
+        list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
+    ]
+    selected_signal_ids: Annotated[
+        list[SelectedSignalId] | MISSING,
+        Field(alias="selectedSignalIds", max_length=50),
+    ] = MISSING
+    selected_transit_route_ids: Annotated[
+        list[SelectedTransitRouteId],
+        Field(alias="selectedTransitRouteIds", max_length=50),
+    ]
+
+
+type Bound4 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound5 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Bound6 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Bound7 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type CenterItem2 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type CenterItem3 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+class Focus1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bearing: Annotated[float | MISSING, Field(ge=0.0, le=360.0)] = MISSING
+    bounds: tuple[Bound4, Bound5, Bound6, Bound7] | MISSING = MISSING
+    center: tuple[CenterItem2, CenterItem3]
+    pitch: Annotated[float | MISSING, Field(ge=0.0, le=85.0)] = MISSING
+    zoom: Annotated[float, Field(ge=0.0, le=24.0)]
+
+
+class Context(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    active_tool: Annotated[
+        Literal["SELECT", "DIRECTION", "SIGNAL", "TRANSIT"] | MISSING,
+        Field(alias="activeTool"),
+    ] = MISSING
+    focus: Focus1 | MISSING = MISSING
+    playback: Playback | MISSING = MISSING
+    selected_edge_ids: Annotated[
+        list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
+    ]
+    selected_junction_ids: Annotated[
+        list[SelectedJunctionId], Field(alias="selectedJunctionIds", max_length=50)
+    ]
+    selected_signal_ids: Annotated[
+        list[SelectedSignalId] | MISSING,
+        Field(alias="selectedSignalIds", max_length=50),
+    ] = MISSING
+    selected_transit_route_ids: Annotated[
+        list[SelectedTransitRouteId],
+        Field(alias="selectedTransitRouteIds", max_length=50),
+    ]
+
+
+class HelperChatRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[
+        str | MISSING, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    context: Context
+    idempotency_key: Annotated[
+        str,
+        Field(
+            alias="idempotencyKey",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    locale: Literal["es-MX", "en-US"]
+    message: Annotated[str, Field(max_length=2000, min_length=1)]
+    network_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    run_id: Annotated[
+        str | MISSING, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    scenario_id: Annotated[
+        str | MISSING,
+        Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    scenario_version_id: Annotated[
+        str | MISSING, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")
+    ] = MISSING
+    session_id: Annotated[
+        str,
+        Field(
+            alias="sessionId",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+
+
+class HelperHighlightTransitRoutesAction1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    route_ids: Annotated[list[RouteId], Field(alias="routeIds", max_length=50, min_length=1)]
+    type: Literal["highlightTransitRoutes"]
+
+
+class Operations13(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations14(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations15(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+class Operations16(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations17(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class HelperReviewScenarioProposalAction(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions: Annotated[list[Assumption], Field(max_length=10)]
+    candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    computed_change: Annotated[
+        list[HelperComputedChange] | MISSING,
+        Field(alias="computedChange", max_length=20),
+    ] = MISSING
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations13 | Operations14 | Operations15 | Operations16 | Operations17,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20, min_length=1),
+    ]
+    proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
+    rationale: Annotated[str, Field(max_length=2000)]
+    requires_user_approval: Annotated[Literal[True], Field(alias="requiresUserApproval")]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    simulated: Literal[False]
+    source_scenario_version_id: Annotated[
+        str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
+    ]
+    type: Literal["reviewScenarioProposal"]
+    validated: Literal[True]
 
 
 class HelperChatResponse(ContractModel):
@@ -3452,7 +3796,15 @@ class HelperChatResponse(ContractModel):
             pattern="^[A-Za-z0-9_-]{16,128}$",
         ),
     ]
-    ui_actions: Annotated[list[UiActions], Field(alias="uiActions", max_length=5)]
+    ui_actions: Annotated[
+        list[
+            Annotated[
+                HelperHighlightTransitRoutesAction1 | HelperReviewScenarioProposalAction,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(alias="uiActions", max_length=5),
+    ]
     usage: Usage | MISSING = MISSING
 
 
@@ -3570,6 +3922,233 @@ class HelperMemoryRecord(ContractModel):
         ),
     ]
     text: Annotated[str, Field(max_length=1000, min_length=1)]
+
+
+class Operations19(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations20(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations21(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+class Operations22(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations23(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class HelperProposeScenarioEditAction1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions: Annotated[list[Assumption], Field(max_length=10)]
+    computed_change: Annotated[
+        list[HelperComputedChange] | MISSING,
+        Field(alias="computedChange", max_length=20),
+    ] = MISSING
+    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
+        MISSING
+    )
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations19 | Operations20 | Operations21 | Operations22 | Operations23,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20, min_length=1),
+    ]
+    rationale: Annotated[str, Field(max_length=2000)]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    type: Literal["proposeScenarioEdit"]
+
+
+class Operations25(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations26(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations27(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+class Operations28(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations29(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class HelperReviewScenarioProposalAction1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions: Annotated[list[Assumption], Field(max_length=10)]
+    candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    computed_change: Annotated[
+        list[HelperComputedChange] | MISSING,
+        Field(alias="computedChange", max_length=20),
+    ] = MISSING
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations25 | Operations26 | Operations27 | Operations28 | Operations29,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20, min_length=1),
+    ]
+    proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
+    rationale: Annotated[str, Field(max_length=2000)]
+    requires_user_approval: Annotated[Literal[True], Field(alias="requiresUserApproval")]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    simulated: Literal[False]
+    source_scenario_version_id: Annotated[
+        str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
+    ]
+    type: Literal["reviewScenarioProposal"]
+    validated: Literal[True]
 
 
 type OsmWayId = Annotated[int, Field(ge=0, le=9007199254740991)]
@@ -4157,7 +4736,7 @@ class PageQuery(ContractModel):
     limit: Annotated[int | MISSING, Field(ge=1, le=100)] = MISSING
 
 
-class Operations7(ContractModel):
+class Operations31(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4173,7 +4752,7 @@ class Operations7(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations8(ContractModel):
+class Operations32(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4190,7 +4769,7 @@ class Operations8(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations9(ContractModel):
+class Operations33(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4212,7 +4791,7 @@ class Operations9(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations10(ContractModel):
+class Operations34(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4228,7 +4807,7 @@ class Operations10(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations11(ContractModel):
+class Operations35(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4251,7 +4830,7 @@ class PatchSet1(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations7 | Operations8 | Operations9 | Operations10 | Operations11,
+                Operations31 | Operations32 | Operations33 | Operations34 | Operations35,
                 Field(discriminator="type"),
             ]
         ],
@@ -4277,24 +4856,7 @@ class PerClassCounts(ContractModel):
     truck: Annotated[int, Field(ge=0, le=10000000)]
 
 
-type Assumption = Annotated[str, Field(max_length=500, min_length=1)]
-
-
-class ExpectedDirection(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    direction: Literal["DECREASE", "INCREASE", "UNCERTAIN"]
-    metric: Literal[
-        "meanTravelTimeSeconds",
-        "meanWaitingTimeSeconds",
-        "totalDelaySeconds",
-        "throughputVehicles",
-        "meanStopCount",
-    ]
-
-
-class Operations13(ContractModel):
+class Operations37(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4310,7 +4872,7 @@ class Operations13(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations14(ContractModel):
+class Operations38(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4327,7 +4889,7 @@ class Operations14(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations15(ContractModel):
+class Operations39(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4349,7 +4911,7 @@ class Operations15(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations16(ContractModel):
+class Operations40(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4365,7 +4927,7 @@ class Operations16(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations17(ContractModel):
+class Operations41(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4375,9 +4937,6 @@ class Operations17(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
-
-
-type Risk = Annotated[str, Field(max_length=2000, min_length=1)]
 
 
 class PlanningCandidate(ContractModel):
@@ -4392,7 +4951,7 @@ class PlanningCandidate(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations13 | Operations14 | Operations15 | Operations16 | Operations17,
+                Operations37 | Operations38 | Operations39 | Operations40 | Operations41,
                 Field(discriminator="type"),
             ]
         ],
@@ -4403,7 +4962,7 @@ class PlanningCandidate(ContractModel):
     validated: bool
 
 
-class Operations19(ContractModel):
+class Operations43(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4419,7 +4978,7 @@ class Operations19(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations20(ContractModel):
+class Operations44(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4436,7 +4995,7 @@ class Operations20(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations21(ContractModel):
+class Operations45(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4458,7 +5017,7 @@ class Operations21(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations22(ContractModel):
+class Operations46(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4474,7 +5033,7 @@ class Operations22(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations23(ContractModel):
+class Operations47(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4498,7 +5057,7 @@ class Candidate2(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations19 | Operations20 | Operations21 | Operations22 | Operations23,
+                Operations43 | Operations44 | Operations45 | Operations46 | Operations47,
                 Field(discriminator="type"),
             ]
         ],
@@ -4532,20 +5091,28 @@ class PlanningProposal(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    goal: Literal[
-        "reduce_travel_time",
-        "reduce_waiting_time",
-        "reduce_total_delay",
-        "increase_throughput",
-        "reduce_stops",
-    ]
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
     locale: Literal["es-MX", "en-US"] | MISSING = MISSING
+    origin: Literal["PLANNING_REQUEST", "HELPER_CHAT"] | MISSING = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
     proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
     requires_user_approval: Annotated[Literal[True], Field(alias="requiresUserApproval")]
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
@@ -4617,6 +5184,7 @@ class Failure4(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     correlation_id: Annotated[
         str,
@@ -4632,7 +5200,7 @@ class Failure4(ContractModel):
     retryable: bool
 
 
-class Operations25(ContractModel):
+class Operations49(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4648,7 +5216,7 @@ class Operations25(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations26(ContractModel):
+class Operations50(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4665,7 +5233,7 @@ class Operations26(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations27(ContractModel):
+class Operations51(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4687,7 +5255,7 @@ class Operations27(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations28(ContractModel):
+class Operations52(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4703,7 +5271,7 @@ class Operations28(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations29(ContractModel):
+class Operations53(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4727,7 +5295,7 @@ class Candidate3(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations25 | Operations26 | Operations27 | Operations28 | Operations29,
+                Operations49 | Operations50 | Operations51 | Operations52 | Operations53,
                 Field(discriminator="type"),
             ]
         ],
@@ -4761,20 +5329,28 @@ class Proposal(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    goal: Literal[
-        "reduce_travel_time",
-        "reduce_waiting_time",
-        "reduce_total_delay",
-        "increase_throughput",
-        "reduce_stops",
-    ]
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
     locale: Literal["es-MX", "en-US"] | MISSING = MISSING
+    origin: Literal["PLANNING_REQUEST", "HELPER_CHAT"] | MISSING = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
     proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
     requires_user_approval: Annotated[Literal[True], Field(alias="requiresUserApproval")]
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
@@ -4925,6 +5501,7 @@ class Failure5(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     retryable: bool
 
@@ -5128,6 +5705,12 @@ class ProjectPage(ContractModel):
     )
     items: Annotated[list[Item6], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
+class RejectCandidateRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
 
 
 class ArtifactChecksum(ContractModel):
@@ -5352,6 +5935,7 @@ class Failure6(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     message: Annotated[str, Field(max_length=500)]
 
@@ -6190,6 +6774,7 @@ class RunnerFailureReport(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     counts: Counts1 | MISSING = MISSING
     detail_code: Annotated[
@@ -6536,6 +7121,7 @@ class Failure9(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     retryable: bool
 
@@ -6678,6 +7264,7 @@ class Failure11(ContractModel):
         "TOPIC_ID_INVALID",
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
+        "PROPOSAL_DECIDED",
     ]
     retryable: bool
 

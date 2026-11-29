@@ -135,6 +135,12 @@ import {
   helperChatContextArbitrary,
   helperChatRequestArbitrary,
   helperChatResponseArbitrary,
+  helperAgentChatResponseArbitrary,
+  helperComputedChangeArbitrary,
+  helperProposeScenarioEditActionArbitrary,
+  helperReviewScenarioProposalActionArbitrary,
+  rejectCandidateRequestArbitrary,
+  candidateDecisionArbitrary,
   helperMemoryRecordArbitrary,
   helperMemoryListRequestArbitrary,
   helperMemoryListResponseArbitrary,
@@ -301,6 +307,12 @@ const CONTRACT_ARBITRARIES: Record<ContractName, fc.Arbitrary<unknown>> = {
   HelperMemoryListResponse: helperMemoryListResponseArbitrary,
   HelperMemoryClearRequest: helperMemoryClearRequestArbitrary,
   HelperMemoryClearResponse: helperMemoryClearResponseArbitrary,
+  HelperComputedChange: helperComputedChangeArbitrary,
+  HelperReviewScenarioProposalAction: helperReviewScenarioProposalActionArbitrary,
+  HelperProposeScenarioEditAction: helperProposeScenarioEditActionArbitrary,
+  HelperAgentChatResponse: helperAgentChatResponseArbitrary,
+  RejectCandidateRequest: rejectCandidateRequestArbitrary,
+  CandidateDecision: candidateDecisionArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */
@@ -432,6 +444,9 @@ describe('Feature: data-contracts', () => {
         ),
       );
 
+      // `RejectCandidateRequest` (DC-55) is the empty object: it has no property to delete,
+      // so the deletion property is vacuous and the generator below could never draw a key.
+      if (name === 'RejectCandidateRequest') continue;
       // --- Deleting a required property is rejected at its pointer (1.4) ------
       // The document and the key to remove are drawn together in one chain.
       fc.assert(
@@ -481,6 +496,17 @@ describe('Feature: data-contracts', () => {
             // failure must name the deleted field's pointer.
             if (result.ok) return;
             const paths = result.issues.fieldErrors.map((fe) => fe.path);
+            // DC-55 coupling: `origin` is optional, and removing `HELPER_CHAT` turns the
+            // proposal into a planning-request proposal, which RF-14b rejects for its
+            // missing `goal`, at `/goal`. The deleted key itself stays valid to omit.
+            if (
+              name === 'PlanningProposal' &&
+              pointer === '/origin' &&
+              (document as Doc)['origin'] === 'HELPER_CHAT'
+            ) {
+              expect(paths).toEqual(['/goal']);
+              return;
+            }
             expect(paths).toContain(pointer);
           },
         ),

@@ -1330,6 +1330,9 @@ def _proposal_issues(proposal: Any, prefix: tuple[str | int, ...] = ()) -> list[
                 [_operation_to_mapping(op) for op in candidate.operations]
                 for candidate in proposal.candidates
             ],
+            origin=proposal.origin if _present(proposal.origin) else None,
+            has_goal=_present(proposal.goal),
+            candidate_validated=[candidate.validated for candidate in proposal.candidates],
         )
     )
     return _prefixed(issues, prefix)
@@ -1612,8 +1615,42 @@ class HelperMemoryClearRequest(_gen.HelperMemoryClearRequest):
         return self
 
 
+class HelperChatResponse(_gen.HelperChatResponse):
+    """``HelperChatResponse``: at most one ``reviewScenarioProposal`` action per reply
+    (DC-55), reported as ``INVARIANT_VIOLATED`` at ``/uiActions/{i}`` of the second one."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_at_most_one_action(
+                [action.type for action in self.ui_actions], "reviewScenarioProposal"
+            ),
+        )
+        return self
+
+
+class HelperAgentChatResponse(_gen.HelperAgentChatResponse):
+    """``HelperAgentChatResponse``: at most one ``proposeScenarioEdit`` action per reply
+    (DC-55, 17.5), reported as ``INVARIANT_VIOLATED`` at ``/uiActions/{i}`` of the second."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_at_most_one_action(
+                [action.type for action in self.ui_actions], "proposeScenarioEdit"
+            ),
+        )
+        return self
+
+
 # No refinements: re-exported unchanged.
-HelperChatResponse = _gen.HelperChatResponse
+HelperComputedChange = _gen.HelperComputedChange
+HelperReviewScenarioProposalAction = _gen.HelperReviewScenarioProposalAction
+HelperProposeScenarioEditAction = _gen.HelperProposeScenarioEditAction
+RejectCandidateRequest = _gen.RejectCandidateRequest
+CandidateDecision = _gen.CandidateDecision
 HelperMemoryRecord = _gen.HelperMemoryRecord
 HelperMemoryListRequest = _gen.HelperMemoryListRequest
 HelperMemoryListResponse = _gen.HelperMemoryListResponse
@@ -1961,6 +1998,12 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "HelperMemoryListResponse": HelperMemoryListResponse,
         "HelperMemoryClearRequest": HelperMemoryClearRequest,
         "HelperMemoryClearResponse": HelperMemoryClearResponse,
+        "HelperComputedChange": HelperComputedChange,
+        "HelperReviewScenarioProposalAction": HelperReviewScenarioProposalAction,
+        "HelperProposeScenarioEditAction": HelperProposeScenarioEditAction,
+        "HelperAgentChatResponse": HelperAgentChatResponse,
+        "RejectCandidateRequest": RejectCandidateRequest,
+        "CandidateDecision": CandidateDecision,
     }
 )
 __all__: Sequence[str] = (
@@ -2065,6 +2108,12 @@ __all__: Sequence[str] = (
     "HelperMemoryListResponse",
     "HelperMemoryClearRequest",
     "HelperMemoryClearResponse",
+    "HelperComputedChange",
+    "HelperReviewScenarioProposalAction",
+    "HelperProposeScenarioEditAction",
+    "HelperAgentChatResponse",
+    "RejectCandidateRequest",
+    "CandidateDecision",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",

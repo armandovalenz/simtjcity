@@ -500,6 +500,69 @@ const editorManifestArrayItem = (
   return JSON.parse(JSON.stringify(template)) as JsonValue;
 };
 
+/**
+ * The three operations of a Helper proposal seed (DC-55): a REVERSE_DIRECTION (`edgeId`), a
+ * SET_SIGNAL_PHASE (`durationSeconds`) and an UPSERT_TRANSIT_ROUTE (`name`, `stopIds`,
+ * `headwayMinutes`), so the generator reaches every nested operation bound.
+ */
+const HELPER_PROPOSAL_OPERATIONS: JsonValue = [
+  { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+  {
+    opId: 'op-002',
+    type: 'SET_SIGNAL_PHASE',
+    junctionId: 'j1',
+    phaseId: 'p1',
+    durationSeconds: 30,
+  },
+  {
+    opId: 'op-003',
+    type: 'UPSERT_TRANSIT_ROUTE',
+    routeId: 'r1',
+    name: 'Route 1',
+    mode: 'BUS',
+    stopIds: ['s1', 's2'],
+    headwayMinutes: 10,
+  },
+];
+const HELPER_PROPOSAL_TEXT: Record<string, JsonValue> = {
+  rationale: 'Reversing e1 shortens the main corridor.',
+  assumptions: ['Demand is synthetic and holds steady during the peak hour.'],
+  risks: ['Drivers may need time to adapt to the new direction.'],
+  computedChange: [
+    { opId: 'op-002', field: 'phaseDurationSeconds', before: 20, after: 30, delta: 10 },
+  ],
+};
+const HELPER_REVIEW_ACTION_DOCUMENT: JsonValue = {
+  type: 'reviewScenarioProposal',
+  proposalId: 'prop-001',
+  candidateId: 'cand-001',
+  scenarioId: 'scn-001',
+  sourceScenarioVersionId: 'v000001',
+  networkRevisionId: 'net-001',
+  operations: HELPER_PROPOSAL_OPERATIONS,
+  ...HELPER_PROPOSAL_TEXT,
+  requiresUserApproval: true,
+  validated: true,
+  simulated: false,
+};
+const HELPER_PROPOSE_ACTION_DOCUMENT: JsonValue = {
+  type: 'proposeScenarioEdit',
+  operations: HELPER_PROPOSAL_OPERATIONS,
+  ...HELPER_PROPOSAL_TEXT,
+};
+/** Grows a Helper proposal list with a distinct `opId`; other lists clone their template. */
+const helperProposalArrayItem = (pointer: string, index: number, template: JsonValue): JsonValue => {
+  if (pointer.endsWith('/operations')) {
+    return { opId: `op-g${String(index)}`, type: 'REVERSE_DIRECTION', edgeId: `eg${String(index)}` };
+  }
+  if (pointer.endsWith('/assumptions') || pointer.endsWith('/risks')) {
+    return `Generated text ${String(index)}.`;
+  }
+  if (pointer === '/uiActions') {
+    return { type: 'highlightTransitRoutes', routeIds: ['bus-01'] };
+  }
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
+};
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -3083,6 +3146,58 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         arrayItem: (pointer, index, template) =>
           pointer === '/uiActions/0/routeIds' ? `bus-${String(index)}` : template,
       },
+      // DC-55: a `reviewScenarioProposal` action reaches the proposal bounds.
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'I prepared a proposal for you to review.',
+          citations: [],
+          uiActions: [HELPER_REVIEW_ACTION_DOCUMENT],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+        },
+        arrayItem: helperProposalArrayItem,
+      },
+    ],
+    // DC-55: the agent-to-API reply with a `proposeScenarioEdit` draft.
+    HelperAgentChatResponse: [
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'A junction is where edges meet.',
+          citations: [
+            {
+              type: 'junction',
+              junctionId: 'j1',
+              networkRevisionId: 'net-001',
+              source: 'NETWORK_REVISION',
+            },
+          ],
+          uiActions: [{ type: 'highlightTransitRoutes', routeIds: ['bus-01'] }],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+          usage: AI_USAGE_DOCUMENT,
+        },
+        arrayItem: (pointer, index, template) =>
+          pointer === '/uiActions/0/routeIds' ? `bus-${String(index)}` : template,
+      },
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'I prepared a proposal for you to review.',
+          citations: [],
+          uiActions: [HELPER_PROPOSE_ACTION_DOCUMENT],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+        },
+        arrayItem: helperProposalArrayItem,
+      },
+    ],
+    HelperReviewScenarioProposalAction: [
+      { document: HELPER_REVIEW_ACTION_DOCUMENT, arrayItem: helperProposalArrayItem },
+    ],
+    HelperProposeScenarioEditAction: [
+      { document: HELPER_PROPOSE_ACTION_DOCUMENT, arrayItem: helperProposalArrayItem },
     ],
     HelperMemoryRecord: [
       {

@@ -352,6 +352,13 @@ MINOR or MAJOR change to a published version.
   role, still parse, and a manifest without it means the revision has no sidewalk data. A
   reader must not treat that as an error. The other nine roles (including `networkGeometry`, DC-41) are unchanged.
 
+- **PlanningProposal** — optional `origin` (`PLANNING_REQUEST` or `HELPER_CHAT`) and `goal` now
+  optional, coupled by RF-14b: `goal` is present exactly when `origin` is absent or
+  `PLANNING_REQUEST`, and a `HELPER_CHAT` proposal has exactly one candidate with
+  `validated: true` (DC-55). MINOR: a 1.0.x proposal (no `origin`, with `goal`) still parses
+  unchanged. The TypeScript and Python type of `goal` widens to optional, so every reader of
+  `proposal.goal` must narrow it. A reader built before this change rejects a stored `origin` as
+  undeclared, so the Helper_API must not write a Helper proposal until its readers are rebuilt.
 ### AI Helper chat and memory (DC-49)
 - **HelperChatRequest** (request), **HelperChatResponse** (view) — one chat turn with the
   planning product agent's Helper extension, read-only in slice 1. The reply carries
@@ -409,3 +416,26 @@ optional `selectedSignalIds` (SUMO traffic-light IDs, at most `MAX_HELPER_ID_LIS
 ### Access: `helper.use` granted to all roles (DC-54)
 No `schemaVersion` change. `helper.use` is now `ALLOW` for `simtj-scenario-runner` and
 `simtj-player` as well. Consumers that asserted a Runner or Player `DENY` must update.
+### AI Helper scenario edit proposals (DC-55)
+Only `PlanningProposal` moves to `1.1.0` (above). `HelperChatResponse` is a view and carries no
+`schemaVersion` (DC-9), so it has no version to raise; its change is the new action member below.
+- **HelperChatResponse** — `uiActions` gains `reviewScenarioProposal`
+  (`HelperReviewScenarioProposalAction`): `proposalId`, `candidateId`, `scenarioId`,
+  `sourceScenarioVersionId`, `networkRevisionId`, 1 to `MAX_HELPER_PROPOSAL_OPERATIONS` operations,
+  `rationale`, `assumptions`, optional `risks`, optional `computedChange`, and the literals
+  `requiresUserApproval: true`, `validated: true`, `simulated: false`. At most one per reply
+  (`INVARIANT_VIOLATED` at `/uiActions/{i}` of the second). A client built before this change
+  rejects the unknown `type` (DC-49), so ship the schema before the agent change.
+- **HelperAgentChatResponse** (view, new) — agent to Helper_API only: the same fields with
+  `uiActions` of `highlightTransitRoutes` or `proposeScenarioEdit` (`HelperProposeScenarioEditAction`:
+  operations, text, optional `computedChange` and `expectedDirection`; no IDs). At most one draft.
+  The public schema rejects `proposeScenarioEdit` and this schema rejects `reviewScenarioProposal`.
+- **HelperComputedChange** (embedded, new) — `opId`, `field` (`HELPER_COMPUTED_CHANGE_FIELDS`),
+  `before` (nullable), `after`, `delta` (nullable).
+- **RejectCandidateRequest** (request, new, empty and strict) and **CandidateDecision** (view,
+  new: `proposalId`, `candidateId`, `decision`, `decidedAt`, `correlationId`).
+- **Error code** `PROPOSAL_DECIDED` (409, not retryable).
+- **Constants** `HELPER_UI_ACTION_TYPES` (+ `reviewScenarioProposal`), `HELPER_AGENT_UI_ACTION_TYPES`,
+  `HELPER_PROPOSAL_FAILURES` (five keys, incl. `PROPOSAL_RATE_LIMITED`),
+  `HELPER_COMPUTED_CHANGE_FIELDS`, `PROPOSAL_ORIGINS`, `PROPOSAL_DECISIONS`,
+  `MAX_HELPER_PROPOSAL_OPERATIONS` (20).

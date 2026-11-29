@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/goal"
+  ],
+  "fieldCodes": {
+    "/goal": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": [
+    "RF-14b"
+  ]
+}

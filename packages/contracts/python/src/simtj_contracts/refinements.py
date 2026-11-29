@@ -1465,6 +1465,10 @@ def check_comparison_result(
 def check_planning_proposal(
     candidate_ids: Sequence[str],
     candidate_operations: Sequence[Sequence[Operation]],
+    *,
+    origin: str | None = None,
+    has_goal: bool = True,
+    candidate_validated: Sequence[bool] = (),
 ) -> list[RefinementIssue]:
     """RF-14 for ``PlanningProposal`` (14.5, 14.6).
 
@@ -1484,6 +1488,12 @@ def check_planning_proposal(
     member models before this runs, as in ``check_patch_set``. ``candidate_operations`` is
     the list of per-candidate operation lists, each operation exposing wire-name keys
     through mapping access.
+
+    RF-14b (DC-55, 17.10), last: ``goal`` is present exactly when ``origin`` is absent or
+    ``PLANNING_REQUEST``, so ``HELPER_CHAT`` with a goal, or any other origin without one, is an
+    ``INVARIANT_VIOLATED`` at ``/goal``; a ``HELPER_CHAT`` proposal without exactly one
+    candidate that is validated is an ``INVARIANT_VIOLATED`` at ``/candidates``.
+    ``candidate_validated`` holds each candidate's ``validated`` flag.
     """
     issues: list[RefinementIssue] = []
 
@@ -1522,6 +1532,11 @@ def check_planning_proposal(
                 )
             else:
                 seen_targets.add(key)
+    is_helper_chat = origin == "HELPER_CHAT"
+    if is_helper_chat == has_goal:
+        issues.append(RefinementIssue(path=("goal",), field_code="INVARIANT_VIOLATED"))
+    if is_helper_chat and (len(candidate_validated) != 1 or candidate_validated[0] is not True):
+        issues.append(RefinementIssue(path=("candidates",), field_code="INVARIANT_VIOLATED"))
     return issues
 
 
@@ -2225,6 +2240,25 @@ def check_helper_chat_request(
         issues.append(RefinementIssue(path=("scenarioId",), field_code="INVARIANT_VIOLATED"))
     if has_playback and not has_run_id:
         issues.append(RefinementIssue(path=("runId",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+def check_at_most_one_action(
+    action_types: Sequence[str], action_type: str
+) -> list[RefinementIssue]:
+    """``HelperChatResponse`` and ``HelperAgentChatResponse`` (DC-55): at most one ``uiActions``
+    entry of ``action_type`` (``reviewScenarioProposal`` or ``proposeScenarioEdit``). The Python
+    twin of the TS ``checkAtMostOne``: each entry after the first is one ``INVARIANT_VIOLATED``
+    at ``/uiActions/{i}``.
+    """
+    issues: list[RefinementIssue] = []
+    seen = False
+    for i, candidate_type in enumerate(action_types):
+        if candidate_type != action_type:
+            continue
+        if seen:
+            issues.append(RefinementIssue(path=("uiActions", i), field_code="INVARIANT_VIOLATED"))
+        seen = True
     return issues
 
 

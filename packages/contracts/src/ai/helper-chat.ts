@@ -49,6 +49,19 @@
 //   whenever `context.playback` is (DC-52). `INVARIANT_VIOLATED` at `/runId`.
 // - `HelperMemoryClearRequest`: `recordIds` is present exactly when `scope` is `SELECTED`.
 //   `INVARIANT_VIOLATED` at `/recordIds`.
+// - `HelperChatResponse` (DC-55): at most one `reviewScenarioProposal` action per reply.
+//   `HelperAgentChatResponse`: at most one `proposeScenarioEdit` action per reply
+//   (17.5). `INVARIANT_VIOLATED` at `/uiActions/{i}` of the second one.
+//
+// AI Helper scenario edits (DC-55, Requirement 17 of ai-planning-agent). The product agent
+// returns a draft (`proposeScenarioEdit`) to the Helper_API in a `HelperAgentChatResponse`;
+// the Helper_API validates and stores it as a `PlanningProposal` with `origin`
+// `HELPER_CHAT`, then replaces the draft with a `reviewScenarioProposal` action that the
+// browser receives in a `HelperChatResponse`. The public schema rejects the internal
+// action type, and the agent schema rejects the public one, so neither side can forge the
+// other's member. A review action carries the literal flags `requiresUserApproval: true`,
+// `validated: true` and `simulated: false`, and no metric: the only numbers are the
+// operation parameters and the `computedChange` of the proposal.
 import { z } from 'zod';
 import { CursorSchema } from '../access/member-view.js';
 import { MAX_HELPER_FOCUS_SPAN_DEGREES, MAX_HELPER_MEMORY_ID_LENGTH } from '../constants/bounds.js';
@@ -56,6 +69,7 @@ import { D02_METRICS } from '../constants/metrics.js';
 import {
   HELPER_ACTIVE_TOOLS,
   HELPER_CITATION_SOURCES,
+  HELPER_COMPUTED_CHANGE_FIELDS,
   HELPER_DISCLOSURE,
   HELPER_MEMORY_CLEAR_SCOPES,
   HELPER_MEMORY_KINDS,
@@ -72,6 +86,7 @@ import {
   boundedString,
 } from '../primitives/bounded.js';
 import {
+  CandidateIdSchema,
   ID_SCHEMAS,
   IDEMPOTENCY_KEY_PATTERN,
   IdempotencyKeySchema,
@@ -82,8 +97,13 @@ import {
 import { PositionSchema } from '../primitives/geo.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
+import { OperationSchema } from '../scenario/operations.js';
 import { AiUsageSchema } from './ai-requests.js';
-import { PlanningLocaleSchema } from './planning.js';
+import {
+  ExpectedDirectionSchema,
+  PlanningCandidateSchema,
+  PlanningLocaleSchema,
+} from './planning.js';
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -343,36 +363,177 @@ export const HelperCitationSchema = z.discriminatedUnion('type', [
 ]);
 export type HelperCitation = z.infer<typeof HelperCitationSchema>;
 
+const HelperHighlightTransitRoutesActionSchema = z
+  .strictObject({
+    type: z.literal('highlightTransitRoutes'),
+    routeIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST', 1),
+  })
+  .meta({ title: 'HelperHighlightTransitRoutesAction' });
+
 /**
- * A UI action the editor runs after the reply. Slice 1 has one: `highlightTransitRoutes`
- * with 1 to MAX_HELPER_ID_LIST route IDs. It only changes what the editor draws; it
- * never edits the scenario. An unknown `type` is rejected.
+ * One number the proposal tool computed from network data (DC-55, 17.21): the signal
+ * phase duration or cycle, or the transit headway, that an operation sets. `before` is
+ * the value in the network or the source version (`null` when there is none), `after` the
+ * value the operation sets and `delta` the difference (`null` when `before` is `null`).
+ * The model quotes these numbers and never calculates them. Finite numbers, strict.
+ */
+export const HelperComputedChangeSchema = z
+  .strictObject({
+    opId: ID_SCHEMAS.op,
+    field: z.enum(HELPER_COMPUTED_CHANGE_FIELDS),
+    before: z.number().nullable(),
+    after: z.number(),
+    delta: z.number().nullable(),
+  })
+  .meta({ title: 'HelperComputedChange' });
+export type HelperComputedChange = z.infer<typeof HelperComputedChangeSchema>;
+
+const helperProposalText = {
+  rationale: PlanningCandidateSchema.shape.rationale,
+  assumptions: PlanningCandidateSchema.shape.assumptions,
+  risks: PlanningCandidateSchema.shape.risks,
+};
+const helperProposalOperations = boundedArray(
+  OperationSchema,
+  'MAX_HELPER_PROPOSAL_OPERATIONS',
+  1,
+);
+const helperComputedChanges = boundedArray(
+  HelperComputedChangeSchema,
+  'MAX_HELPER_PROPOSAL_OPERATIONS',
+);
+
+/**
+ * The public proposal action (DC-55): what a browser receives for a stored Helper
+ * proposal. It names the proposal and candidate, the scenario version the proposal was
+ * made for (`sourceScenarioVersionId`) and its network revision, 1 to
+ * MAX_HELPER_PROPOSAL_OPERATIONS operations of the existing `OperationSchema` union, the
+ * rationale, assumptions and optional risks, and an optional `computedChange`. The flags
+ * are literals the card reads from the response and never infers (17.18):
+ * `requiresUserApproval: true`, `validated: true`, `simulated: false`. It has no metric
+ * field, so a proposal never carries a predicted result.
+ */
+export const HelperReviewScenarioProposalActionSchema = z
+  .strictObject({
+    type: z.literal('reviewScenarioProposal'),
+    proposalId: ID_SCHEMAS.prop,
+    candidateId: CandidateIdSchema,
+    scenarioId: ID_SCHEMAS.scn,
+    sourceScenarioVersionId: VersionIdSchema,
+    networkRevisionId: ID_SCHEMAS.net,
+    operations: helperProposalOperations,
+    ...helperProposalText,
+    computedChange: helperComputedChanges.optional(),
+    requiresUserApproval: z.literal(true),
+    validated: z.literal(true),
+    simulated: z.literal(false),
+  })
+  .meta({ title: 'HelperReviewScenarioProposalAction' });
+export type HelperReviewScenarioProposalAction = z.infer<
+  typeof HelperReviewScenarioProposalActionSchema
+>;
+
+/**
+ * The internal draft the product agent returns to the Helper_API (DC-55): operations,
+ * text, an optional `computedChange` and an optional direction only (DC-33). It has no
+ * proposal, scenario or network-revision ID, because the API takes those from the
+ * request it already validated, never from model output. It is not part of the public
+ * `HelperUiActionSchema`.
+ */
+export const HelperProposeScenarioEditActionSchema = z
+  .strictObject({
+    type: z.literal('proposeScenarioEdit'),
+    operations: helperProposalOperations,
+    ...helperProposalText,
+    computedChange: helperComputedChanges.optional(),
+    expectedDirection: ExpectedDirectionSchema.optional(),
+  })
+  .meta({ title: 'HelperProposeScenarioEditAction' });
+export type HelperProposeScenarioEditAction = z.infer<typeof HelperProposeScenarioEditActionSchema>;
+
+/**
+ * A UI action the editor runs after the reply: `highlightTransitRoutes` with 1 to
+ * MAX_HELPER_ID_LIST route IDs (it only changes what the editor draws), or
+ * `reviewScenarioProposal` (DC-55), a stored proposal for the user to review. An unknown
+ * `type`, including the agent-internal `proposeScenarioEdit`, is rejected.
  */
 export const HelperUiActionSchema = z.discriminatedUnion('type', [
-  z
-    .strictObject({
-      type: z.literal('highlightTransitRoutes'),
-      routeIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST', 1),
-    })
-    .meta({ title: 'HelperHighlightTransitRoutesAction' }),
+  HelperHighlightTransitRoutesActionSchema,
+  HelperReviewScenarioProposalActionSchema,
 ]);
 export type HelperUiAction = z.infer<typeof HelperUiActionSchema>;
 
 /**
- * `HelperChatResponse`: the reply text (1 to MAX_NARRATIVE_LENGTH characters), what it
- * cites, the UI actions to run and the AI disclosure. `sessionId` echoes the request.
- * `usage` is optional metadata, as on the other AI views.
+ * A UI action in the agent-to-API reply (DC-55): `highlightTransitRoutes` or the draft
+ * `proposeScenarioEdit`. It rejects `reviewScenarioProposal`, which only the Helper_API
+ * builds, so a model cannot forge a stored proposal.
  */
-export const HelperChatResponseSchema = z.strictObject({
+export const HelperAgentUiActionSchema = z.discriminatedUnion('type', [
+  HelperHighlightTransitRoutesActionSchema,
+  HelperProposeScenarioEditActionSchema,
+]);
+export type HelperAgentUiAction = z.infer<typeof HelperAgentUiActionSchema>;
+
+const helperChatResponseShape = {
   sessionId: HelperSessionIdSchema,
   reply: boundedString('MAX_NARRATIVE_LENGTH', { min: 1 }),
   citations: boundedArray(HelperCitationSchema, 'MAX_HELPER_CITATIONS'),
-  uiActions: boundedArray(HelperUiActionSchema, 'MAX_HELPER_UI_ACTIONS'),
   disclosure: z.literal(HELPER_DISCLOSURE),
   correlationId: UuidSchema,
   usage: AiUsageSchema.optional(),
-});
+};
+
+/** At most one action of `type` in `uiActions`; the second is an `INVARIANT_VIOLATED`. */
+function checkAtMostOne(
+  actions: readonly { readonly type: string }[],
+  type: string,
+  ctx: z.RefinementCtx,
+): void {
+  let seen = false;
+  actions.forEach((action, i) => {
+    if (action.type !== type) return;
+    if (seen) {
+      addRefinementIssue(
+        ctx,
+        ['uiActions', i],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'A reply carries at most one proposal action.',
+      );
+    }
+    seen = true;
+  });
+}
+
+/**
+ * `HelperChatResponse`: the reply text (1 to MAX_NARRATIVE_LENGTH characters), what it
+ * cites, the UI actions to run and the AI disclosure. `sessionId` echoes the request.
+ * `usage` is optional metadata, as on the other AI views. At most one
+ * `reviewScenarioProposal` action per reply (DC-55).
+ */
+export const HelperChatResponseSchema = z
+  .strictObject({
+    ...helperChatResponseShape,
+    uiActions: boundedArray(HelperUiActionSchema, 'MAX_HELPER_UI_ACTIONS'),
+  })
+  .superRefine((value, ctx) => {
+    checkAtMostOne(value.uiActions, 'reviewScenarioProposal', ctx);
+  });
 export type HelperChatResponse = z.infer<typeof HelperChatResponseSchema>;
+
+/**
+ * `HelperAgentChatResponse` (DC-55): what the product agent returns to the Helper_API. The
+ * same fields as `HelperChatResponse` with agent `uiActions`. It is never sent to a
+ * browser. At most one `proposeScenarioEdit` action per reply (17.5).
+ */
+export const HelperAgentChatResponseSchema = z
+  .strictObject({
+    ...helperChatResponseShape,
+    uiActions: boundedArray(HelperAgentUiActionSchema, 'MAX_HELPER_UI_ACTIONS'),
+  })
+  .superRefine((value, ctx) => {
+    checkAtMostOne(value.uiActions, 'proposeScenarioEdit', ctx);
+  });
+export type HelperAgentChatResponse = z.infer<typeof HelperAgentChatResponseSchema>;
 
 // ---------------------------------------------------------------------------
 // Memory

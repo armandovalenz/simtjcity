@@ -78,6 +78,7 @@ export * from './ai/evaluation-report.js';
 export * from './ai/evaluation-report-list.js';
 export * from './ai/ai-requests.js';
 export * from './ai/helper-chat.js';
+export * from './ai/proposal-decision.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';

@@ -1,0 +1,72 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "I prepared a proposal for you to review.",
+  "citations": [],
+  "uiActions": [
+    {
+      "type": "reviewScenarioProposal",
+      "proposalId": "prop-001",
+      "candidateId": "cand-001",
+      "scenarioId": "scn-001",
+      "sourceScenarioVersionId": "v000001",
+      "networkRevisionId": "net-001",
+      "operations": [
+        {
+          "opId": "op-001",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "e1"
+        },
+        {
+          "opId": "op-002",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": "j1",
+          "phaseId": "p1",
+          "durationSeconds": 30
+        },
+        {
+          "opId": "op-003",
+          "type": "UPSERT_TRANSIT_ROUTE",
+          "routeId": "r1",
+          "name": "Route 1",
+          "mode": "BUS",
+          "stopIds": [
+            "s1",
+            "s2"
+          ],
+          "headwayMinutes": 10
+        }
+      ],
+      "rationale": "Reversing e1 shortens the main corridor.",
+      "assumptions": [
+        "Demand is synthetic and holds steady during the peak hour."
+      ],
+      "risks": [
+        "Drivers may need time to adapt to the new direction.",
+        "Generated text 1.",
+        "Generated text 2.",
+        "Generated text 3.",
+        "Generated text 4.",
+        "Generated text 5.",
+        "Generated text 6.",
+        "Generated text 7.",
+        "Generated text 8.",
+        "Generated text 9.",
+        "Generated text 10."
+      ],
+      "computedChange": [
+        {
+          "opId": "op-002",
+          "field": "phaseDurationSeconds",
+          "before": 20,
+          "after": 30,
+          "delta": 10
+        }
+      ],
+      "requiresUserApproval": true,
+      "validated": true,
+      "simulated": false
+    }
+  ],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b"
+}

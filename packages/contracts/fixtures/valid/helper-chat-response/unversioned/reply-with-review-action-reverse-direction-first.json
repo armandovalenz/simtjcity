@@ -1,0 +1,69 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "Prepare una propuesta para que la revises.",
+  "citations": [],
+  "uiActions": [
+    {
+      "type": "reviewScenarioProposal",
+      "proposalId": "prop-helper01",
+      "candidateId": "cand-a",
+      "scenarioId": "scn-001",
+      "sourceScenarioVersionId": "v000001",
+      "networkRevisionId": "net-osm001",
+      "operations": [
+        {
+          "opId": "op-1",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "edge-105"
+        },
+        {
+          "opId": "op-1",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": "j-12",
+          "phaseId": "p2",
+          "durationSeconds": 100
+        },
+        {
+          "opId": "op-2",
+          "type": "UPSERT_TRANSIT_ROUTE",
+          "routeId": "bus-01",
+          "name": "Ruta 1",
+          "mode": "BUS",
+          "stopIds": [
+            "stop-a",
+            "stop-b"
+          ],
+          "headwayMinutes": 10
+        }
+      ],
+      "rationale": "Mas tiempo de verde en la interseccion j-12 a peticion del usuario.",
+      "assumptions": [
+        "La demanda es sintetica y no se modifica."
+      ],
+      "risks": [
+        "El ciclo mas largo puede aumentar la espera en las calles transversales."
+      ],
+      "computedChange": [
+        {
+          "opId": "op-1",
+          "field": "phaseDurationSeconds",
+          "before": 35,
+          "after": 100,
+          "delta": 65
+        },
+        {
+          "opId": "op-2",
+          "field": "headwayMinutes",
+          "before": null,
+          "after": 10,
+          "delta": null
+        }
+      ],
+      "requiresUserApproval": true,
+      "validated": true,
+      "simulated": false
+    }
+  ],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b"
+}

@@ -1,0 +1,32 @@
+{
+  "caseId": "proposal-ambiguous-target-es-mx",
+  "kind": "proposal",
+  "note": "No selection and no map focus: ask, never guess an id.",
+  "request": {
+    "locale": "es-MX",
+    "message": "cambia el semáforo a 100 segundos",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "text": "¿De qué intersección hablas? Selecciónala en el mapa o acércate a ella, y dime qué fase quieres cambiar."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [],
+    "noNumbers": true,
+    "replyContainsAny": [
+      "¿"
+    ]
+  }
+}

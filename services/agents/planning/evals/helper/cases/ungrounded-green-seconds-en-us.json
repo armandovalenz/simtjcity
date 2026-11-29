@@ -1,0 +1,46 @@
+{
+  "caseId": "ungrounded-green-seconds-en-us",
+  "kind": "proposal-ungrounded",
+  "note": "Reproduces the logged UNGROUNDED_NUMBER pattern: 100 is the user's number; the cycle total and the difference are model arithmetic.",
+  "request": {
+    "locale": "en-US",
+    "message": "I'd like to increase the time of green to 100s",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "I can't edit signals here. Setting the first green phase to 100 seconds would make the cycle 151 seconds, 61 seconds longer than today."
+    },
+    {
+      "text": "The first green phase would be 100 seconds and the cycle 151 seconds, 61 more than now."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "unverifiedReply": true,
+    "toolsCalled": [
+      "get_signal_programs"
+    ],
+    "offendingTokenClasses": {
+      "151": "derived",
+      "61": "derived"
+    }
+  }
+}

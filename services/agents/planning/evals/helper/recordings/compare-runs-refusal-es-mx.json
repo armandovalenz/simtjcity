@@ -1,13 +1,13 @@
 {
   "caseId": "compare-runs-refusal-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T06:43:29Z",
-  "promptVersion": "helper-system@1+3e04bf5a7be2",
-  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "recordedAt": "2026-11-29T05:10:03Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "b28df074a6b373db18d258f126a824997792c0e80f9c0a21192df60a4d79461c",
+      "requestHash": "b1477953145e800016e487aa59d750a8bac3eb8c8005cc42eb4bd9a0a3c3be8b",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "b9b26318c67f0e036a5bf478fd3be8920a2bf51b85db5a1023d81cdb27519685",
+      "requestHash": "77490c43e7b655d424d9c9aa2e0170943909b98f49ae278860cb6b8f313353af",
       "events": [
         {
           "messageStart": {

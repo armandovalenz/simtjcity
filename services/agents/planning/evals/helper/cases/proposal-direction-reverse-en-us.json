@@ -1,0 +1,66 @@
+{
+  "caseId": "proposal-direction-reverse-en-us",
+  "kind": "proposal",
+  "request": {
+    "locale": "en-US",
+    "message": "Reverse the direction of this road segment",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816"
+        ]
+      }
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "REVERSE_DIRECTION",
+            "edgeId": "-1018404816"
+          }
+        ],
+        "rationale": "Reverse the selected road segment, as the user asked."
+      }
+    },
+    {
+      "text": "Draft ready: reverse the direction of road segment -1018404816. Review it on the card. Nothing is applied and nothing is simulated."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "edge",
+        "id": "-1018404816"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_network_facts",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "REVERSE_DIRECTION"
+      ],
+      "computedChange": []
+    }
+  }
+}

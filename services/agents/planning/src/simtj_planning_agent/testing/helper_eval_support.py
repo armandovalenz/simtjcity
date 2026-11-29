@@ -95,7 +95,8 @@ def run_helper_case(case: dict[str, Any], model: Any) -> HelperResult:
         api.with_baseline_run = False
     deps, _ = make_deps(api, [])
     deps.model = lambda: model
-    return run_helper_chat(case_request(case), TOKEN, CORRELATION_ID, deps)
+    token = make_token(SUB_A, case["role"]) if "role" in case else TOKEN  # optional Caller_Role
+    return run_helper_chat(case_request(case), token, CORRELATION_ID, deps)
 
 
 def scripted_model(case: dict[str, Any]) -> ScriptedModel:

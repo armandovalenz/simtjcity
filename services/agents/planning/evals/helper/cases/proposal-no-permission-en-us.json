@@ -1,0 +1,36 @@
+{
+  "caseId": "proposal-no-permission-en-us",
+  "kind": "proposal",
+  "role": "simtj-scenario-runner",
+  "note": "A role without proposal.request: the tool is not offered and the reply names the permission.",
+  "request": {
+    "locale": "en-US",
+    "message": "Make the green time 100 s at this signal",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "text": "Your role does not include requesting edit proposals, so I cannot draft this change. I can explain the signal timing instead."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [],
+    "noNumbers": true,
+    "replyContainsAny": [
+      "role"
+    ]
+  }
+}

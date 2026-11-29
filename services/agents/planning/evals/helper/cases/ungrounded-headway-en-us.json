@@ -1,0 +1,49 @@
+{
+  "caseId": "ungrounded-headway-en-us",
+  "kind": "proposal-ungrounded",
+  "note": "Headway change: the difference (4) is model arithmetic, and 33 is a percentage the model computed.",
+  "request": {
+    "locale": "en-US",
+    "message": "Set the headway of route-synth-1 to 8 minutes",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [
+        "route-synth-1"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_transit_catalog",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "route-synth-1"
+        ]
+      }
+    },
+    {
+      "text": "route-synth-1 runs every 12 minutes today. At 8 minutes buses would come 4 minutes sooner, a 33 percent shorter wait."
+    },
+    {
+      "text": "Going from 12 to 8 minutes is 4 minutes less, about 33 percent."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "unverifiedReply": true,
+    "toolsCalled": [
+      "get_transit_catalog"
+    ],
+    "offendingTokenClasses": {
+      "4": "derived",
+      "33": "other"
+    }
+  }
+}

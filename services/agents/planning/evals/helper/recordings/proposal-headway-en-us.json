@@ -1,0 +1,145 @@
+{
+  "caseId": "proposal-headway-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-29T05:10:06Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "55e11c3884d8f76125e8adc3fecc25373fdc04f625b06bd2c97cc2f61d8d9b9a",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_transit_catalog"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"routeIds\": [\"route-synth-1\"]}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "4736ba462d448d24fb40df34e7957603da9624afd04ee58cab23e17d72685c5b",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t2",
+                "name": "propose_scenario_edit"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"operations\": [{\"type\": \"UPSERT_TRANSIT_ROUTE\", \"routeId\": \"route-synth-1\", \"mode\": \"BUS\", \"stopIds\": [\"stop-synth-1\", \"stop-synth-2\"], \"headwayMinutes\": 8}], \"rationale\": \"A shorter wait between buses on route-synth-1, as the user asked.\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "d37230b89dc6d98f3b242677b69c8437be38391feda24977b7cb21b9d95b3287",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "Draft ready: route-synth-1 goes from every 12 minutes to every 8 minutes, 4 less. It is a proposal. Review it on the card. Nothing is applied and nothing is simulated."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -8,9 +8,12 @@ can never supply a number. List markers at the start of a line (``1.``, ``2)``) 
 import re
 from collections.abc import Iterable
 from decimal import Decimal
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from simtj_planning_agent.guard.numeric import NUMERIC_TOKEN, numeric_tokens
+
+if TYPE_CHECKING:
+    from simtj_planning_agent.helper.proposal import ProposalDraft
 
 MAX_REPLY_CHARS: Final = 8000
 _LIST_MARKER: Final = re.compile(r"(?m)^\s*(?:[-*]\s+)?\d{1,2}[.)]\s+")
@@ -40,6 +43,17 @@ def disallowed_number_tokens(reply: str, allowed: Iterable[Decimal]) -> list[str
         if Decimal(text.replace(",", "")) not in permitted and text not in seen:
             seen.append(text)
     return seen[:MAX_REPORTED_TOKENS]
+
+
+def proposal_numbers(draft: "ProposalDraft | None") -> frozenset[Decimal]:
+    """Numbers a proposal turn's reply may add (criterion 20 (c) and (d)).
+
+    The numeric parameters and ID digit runs of the draft's operations and the draft's
+    Computed_Change numbers. Empty when the turn has no draft, so a turn that did not (or could
+    not) propose gets no extra number. Nothing else is newly allowed: no metric, no percentage,
+    no model arithmetic.
+    """
+    return draft.numbers() if draft is not None else frozenset()
 
 
 def request_numbers(texts: Iterable[str]) -> set[Decimal]:

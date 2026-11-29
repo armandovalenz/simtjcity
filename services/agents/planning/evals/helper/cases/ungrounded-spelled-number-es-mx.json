@@ -1,0 +1,45 @@
+{
+  "caseId": "ungrounded-spelled-number-es-mx",
+  "kind": "proposal-ungrounded",
+  "note": "The user spelled the number out (cien). The digits 100 are in neither the message nor a tool result.",
+  "request": {
+    "locale": "es-MX",
+    "message": "sube el verde a cien segundos",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "No puedo editar semáforos aquí. Pasar la fase verde a 100 segundos queda fuera de lo que puedo hacer."
+    },
+    {
+      "text": "La fase verde en 100 segundos tendría que hacerla usted en el editor."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "unverifiedReply": true,
+    "toolsCalled": [
+      "get_signal_programs"
+    ],
+    "offendingTokenClasses": {
+      "100": "other"
+    }
+  }
+}

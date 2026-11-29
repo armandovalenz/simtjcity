@@ -1,10 +1,11 @@
 """AI Helper chat turn and memory operations (slice 1, read-only).
 
 ``run_helper_chat`` is one whole turn: strict ``HelperChatRequest`` parse, caller identity from
-the access token, project access check as the caller, a Strands ``Agent`` with exactly the thirteen
-Helper tools, the AgentCore session manager (sanitizing, namespaced by project and caller) and
-the Budget_Hook, then the response built from the citation ledger and the numeric guard. The
-model and the session manager are injected: the live paths build ``BedrockModel`` and
+the access token, project access check as the caller, a Strands ``Agent`` with the thirteen
+read-only Helper tools (plus ``propose_scenario_edit`` for a caller who may request proposals in a
+full scenario scope), the AgentCore session manager (sanitizing, namespaced by project and
+caller) and the Budget_Hook, then the response built from the citation ledger and the numeric
+guard. The model and the session manager are injected: the live paths build ``BedrockModel`` and
 ``SanitizingSessionManager``; tests inject a scripted model and no session manager.
 
 Nothing here logs the request, prompt, tool results, memory or model output.
@@ -24,7 +25,7 @@ from strands import Agent
 from strands.models import Model
 from strands.tools.executors import SequentialToolExecutor
 
-from simtj_planning_agent.access import caller_role, decide_access
+from simtj_planning_agent.access import PLANNING_PERMISSION, caller_role, decide_access
 from simtj_planning_agent.agent.budget import BudgetExceeded, BudgetTracker
 from simtj_planning_agent.agent.budget_hook import BudgetHook
 from simtj_planning_agent.agent.untrusted import new_nonce
@@ -43,9 +44,16 @@ from simtj_planning_agent.helper.prompts import (
     load_system_prompt,
     map_context,
 )
+from simtj_planning_agent.helper.proposal import (
+    ProposalContext,
+    ProposalHolder,
+    predicted_quantity_tokens,
+)
 from simtj_planning_agent.helper.reply_guard import (
+    MAX_REPORTED_TOKENS,
     clip_reply,
     disallowed_number_tokens,
+    proposal_numbers,
     reply_policy_violation,
     request_numbers,
 )
@@ -60,7 +68,7 @@ from simtj_planning_agent.logging import log_event
 from simtj_planning_agent.tools.ledger import ToolLedger
 from simtj_planning_agent.tools.simtj_client import SimtjReadClient
 
-MAX_HELPER_TOOL_CALLS: Final = 6
+MAX_HELPER_TOOL_CALLS: Final = 8  # 6 before the proposal tool (A-29, decided 2026-11-28)
 UNGROUNDED_NUMBER: Final = "UNGROUNDED_NUMBER"
 IDEMPOTENCY_CACHE_SIZE: Final = 128
 HELPER_PERMISSION: Final = "helper.use"  # gates chat and memory list/clear (DC-50)
@@ -91,6 +99,7 @@ class HelperResult:
     status: int
     body: dict[str, Any]
     category: str | None = None
+    offending_tokens: int | None = None  # count only, never the token text (17.23)
 
 
 @dataclass(slots=True)
@@ -186,6 +195,8 @@ def log_outcome(operation: str, result: HelperResult, correlation_id: str) -> No
         fields["errorCode"] = code
     if result.status == 200 and result.category == UNGROUNDED_NUMBER:
         fields["outcome"] = "fallback"  # the repair turn did not fix it; the user got a safe reply
+        if result.offending_tokens is not None:
+            fields["offendingTokenCount"] = result.offending_tokens
     _log("helper.failed", **fields)
 
 
@@ -199,6 +210,7 @@ def unexpected_result(operation: str, correlation_id: str) -> HelperResult:
 @dataclass(frozen=True, slots=True)
 class Caller:
     actor: str
+    role: str | None = None
 
 
 def authenticate(
@@ -229,7 +241,7 @@ def authenticate(
         access = decide_access(role, HELPER_PERMISSION, True, True)
         if not access.allowed:
             return error_result(access.code or "FORBIDDEN", correlation_id)
-        return Caller(actor_id(project_id, subject))
+        return Caller(actor_id(project_id, subject), role)
     code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(
         status, "SERVICE_UNAVAILABLE"
     )
@@ -309,11 +321,23 @@ def _safe_response(
     return HelperResult(200, to_wire(response), category)
 
 
-def _ungrounded_fallback(request: Any, correlation_id: str) -> HelperResult:
-    """The 200 safe reply for numbers that stayed ungrounded after the repair turn."""
-    return _safe_response(
+def _ungrounded_fallback(request: Any, correlation_id: str, offending: int = 0) -> HelperResult:
+    """The 200 safe reply for numbers that stayed ungrounded after the repair turn.
+
+    No draft and no ``uiActions`` (17.23). Only the number of offending tokens is kept.
+    """
+    result = _safe_response(
         request, correlation_id, UNGROUNDED_NUMBER, unverified_number_reply(request.locale)
     )
+    return HelperResult(result.status, result.body, result.category, offending)
+
+
+def _proposal_mode(caller: Caller, wire: Mapping[str, Any]) -> str:
+    """``AVAILABLE`` only with ``proposal.request`` and the four scope ids (17.1 to 17.3)."""
+    if not decide_access(caller.role, PLANNING_PERMISSION, True, True).allowed:
+        return "NO_PERMISSION"
+    scope_keys = ("scenarioId", "scenarioVersionId", "networkRevisionId", "areaId")
+    return "AVAILABLE" if all(wire.get(k) for k in scope_keys) else "NO_SCOPE"
 
 
 def _log_id_fields(request: Any, correlation_id: str) -> dict[str, Any]:
@@ -398,14 +422,6 @@ def _chat_turn(
         selected_signal_ids=tuple(wire["context"].get("selectedSignalIds", ())),
         focus=focus_scope(wire["context"]),
     )
-    toolset = HelperToolset(scope, client, ledger, citations, nonce)
-    tracker = BudgetTracker(
-        deps.monotonic(),
-        max_tool_calls=MAX_HELPER_TOOL_CALLS,
-        max_total_tokens=MAX_TOTAL_TOKENS,
-        deadline_seconds=RUNTIME_ATTEMPT_DEADLINE_SECONDS,
-    )
-    system_prompt = load_system_prompt()
     user_numbers = request_numbers(
         [
             request.message,
@@ -417,10 +433,35 @@ def _chat_turn(
             ),
         ]
     )
+    mode = _proposal_mode(caller, wire)
+    holder = ProposalHolder()
+    proposal = (
+        ProposalContext(
+            holder=holder,
+            message=request.message,
+            user_numbers=frozenset(user_numbers),
+            locale=request.locale,
+            random_bytes=deps.random_bytes,
+        )
+        if mode == "AVAILABLE"
+        else None
+    )
+    toolset = HelperToolset(scope, client, ledger, citations, nonce, proposal)
+    tracker = BudgetTracker(
+        deps.monotonic(),
+        max_tool_calls=MAX_HELPER_TOOL_CALLS,
+        max_total_tokens=MAX_TOTAL_TOKENS,
+        deadline_seconds=RUNTIME_ATTEMPT_DEADLINE_SECONDS,
+    )
+    system_prompt = load_system_prompt()
 
     def ungrounded(text: str) -> list[str]:
         """Number tokens of ``text`` found in neither a tool result nor the user's request."""
-        return disallowed_number_tokens(text, set(ledger.allowed_numbers) | user_numbers)
+        allowed = set(ledger.allowed_numbers) | user_numbers | proposal_numbers(holder.draft)
+        offending = disallowed_number_tokens(text, allowed)
+        if holder.draft is not None:  # a grounded number is still no predicted result (17.22)
+            offending += [t for t in predicted_quantity_tokens(text) if t not in offending]
+        return offending[:MAX_REPORTED_TOKENS]
 
     repaired = repair_failed = False
 
@@ -450,7 +491,7 @@ def _chat_turn(
             retry_strategy=None,
             tool_executor=SequentialToolExecutor(),
         )
-        outcome = agent(build_user_content(wire, nonce))
+        outcome = agent(build_user_content(wire, nonce, mode))
         intervened = getattr(outcome, "stop_reason", None) == GUARDRAIL_STOP_REASON
         reply = _last_assistant_text(agent)
         if not intervened and reply:
@@ -480,16 +521,20 @@ def _chat_turn(
     reply = clip_reply(reply)
     if (violation := reply_policy_violation(reply, system_prompt, nonce)) is not None:
         return _safe_response(request, correlation_id, violation)
-    if repair_failed or ungrounded(reply):
-        return _ungrounded_fallback(request, correlation_id)
+    leftover = [] if repair_failed else ungrounded(reply)
+    if repair_failed or leftover:
+        return _ungrounded_fallback(request, correlation_id, len(leftover))
 
+    ui_actions = citations.ui_actions()
+    if holder.draft is not None:  # a clean turn only: every other path above returned no draft
+        ui_actions.append(holder.draft.action())
     response = _parse(
-        "HelperChatResponse",
+        "HelperAgentChatResponse",
         {
             "sessionId": request.session_id,
             "reply": reply,
             "citations": citations.citations,
-            "uiActions": citations.ui_actions(),
+            "uiActions": ui_actions,
             "disclosure": "AI",
             "correlationId": correlation_id,
         },

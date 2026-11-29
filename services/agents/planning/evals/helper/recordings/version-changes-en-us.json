@@ -1,13 +1,13 @@
 {
   "caseId": "version-changes-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T06:43:33Z",
-  "promptVersion": "helper-system@1+3e04bf5a7be2",
-  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "recordedAt": "2026-11-29T05:10:08Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "36f566295608b568c8f7ee7c8ac7b37314422aa3b3d3b8fa8434876ebe361d61",
+      "requestHash": "55ffd5aae758825a01c7b672de222385d630feac7a9eaa07af4ebd4919fc3c1c",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "08ce630d58f5b2502615b53860f62bbf6b360b39dcddc283b90a45a8c48a2f58",
+      "requestHash": "eeb2855a8f10dff47e8cd630be2432f2e73c0c536a75739c4a501aa2117d284e",
       "events": [
         {
           "messageStart": {

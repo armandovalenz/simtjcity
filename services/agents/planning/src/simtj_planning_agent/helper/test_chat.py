@@ -14,7 +14,12 @@ from typing import Any
 import pytest
 from simtj_contracts import parse_contract
 
-from simtj_planning_agent.helper.chat import HelperResult, IdempotencyCache, run_helper_chat
+from simtj_planning_agent.helper.chat import (
+    MAX_HELPER_TOOL_CALLS,
+    HelperResult,
+    IdempotencyCache,
+    run_helper_chat,
+)
 from simtj_planning_agent.helper.prompts import PROMPT_VERSION
 from simtj_planning_agent.helper.safe_replies import UNVERIFIED_NUMBER_REPLIES
 from simtj_planning_agent.testing.fakes import AREA_ID, NETWORK_REVISION_ID, PROJECT_ID
@@ -181,11 +186,12 @@ def test_a_blank_repair_reply_is_the_fallback_not_an_empty_reply_error() -> None
 
 
 def test_a_spent_tool_budget_during_repair_is_the_fallback() -> None:
-    turns = [tool_turn("lookup_sumo_term", f"t{i}", {"term": "edge"}) for i in range(1, 7)]
-    # The first reply arrives after six calls; the repair turn then asks for a seventh.
+    cap = MAX_HELPER_TOOL_CALLS
+    turns = [tool_turn("lookup_sumo_term", f"t{i}", {"term": "edge"}) for i in range(1, cap + 1)]
+    # The first reply arrives after the capped number of calls; the repair turn asks for one more.
     turns += [
         text_turn("There are 95 of them."),
-        tool_turn("lookup_sumo_term", "t7", {"term": "edge"}),
+        tool_turn("lookup_sumo_term", f"t{cap + 1}", {"term": "edge"}),
     ]
     result, _ = _chat(turns)
     assert result.status == 200 and result.category == "UNGROUNDED_NUMBER"

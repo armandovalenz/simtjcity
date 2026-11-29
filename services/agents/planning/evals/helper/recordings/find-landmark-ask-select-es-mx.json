@@ -1,13 +1,13 @@
 {
   "caseId": "find-landmark-ask-select-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T06:43:30Z",
-  "promptVersion": "helper-system@1+3e04bf5a7be2",
-  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "recordedAt": "2026-11-29T05:10:03Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a6a7e07a2564cf8283d79e4ae9c9e144335baa50d0fa3e6bcd2d7f348b78b254",
+      "requestHash": "09bbd1bfc0e5ad1f088e6f180aa13af4b20e344ddd70fae42c91ff0c059a8993",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "493470f943e27f70036d31ea0fb0597e60c1bf25277cb2b4a9a1caeb37b3c584",
+      "requestHash": "71e19a4c5bcfbe76985904b68f89cdeb8956ddedb692cbe740c0e9a95563f89c",
       "events": [
         {
           "messageStart": {

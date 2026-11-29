@@ -1,4 +1,4 @@
-// The nine validation issue codes and their severities (2d-editor design "Issue codes").
+// The ten validation issue codes and their severities (2d-editor design "Issue codes").
 // `CONFLICTING_OPERATIONS` is already an ERROR_CODES member; the other four editor codes are
 // FIELD_ERROR_CODES entries with `retryable: false` (A-05).
 export const ISSUE_CODES = [
@@ -8,6 +8,7 @@ export const ISSUE_CODES = [
   'INVALID_OPERATION_TARGET',
   'CONFLICTING_OPERATIONS',
   'SIGNAL_CYCLE_OUT_OF_RANGE',
+  'SIGNAL_CYCLE_STILL_OUT_OF_RANGE',
   'TOPOLOGY_DEAD_END',
   'TRANSIT_ROUTE_UNROUTABLE',
   'TRIPS_MAY_REROUTE',
@@ -24,6 +25,7 @@ export const ISSUE_SEVERITY: Readonly<Record<IssueCode, IssueSeverity>> = {
   INVALID_OPERATION_TARGET: 'ERROR',
   CONFLICTING_OPERATIONS: 'ERROR',
   SIGNAL_CYCLE_OUT_OF_RANGE: 'ERROR',
+  SIGNAL_CYCLE_STILL_OUT_OF_RANGE: 'WARNING',
   TOPOLOGY_DEAD_END: 'ERROR',
   TRANSIT_ROUTE_UNROUTABLE: 'ERROR',
   TRIPS_MAY_REROUTE: 'WARNING',

@@ -28,3 +28,4 @@ export { normalizePatchSet, serializePatchSet } from './serialize.js';
 export { newRouteId, type OpIdSource } from './ids.js';
 export { ISSUE_CODES, ISSUE_SEVERITY, type IssueCode } from './issue-codes.js';
 export { validatePatchSet, type ValidationIssue, type ValidationResult } from './validate/index.js';
+export { isGrandfatheredCycle } from './validate/signals.js';

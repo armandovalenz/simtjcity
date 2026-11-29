@@ -52,7 +52,8 @@ operation targets the canonical edge of the pair. `TWO_WAY` on a lone edge `E` w
 | `UNKNOWN_REFERENCE`         | ERROR    | An edge, junction or route reference does not resolve.                 |
 | `INVALID_OPERATION_TARGET`  | ERROR    | The reference resolves but cannot take the operation.                  |
 | `CONFLICTING_OPERATIONS`    | ERROR    | Operations contradict each other; carries `relatedOpIds`.              |
-| `SIGNAL_CYCLE_OUT_OF_RANGE` | ERROR    | Signal phase ranges or total cycle time are inconsistent.              |
+| `SIGNAL_CYCLE_OUT_OF_RANGE` | ERROR    | An edited junction's cycle is outside 30 to 300 s and not grandfathered. |
+| `SIGNAL_CYCLE_STILL_OUT_OF_RANGE` | WARNING | The cycle is outside 30 to 300 s but no worse than the network's own cycle. |
 | `TOPOLOGY_DEAD_END`         | ERROR    | The effective network creates a dead end.                              |
 | `TRANSIT_ROUTE_UNROUTABLE`  | ERROR    | A transit route stop order is not routable in the permitted direction. |
 | `TRIPS_MAY_REROUTE`         | WARNING  | A direction change can invalidate routes through the edge.             |

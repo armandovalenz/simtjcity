@@ -11,6 +11,10 @@ export interface ValidationIssue {
   /** Set only on `CONFLICTING_OPERATIONS` (ED-18). */
   relatedOpIds?: readonly string[];
   affectedIds: readonly string[];
+  /** Signal cycle codes only: the effective cycle in seconds after the patch set. */
+  cycleSeconds?: number;
+  /** Signal cycle codes only: the network revision's own cycle, when it is out of range. */
+  baseCycleSeconds?: number;
 }
 
 export interface ValidationResult {
@@ -23,6 +27,8 @@ export interface IssueInit {
   opId?: string | undefined;
   relatedOpIds?: readonly string[] | undefined;
   affectedIds?: readonly string[];
+  cycleSeconds?: number;
+  baseCycleSeconds?: number;
 }
 
 export function makeIssue(code: IssueCode, message: string, init: IssueInit = {}): ValidationIssue {
@@ -34,5 +40,7 @@ export function makeIssue(code: IssueCode, message: string, init: IssueInit = {}
   };
   if (init.opId !== undefined) issue.opId = init.opId;
   if (init.relatedOpIds !== undefined) issue.relatedOpIds = init.relatedOpIds;
+  if (init.cycleSeconds !== undefined) issue.cycleSeconds = init.cycleSeconds;
+  if (init.baseCycleSeconds !== undefined) issue.baseCycleSeconds = init.baseCycleSeconds;
   return issue;
 }

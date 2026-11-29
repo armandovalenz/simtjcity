@@ -1,7 +1,7 @@
 // validatePatchSet (10.1 to 10.12): the mechanical gate shared by the editor, the Version_Service
 // and the Approval_Endpoint. Pure and total: it never throws for bad input.
 import type { NetworkContext } from '../network-context.js';
-import { applyPatchSet } from '../effective-network.js';
+import { applyPatchSet, baseEffectiveNetwork } from '../effective-network.js';
 import type { ValidationIssue, ValidationResult } from './issue.js';
 import { finalizeIssues } from './order.js';
 import { referenceStep } from './references.js';
@@ -30,7 +30,7 @@ export function validatePatchSet(
 
   const effective = applyPatchSet(networkContext, schema.patchSet);
   return finalizeIssues([
-    ...signalIssues(schema.patchSet, effective),
+    ...signalIssues(schema.patchSet, effective, baseEffectiveNetwork(networkContext)),
     ...topologyIssues(networkContext, effective),
     ...transitIssues(schema.patchSet, networkContext, effective),
     ...warningIssues(schema.patchSet),

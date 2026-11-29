@@ -1,10 +1,14 @@
 // Defect injection (2d-editor 5.5): a patch set with exactly one injected defect and the issue
 // `validatePatchSet` must report for it (Property 14). Defects that need structure the context
 // lacks (a signalized junction, a base two-way edge, ...) yield `null`, so a property skips them.
-import { CURRENT_SCHEMA_VERSION } from '@simtj/contracts';
+import {
+  CURRENT_SCHEMA_VERSION,
+  MAX_SIGNAL_CYCLE_SECONDS,
+  MIN_SIGNAL_CYCLE_SECONDS,
+} from '@simtj/contracts';
 import fc from 'fast-check';
 import type { IssueCode } from '../issue-codes.js';
-import type { EdgeInfo, NetworkContext } from '../network-context.js';
+import type { EdgeInfo, JunctionInfo, NetworkContext } from '../network-context.js';
 
 export interface ExpectedIssue {
   code: IssueCode;
@@ -269,30 +273,50 @@ function cycleOutOfRange(ctx: NetworkContext): fc.Arbitrary<Defect>[] {
   const signalized = [...ctx.junctions.values()].filter(
     (j) => j.signalized && j.phases.length >= 2,
   );
-  const choice = pick(signalized);
-  if (choice === undefined) return [];
+  // A true ERROR needs the cycle out of range AND not grandfathered (ED-3, A-30): a base cycle that is
+  // already out of range on the same side is only a WARNING unless the patch set moves it further
+  // out. So `above` needs a cycle above the base and `below` needs one below it.
+  const errors = (junction: JunctionInfo) => {
+    const base = junction.phases.reduce((sum, phase) => sum + phase.durationSeconds, 0);
+    const count = junction.phases.length;
+    const options: number[] = [];
+    if (count < MIN_SIGNAL_CYCLE_SECONDS && (base >= MIN_SIGNAL_CYCLE_SECONDS || count < base)) {
+      options.push(1);
+    }
+    if (count * 300 > MAX_SIGNAL_CYCLE_SECONDS && count * 300 > base) options.push(300);
+    return options;
+  };
+  const usable = signalized.filter((junction) => errors(junction).length > 0);
+  const usableChoice = pick(usable);
+  if (usableChoice === undefined) return [];
   return [
-    fc.tuple(choice, fc.constantFrom(1, 300)).map(([junction, seconds]) => ({
-      kind: seconds === 1 ? 'cycle below the minimum' : 'cycle above the maximum',
-      patchSet: patchSetOf(
-        ctx,
-        junction.phases.map((phase, i) => ({
-          opId: `op-d${String(i + 1)}`,
-          type: 'SET_SIGNAL_PHASE',
-          junctionId: junction.junctionId,
-          phaseId: phase.phaseId,
-          durationSeconds: seconds,
-        })),
-      ),
-      expected: { code: 'SIGNAL_CYCLE_OUT_OF_RANGE' as const, affectedIds: [junction.junctionId] },
-    })),
+    usableChoice
+      .chain((junction) =>
+        fc.constantFrom(...errors(junction)).map((seconds) => ({ junction, seconds })),
+      )
+      .map(({ junction, seconds }) => ({
+        kind: seconds === 1 ? 'cycle below the minimum' : 'cycle above the maximum',
+        patchSet: patchSetOf(
+          ctx,
+          junction.phases.map((phase, i) => ({
+            opId: `op-d${String(i + 1)}`,
+            type: 'SET_SIGNAL_PHASE',
+            junctionId: junction.junctionId,
+            phaseId: phase.phaseId,
+            durationSeconds: seconds,
+          })),
+        ),
+        expected: {
+          code: 'SIGNAL_CYCLE_OUT_OF_RANGE' as const,
+          affectedIds: [junction.junctionId],
+        },
+      })),
   ];
 }
-
 /**
  * Patch sets with one injected defect of the given code, or `null` when the context has no
  * place to inject it. Codes without an injector here (`TOPOLOGY_DEAD_END`,
- * `TRANSIT_ROUTE_UNROUTABLE`, `TRIPS_MAY_REROUTE`) are covered by their own properties.
+ * `TRANSIT_ROUTE_UNROUTABLE`, `TRIPS_MAY_REROUTE`, `SIGNAL_CYCLE_STILL_OUT_OF_RANGE`) are covered by their own properties.
  */
 export function arbDefectivePatchSetFor(
   ctx: NetworkContext,

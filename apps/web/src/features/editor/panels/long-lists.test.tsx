@@ -224,25 +224,31 @@ describe('signal phases', () => {
     await user.click(screen.getByRole('button', { name: 'Edit signal phases' }));
     return screen.findByRole('dialog', { name: 'Signal phases' });
   };
-  it('the dialog has a slider per phase and the cycle total; an edit dispatches the phase event and keeps the cycle message', async () => {
+  it('the dialog has a slider per phase and the cycle total; an edit dispatches the phase event; the cycle message shows only when the cycle gets worse than an out-of-range base', async () => {
     const user = userEvent.setup();
     await open();
     const dialog = await openPhases(user);
     const sliders = within(dialog).getAllByRole('slider');
     expect(sliders).toHaveLength(4);
     expect(within(dialog).getByText('Cycle total: 20 s (baseline 20 s)')).toBeTruthy();
-    // The cycle starts below the minimum (4 x 5 s): the range message is inside the dialog too.
-    expect(within(dialog).getByRole('alert')).toBeTruthy();
+    // The cycle starts below the minimum (4 x 5 s) as in the network revision itself, so it is
+    // not blocked: no range alert until an edit makes it worse (ED-3, A-30).
+    expect(within(dialog).queryByRole('alert')).toBeNull();
     const first = sliders[0] as HTMLInputElement;
     fireEvent.change(first, { target: { value: '10' } });
     expect(within(dialog).getByText('Cycle total: 25 s (baseline 20 s)')).toBeTruthy();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
     fireEvent.keyUp(first);
     expect(await screen.findByText('Unsaved changes')).toBeTruthy();
+    // Shortening a phase below the network's own cycle is out of range and worse: the alert shows.
+    fireEvent.change(first, { target: { value: '1' } });
+    expect(within(dialog).getByText('Cycle total: 16 s (baseline 20 s)')).toBeTruthy();
     expect(within(dialog).getByRole('alert').textContent).toBe(
       'The cycle must stay between 30 and 300 seconds.',
     );
-    // A second phase brings the cycle into range and the message goes away.
+    fireEvent.change(first, { target: { value: '10' } });
+    // A second phase brings the cycle into range.
     fireEvent.change(within(dialog).getAllByRole('slider')[1] as HTMLInputElement, {
       target: { value: '15' },
     });

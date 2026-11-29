@@ -44,7 +44,7 @@ export function IssueList(): ReactElement | null {
             ? t('editor.validation.error')
             : t('editor.validation.warning')}
         </strong>{' '}
-        <span>{t(text.key, text.params)}</span>
+        <span>{te(text.key, text.params)}</span>
         {first === undefined ? null : (
           <MapLink
             target={{ kind: 'ids', ids: issue.affectedIds }}

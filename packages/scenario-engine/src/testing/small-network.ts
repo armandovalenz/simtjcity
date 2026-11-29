@@ -45,7 +45,8 @@ const stop = (id: string, edgeId: string): Feature => ({
   properties: { kind: 'stop', edgeId },
 });
 
-export function smallNetworkContext(): NetworkContext {
+/** `signalPhases` are the base phase durations of junction b (default two 20-second phases). */
+export function smallNetworkContext(signalPhases: number[] = [20, 20]): NetworkContext {
   const roads: RoadsFeatureCollection = {
     type: 'FeatureCollection',
     schemaVersion: '1.0.0',
@@ -53,7 +54,7 @@ export function smallNetworkContext(): NetworkContext {
     transitRoutes: [{ routeId: 'osm-route-1', stopIds: ['stop-a', 'stop-b'], headwayMinutes: 10 }],
     features: [
       junction('a', 0),
-      junction('b', 1, [20, 20]),
+      junction('b', 1, signalPhases),
       junction('c', 2),
       edge('E', 'a', 'b'),
       edge('-E', 'b', 'a'),

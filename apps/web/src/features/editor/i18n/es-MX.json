@@ -1,4 +1,5 @@
 {
+  "editor.issue.SIGNAL_CYCLE_STILL_OUT_OF_RANGE": "El ciclo del semáforo en {intersection} dura {cycle} segundos, fuera del rango recomendado de {min} a {max} segundos. Ya duraba {original} segundos en esta red y este cambio no lo aleja más del rango, así que aún puedes guardar.",
   "editor.areaMode.banner": "Aún no hay escenario. Crea un escenario para planear cambios viales.",
   "editor.common.cancel": "Cancelar",
   "editor.common.labelValue": "{label}: {value}",

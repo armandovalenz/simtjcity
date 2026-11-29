@@ -16,7 +16,7 @@ import type {
 } from '../features/live-parts';
 import { createRouter, errorResponse, projectFixture, renderScreen } from '../testing';
 import { LiveRunPage } from './LiveRunPage';
-import { formatSimSeconds } from './live-badge-model';
+import { SUMMARY_INTERVAL_MS, formatSimSeconds } from './live-badge-model';
 
 const mocks = vi.hoisted(() => ({
   hook: vi.fn(),
@@ -298,7 +298,10 @@ describe('LiveRunPage', () => {
   });
 
   it('announces a summary at most once per interval', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Freeze only `Date` while the page loads: the real timers keep React Testing Library's async
+    // helpers working, and the throttle's first timestamp is a known instant instead of one that
+    // drifts with how slow the runner is (`shouldAdvanceTime` let real time leak into the clock).
+    vi.setSystemTime(new Date('2026-10-31T12:00:00Z'));
     let current = telemetry({ isLive: true, vehicleCount: 1, lastSampleSimTime: 10 });
     const listeners = new Set<() => void>();
     mocks.hook.mockImplementation(() =>
@@ -314,6 +317,13 @@ describe('LiveRunPage', () => {
     await screen.findByTestId('network-view');
     const summary = () => screen.getByTestId('live-summary').textContent;
     expect(summary()).toBe('1 vehicles, simulated time 00:00:10');
+    // `useSyncExternalStore` subscribes in a passive effect, which can still be pending when the
+    // network view first appears. Notifying before then reaches nobody, so wait for the listener.
+    await waitFor(() => {
+      expect(listeners.size).toBe(1);
+    });
+    // From here every timer is fake; the clock keeps the frozen instant, so no real time leaks in.
+    vi.useFakeTimers();
     current = telemetry({ isLive: true, vehicleCount: 2, lastSampleSimTime: 20 });
     act(() => {
       listeners.forEach((l) => {
@@ -322,16 +332,19 @@ describe('LiveRunPage', () => {
     });
     // The visible counter follows each sample; the spoken summary waits for the interval.
     expect(screen.getByTestId('live-vehicles').textContent).toBe('2 vehicles');
+    expect(summary()).toBe('1 vehicles, simulated time 00:00:10');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000);
     });
     expect(summary()).toBe('1 vehicles, simulated time 00:00:10');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.advanceTimersByTimeAsync(SUMMARY_INTERVAL_MS - 1_000 - 1);
     });
-    await waitFor(() => {
-      expect(summary()).toBe('2 vehicles, simulated time 00:00:20');
+    expect(summary()).toBe('1 vehicles, simulated time 00:00:10');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
     });
+    expect(summary()).toBe('2 vehicles, simulated time 00:00:20');
   });
 });
 

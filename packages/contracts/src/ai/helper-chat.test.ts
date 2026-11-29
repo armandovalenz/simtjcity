@@ -131,8 +131,8 @@ describe('registration (DC-49)', () => {
     expect(CONTRACTS.HelperMemoryRecord.kind).toBe('embedded');
   });
 
-  it('slice 1 has exactly one UI action type', () => {
-    expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes']);
+  it('has the highlight action and the proposal review action (DC-55)', () => {
+    expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'reviewScenarioProposal']);
   });
 
   it('memory is not a citation source', () => {

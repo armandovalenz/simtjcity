@@ -1,0 +1,22 @@
+{
+  "type": "reviewScenarioProposal",
+  "proposalId": "prop-helper01",
+  "candidateId": "cand-a",
+  "scenarioId": "scn-001",
+  "sourceScenarioVersionId": "v000001",
+  "networkRevisionId": "net-osm001",
+  "operations": [
+    {
+      "opId": "op-1",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "edge-105"
+    }
+  ],
+  "rationale": "Mas tiempo de verde en la interseccion j-12 a peticion del usuario.",
+  "assumptions": [
+    "La demanda es sintetica y no se modifica."
+  ],
+  "requiresUserApproval": true,
+  "validated": true,
+  "simulated": false
+}

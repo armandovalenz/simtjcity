@@ -59,7 +59,8 @@
             "EVENT_SEQUENCE_STALE",
             "TOPIC_ID_INVALID",
             "PROJECT_HAS_ACTIVE_RUNS",
-            "PROJECT_DELETION_FAILED"
+            "PROJECT_DELETION_FAILED",
+            "PROPOSAL_DECIDED"
           ],
           "type": "string"
         },
@@ -118,6 +119,7 @@
                   "TOPIC_ID_INVALID",
                   "PROJECT_HAS_ACTIVE_RUNS",
                   "PROJECT_DELETION_FAILED",
+                  "PROPOSAL_DECIDED",
                   "NOT_A_BOX",
                   "INVALID_POLYGON",
                   "SELF_INTERSECTING",
@@ -546,6 +548,13 @@
           ],
           "type": "string"
         },
+        "origin": {
+          "enum": [
+            "PLANNING_REQUEST",
+            "HELPER_CHAT"
+          ],
+          "type": "string"
+        },
         "projectId": {
           "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
           "type": "string"
@@ -560,7 +569,7 @@
         },
         "schemaVersion": {
           "maxLength": 32,
-          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
           "type": "string",
           "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
         },
@@ -575,7 +584,6 @@
         "projectId",
         "sourceScenarioVersionId",
         "baseNetworkRevisionId",
-        "goal",
         "candidates",
         "requiresUserApproval",
         "correlationId",

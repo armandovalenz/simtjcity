@@ -1,0 +1,7 @@
+{
+  "opId": "op-2",
+  "field": "headwayMinutes",
+  "before": null,
+  "after": 10,
+  "delta": null
+}

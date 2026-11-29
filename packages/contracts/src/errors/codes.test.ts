@@ -8,9 +8,9 @@ import {
 } from './codes.js';
 
 describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
-  it('holds 45 unique codes, each with exactly one table row', () => {
-    expect(ERROR_CODES).toHaveLength(45);
-    expect(new Set(ERROR_CODES).size).toBe(45);
+  it('holds 46 unique codes, each with exactly one table row', () => {
+    expect(ERROR_CODES).toHaveLength(46);
+    expect(new Set(ERROR_CODES).size).toBe(46);
     expect(Object.keys(ERROR_CODE_TABLE).sort()).toEqual([...ERROR_CODES].sort());
   });
 

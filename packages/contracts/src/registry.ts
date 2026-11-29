@@ -109,13 +109,18 @@ import {
 import {
   HelperChatContextSchema,
   HelperChatRequestSchema,
+  HelperAgentChatResponseSchema,
   HelperChatResponseSchema,
+  HelperComputedChangeSchema,
+  HelperProposeScenarioEditActionSchema,
+  HelperReviewScenarioProposalActionSchema,
   HelperMemoryClearRequestSchema,
   HelperMemoryClearResponseSchema,
   HelperMemoryListRequestSchema,
   HelperMemoryListResponseSchema,
   HelperMemoryRecordSchema,
 } from './ai/helper-chat.js';
+import { CandidateDecisionSchema, RejectCandidateRequestSchema } from './ai/proposal-decision.js';
 import {
   ApproveCandidateRequestSchema,
   CreateMembershipRequestSchema,
@@ -696,6 +701,37 @@ export const CONTRACTS = Object.freeze({
   }),
   HelperMemoryClearResponse: Object.freeze({
     schema: HelperMemoryClearResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  // AI Helper scenario edits (DC-55), appended last.
+  HelperComputedChange: Object.freeze({
+    schema: HelperComputedChangeSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperReviewScenarioProposalAction: Object.freeze({
+    schema: HelperReviewScenarioProposalActionSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperProposeScenarioEditAction: Object.freeze({
+    schema: HelperProposeScenarioEditActionSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperAgentChatResponse: Object.freeze({
+    schema: HelperAgentChatResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  RejectCandidateRequest: Object.freeze({
+    schema: RejectCandidateRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  CandidateDecision: Object.freeze({
+    schema: CandidateDecisionSchema,
     kind: 'view',
     currentVersion: null,
   }),

@@ -17,8 +17,7 @@
 import { z } from 'zod';
 import { EXPECTED_DIRECTIONS } from '../constants/ai-requests.js';
 import { D02_METRICS } from '../constants/metrics.js';
-import { PLANNING_GOALS } from '../constants/planning.js';
-import { PLANNING_LOCALES } from '../constants/planning.js';
+import { PLANNING_GOALS, PLANNING_LOCALES, PROPOSAL_ORIGINS } from '../constants/planning.js';
 import { boundedArray, boundedString } from '../primitives/bounded.js';
 import { CandidateIdSchema, ID_SCHEMAS, UuidSchema, VersionIdSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
@@ -36,6 +35,8 @@ export const PlanningGoalSchema = z.enum(PLANNING_GOALS);
 
 /** A Planning_Locale: `es-MX` or `en-US`, with no default (14.7). */
 export const PlanningLocaleSchema = z.enum(PLANNING_LOCALES);
+/** A Proposal_Origin (DC-55): `PLANNING_REQUEST` or `HELPER_CHAT`. */
+export const ProposalOriginSchema = z.enum(PROPOSAL_ORIGINS);
 
 // ---------------------------------------------------------------------------
 // Candidate (14.4)
@@ -83,9 +84,15 @@ const PlanningProposalBaseSchema = z.strictObject({
   projectId: ID_SCHEMAS.prj,
   sourceScenarioVersionId: VersionIdSchema,
   baseNetworkRevisionId: ID_SCHEMAS.net,
-  goal: PlanningGoalSchema,
+  // DC-55: optional so a Helper proposal needs no goal; RF-14b couples it to `origin`.
+  /** Present exactly when `origin` is absent or `PLANNING_REQUEST` (RF-14b). */
+  goal: PlanningGoalSchema.optional(),
   candidates: boundedArray(PlanningCandidateSchema, 'MAX_CANDIDATES_PER_PROPOSAL', 1),
   requiresUserApproval: z.literal(true),
+  // DC-55, optional so a proposal written before the change still parses. Absent means
+  // `PLANNING_REQUEST`.
+  /** How the proposal came to exist: the planning flow or one Helper chat turn. */
+  origin: ProposalOriginSchema.optional(),
   /** DC-33: the language of the rationale, assumptions and risks. */
   locale: PlanningLocaleSchema.optional(),
   correlationId: UuidSchema,
@@ -150,6 +157,25 @@ export const PlanningProposalSchema = PlanningProposalBaseSchema.superRefine((va
       }
     });
   });
+  // RF-14b (DC-55, 17.10): `goal` follows `origin`; a Helper proposal is one validated
+  // candidate.
+  const isHelperChat = value.origin === 'HELPER_CHAT';
+  if (isHelperChat === (value.goal !== undefined)) {
+    addRefinementIssue(
+      ctx,
+      ['goal'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'A goal is present exactly when the proposal does not come from the Helper chat.',
+    );
+  }
+  if (isHelperChat && (value.candidates.length !== 1 || value.candidates[0]?.validated !== true)) {
+    addRefinementIssue(
+      ctx,
+      ['candidates'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'A Helper proposal has exactly one candidate, and it is validated.',
+    );
+  }
 });
 
 export type PlanningProposal = z.infer<typeof PlanningProposalSchema>;

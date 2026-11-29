@@ -60,6 +60,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze
   TOPIC_ID_INVALID: 'The topic identifier is invalid.',
   PROJECT_HAS_ACTIVE_RUNS: 'The project has runs in progress.',
   PROJECT_DELETION_FAILED: 'The project could not be fully deleted. Try again.',
+  PROPOSAL_DECIDED: 'The proposal was already approved or rejected.',
 });
 
 // Fail at load, not at request time, if a code ever lacks a message.

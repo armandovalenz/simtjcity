@@ -1,0 +1,7 @@
+{
+  "opId": "op-1",
+  "field": "meanTravelTimeSeconds",
+  "before": 35,
+  "after": 100,
+  "delta": 65
+}

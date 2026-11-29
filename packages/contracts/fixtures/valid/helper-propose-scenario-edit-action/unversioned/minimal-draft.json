@@ -1,0 +1,12 @@
+{
+  "type": "proposeScenarioEdit",
+  "operations": [
+    {
+      "opId": "op-1",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "edge-105"
+    }
+  ],
+  "rationale": "Reverse the direction of road segment edge-105.",
+  "assumptions": []
+}

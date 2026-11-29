@@ -1,0 +1,55 @@
+{
+  "type": "proposeScenarioEdit",
+  "operations": [
+    {
+      "opId": "op-001",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "e1"
+    },
+    {
+      "opId": "op-002",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j1",
+      "phaseId": "p1",
+      "durationSeconds": 30
+    },
+    {
+      "opId": "op-003",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "r1",
+      "name": "Route 1",
+      "mode": "BUS",
+      "stopIds": [
+        "s1",
+        "s2"
+      ],
+      "headwayMinutes": 10
+    }
+  ],
+  "rationale": "Reversing e1 shortens the main corridor.",
+  "assumptions": [
+    "Demand is synthetic and holds steady during the peak hour.",
+    "Generated text 1.",
+    "Generated text 2.",
+    "Generated text 3.",
+    "Generated text 4.",
+    "Generated text 5.",
+    "Generated text 6.",
+    "Generated text 7.",
+    "Generated text 8.",
+    "Generated text 9.",
+    "Generated text 10."
+  ],
+  "risks": [
+    "Drivers may need time to adapt to the new direction."
+  ],
+  "computedChange": [
+    {
+      "opId": "op-002",
+      "field": "phaseDurationSeconds",
+      "before": 20,
+      "after": 30,
+      "delta": 10
+    }
+  ]
+}

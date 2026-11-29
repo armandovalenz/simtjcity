@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/uiActions/0/rationale"
+  ],
+  "fieldCodes": {
+    "/uiActions/0/rationale": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

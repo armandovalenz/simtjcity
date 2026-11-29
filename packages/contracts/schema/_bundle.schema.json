@@ -154,6 +154,42 @@
       ],
       "type": "object"
     },
+    "CandidateDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "candidateId": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "decidedAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "ACCEPTED",
+            "REJECTED"
+          ],
+          "type": "string"
+        },
+        "proposalId": {
+          "pattern": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "candidateId",
+        "decision",
+        "decidedAt",
+        "correlationId"
+      ],
+      "type": "object"
+    },
     "CandidateIdMap": {
       "additionalProperties": false,
       "properties": {
@@ -2619,7 +2655,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             },
@@ -2899,7 +2936,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             },
@@ -3298,7 +3336,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             }
@@ -4764,7 +4803,8 @@
             "EVENT_SEQUENCE_STALE",
             "TOPIC_ID_INVALID",
             "PROJECT_HAS_ACTIVE_RUNS",
-            "PROJECT_DELETION_FAILED"
+            "PROJECT_DELETION_FAILED",
+            "PROPOSAL_DECIDED"
           ],
           "type": "string"
         },
@@ -4823,6 +4863,7 @@
                   "TOPIC_ID_INVALID",
                   "PROJECT_HAS_ACTIVE_RUNS",
                   "PROJECT_DELETION_FAILED",
+                  "PROPOSAL_DECIDED",
                   "NOT_A_BOX",
                   "INVALID_POLYGON",
                   "SELF_INTERSECTING",
@@ -5441,7 +5482,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             },
@@ -5500,6 +5542,7 @@
                       "TOPIC_ID_INVALID",
                       "PROJECT_HAS_ACTIVE_RUNS",
                       "PROJECT_DELETION_FAILED",
+                      "PROPOSAL_DECIDED",
                       "NOT_A_BOX",
                       "INVALID_POLYGON",
                       "SELF_INTERSECTING",
@@ -6359,6 +6402,857 @@
         "fixtureBoundary",
         "maxStudyAreaKm2",
         "areaMethod"
+      ],
+      "type": "object"
+    },
+    "HelperAgentChatResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "edge",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "edgeId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperEdgeCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "junctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "junction",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "junctionId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperJunctionCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "signalId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "trafficSignal",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "signalId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperTrafficSignalCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "transitRoute",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "routeId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperTransitRouteCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "scenarioId": {
+                    "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "scenarioId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperScenarioCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "scenarioId": {
+                    "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "scenarioVersionId": {
+                    "pattern": "^v[0-9]{6}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "scenarioVersion",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "scenarioId",
+                  "scenarioVersionId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperScenarioVersionCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "demandRevisionId": {
+                    "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "demandRevision",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "demandRevisionId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperDemandRevisionCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "zoneSet",
+                    "type": "string"
+                  },
+                  "zoneSetRevisionId": {
+                    "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "zoneSetRevisionId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperZoneSetCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "runId": {
+                    "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "NETWORK_REVISION",
+                      "PATCH_SET",
+                      "TRANSIT_CATALOG",
+                      "SCENARIO",
+                      "SCENARIO_VERSION",
+                      "DEMAND_REVISION",
+                      "ZONE_SET",
+                      "RUN",
+                      "RESULT_MANIFEST"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "run",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "runId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperRunCitation",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "metric": {
+                    "enum": [
+                      "meanTravelTimeSeconds",
+                      "meanWaitingTimeSeconds",
+                      "totalDelaySeconds",
+                      "throughputVehicles",
+                      "meanStopCount"
+                    ],
+                    "type": "string"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "runId": {
+                    "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "source": {
+                    "const": "RESULT_MANIFEST",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "metric",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "metric",
+                  "runId",
+                  "networkRevisionId",
+                  "source"
+                ],
+                "title": "HelperMetricCitation",
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_CITATIONS"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "disclosure": {
+          "const": "AI",
+          "type": "string"
+        },
+        "reply": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_NARRATIVE_LENGTH"
+        },
+        "sessionId": {
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[A-Za-z0-9_-]{16,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_HELPER_SESSION_ID_LENGTH"
+        },
+        "uiActions": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "routeIds": {
+                    "items": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_HELPER_ID_LIST"
+                  },
+                  "type": {
+                    "const": "highlightTransitRoutes",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "routeIds"
+                ],
+                "title": "HelperHighlightTransitRoutesAction",
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "assumptions": {
+                    "items": {
+                      "maxLength": 500,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_ASSUMPTIONS"
+                  },
+                  "computedChange": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "after": {
+                          "type": "number"
+                        },
+                        "before": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "delta": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "field": {
+                          "enum": [
+                            "phaseDurationSeconds",
+                            "cycleSeconds",
+                            "headwayMinutes"
+                          ],
+                          "type": "string"
+                        },
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "field",
+                        "before",
+                        "after",
+                        "delta"
+                      ],
+                      "title": "HelperComputedChange",
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+                  },
+                  "expectedDirection": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "direction": {
+                        "enum": [
+                          "DECREASE",
+                          "INCREASE",
+                          "UNCERTAIN"
+                        ],
+                        "type": "string"
+                      },
+                      "metric": {
+                        "enum": [
+                          "meanTravelTimeSeconds",
+                          "meanWaitingTimeSeconds",
+                          "totalDelaySeconds",
+                          "throughputVehicles",
+                          "meanStopCount"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "metric",
+                      "direction"
+                    ],
+                    "type": "object"
+                  },
+                  "operations": {
+                    "items": {
+                      "discriminator": {
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "edgeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "expectedEdgeRevision": {
+                              "pattern": "^sha256:[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "REVERSE_DIRECTION",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "edgeId"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "direction": {
+                              "enum": [
+                                "ONE_WAY_FORWARD",
+                                "ONE_WAY_REVERSE",
+                                "TWO_WAY"
+                              ],
+                              "type": "string"
+                            },
+                            "edgeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "expectedEdgeRevision": {
+                              "pattern": "^sha256:[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "SET_EDGE_DIRECTION",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "edgeId",
+                            "direction"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "durationSeconds": {
+                              "maximum": 300,
+                              "minimum": 1,
+                              "type": "integer",
+                              "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                            },
+                            "junctionId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "phaseId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "type": {
+                              "const": "SET_SIGNAL_PHASE",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "junctionId",
+                            "phaseId",
+                            "durationSeconds"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "headwayMinutes": {
+                              "maximum": 120,
+                              "minimum": 1,
+                              "type": "integer",
+                              "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                            },
+                            "mode": {
+                              "enum": [
+                                "BUS"
+                              ],
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "type": "string",
+                              "x-simtj-bound": "MAX_NAME_LENGTH"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "routeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "stopIds": {
+                              "items": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "pattern": "^[!-.0-~]{1,128}$",
+                                "type": "string",
+                                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                              },
+                              "maxItems": 100,
+                              "minItems": 2,
+                              "type": "array",
+                              "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                            },
+                            "type": {
+                              "const": "UPSERT_TRANSIT_ROUTE",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "routeId",
+                            "mode",
+                            "stopIds",
+                            "headwayMinutes"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "routeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "type": {
+                              "const": "REMOVE_TRANSIT_ROUTE",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "routeId"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+                  },
+                  "rationale": {
+                    "maxLength": 2000,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+                  },
+                  "risks": {
+                    "items": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_RISKS"
+                  },
+                  "type": {
+                    "const": "proposeScenarioEdit",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "operations",
+                  "rationale",
+                  "assumptions"
+                ],
+                "title": "HelperProposeScenarioEditAction",
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 5,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_UI_ACTIONS"
+        },
+        "usage": {
+          "additionalProperties": false,
+          "properties": {
+            "agentLatencyMs": {
+              "maximum": 3600000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AGENT_LATENCY_MS"
+            },
+            "attempts": {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AI_ATTEMPTS"
+            },
+            "inputTokens": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AI_TOKENS"
+            },
+            "outputTokens": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_AI_TOKENS"
+            }
+          },
+          "required": [
+            "attempts",
+            "inputTokens",
+            "outputTokens",
+            "agentLatencyMs"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "sessionId",
+        "reply",
+        "citations",
+        "disclosure",
+        "correlationId",
+        "uiActions"
       ],
       "type": "object"
     },
@@ -7337,6 +8231,345 @@
                 ],
                 "title": "HelperHighlightTransitRoutesAction",
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "assumptions": {
+                    "items": {
+                      "maxLength": 500,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_ASSUMPTIONS"
+                  },
+                  "candidateId": {
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "computedChange": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "after": {
+                          "type": "number"
+                        },
+                        "before": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "delta": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "field": {
+                          "enum": [
+                            "phaseDurationSeconds",
+                            "cycleSeconds",
+                            "headwayMinutes"
+                          ],
+                          "type": "string"
+                        },
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "field",
+                        "before",
+                        "after",
+                        "delta"
+                      ],
+                      "title": "HelperComputedChange",
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+                  },
+                  "networkRevisionId": {
+                    "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "operations": {
+                    "items": {
+                      "discriminator": {
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "edgeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "expectedEdgeRevision": {
+                              "pattern": "^sha256:[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "REVERSE_DIRECTION",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "edgeId"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "direction": {
+                              "enum": [
+                                "ONE_WAY_FORWARD",
+                                "ONE_WAY_REVERSE",
+                                "TWO_WAY"
+                              ],
+                              "type": "string"
+                            },
+                            "edgeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "expectedEdgeRevision": {
+                              "pattern": "^sha256:[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "SET_EDGE_DIRECTION",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "edgeId",
+                            "direction"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "durationSeconds": {
+                              "maximum": 300,
+                              "minimum": 1,
+                              "type": "integer",
+                              "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                            },
+                            "junctionId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "phaseId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "type": {
+                              "const": "SET_SIGNAL_PHASE",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "junctionId",
+                            "phaseId",
+                            "durationSeconds"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "headwayMinutes": {
+                              "maximum": 120,
+                              "minimum": 1,
+                              "type": "integer",
+                              "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                            },
+                            "mode": {
+                              "enum": [
+                                "BUS"
+                              ],
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "type": "string",
+                              "x-simtj-bound": "MAX_NAME_LENGTH"
+                            },
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "routeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "stopIds": {
+                              "items": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "pattern": "^[!-.0-~]{1,128}$",
+                                "type": "string",
+                                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                              },
+                              "maxItems": 100,
+                              "minItems": 2,
+                              "type": "array",
+                              "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                            },
+                            "type": {
+                              "const": "UPSERT_TRANSIT_ROUTE",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "routeId",
+                            "mode",
+                            "stopIds",
+                            "headwayMinutes"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "opId": {
+                              "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                              "type": "string"
+                            },
+                            "routeId": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "pattern": "^[!-.0-~]{1,128}$",
+                              "type": "string",
+                              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                            },
+                            "type": {
+                              "const": "REMOVE_TRANSIT_ROUTE",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "opId",
+                            "type",
+                            "routeId"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+                  },
+                  "proposalId": {
+                    "pattern": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "rationale": {
+                    "maxLength": 2000,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+                  },
+                  "requiresUserApproval": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "risks": {
+                    "items": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_RISKS"
+                  },
+                  "scenarioId": {
+                    "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "simulated": {
+                    "const": false,
+                    "type": "boolean"
+                  },
+                  "sourceScenarioVersionId": {
+                    "pattern": "^v[0-9]{6}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "reviewScenarioProposal",
+                    "type": "string"
+                  },
+                  "validated": {
+                    "const": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "proposalId",
+                  "candidateId",
+                  "scenarioId",
+                  "sourceScenarioVersionId",
+                  "networkRevisionId",
+                  "operations",
+                  "rationale",
+                  "assumptions",
+                  "requiresUserApproval",
+                  "validated",
+                  "simulated"
+                ],
+                "title": "HelperReviewScenarioProposalAction",
+                "type": "object"
               }
             ]
           },
@@ -7385,10 +8618,51 @@
         "sessionId",
         "reply",
         "citations",
-        "uiActions",
         "disclosure",
-        "correlationId"
+        "correlationId",
+        "uiActions"
       ],
+      "type": "object"
+    },
+    "HelperComputedChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": "number"
+        },
+        "before": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "field": {
+          "enum": [
+            "phaseDurationSeconds",
+            "cycleSeconds",
+            "headwayMinutes"
+          ],
+          "type": "string"
+        },
+        "opId": {
+          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "opId",
+        "field",
+        "before",
+        "after",
+        "delta"
+      ],
+      "title": "HelperComputedChange",
       "type": "object"
     },
     "HelperMemoryClearRequest": {
@@ -7608,6 +8882,672 @@
         "text",
         "createdAt"
       ],
+      "type": "object"
+    },
+    "HelperProposeScenarioEditAction": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+          },
+          "maxItems": 10,
+          "type": "array",
+          "x-simtj-bound": "MAX_ASSUMPTIONS"
+        },
+        "computedChange": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "after": {
+                "type": "number"
+              },
+              "before": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "delta": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "field": {
+                "enum": [
+                  "phaseDurationSeconds",
+                  "cycleSeconds",
+                  "headwayMinutes"
+                ],
+                "type": "string"
+              },
+              "opId": {
+                "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "opId",
+              "field",
+              "before",
+              "after",
+              "delta"
+            ],
+            "title": "HelperComputedChange",
+            "type": "object"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+        },
+        "expectedDirection": {
+          "additionalProperties": false,
+          "properties": {
+            "direction": {
+              "enum": [
+                "DECREASE",
+                "INCREASE",
+                "UNCERTAIN"
+              ],
+              "type": "string"
+            },
+            "metric": {
+              "enum": [
+                "meanTravelTimeSeconds",
+                "meanWaitingTimeSeconds",
+                "totalDelaySeconds",
+                "throughputVehicles",
+                "meanStopCount"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "metric",
+            "direction"
+          ],
+          "type": "object"
+        },
+        "operations": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "expectedEdgeRevision": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "REVERSE_DIRECTION",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "edgeId"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "direction": {
+                    "enum": [
+                      "ONE_WAY_FORWARD",
+                      "ONE_WAY_REVERSE",
+                      "TWO_WAY"
+                    ],
+                    "type": "string"
+                  },
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "expectedEdgeRevision": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "SET_EDGE_DIRECTION",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "edgeId",
+                  "direction"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "durationSeconds": {
+                    "maximum": 300,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                  },
+                  "junctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "phaseId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "type": {
+                    "const": "SET_SIGNAL_PHASE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "junctionId",
+                  "phaseId",
+                  "durationSeconds"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "headwayMinutes": {
+                    "maximum": 120,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                  },
+                  "mode": {
+                    "enum": [
+                      "BUS"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_NAME_LENGTH"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "stopIds": {
+                    "items": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "maxItems": 100,
+                    "minItems": 2,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                  },
+                  "type": {
+                    "const": "UPSERT_TRANSIT_ROUTE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "routeId",
+                  "mode",
+                  "stopIds",
+                  "headwayMinutes"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "type": {
+                    "const": "REMOVE_TRANSIT_ROUTE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "routeId"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+        },
+        "rationale": {
+          "maxLength": 2000,
+          "type": "string",
+          "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+        },
+        "risks": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+          },
+          "maxItems": 10,
+          "type": "array",
+          "x-simtj-bound": "MAX_RISKS"
+        },
+        "type": {
+          "const": "proposeScenarioEdit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "operations",
+        "rationale",
+        "assumptions"
+      ],
+      "title": "HelperProposeScenarioEditAction",
+      "type": "object"
+    },
+    "HelperReviewScenarioProposalAction": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+          },
+          "maxItems": 10,
+          "type": "array",
+          "x-simtj-bound": "MAX_ASSUMPTIONS"
+        },
+        "candidateId": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "computedChange": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "after": {
+                "type": "number"
+              },
+              "before": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "delta": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "field": {
+                "enum": [
+                  "phaseDurationSeconds",
+                  "cycleSeconds",
+                  "headwayMinutes"
+                ],
+                "type": "string"
+              },
+              "opId": {
+                "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "opId",
+              "field",
+              "before",
+              "after",
+              "delta"
+            ],
+            "title": "HelperComputedChange",
+            "type": "object"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "expectedEdgeRevision": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "REVERSE_DIRECTION",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "edgeId"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "direction": {
+                    "enum": [
+                      "ONE_WAY_FORWARD",
+                      "ONE_WAY_REVERSE",
+                      "TWO_WAY"
+                    ],
+                    "type": "string"
+                  },
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "expectedEdgeRevision": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "SET_EDGE_DIRECTION",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "edgeId",
+                  "direction"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "durationSeconds": {
+                    "maximum": 300,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                  },
+                  "junctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "phaseId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "type": {
+                    "const": "SET_SIGNAL_PHASE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "junctionId",
+                  "phaseId",
+                  "durationSeconds"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "headwayMinutes": {
+                    "maximum": 120,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                  },
+                  "mode": {
+                    "enum": [
+                      "BUS"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_NAME_LENGTH"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "stopIds": {
+                    "items": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "maxItems": 100,
+                    "minItems": 2,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                  },
+                  "type": {
+                    "const": "UPSERT_TRANSIT_ROUTE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "routeId",
+                  "mode",
+                  "stopIds",
+                  "headwayMinutes"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "type": {
+                    "const": "REMOVE_TRANSIT_ROUTE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "routeId"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_PROPOSAL_OPERATIONS"
+        },
+        "proposalId": {
+          "pattern": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 2000,
+          "type": "string",
+          "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+        },
+        "requiresUserApproval": {
+          "const": true,
+          "type": "boolean"
+        },
+        "risks": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+          },
+          "maxItems": 10,
+          "type": "array",
+          "x-simtj-bound": "MAX_RISKS"
+        },
+        "scenarioId": {
+          "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "simulated": {
+          "const": false,
+          "type": "boolean"
+        },
+        "sourceScenarioVersionId": {
+          "pattern": "^v[0-9]{6}$",
+          "type": "string"
+        },
+        "type": {
+          "const": "reviewScenarioProposal",
+          "type": "string"
+        },
+        "validated": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "proposalId",
+        "candidateId",
+        "scenarioId",
+        "sourceScenarioVersionId",
+        "networkRevisionId",
+        "operations",
+        "rationale",
+        "assumptions",
+        "requiresUserApproval",
+        "validated",
+        "simulated"
+      ],
+      "title": "HelperReviewScenarioProposalAction",
       "type": "object"
     },
     "IdMapping": {
@@ -9797,6 +11737,13 @@
           ],
           "type": "string"
         },
+        "origin": {
+          "enum": [
+            "PLANNING_REQUEST",
+            "HELPER_CHAT"
+          ],
+          "type": "string"
+        },
         "projectId": {
           "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
           "type": "string"
@@ -9811,7 +11758,7 @@
         },
         "schemaVersion": {
           "maxLength": 32,
-          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
           "type": "string",
           "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
         },
@@ -9826,7 +11773,6 @@
         "projectId",
         "sourceScenarioVersionId",
         "baseNetworkRevisionId",
-        "goal",
         "candidates",
         "requiresUserApproval",
         "correlationId",
@@ -9922,7 +11868,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             },
@@ -9981,6 +11928,7 @@
                       "TOPIC_ID_INVALID",
                       "PROJECT_HAS_ACTIVE_RUNS",
                       "PROJECT_DELETION_FAILED",
+                      "PROPOSAL_DECIDED",
                       "NOT_A_BOX",
                       "INVALID_POLYGON",
                       "SELF_INTERSECTING",
@@ -10409,6 +12357,13 @@
               ],
               "type": "string"
             },
+            "origin": {
+              "enum": [
+                "PLANNING_REQUEST",
+                "HELPER_CHAT"
+              ],
+              "type": "string"
+            },
             "projectId": {
               "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
               "type": "string"
@@ -10423,7 +12378,7 @@
             },
             "schemaVersion": {
               "maxLength": 32,
-              "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+              "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
               "type": "string",
               "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
             },
@@ -10438,7 +12393,6 @@
             "projectId",
             "sourceScenarioVersionId",
             "baseNetworkRevisionId",
-            "goal",
             "candidates",
             "requiresUserApproval",
             "correlationId",
@@ -10661,7 +12615,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             },
@@ -10979,6 +12934,11 @@
         "items",
         "nextCursor"
       ],
+      "type": "object"
+    },
+    "RejectCandidateRequest": {
+      "additionalProperties": false,
+      "properties": {},
       "type": "object"
     },
     "ResultManifest": {
@@ -11711,7 +13671,8 @@
                 "EVENT_SEQUENCE_STALE",
                 "TOPIC_ID_INVALID",
                 "PROJECT_HAS_ACTIVE_RUNS",
-                "PROJECT_DELETION_FAILED"
+                "PROJECT_DELETION_FAILED",
+                "PROPOSAL_DECIDED"
               ],
               "type": "string"
             },
@@ -12581,7 +14542,8 @@
                       "EVENT_SEQUENCE_STALE",
                       "TOPIC_ID_INVALID",
                       "PROJECT_HAS_ACTIVE_RUNS",
-                      "PROJECT_DELETION_FAILED"
+                      "PROJECT_DELETION_FAILED",
+                      "PROPOSAL_DECIDED"
                     ],
                     "type": "string"
                   },
@@ -13478,7 +15440,8 @@
                     "EVENT_SEQUENCE_STALE",
                     "TOPIC_ID_INVALID",
                     "PROJECT_HAS_ACTIVE_RUNS",
-                    "PROJECT_DELETION_FAILED"
+                    "PROJECT_DELETION_FAILED",
+                    "PROPOSAL_DECIDED"
                   ],
                   "type": "string"
                 },
@@ -13720,7 +15683,8 @@
             "EVENT_SEQUENCE_STALE",
             "TOPIC_ID_INVALID",
             "PROJECT_HAS_ACTIVE_RUNS",
-            "PROJECT_DELETION_FAILED"
+            "PROJECT_DELETION_FAILED",
+            "PROPOSAL_DECIDED"
           ],
           "type": "string"
         },
@@ -14595,7 +16559,8 @@
                     "EVENT_SEQUENCE_STALE",
                     "TOPIC_ID_INVALID",
                     "PROJECT_HAS_ACTIVE_RUNS",
-                    "PROJECT_DELETION_FAILED"
+                    "PROJECT_DELETION_FAILED",
+                    "PROPOSAL_DECIDED"
                   ],
                   "type": "string"
                 },
@@ -14874,7 +16839,8 @@
                           "EVENT_SEQUENCE_STALE",
                           "TOPIC_ID_INVALID",
                           "PROJECT_HAS_ACTIVE_RUNS",
-                          "PROJECT_DELETION_FAILED"
+                          "PROJECT_DELETION_FAILED",
+                          "PROPOSAL_DECIDED"
                         ],
                         "type": "string"
                       },

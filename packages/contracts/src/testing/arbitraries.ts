@@ -2253,7 +2253,7 @@ export const planningCandidateArbitraryStandalone = planningCandidateArbitrary(0
  * operations (distinct `opId`, distinct target keys), and `requiresUserApproval`
  * fixed to the literal `true` (14.3).
  */
-export const planningProposalArbitrary = fc
+const planningRequestProposalArbitrary = fc
   .tuple(
     proposalIdArbitrary,
     projectIdArbitrary,
@@ -2290,6 +2290,54 @@ export const planningProposalArbitrary = fc
           createdAt,
         })),
   );
+/**
+ * A Helper proposal (DC-55): `origin` `HELPER_CHAT`, no `goal`, exactly one validated
+ * candidate (RF-14b).
+ */
+const helperChatProposalArbitrary = fc
+  .tuple(
+    proposalIdArbitrary,
+    projectIdArbitrary,
+    versionIdArbitrary,
+    networkRevisionIdArbitrary,
+    uuidArbitrary,
+    utcTimestampArbitrary,
+    planningCandidateArbitrary(0),
+  )
+  .map(
+    ([
+      proposalId,
+      projectId,
+      sourceScenarioVersionId,
+      baseNetworkRevisionId,
+      correlationId,
+      createdAt,
+      candidate,
+    ]) => ({
+      schemaVersion: CURRENT_SCHEMA_VERSION.PlanningProposal,
+      proposalId,
+      projectId,
+      sourceScenarioVersionId,
+      baseNetworkRevisionId,
+      origin: 'HELPER_CHAT' as const,
+      candidates: [{ ...(candidate as Record<string, unknown>), validated: true }],
+      requiresUserApproval: true as const,
+      correlationId,
+      createdAt,
+    }),
+  );
+/**
+ * `PlanningProposal` documents: a planning-request proposal (RF-14, with or without an
+ * explicit `origin: PLANNING_REQUEST`) or a Helper proposal (RF-14b).
+ */
+export const planningProposalArbitrary = fc.oneof(
+  planningRequestProposalArbitrary,
+  planningRequestProposalArbitrary.map((proposal) => ({
+    ...proposal,
+    origin: 'PLANNING_REQUEST' as const,
+  })),
+  helperChatProposalArbitrary,
+);
 
 /**
  * `CreatePlanningRequest` bodies (14.7): the version to plan from plus the goal

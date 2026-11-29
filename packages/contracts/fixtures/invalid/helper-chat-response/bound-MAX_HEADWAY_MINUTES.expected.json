@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/uiActions/0/operations/2/headwayMinutes"
+  ],
+  "fieldCodes": {
+    "/uiActions/0/operations/2/headwayMinutes": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

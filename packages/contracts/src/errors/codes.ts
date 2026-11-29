@@ -54,6 +54,8 @@ export const ERROR_CODES = Object.freeze([
   // Rows 42–43: project deletion codes (6.9, 6.10).
   'PROJECT_HAS_ACTIVE_RUNS',
   'PROJECT_DELETION_FAILED',
+  // Helper proposal decision (DC-55, 17.34, 17.37).
+  'PROPOSAL_DECIDED',
 ] as const);
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -112,6 +114,7 @@ export const ERROR_CODE_TABLE: Readonly<Record<ErrorCode, ErrorCodeRow>> = Objec
   TOPIC_ID_INVALID: row(400, false),
   PROJECT_HAS_ACTIVE_RUNS: row(409, false),
   PROJECT_DELETION_FAILED: row(503, true),
+  PROPOSAL_DECIDED: row(409, false),
 });
 
 /** Domain `fieldErrors[].code` values under top-level `VALIDATION_ERROR` (24.47). */

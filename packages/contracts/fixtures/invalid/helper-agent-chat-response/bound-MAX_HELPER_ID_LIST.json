@@ -1,0 +1,78 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "A junction is where edges meet.",
+  "citations": [
+    {
+      "type": "junction",
+      "junctionId": "j1",
+      "networkRevisionId": "net-001",
+      "source": "NETWORK_REVISION"
+    }
+  ],
+  "uiActions": [
+    {
+      "type": "highlightTransitRoutes",
+      "routeIds": [
+        "bus-01",
+        "bus-1",
+        "bus-2",
+        "bus-3",
+        "bus-4",
+        "bus-5",
+        "bus-6",
+        "bus-7",
+        "bus-8",
+        "bus-9",
+        "bus-10",
+        "bus-11",
+        "bus-12",
+        "bus-13",
+        "bus-14",
+        "bus-15",
+        "bus-16",
+        "bus-17",
+        "bus-18",
+        "bus-19",
+        "bus-20",
+        "bus-21",
+        "bus-22",
+        "bus-23",
+        "bus-24",
+        "bus-25",
+        "bus-26",
+        "bus-27",
+        "bus-28",
+        "bus-29",
+        "bus-30",
+        "bus-31",
+        "bus-32",
+        "bus-33",
+        "bus-34",
+        "bus-35",
+        "bus-36",
+        "bus-37",
+        "bus-38",
+        "bus-39",
+        "bus-40",
+        "bus-41",
+        "bus-42",
+        "bus-43",
+        "bus-44",
+        "bus-45",
+        "bus-46",
+        "bus-47",
+        "bus-48",
+        "bus-49",
+        "bus-50"
+      ]
+    }
+  ],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "usage": {
+    "attempts": 1,
+    "inputTokens": 1200,
+    "outputTokens": 340,
+    "agentLatencyMs": 5400
+  }
+}

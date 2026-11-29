@@ -1882,3 +1882,65 @@ contract and no `schemaVersion` move (request and view shapes carry none, DC-9).
   Write_Permission except `helper.use`, whose only write is clearing the caller's own Helper
   memory. The exception list is the exported `PLAYER_WRITE_EXCEPTIONS` (`['helper.use']`); a test
   pins it so it cannot grow silently.
+### DC-55 — AI Helper scenario edit proposals (ai-planning-agent Requirement 17, tasks 15.1 to 15.3)
+Contract delta so the Helper can return one validated proposal that the user accepts or rejects
+in the chat. It adds no service and no write path: a scenario version still comes only from the
+Approval_Endpoint. Records `ai-planning-agent` A-24 (and A-26, A-28, A-29) and the DC-49
+follow-up that `uiActions` gains a member in a MINOR change.
+- **Two action members, two schemas.** The browser receives `reviewScenarioProposal`
+  (`HelperChatResponse`). The product agent returns `proposeScenarioEdit`
+  (`HelperAgentChatResponse`), which has no `proposalId`, `candidateId`, `scenarioId`,
+  `sourceScenarioVersionId` or `networkRevisionId`: the Helper_API takes those from the request it
+  already validated and from the IDs it mints, never from model output. Each schema rejects the
+  other's member at `/uiActions/{i}/type`, so a model cannot forge a stored proposal and a browser
+  never receives a draft. `HelperUiActionSchema` stays a discriminated union, so an unknown `type`
+  still fails loudly (DC-49, criterion 55).
+- **Literal flags (17.18).** A review action carries `requiresUserApproval: true`, `validated: true`
+  and `simulated: false` as literals and has no metric field. The card reads them and never infers.
+- **Bounds.** 1 to `MAX_HELPER_PROPOSAL_OPERATIONS` (20, at most `MAX_OPERATIONS_PER_PATCH_SET`)
+  operations of the existing `OperationSchema` union; `computedChange` has at most 20 entries.
+  `rationale`, `assumptions` and `risks` reuse the `PlanningCandidate` schemas, so the bounds cannot
+  drift. At most one proposal action per reply (17.5, 17.11).
+- **`HelperComputedChange`.** `field` is `phaseDurationSeconds`, `cycleSeconds` or `headwayMinutes`;
+  `before` and `delta` are nullable when the network holds no prior value. Numbers are finite and
+  unbounded above, as for `ComparisonResult` deltas. Not enforced: `delta = after - before`, because
+  the spec asks for the shape only and the tool computes the numbers (17.21). A consumer that needs
+  the identity checks it.
+- **`PlanningProposal` (A-24), version `1.1.0`.** New optional `origin`; `goal` becomes optional.
+  RF-14b: `goal` is present exactly when `origin` is absent or `PLANNING_REQUEST`; a `HELPER_CHAT`
+  proposal has exactly one candidate with `validated: true`. `INVARIANT_VIOLATED` at `/goal` or
+  `/candidates`; Python `check_planning_proposal` takes `origin`, `has_goal` and
+  `candidate_validated`. Rejected: filling `goal` with the nearest of the five goals, which would
+  present a guess as the user's stated goal.
+- **Backward compatibility.** An absent `origin` means `PLANNING_REQUEST`, so every stored 1.0.0
+  proposal (no `origin`, with `goal`) parses and passes RF-14b unchanged; the reader accepts 1.0.x
+  and 1.1.x. The schema does not tie `origin` to `schemaVersion` 1.1.0, so a 1.0.x document that
+  carries `origin` also parses. A reader built before this change rejects a stored `origin`, so
+  readers deploy before the Helper_API writes a Helper proposal. `HelperChatResponse` is a view with
+  no `schemaVersion`; the spec's "MINOR bump of `HelperChatResponse`" is therefore recorded in the
+  changelog and here, not as a version number (DC-9).
+- **Type narrowing.** `PlanningProposal.goal` is now optional in TS and Python. The consumers are
+  listed in the PR (task 15.3) and are not edited here.
+- **Decision records (A-26).** `RejectCandidateRequest` is the empty strict object (the IDs come
+  from the path, the caller from the identity). `CandidateDecision` is the 200 body of the reject
+  endpoint and the Decision_Record view: `proposalId`, `candidateId`, `decision`
+  (`ACCEPTED` or `REJECTED`), `decidedAt`, `correlationId`. New error code `PROPOSAL_DECIDED`
+  (409, not retryable) for approve-after-reject and reject-after-accept.
+- **Failure keys (A-28).** `HELPER_PROPOSAL_FAILURES` holds the keys of the Helper_API fixed
+  messages, not error codes: `PROPOSAL_NOT_ALLOWED`, `PROPOSAL_STALE`, `PROPOSAL_INVALID`,
+  `PROPOSAL_UNAVAILABLE` and `PROPOSAL_RATE_LIMITED` (HTTP 200, no card).
+- **`MAX_HELPER_TOOL_CALLS` (A-29).** Not a contract constant: it lives with the Helper flow in
+  `services/agents/planning`, so the change from 6 to 8 is `planning-agent`'s (task 16.2).
+- **Tests and fixtures.** `src/ai/helper-proposal.test.ts` (Properties P1 to P5) and
+  `test_helper_proposals.py`. Valid fixtures for each new contract, the 1.1.0 Helper proposal
+  without `goal`, and invalid cases: second review action, draft in the public reply, review action
+  in the agent reply, two drafts, flag literals, no operations, a metric field, a Helper proposal
+  with two candidates, with a goal, with an unvalidated candidate, a planning proposal without a
+  goal, and an unknown origin. The property in `undeclared-missing-fields.property.test.ts` skips
+  the vacuous deletion case of `RejectCandidateRequest` and expects `/goal` when `origin`
+  `HELPER_CHAT` is deleted, because removing it turns the document into a planning-request proposal.
+- **Follow-ups (owned elsewhere).** `planning-agent` (tasks 16, 19): return `HelperAgentChatResponse`
+  and narrow `goal`. `geo-agent` (task 17): validate, persist and replace the draft, and add the
+  reject endpoint. `map-editor-agent` and `web-shell-agent` (tasks 18, 20): the card, and narrowing
+  `goal` in the proposal panel. `docs/DATA_MODEL.md` and `docs/CONTRACT_EXAMPLES.md` are outside
+  this package; their owners add the Helper proposal shapes.

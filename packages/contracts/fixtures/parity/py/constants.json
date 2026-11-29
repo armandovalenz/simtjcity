@@ -58,7 +58,7 @@
     "NetworkIdIndex": "1.0.0",
     "NetworkRevisionManifest": "1.1.0",
     "PatchSet": "1.0.0",
-    "PlanningProposal": "1.0.0",
+    "PlanningProposal": "1.1.0",
     "Project": "1.0.0",
     "ProjectDeletionRecord": "1.0.0",
     "ProjectMembership": "1.0.0",
@@ -160,7 +160,8 @@
     "EVENT_SEQUENCE_STALE",
     "TOPIC_ID_INVALID",
     "PROJECT_HAS_ACTIVE_RUNS",
-    "PROJECT_DELETION_FAILED"
+    "PROJECT_DELETION_FAILED",
+    "PROPOSAL_DECIDED"
   ],
   "ERROR_CODE_TABLE": {
     "CONFLICTING_OPERATIONS": {
@@ -272,6 +273,10 @@
       "retryable": true
     },
     "PROJECT_HAS_ACTIVE_RUNS": {
+      "http": 409,
+      "retryable": false
+    },
+    "PROPOSAL_DECIDED": {
       "http": 409,
       "retryable": false
     },
@@ -542,6 +547,7 @@
     "TOPIC_ID_INVALID",
     "PROJECT_HAS_ACTIVE_RUNS",
     "PROJECT_DELETION_FAILED",
+    "PROPOSAL_DECIDED",
     "NOT_A_BOX",
     "INVALID_POLYGON",
     "SELF_INTERSECTING",
@@ -644,7 +650,8 @@
     "3D"
   ],
   "HELPER_UI_ACTION_TYPES": [
-    "highlightTransitRoutes"
+    "highlightTransitRoutes",
+    "reviewScenarioProposal"
   ],
   "ID_PATTERNS": {
     "area": "^area-[a-z0-9][a-z0-9-]{0,47}$",
@@ -726,6 +733,7 @@
   "MAX_HELPER_MESSAGE_LENGTH": 2000,
   "MAX_HELPER_PLAYBACK_LAYERS": 5,
   "MAX_HELPER_PLAYBACK_RATE": 16,
+  "MAX_HELPER_PROPOSAL_OPERATIONS": 20,
   "MAX_HELPER_SESSION_ID_LENGTH": 128,
   "MAX_HELPER_UI_ACTIONS": 5,
   "MAX_IDEMPOTENCY_KEY_LENGTH": 128,

@@ -8,6 +8,7 @@ import * as fc from 'fast-check';
 import {
   HELPER_ACTIVE_TOOLS,
   HELPER_CITATION_SOURCES,
+  HELPER_COMPUTED_CHANGE_FIELDS,
   HELPER_MEMORY_KINDS,
   HELPER_PLAYBACK_LAYERS,
   HELPER_PLAYBACK_MODES,
@@ -37,6 +38,10 @@ import {
   runIdArbitrary,
   scenarioIdArbitrary,
   zoneSetRevisionIdArbitrary,
+  candidateIdArbitrary,
+  opIdArbitrary,
+  operationArbitrary,
+  proposalIdArbitrary,
   sumoIdArbitrary,
   utcTimestampArbitrary,
   uuidArbitrary,
@@ -296,24 +301,130 @@ export const helperUiActionArbitrary = fc.record({
   routeIds: idListArbitrary(1),
 });
 
+/** One computed number of a proposal (DC-55): finite integers, `delta` null with `before`. */
+export const helperComputedChangeArbitrary = fc
+  .tuple(
+    opIdArbitrary,
+    fc.constantFrom(...HELPER_COMPUTED_CHANGE_FIELDS),
+    fc.option(fc.integer({ min: 0, max: 300 }), { nil: null }),
+    fc.integer({ min: 0, max: 300 }),
+  )
+  .map(([opId, field, before, after]) => ({
+    opId,
+    field,
+    before,
+    after,
+    delta: before === null ? null : after - before,
+  }));
+
+/** 1 to 3 operations of the union for a Helper proposal, within the 1 to 20 bound. */
+const helperOperationsArbitrary = fc.array(operationArbitrary, { minLength: 1, maxLength: 3 });
+const helperProposalTextArbitrary = fc.record(
+  {
+    rationale: textArbitrary,
+    assumptions: fc.array(textArbitrary, { maxLength: 2 }),
+    risks: fc.array(textArbitrary, { maxLength: 2 }),
+    computedChange: fc.array(helperComputedChangeArbitrary, { maxLength: 3 }),
+  },
+  { requiredKeys: ['rationale', 'assumptions'] },
+);
+
+/** The public `reviewScenarioProposal` action with its literal flags (DC-55). */
+export const helperReviewScenarioProposalActionArbitrary = fc
+  .tuple(
+    proposalIdArbitrary,
+    candidateIdArbitrary,
+    scenarioIdArbitrary,
+    versionIdArbitrary,
+    networkRevisionIdArbitrary,
+    helperOperationsArbitrary,
+    helperProposalTextArbitrary,
+  )
+  .map(
+    ([
+      proposalId,
+      candidateId,
+      scenarioId,
+      sourceScenarioVersionId,
+      networkRevisionId,
+      operations,
+      text,
+    ]) => ({
+      type: 'reviewScenarioProposal' as const,
+      proposalId,
+      candidateId,
+      scenarioId,
+      sourceScenarioVersionId,
+      networkRevisionId,
+      operations,
+      ...text,
+      requiresUserApproval: true as const,
+      validated: true as const,
+      simulated: false as const,
+    }),
+  );
+
+/** The internal `proposeScenarioEdit` draft (DC-55). */
+export const helperProposeScenarioEditActionArbitrary = fc
+  .tuple(helperOperationsArbitrary, helperProposalTextArbitrary)
+  .map(([operations, text]) => ({
+    type: 'proposeScenarioEdit' as const,
+    operations,
+    ...text,
+  }));
+
+const responseEnvelopeArbitrary = fc.tuple(
+  helperSessionIdArbitrary,
+  textArbitrary,
+  fc.array(helperCitationArbitrary, { maxLength: MAX_LIST }),
+  uuidArbitrary,
+  fc.option(aiUsageArbitrary, { nil: undefined }),
+);
+
 export const helperChatResponseArbitrary = fc
   .tuple(
-    helperSessionIdArbitrary,
-    textArbitrary,
-    fc.array(helperCitationArbitrary, { maxLength: MAX_LIST }),
+    responseEnvelopeArbitrary,
     fc.array(helperUiActionArbitrary, { maxLength: 2 }),
-    uuidArbitrary,
-    fc.option(aiUsageArbitrary, { nil: undefined }),
+    fc.option(helperReviewScenarioProposalActionArbitrary, { nil: undefined }),
   )
-  .map(([sessionId, reply, citations, uiActions, correlationId, usage]) => ({
+  .map(([[sessionId, reply, citations, correlationId, usage], highlights, review]) => ({
     sessionId,
     reply,
     citations,
-    uiActions,
+    uiActions: review === undefined ? highlights : [...highlights, review],
     disclosure: 'AI' as const,
     correlationId,
     ...(usage === undefined ? {} : { usage }),
   }));
+
+/** `HelperAgentChatResponse` (DC-55): highlights plus at most one `proposeScenarioEdit`. */
+export const helperAgentChatResponseArbitrary = fc
+  .tuple(
+    responseEnvelopeArbitrary,
+    fc.array(helperUiActionArbitrary, { maxLength: 2 }),
+    fc.option(helperProposeScenarioEditActionArbitrary, { nil: undefined }),
+  )
+  .map(([[sessionId, reply, citations, correlationId, usage], highlights, draft]) => ({
+    sessionId,
+    reply,
+    citations,
+    uiActions: draft === undefined ? highlights : [...highlights, draft],
+    disclosure: 'AI' as const,
+    correlationId,
+    ...(usage === undefined ? {} : { usage }),
+  }));
+
+/** The reject body: always empty (DC-55). */
+export const rejectCandidateRequestArbitrary = fc.constant({});
+
+/** `CandidateDecision` (DC-55). */
+export const candidateDecisionArbitrary = fc.record({
+  proposalId: proposalIdArbitrary,
+  candidateId: candidateIdArbitrary,
+  decision: fc.constantFrom('ACCEPTED' as const, 'REJECTED' as const),
+  decidedAt: utcTimestampArbitrary,
+  correlationId: uuidArbitrary,
+});
 
 export const helperMemoryRecordArbitrary = fc.record({
   memoryId: helperMemoryIdArbitrary,

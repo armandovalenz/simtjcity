@@ -138,6 +138,7 @@
     "TOPIC_ID_INVALID": "The live update channel is not valid.",
     "PROJECT_HAS_ACTIVE_RUNS": "This project has simulations that are still running. Wait for them to finish or cancel them, then try again.",
     "PROJECT_DELETION_FAILED": "The project could not be fully deleted. Try again.",
+    "PROPOSAL_DECIDED": "This proposal was already accepted or rejected.",
     "unknown": "Something went wrong.",
     "reference": "Reference: {correlationId}"
   },

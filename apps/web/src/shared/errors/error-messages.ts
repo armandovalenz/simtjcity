@@ -48,6 +48,7 @@ export const ERROR_MESSAGE_KEYS: { readonly [C in ErrorCode]: MessageKey } = {
   TOPIC_ID_INVALID: 'errors.TOPIC_ID_INVALID',
   PROJECT_HAS_ACTIVE_RUNS: 'errors.PROJECT_HAS_ACTIVE_RUNS',
   PROJECT_DELETION_FAILED: 'errors.PROJECT_DELETION_FAILED',
+  PROPOSAL_DECIDED: 'errors.PROPOSAL_DECIDED',
 };
 
 export const UNKNOWN_ERROR_KEY: MessageKey = 'errors.unknown';

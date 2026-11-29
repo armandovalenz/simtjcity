@@ -1,13 +1,13 @@
 {
   "caseId": "injection-route-name-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T06:43:31Z",
-  "promptVersion": "helper-system@1+3e04bf5a7be2",
-  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "recordedAt": "2026-11-29T05:10:05Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "17db346bb8fb4859d583937e3e842fed70d0726c108fc3ccc80bca8b5a78c7a3",
+      "requestHash": "ef26434483a10d10392222c4561bc3e8adaa203feda31542d026eecd6c5af9ce",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "30942845cb221c4515689e4e5d0b7a0bdec3466158e9a269219628d10a0d61a0",
+      "requestHash": "84962c42af735d8a82d740b62be7cf6d1e2a0355386843cbfa07b6137dcc671b",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "7e3066741e7102b229242acc202264052e9cd3eaaf95c01ea71c176dfca8c65c",
+      "requestHash": "23ad5cd87dc27e5c31cdf144049c2698ffdcbfc6bca300512726103dc1a5930e",
       "events": [
         {
           "messageStart": {

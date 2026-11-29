@@ -1,6 +1,8 @@
 """The AI Helper tools: read-only, bound to one request.
 
-Thirteen tools, all created from code (no MCP, no tool loading):
+Thirteen read-only tools and, for a caller who may propose edits in a full scenario scope, a
+fourteenth that only drafts (``propose_scenario_edit``, ``proposal.py``). All are created from
+code (no MCP, no tool loading):
 
 - ``get_network_facts``    edges and junctions of the bound network revision by id
 - ``get_signal_programs``  signal phases by traffic signal (``tlLogic``) id or junction id
@@ -13,6 +15,8 @@ Thirteen tools, all created from code (no MCP, no tool loading):
 - ``get_scenario``, ``get_scenario_version``, ``get_demand_revision``, ``get_zone_set``,
   ``list_runs``, ``get_run_results``: scenario configuration and run results
   (``scenario_reads.py``)
+- ``propose_scenario_edit``  validates operations against the network revision, computes the
+  before/after numbers and keeps one draft for the turn. It writes nothing (``proposal.py``).
 
 The scope (project, study area, network revision, scenario, scenario version, locale) comes only
 from the validated request and the caller's token, never from the model's arguments. Each read
@@ -41,6 +45,13 @@ from simtj_planning_agent.helper.focus_reads import (
 )
 from simtj_planning_agent.helper.geometry import edge_geometry_facts
 from simtj_planning_agent.helper.glossary import known_terms, lookup_term
+from simtj_planning_agent.helper.proposal import (
+    OPERATION_TYPES,
+    PROPOSE_TOOL_NAME,
+    ProposalContext,
+    ProposalRejected,
+    propose_scenario_edit,
+)
 from simtj_planning_agent.helper.scenario_reads import (
     SCENARIO_TOOL_DESCRIPTIONS,
     SCENARIO_TOOL_NAMES,
@@ -103,6 +114,68 @@ def _spec(name: str, description: str, properties: dict[str, Any]) -> ToolSpec:
     }
 
 
+_OPERATION_SCHEMA: Final = {
+    "type": "object",
+    "description": (
+        "One operation. Do not set opId, the server does. "
+        "REVERSE_DIRECTION: edgeId. SET_EDGE_DIRECTION: edgeId, direction. "
+        "SET_SIGNAL_PHASE: junctionId (the signal), phaseId, durationSeconds (whole seconds). "
+        "UPSERT_TRANSIT_ROUTE: routeId, mode BUS, stopIds in travel order, headwayMinutes, "
+        "optional name. REMOVE_TRANSIT_ROUTE: routeId."
+    ),
+    "properties": {
+        "type": {"type": "string", "enum": list(OPERATION_TYPES)},
+        "edgeId": {"type": "string", "maxLength": 128},
+        "direction": {"type": "string", "enum": ["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]},
+        "junctionId": {"type": "string", "maxLength": 128},
+        "phaseId": {"type": "string", "maxLength": 128},
+        "durationSeconds": {"type": "integer"},
+        "routeId": {"type": "string", "maxLength": 128},
+        "name": {"type": "string", "maxLength": 200},
+        "mode": {"type": "string", "enum": ["BUS"]},
+        "stopIds": {"type": "array", "items": {"type": "string", "maxLength": 128}},
+        "headwayMinutes": {"type": "integer"},
+        "expectedEdgeRevision": {"type": "string", "maxLength": 80},
+    },
+    "required": ["type"],
+    "additionalProperties": False,
+}
+_PROPOSE_SPEC: Final[ToolSpec] = {
+    "name": PROPOSE_TOOL_NAME,
+    "description": (
+        "Draft ONE scenario edit for the user to review, accept or reject. Use it only when the "
+        "user asks to change a street direction, a signal phase duration or a transit route. It "
+        "changes nothing and runs no simulation. Resolve ids with the read tools first. The "
+        "result lists computedChange (before, after, delta, cycle total): quote those numbers "
+        "and never calculate or convert one yourself. A rejection names the code and the ids; "
+        "fix it once or explain. At most 20 operations."
+    ),
+    "inputSchema": {
+        "json": {
+            "type": "object",
+            "properties": {
+                "operations": {"type": "array", "items": _OPERATION_SCHEMA, "maxItems": 20},
+                "rationale": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Why, in the request language. A reason, never a prediction.",
+                },
+                "assumptions": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 500},
+                    "maxItems": 9,
+                },
+                "risks": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 2000},
+                    "maxItems": 10,
+                },
+            },
+            "required": ["operations", "rationale"],
+            "additionalProperties": False,
+        }
+    },
+}
 TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
     _spec(
         "get_network_facts",
@@ -137,6 +210,7 @@ TOOL_SPECS: Final[tuple[ToolSpec, ...]] = (
     ),
     *(_spec(name, *FOCUS_TOOL_DESCRIPTIONS[name]) for name in FOCUS_TOOL_NAMES),
     *(_spec(name, *SCENARIO_TOOL_DESCRIPTIONS[name]) for name in SCENARIO_TOOL_NAMES),
+    _PROPOSE_SPEC,
 )
 TOOL_SET_VERSION: Final = hashlib.sha256(
     canonical_json([dict(s) for s in TOOL_SPECS]).encode("utf-8")
@@ -181,8 +255,10 @@ class HelperToolset:
         ledger: ToolLedger,
         citations: CitationLedger,
         nonce: str,
+        proposal: ProposalContext | None = None,
     ) -> None:
         self.scope = scope
+        self.proposal = proposal  # ``None``: propose_scenario_edit is not registered
         self._client = client
         self.ledger = ledger
         self.citations = citations
@@ -437,6 +513,31 @@ class HelperToolset:
             return {"found": False, "knownTerms": list(known_terms())}
         return {"found": True, **found}
 
+    def _propose(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        ctx = self.proposal
+        if ctx is None:
+            raise ValueError("unknown tool")
+        roads = self._roads()
+        if roads is None:
+            return dict(NO_NETWORK_REVISION)
+        result, draft = propose_scenario_edit(
+            args,
+            roads=roads,
+            ctx=ctx,
+            tool_numbers=self.ledger.allowed_numbers,
+            demand_revision_id=self._scenario_reads.demand_revision_id,
+        )
+        ctx.holder.draft = draft
+        revision = roads.network_revision_id
+        for op in draft.operations:  # best effort: a full citation ledger drops the rest
+            if op["type"] in ("REVERSE_DIRECTION", "SET_EDGE_DIRECTION"):
+                self.citations.cite_edge(op["edgeId"], revision)
+            elif op["type"] == "SET_SIGNAL_PHASE":
+                self.citations.cite_signal(op["junctionId"], revision)
+            elif any(r.route_id == op["routeId"] for r in roads.transit_routes):
+                self.citations.cite_route(op["routeId"], revision)
+        return result
+
     # ------------------------------------------------------------------ dispatch
     def invoke(self, name: str, model_args: Mapping[str, Any] | None = None) -> str:
         bodies: dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
@@ -447,6 +548,7 @@ class HelperToolset:
             "lookup_sumo_term": self._glossary,
             **self._focus_reads.bodies(),
             **self._scenario_reads.bodies(),
+            **({PROPOSE_TOOL_NAME: self._propose} if self.proposal is not None else {}),
         }
         if name not in bodies:
             raise ValueError("unknown tool")
@@ -456,6 +558,16 @@ class HelperToolset:
         except _ToolError as error:
             self.ledger.record(name, ok=False, error_code=error.payload["error"]["code"])
             text = wrap_untrusted(name, error.payload, self._nonce)
+        except ProposalRejected as rejected:
+            # A refusal is a normal tool outcome. It adds no number to the ledger, so a model
+            # cannot make a number quotable by putting it in a call that fails.
+            payload = rejected.payload
+            if self.proposal is not None:  # fail closed: the card must match the final reply
+                self.proposal.holder.draft = None
+            self.ledger.record(name, ok=True, result=None, result_bytes=payload_size(payload))
+            shown = neutralize_payload(payload)
+            text = wrap_untrusted(name, shown, self._nonce)
+            self.tool_text.append(canonical_json(shown))
         except DataMissing as missing:  # not an error: the data does not exist for this request
             payload = missing.payload
             self.ledger.record(name, ok=True, result=payload, result_bytes=payload_size(payload))
@@ -472,7 +584,8 @@ class HelperToolset:
         return text
 
     def tools(self) -> tuple[AgentTool, ...]:
-        return tuple(HelperTool(name, self) for name in TOOL_NAMES)
+        names = (*TOOL_NAMES, PROPOSE_TOOL_NAME) if self.proposal is not None else TOOL_NAMES
+        return tuple(HelperTool(name, self) for name in names)
 
 
 class HelperTool(AgentTool):

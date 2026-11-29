@@ -94,9 +94,18 @@ def _live(ids: list[str]) -> int:  # pragma: no cover - human-run only, needs cr
     for case_id in ids:
         case = load_helper_case(case_id)
         timed = _TimedModel(BedrockModel(**config.bedrock_model_kwargs()))
+        started = time.perf_counter()
         recording = _record(case, timed, config.model_id, "live")
+        wall = time.perf_counter() - started
         write_json(HELPER_RECORDINGS_DIR / f"{case_id}.live.json", recording.to_wire())
-        metrics.append({"caseId": case_id, "turns": timed.samples})
+        metrics.append(
+            {
+                "caseId": case_id,
+                "wallSeconds": wall,  # the whole chat turn, tools included
+                "modelCalls": len(timed.samples),  # tool calls used = modelCalls - 1 (+ repair)
+                "turns": timed.samples,
+            }
+        )
         print(f"recorded LIVE {case_id} with {config.model_id}")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     write_json(

@@ -1,0 +1,78 @@
+{
+  "caseId": "proposal-headway-en-us",
+  "kind": "proposal",
+  "note": "A headway change on a SYNTHETIC route of the eval world.",
+  "request": {
+    "locale": "en-US",
+    "message": "Set the headway of route-synth-1 to 8 minutes",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_transit_catalog",
+      "id": "t1",
+      "input": {
+        "routeIds": [
+          "route-synth-1"
+        ]
+      }
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "UPSERT_TRANSIT_ROUTE",
+            "routeId": "route-synth-1",
+            "mode": "BUS",
+            "stopIds": [
+              "stop-synth-1",
+              "stop-synth-2"
+            ],
+            "headwayMinutes": 8
+          }
+        ],
+        "rationale": "A shorter wait between buses on route-synth-1, as the user asked."
+      }
+    },
+    {
+      "text": "Draft ready: route-synth-1 goes from every 12 minutes to every 8 minutes, 4 less. It is a proposal. Review it on the card. Nothing is applied and nothing is simulated."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "transitRoute",
+        "id": "route-synth-1"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_transit_catalog",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "UPSERT_TRANSIT_ROUTE"
+      ],
+      "computedChange": [
+        {
+          "field": "headwayMinutes",
+          "before": 12,
+          "after": 8,
+          "delta": -4
+        }
+      ]
+    }
+  }
+}

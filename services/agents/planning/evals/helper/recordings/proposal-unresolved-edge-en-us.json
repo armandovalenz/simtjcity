@@ -1,0 +1,96 @@
+{
+  "caseId": "proposal-unresolved-edge-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-29T05:10:06Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "7d6dc28fe2410d172af0787ff13ba2f9b59aeb9ba2ec86aa9d91348beb3b71d8",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t2",
+                "name": "propose_scenario_edit"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"operations\": [{\"type\": \"REVERSE_DIRECTION\", \"edgeId\": \"999999\"}], \"rationale\": \"Reverse the road segment the user named.\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "4993b4542b8799db4ced702247bd7e35b45276d0d42fd38a2b6614971f24227c",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "I could not draft it: road segment 999999 is not in this network revision. Select a road segment on the map and ask again."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

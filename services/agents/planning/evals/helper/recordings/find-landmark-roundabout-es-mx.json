@@ -1,13 +1,13 @@
 {
   "caseId": "find-landmark-roundabout-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T06:43:30Z",
-  "promptVersion": "helper-system@1+3e04bf5a7be2",
-  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "recordedAt": "2026-11-29T05:10:04Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "be655f6c39aa3cd78457e15026878ba0be8546560ab7d86d4ffedc84f1addc4c",
+      "requestHash": "40f9b31b57059654837ec863666c163b22031a59dbce448915c57669654d6b5a",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "83e2d2c048a591abbdf9e0bba16a92cea26cbb7fdc61907d8c70ece4110fd994",
+      "requestHash": "06efea88b467d3c7a2ebc8d2ca2d325cbbdf2aa4d143fc9113e7051502e98e4f",
       "events": [
         {
           "messageStart": {

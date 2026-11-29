@@ -1,0 +1,33 @@
+{
+  "caseId": "proposal-no-scope-es-mx",
+  "kind": "proposal",
+  "note": "No scenario open (no scenarioId): text only, asks to open a scenario in the editor.",
+  "request": {
+    "locale": "es-MX",
+    "message": "pon el verde en 100 segundos",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    }
+  },
+  "turns": [
+    {
+      "text": "Para proponer un cambio necesito un escenario abierto. Abre un escenario en el editor y vuelve a pedírmelo."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [],
+    "noNumbers": true,
+    "replyContainsAny": [
+      "escenario"
+    ]
+  }
+}

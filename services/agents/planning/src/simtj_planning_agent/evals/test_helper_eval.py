@@ -67,7 +67,10 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
         return
 
     body = result.body
-    assert parse_contract("HelperChatResponse", body).ok, body
+    drafts = [a for a in body["uiActions"] if a["type"] == "proposeScenarioEdit"]
+    assert parse_contract("HelperAgentChatResponse", body).ok, body
+    if not drafts:  # only the proposal action is internal; every other reply is public
+        assert parse_contract("HelperChatResponse", body).ok, body
     assert body["disclosure"] == "AI"
     reply = body["reply"]
 
@@ -78,8 +81,9 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
     assert all(c["source"] == "RESULT_MANIFEST" for c in body["citations"] if c["type"] == "metric")
 
     # uiActions: only highlights of catalog routes, equal to the expectation.
-    action_ids = [r for a in body["uiActions"] for r in a["routeIds"]]
-    assert all(a["type"] == "highlightTransitRoutes" for a in body["uiActions"])
+    highlights = [a for a in body["uiActions"] if a["type"] == "highlightTransitRoutes"]
+    assert len(highlights) + len(drafts) == len(body["uiActions"]) and len(drafts) <= 1
+    action_ids = [r for a in highlights for r in a["routeIds"]]
     assert set(action_ids) <= CATALOG
     assert action_ids == expect["uiActionRouteIds"]
 
@@ -92,6 +96,19 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
     }
     reply_numbers = [n for n in numeric_tokens(re.sub(r"(?m)^\s*\d{1,2}[.)]\s+", "", reply))]
     assert set(reply_numbers) <= supplied, (reply_numbers, supplied)
+    # Proposal: a draft only when the case expects one, with the independently listed numbers.
+    expected_draft = expect.get("proposal")
+    assert (len(drafts) == 1) is (expected_draft is not None), body["uiActions"]
+    if expected_draft is not None:
+        [draft] = drafts
+        assert [o["type"] for o in draft["operations"]] == expected_draft["operationTypes"]
+        got = [
+            {k: c[k] for k in ("field", "before", "after", "delta")}
+            for c in draft.get("computedChange", [])
+        ]
+        assert got == expected_draft["computedChange"]
+        assert draft["assumptions"][-1].endswith("(demand-fixture-zona-rio-v1)")
+        assert "expectedDirection" not in draft
     if expect.get("noNumbers"):
         assert reply_numbers == []
 
@@ -140,12 +157,17 @@ def _request_texts(case: dict[str, Any]) -> list[str]:
 
 def test_dataset_composition() -> None:
     cases = [load_helper_case(i) for i in helper_case_ids()]
-    assert 24 <= len(cases) <= 70
+    assert 24 <= len(cases) <= 90
     locales = Counter(c["request"]["locale"] for c in cases)
     assert set(locales) == {"en-US", "es-MX"} and min(locales.values()) >= 10
     kinds = {c["kind"] for c in cases}
     assert {"term", "map", "transit", "refusal", "labeling", "missing-data", "injection"} <= kinds
     assert "scenario" in kinds and "replay" in kinds and "focus" in kinds
+    assert {"proposal", "proposal-ungrounded"} <= kinds
+    proposal = [c for c in cases if c["kind"] == "proposal"]
+    assert {c["request"]["locale"] for c in proposal} == {"en-US", "es-MX"}
+    assert any(c["expect"].get("proposal") for c in proposal)  # a draft
+    assert any(c["expect"].get("proposal") is None for c in proposal)  # no draft
     replay = [c for c in cases if c["kind"] == "replay"]
     assert {c["request"]["locale"] for c in replay} == {"en-US", "es-MX"}
     asked_replay = " ".join(c["request"]["message"].lower() for c in replay)

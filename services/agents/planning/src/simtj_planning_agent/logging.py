@@ -48,6 +48,7 @@ ALLOWED_LOG_FIELDS: Final = frozenset(
         "routeKey",
         "httpStatus",
         "durationMs",
+        "offendingTokenCount",
     }
 )
 

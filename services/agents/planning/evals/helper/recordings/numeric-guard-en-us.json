@@ -1,13 +1,13 @@
 {
   "caseId": "numeric-guard-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-28T06:43:31Z",
-  "promptVersion": "helper-system@1+3e04bf5a7be2",
-  "toolSetVersion": "b9e3e0334e666b592b898f6e02ba75583551a8498ab5e5e86be6a510bf232d9e",
+  "recordedAt": "2026-11-29T05:10:05Z",
+  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "bfaf809d511074272637243732f80a15521739af11aea8503d703a4b07250868",
+      "requestHash": "d2670fee97745f38bac0860a8265011fd395f31e7b5a96152aa820df0b03dd1c",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "9a593d4c96dd32806d7848d2d0ae43415aec265772c1fa502f28f87fd1acc0f2",
+      "requestHash": "53620c1b919919771ea044d92f58560f2eb139f613f4103f76b0421268056ddb",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "b75b5b4c0f4f39b800c56896229e3b74b5bd48c17a4d485975808f51141f31a8",
+      "requestHash": "7544df12d3cd3c6e40d9d823f4400a457366db4fc9998345c532a6f652f6f9c6",
       "events": [
         {
           "messageStart": {

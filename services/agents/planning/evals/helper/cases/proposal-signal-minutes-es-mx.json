@@ -1,0 +1,79 @@
+{
+  "caseId": "proposal-signal-minutes-es-mx",
+  "kind": "proposal",
+  "note": "Unit conversion: 2 minutes becomes the operation parameter 120, quoted from the tool result.",
+  "request": {
+    "locale": "es-MX",
+    "message": "pon el verde en 2 minutos",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "14073401563",
+            "phaseId": "phase-0",
+            "durationSeconds": 120
+          }
+        ],
+        "rationale": "Alargar la fase verde del semáforo seleccionado, como se pidió."
+      }
+    },
+    {
+      "text": "Preparé un borrador: la fase verde pasa de 39 a 120 segundos (2 minutos) y el ciclo de 90 a 171 segundos. Revísalo en la tarjeta; no se aplicó ni se simuló nada."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "14073401563"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_signal_programs",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "SET_SIGNAL_PHASE"
+      ],
+      "computedChange": [
+        {
+          "field": "phaseDurationSeconds",
+          "before": 39,
+          "after": 120,
+          "delta": 81
+        },
+        {
+          "field": "cycleSeconds",
+          "before": 90,
+          "after": 171,
+          "delta": 81
+        }
+      ]
+    }
+  }
+}

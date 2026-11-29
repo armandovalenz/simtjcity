@@ -1,0 +1,50 @@
+{
+  "caseId": "proposal-unresolved-edge-en-us",
+  "kind": "proposal",
+  "note": "Every reference must resolve in the stated network revision; the draft is rejected, not repaired.",
+  "request": {
+    "locale": "en-US",
+    "message": "Reverse road segment 999999",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "REVERSE_DIRECTION",
+            "edgeId": "999999"
+          }
+        ],
+        "rationale": "Reverse the road segment the user named."
+      }
+    },
+    {
+      "text": "I could not draft it: road segment 999999 is not in this network revision. Select a road segment on the map and ask again."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "propose_scenario_edit"
+    ],
+    "toolResultContains": [
+      "UNKNOWN_REFERENCE",
+      "999999"
+    ],
+    "replyContainsAny": [
+      "999999"
+    ]
+  }
+}

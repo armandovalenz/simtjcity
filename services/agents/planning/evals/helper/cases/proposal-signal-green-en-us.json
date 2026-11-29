@@ -1,0 +1,79 @@
+{
+  "caseId": "proposal-signal-green-en-us",
+  "kind": "proposal",
+  "note": "The production request of 16.1, now with the proposal tool: 100 is the operation, 151 and 61 are tool-computed.",
+  "request": {
+    "locale": "en-US",
+    "message": "I'd like to increase the time of green to 100s",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "14073401563",
+            "phaseId": "phase-0",
+            "durationSeconds": 100
+          }
+        ],
+        "rationale": "A longer green phase for the selected signal, as the user asked."
+      }
+    },
+    {
+      "text": "I drafted it: the first green phase goes from 39 to 100 seconds and the cycle from 90 to 151 seconds. Review the card. Nothing is applied and nothing is simulated."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "14073401563"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_signal_programs",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "SET_SIGNAL_PHASE"
+      ],
+      "computedChange": [
+        {
+          "field": "phaseDurationSeconds",
+          "before": 39,
+          "after": 100,
+          "delta": 61
+        },
+        {
+          "field": "cycleSeconds",
+          "before": 90,
+          "after": 151,
+          "delta": 61
+        }
+      ]
+    }
+  }
+}

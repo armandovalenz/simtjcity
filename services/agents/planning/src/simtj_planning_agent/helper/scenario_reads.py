@@ -255,6 +255,11 @@ class ScenarioReads:
         return result
 
     # ------------------------------------------------------------------ tool bodies
+    def demand_revision_id(self) -> str:
+        """The demand revision of the open scenario version (for the synthetic assumption)."""
+        revision: str = self._current_version()["demandRevisionId"]
+        return revision
+
     def get_scenario(self, _args: Mapping[str, Any]) -> dict[str, Any]:
         scenario = self._scenario()
         revision = scenario["networkRevisionId"]

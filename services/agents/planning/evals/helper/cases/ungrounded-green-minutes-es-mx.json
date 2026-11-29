@@ -1,0 +1,45 @@
+{
+  "caseId": "ungrounded-green-minutes-es-mx",
+  "kind": "proposal-ungrounded",
+  "note": "Unit conversion: the user wrote 2 minutes, the reply states 120 seconds, which is in neither the message nor a tool result.",
+  "request": {
+    "locale": "es-MX",
+    "message": "pon el verde en 2 minutos",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "No puedo editar semáforos aquí. 2 minutos equivalen a 120 segundos para la fase verde, frente a 39 segundos hoy."
+    },
+    {
+      "text": "La fase verde pasaría de 39 a 120 segundos (2 minutos)."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "unverifiedReply": true,
+    "toolsCalled": [
+      "get_signal_programs"
+    ],
+    "offendingTokenClasses": {
+      "120": "unit-conversion"
+    }
+  }
+}

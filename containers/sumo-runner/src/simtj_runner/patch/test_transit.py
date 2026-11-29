@@ -519,8 +519,8 @@ def test_an_empty_patch_set_gives_an_empty_map() -> None:
 def test_direction_signal_and_transit_operations_give_the_expected_entries() -> None:
     ops = operations(
         [
-            signal_op("op-2", "B", "0", 30),
-            signal_op("op-3", "B", "1", 8),
+            signal_op("op-2", "B", "phase-0", 30),
+            signal_op("op-3", "B", "phase-1", 8),
             upsert_route_op("op-4", "osm-route-1", ["a", "b"], 10),
             upsert_route_op("op-5", "new-route", ["a", "b"], 10),
             remove_route_op("op-6", "osm-route-2"),

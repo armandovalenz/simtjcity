@@ -22,10 +22,14 @@ from simtj_runner.patch.signals import (
 )
 from simtj_runner.testing.plain_builders import (
     direction_op,
+    network,
     operations,
     signal_op,
     small_network,
     tl_logic,
+)
+from simtj_runner.testing.plain_builders import (
+    node as signal_node,
 )
 
 
@@ -35,7 +39,7 @@ def _ops(*raw: dict[str, Any]) -> list[Any]:
 
 def test_only_the_targeted_phase_changes() -> None:
     base = tl_logic("B", [("40", "GG"), ("5", "yy"), ("35", "rr")])
-    program = build_tls_program(base, _ops(signal_op("op-1", "B", "0", 55)))
+    program = build_tls_program(base, _ops(signal_op("op-1", "B", "phase-0", 55)))
     assert program.get("programID") == PROGRAM_ID and program.id == "B"
     assert [p.duration for p in program.phases] == ["55", "5", "35"]
     assert program.phases[1] == base.phases[1] and program.phases[2] == base.phases[2]
@@ -50,18 +54,38 @@ def test_min_and_max_duration_follow_the_new_duration() -> None:
     base = PlainTlLogic(
         "tlLogic", (("id", "B"), ("type", "actuated"), ("programID", "0")), (phase,)
     )
-    program = build_tls_program(base, _ops(signal_op("op-1", "B", "0", 20)))
+    program = build_tls_program(base, _ops(signal_op("op-1", "B", "phase-0", 20)))
     only = program.phases[0]
     assert (only.get("duration"), only.get("minDur"), only.get("maxDur")) == ("20", "20", "20")
 
 
 def test_the_program_takes_the_junction_id_when_the_base_id_differs() -> None:
     base = tl_logic("cluster_1", [("40", "GG"), ("5", "yy")])
-    program = build_tls_program(base, _ops(signal_op("op-1", "J1", "1", 9)))
+    program = build_tls_program(base, _ops(signal_op("op-1", "J1", "phase-1", 9)))
     assert program.id == "J1" and base.id == "cluster_1"
 
 
-@pytest.mark.parametrize("phase_id", ["3", "-1", "01", "x", "1.0", ""])
+@pytest.mark.parametrize(
+    "phase_id",
+    [
+        "phase-3",  # out of range for three phases
+        "phase-01",
+        "phase-00",
+        "phase-",
+        "phase-x",
+        "phase--1",
+        "phase-1.0",
+        "phase-١",  # non-ASCII digit
+        "Phase-0",
+        "phase_0",
+        " phase-0",
+        "phase-0 ",
+        "0",  # the retired bare decimal (SL-11)
+        "1",
+        "-1",
+        "",
+    ],
+)
 def test_an_unknown_phase_is_rejected_naming_the_operation(phase_id: str) -> None:
     base = tl_logic("B", [("40", "GG"), ("5", "yy"), ("35", "rr")])
     op = SimpleNamespace(op_id="op-4", junction_id="B", phase_id=phase_id, duration_seconds=10)
@@ -72,21 +96,55 @@ def test_an_unknown_phase_is_rejected_naming_the_operation(phase_id: str) -> Non
     assert raised.value.op_id == "op-4"
 
 
+def test_phase_18_is_accepted_in_a_long_program() -> None:
+    base = tl_logic("B", [("10", "G")] * 19)
+    program = build_tls_program(base, _ops(signal_op("op-1", "B", "phase-18", 77)))
+    assert [p.duration for p in program.phases] == ["10"] * 18 + ["77"]
+
+
+def test_a_phase_named_twice_is_rejected() -> None:
+    base = tl_logic("B", [("40", "GG"), ("5", "yy")])
+    # Direct ops: a parsed PatchSet already rejects duplicate targets, this exercises RF-02.
+    ops = [
+        SimpleNamespace(op_id="op-1", junction_id="B", phase_id="phase-1", duration_seconds=9),
+        SimpleNamespace(op_id="op-2", junction_id="B", phase_id="phase-1", duration_seconds=12),
+    ]
+    with pytest.raises(RunnerFailure) as raised:
+        build_tls_program(base, ops)
+    assert raised.value.detail_code == "SIGNAL_TARGET_UNKNOWN"
+    assert raised.value.op_id == "op-2"
+
+
+def test_phase_n_retimes_exactly_phase_n_of_a_geoprep_shaped_program() -> None:
+    """geoprep (``artifacts._signal_phases``) names the phases of a joined cluster's program
+    ``phase-<i>`` with ``i`` the zero-based index in the program, counting zero-duration
+    phases. The cluster tlLogic is found through the junction's ``tl`` attribute (SL-11)."""
+    base = tl_logic(
+        "cluster_1", [("31", "GGrr"), ("0", "yyrr"), ("6", "rrGG"), ("3", "rryy"), ("20", "rrrr")]
+    )
+    node = signal_node("J1", 0, 0, "traffic_light", tl="cluster_1")
+    net = network([node], [], tl_logics=[base])
+    programs = tls_programs_for_ops(net, _ops(signal_op("op-1", "J1", "phase-3", 8)))
+    assert [p.id for p in programs] == ["J1"]
+    assert [p.duration for p in programs[0].phases] == ["31", "0", "6", "8", "20"]
+    assert [p.state for p in programs[0].phases] == [p.state for p in base.phases]
+
+
 def test_a_signal_operation_on_a_regenerated_junction_is_a_conflict() -> None:
     net = small_network()
     direction = _ops(direction_op("op-1", "e1", "ONE_WAY_FORWARD"))
     regenerated = affected_junctions(net, direction, find_twins(net))
     with pytest.raises(RunnerFailure) as raised:
-        tls_programs_for_ops(net, _ops(signal_op("op-2", "B", "0", 30)), regenerated)
+        tls_programs_for_ops(net, _ops(signal_op("op-2", "B", "phase-0", 30)), regenerated)
     failure = raised.value
     assert failure.detail_code == "SIGNAL_CONFLICT" and failure.code == "CONFLICTING_OPERATIONS"
     assert "op-2" in failure.message and "op-1" in failure.message
-    check_signal_conflicts(_ops(signal_op("op-2", "B", "0", 30)), {})  # no conflict alone
+    check_signal_conflicts(_ops(signal_op("op-2", "B", "phase-0", 30)), {})  # no conflict alone
 
 
 def test_programs_for_ops_are_sorted_and_written_canonically() -> None:
     net = small_network()
-    programs = tls_programs_for_ops(net, _ops(signal_op("op-1", "B", "2", 60)))
+    programs = tls_programs_for_ops(net, _ops(signal_op("op-1", "B", "phase-2", 60)))
     assert [p.id for p in programs] == ["B"]
     data = write_tls_additional(programs)
     assert data.startswith(b'<?xml version="1.0" encoding="UTF-8"?>\n<additional>\n')
@@ -97,7 +155,7 @@ def test_programs_for_ops_are_sorted_and_written_canonically() -> None:
 
 def test_a_junction_without_a_program_is_rejected() -> None:
     with pytest.raises(RunnerFailure) as raised:
-        tls_programs_for_ops(small_network(), _ops(signal_op("op-1", "C", "0", 30)))
+        tls_programs_for_ops(small_network(), _ops(signal_op("op-1", "C", "phase-0", 30)))
     assert raised.value.detail_code == "SIGNAL_TARGET_UNKNOWN"
 
 
@@ -138,7 +196,7 @@ def test_property_20_a_signal_operation_changes_only_its_phase(
         return
     ops = _ops(
         *(
-            signal_op(f"op-{i}", "J", str(index), seconds)
+            signal_op(f"op-{i}", "J", f"phase-{index}", seconds)
             for i, (index, seconds) in enumerate(targets.items())
         )
     )
@@ -154,3 +212,13 @@ def test_property_20_a_signal_operation_changes_only_its_phase(
             assert new == old  # byte for byte
     assert program.get("programID") == PROGRAM_ID
     assert base.get("programID") == "0"  # the base program is not edited
+
+
+def test_with_several_programs_the_lowest_program_id_in_sorted_order_is_used() -> None:
+    """geoprep reads ``sorted(programs)[0]``; the runner must retime the same program."""
+    other = tl_logic("J1", [("10", "GG"), ("10", "rr")], program_id="b")
+    first = tl_logic("J1", [("31", "GG"), ("0", "yy"), ("6", "rr")], program_id="0")
+    middle = tl_logic("J1", [("1", "G")], program_id="a")
+    net = network([signal_node("J1", 0, 0, "traffic_light")], [], tl_logics=[other, first, middle])
+    programs = tls_programs_for_ops(net, _ops(signal_op("op-1", "J1", "phase-2", 8)))
+    assert [p.duration for p in programs[0].phases] == ["31", "0", "8"]

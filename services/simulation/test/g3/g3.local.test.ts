@@ -126,7 +126,7 @@ beforeAll(() => {
           opId: 'op-2',
           type: 'SET_SIGNAL_PHASE',
           junctionId: '282878232',
-          phaseId: '0',
+          phaseId: 'phase-0',
           durationSeconds: 40,
         },
         {

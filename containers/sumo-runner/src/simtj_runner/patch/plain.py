@@ -187,7 +187,12 @@ class PlainNetwork:
         return {node.id: node for node in self.nodes}
 
     def tl_logic_by_id(self) -> dict[str, PlainTlLogic]:
-        return {tl.id: tl for tl in self.tl_logics}
+        """One tlLogic per ID. With several programs, the lowest ``programID`` in sorted
+        order wins, the same program network prep (geoprep) names ``phase-<i>`` from."""
+        chosen: dict[str, PlainTlLogic] = {}
+        for tl in sorted(self.tl_logics, key=lambda t: t.get("programID") or "0"):
+            chosen.setdefault(tl.id, tl)
+        return chosen
 
 
 @dataclass(frozen=True)

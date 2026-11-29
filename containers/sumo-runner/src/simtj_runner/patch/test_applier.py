@@ -234,7 +234,7 @@ def _patch_sets(draw: st.DrawFn) -> list[dict[str, Any]]:
             {
                 "type": "SET_SIGNAL_PHASE",
                 "junctionId": junction,
-                "phaseId": str(phase),
+                "phaseId": f"phase-{phase}",
                 "durationSeconds": draw(st.integers(5, 90)),
             }
         )

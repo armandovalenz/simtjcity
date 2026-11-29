@@ -10,7 +10,7 @@
       "durationSeconds": 40,
       "junctionId": "282878232",
       "opId": "op-2",
-      "phaseId": "0",
+      "phaseId": "phase-0",
       "type": "SET_SIGNAL_PHASE"
     }
   ],

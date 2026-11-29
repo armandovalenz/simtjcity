@@ -24,7 +24,8 @@ const BOTTOM_SLACK_PX = 48;
 function AssistantMessage({ message }: { readonly message: HelperMessage }): ReactElement {
   const t = useT();
   const highlighted = (message.uiActions ?? []).reduce(
-    (sum, action) => sum + action.routeIds.length,
+    (sum, action) =>
+      action.type === 'highlightTransitRoutes' ? sum + action.routeIds.length : sum,
     0,
   );
   return (

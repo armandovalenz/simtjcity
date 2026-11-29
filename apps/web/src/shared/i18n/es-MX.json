@@ -138,6 +138,7 @@
     "TOPIC_ID_INVALID": "El canal de actualizaciones en vivo no es válido.",
     "PROJECT_HAS_ACTIVE_RUNS": "Este proyecto tiene simulaciones en curso. Espera a que terminen o cancélalas y vuelve a intentarlo.",
     "PROJECT_DELETION_FAILED": "No se pudo eliminar el proyecto por completo. Vuelve a intentarlo.",
+    "PROPOSAL_DECIDED": "Esta propuesta ya se aceptó o se rechazó.",
     "unknown": "Algo salió mal.",
     "reference": "Referencia: {correlationId}"
   },

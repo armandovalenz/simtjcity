@@ -82,7 +82,9 @@ describe('useHelperContext and useHelperUiActions', () => {
     const bridge = createHelperBridge();
     const seen: string[] = [];
     function Listener({ tag }: { tag: string }): null {
-      useHelperUiActions((a) => seen.push(`${tag}:${a.routeIds.join(',')}`));
+      useHelperUiActions((a) => {
+        if (a.type === 'highlightTransitRoutes') seen.push(`${tag}:${a.routeIds.join(',')}`);
+      });
       return null;
     }
     const view = render(

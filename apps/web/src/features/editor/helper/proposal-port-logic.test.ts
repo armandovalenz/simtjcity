@@ -31,7 +31,6 @@ describe('Feature: 2d-editor Helper idempotency keys (design "Web: bridge, card 
       fc.property(fc.string({ maxLength: 300, unit: 'binary' }), (text) => {
         expect(sha256Hex(text)).toBe(createHash('sha256').update(text, 'utf8').digest('hex'));
       }),
-      { numRuns: 100 },
     );
   });
 
@@ -62,7 +61,6 @@ describe('Feature: 2d-editor Helper idempotency keys (design "Web: bridge, card 
           ).not.toBe(a);
         }
       }),
-      { numRuns: 100 },
     );
   });
 

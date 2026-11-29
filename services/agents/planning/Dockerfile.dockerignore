@@ -6,6 +6,7 @@
 !packages/contracts/python/pyproject.toml
 !packages/contracts/python/README.md
 !packages/contracts/python/src/**
+!packages/contracts/fixtures/wording/banned-wording.json
 !services/agents/planning/pyproject.toml
 !services/agents/planning/README.md
 !services/agents/planning/src/**

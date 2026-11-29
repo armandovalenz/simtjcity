@@ -15,6 +15,11 @@ COPY pyproject.toml uv.lock ./
 COPY packages/contracts/python packages/contracts/python
 COPY services/agents/planning/pyproject.toml services/agents/planning/README.md services/agents/planning/
 COPY services/agents/planning/src services/agents/planning/src
+# The Causal_Wording_List has one source, the contract fixture; build.py copies it into the
+# Lambda zips and this copies it into the package data directory (guard/wording.py PACKAGED_PATH)
+# before `uv sync`, so it lands in site-packages. Without it every proposal fails (gap A-14).
+COPY packages/contracts/fixtures/wording/banned-wording.json \
+     services/agents/planning/src/simtj_planning_agent/data/banned-wording.json
 # uv resolves the whole workspace, so the other members' manifests must exist; only their
 # pyproject.toml files are copied (the Dockerfile.dockerignore allowlist), never their code.
 COPY services/agents/evaluation/pyproject.toml services/agents/evaluation/
@@ -26,7 +31,8 @@ RUN UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-dev --no-editable \
       --package simtj-planning-agent \
  && find /opt/venv -name 'test_*.py' -path '*simtj_planning_agent*' -delete \
  && rm -rf /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/testing \
-           /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/evals
+           /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/evals \
+ && test -s /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/data/banned-wording.json
 
 FROM --platform=linux/arm64 python:3.12-slim
 RUN groupadd --system --gid 10001 planning \

@@ -209,6 +209,11 @@ def create_app() -> Any:  # pragma: no cover - live path only, never run by test
     configure_stdout_logger()  # without a handler the INFO lines of simtj.planning go nowhere
     app = BedrockAgentCoreApp()
     model_id = model_id_from_env()
+    # Fail fast at startup (deploy health) when the packaged wording list is missing, rather
+    # than on the first proposal (gap A-14). Raises WordingListUnavailable; nothing is guessed.
+    from simtj_planning_agent.guard.wording import CausalWordingList
+
+    CausalWordingList.load()
     client_factory = _live_client_factory()
     # The AI Helper shares this runtime: a payload with operation "helper.*" is a chat or memory
     # call (helper/entrypoint.py); every other payload is a planning attempt, unchanged.

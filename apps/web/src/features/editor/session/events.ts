@@ -1,7 +1,15 @@
 // Events the reducer accepts (design "Session state and effects").
-import type { OdCell, PlanningGoal, PlanningLocale, TimeProfile, ZoneKind } from '@simtj/contracts';
+import type {
+  HelperReviewScenarioProposalAction,
+  OdCell,
+  PlanningGoal,
+  PlanningLocale,
+  TimeProfile,
+  ZoneKind,
+} from '@simtj/contracts';
 import type { EditAction } from '@simtj/scenario-engine';
 import type { ApiResult } from '../../../shared';
+import type { ScenarioVersion } from './editor-state';
 import type { CameraView } from './camera-store';
 import type { ApiTag, ArtifactSchemaId } from './effects';
 import type { RouteDraft, Selection } from './editor-state';
@@ -14,6 +22,19 @@ export type ArtifactOutcome =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly error: ClientError };
 
+/** The part of a `reviewScenarioProposal` action the reducer reads. */
+export type HelperProposalCard = Pick<
+  HelperReviewScenarioProposalAction,
+  | 'proposalId'
+  | 'candidateId'
+  | 'scenarioId'
+  | 'sourceScenarioVersionId'
+  | 'networkRevisionId'
+  | 'operations'
+  | 'rationale'
+  | 'assumptions'
+  | 'risks'
+>;
 export type EditorEvent =
   | { readonly type: 'loadRequested'; readonly route: EditorRoute; readonly projectId: string }
   | {
@@ -60,6 +81,17 @@ export type EditorEvent =
   | { readonly type: 'approveRequested' }
   | { readonly type: 'approveRetry' }
   | { readonly type: 'approveReloadConfirmed' }
+  // Helper proposals (Requirement 17.25 to 17.43): the Helper_Proposal_Port in `helper/` calls the
+  // API itself and reports back through these four events.
+  | { readonly type: 'helperPreviewOpened'; readonly card: HelperProposalCard }
+  | { readonly type: 'helperPreviewClosed'; readonly proposalId: string }
+  | {
+      readonly type: 'helperApproved';
+      readonly card: HelperProposalCard;
+      readonly saved: ScenarioVersion;
+      readonly correlationId: string;
+    }
+  | { readonly type: 'helperHeadReloadRequested' }
   // Area_Mode and scenario creation (25)
   | { readonly type: 'createScenarioOpened'; readonly name?: string }
   | { readonly type: 'createScenarioQuick'; readonly name: string }

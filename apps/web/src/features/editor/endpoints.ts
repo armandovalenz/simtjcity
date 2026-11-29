@@ -209,6 +209,19 @@ export const proposalsApprove = defineEndpoint<
   success: [201],
 });
 
+/** Rejects one Helper proposal candidate (Requirement 17.35). The body is empty and strict. */
+export const proposalsReject = defineEndpoint<
+  ContractOf<'RejectCandidateRequest'>,
+  ContractOf<'CandidateDecision'>
+>({
+  id: 'proposals.reject',
+  method: 'POST',
+  path: `${PROJECT}/ai/proposals/{proposalId}/candidates/{candidateId}/reject`,
+  params: { ...project, proposalId: ID_SCHEMAS.prop, candidateId: CandidateIdSchema },
+  request: 'RejectCandidateRequest',
+  response: 'CandidateDecision',
+  success: [200],
+});
 export const planningCreate = defineEndpoint<
   ContractOf<'CreatePlanningRequest'>,
   ContractOf<'PlanningRequestAccepted'>
@@ -362,6 +375,6 @@ export const editorEndpoints = {
     artifact: demandRevisionsArtifact,
   },
   planning: { create: planningCreate, get: planningGet },
-  proposals: { approve: proposalsApprove },
+  proposals: { approve: proposalsApprove, reject: proposalsReject },
   runs: { create: runsCreate, list: runsList },
 } as const;

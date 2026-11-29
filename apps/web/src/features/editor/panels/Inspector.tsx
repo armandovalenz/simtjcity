@@ -117,7 +117,7 @@ export function Inspector(): ReactElement {
   const ctx = state.area?.context;
   const heading = (
     <div>
-      <p className="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">
+      <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted">
         {te('editor.v3.inspector.eyebrow')}
       </p>
       <h3 className={PANEL_HEADING} id="ed-inspector-h">

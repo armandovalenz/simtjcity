@@ -14,7 +14,12 @@ import type { HelperCitation } from '../../shared/helper/helper-endpoints';
 import { CITATIONS } from '../../shared/helper/testing-citations';
 import { jsonResponse } from '../../shared/api/testing';
 import { installEventBus } from '../../shared/events/use-bus';
-import { createHelperBridge, HelperBridgeProvider } from '../../shared/helper/helper-bridge';
+import {
+  createHelperBridge,
+  HelperBridgeProvider,
+  type HelperBridge,
+  type HelperProposalPort,
+} from '../../shared/helper/helper-bridge';
 import logo128 from '../../shared/helper/assets/spin-logo-128.webp';
 import logo512 from '../../shared/helper/assets/spin-logo-512.webp';
 import { SpinLogo } from '../../shared/helper/SpinLogo';
@@ -98,6 +103,37 @@ let replyCitations: readonly HelperCitation[] = [];
 // The reply text and a count of chat requests, for the composer and scrolling tests.
 let replyText = MARKDOWN_REPLY;
 let chatCalls = 0;
+// The `uiActions` the fake chat endpoint returns, and the bridge the widget mounts with.
+let replyActions: readonly unknown[] = [];
+let bridgeOverride: HelperBridge | null = null;
+// A scenario-edit proposal as the Helper_API returns it (DC-55 `reviewScenarioProposal`).
+const REVIEW_ACTION = {
+  type: 'reviewScenarioProposal',
+  proposalId: 'prop-001',
+  candidateId: 'cand-001',
+  scenarioId: 'scn-001',
+  sourceScenarioVersionId: 'v000001',
+  networkRevisionId: 'net-001',
+  operations: [
+    { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+    {
+      opId: 'op-002',
+      type: 'SET_SIGNAL_PHASE',
+      junctionId: 'j1',
+      phaseId: 'p1',
+      durationSeconds: 100,
+    },
+  ],
+  rationale: 'A longer green phase moves more cars through the intersection.',
+  assumptions: ['Demand holds steady during the peak hour.'],
+  risks: ['Cross traffic waits longer.'],
+  computedChange: [
+    { opId: 'op-002', field: 'phaseDurationSeconds', before: 35, after: 100, delta: 65 },
+  ],
+  requiresUserApproval: true,
+  validated: true,
+  simulated: false,
+};
 function gated(inner: FakeResponder): FakeResponder {
   return (call, i) => (gate ? gate.then(() => inner(call, i)) : inner(call, i));
 }
@@ -109,6 +145,8 @@ afterEach(async () => {
   replyCitations = [];
   replyText = MARKDOWN_REPLY;
   chatCalls = 0;
+  replyActions = [];
+  bridgeOverride = null;
   installSessionReader(null);
   installEventBus(null);
   await page.viewport(1280, 800);
@@ -141,7 +179,7 @@ function memoryPage(): Response {
 
 function mount(locale: Locale): void {
   const s = renderScreen(
-    <HelperBridgeProvider bridge={createHelperBridge()}>
+    <HelperBridgeProvider bridge={bridgeOverride ?? createHelperBridge()}>
       <HelperDockProvider>
         <HelperDockBody>
           <main>
@@ -162,7 +200,7 @@ function mount(locale: Locale): void {
               sessionId: 'session-helper-test-one',
               reply: replyText,
               citations: replyCitations,
-              uiActions: [],
+              uiActions: replyActions,
               disclosure: 'AI',
               correlationId: CORRELATION_ID,
             });
@@ -470,6 +508,66 @@ describe.each(LOCALES)('Helper widget in a real browser, %s', (locale) => {
     );
     expect(await violations()).toEqual([]);
     await shot(`docked-markdown-${locale}`);
+  });
+  it('shows the proposal card with no axe violation (color-contrast on) with no editor, with an editor, and accepted', async () => {
+    const user = userEvent.setup();
+    replyActions = [REVIEW_ACTION];
+    bridgeOverride = createHelperBridge();
+    const bridge = bridgeOverride;
+    mount(locale);
+    await user.click(screen.getByRole('button', { name: n.toggle }));
+    await user.click(screen.getByRole('button', { name: n.glossary }));
+    await user.click(screen.getByRole('button', { name: n.question }));
+    const cardEl = async (): Promise<HTMLElement> => {
+      const found = await waitFor(() => {
+        const el = document.querySelector<HTMLElement>('[data-proposal-state]');
+        if (el === null) throw new Error('card missing');
+        return el;
+      });
+      return found;
+    };
+    let el = await cardEl();
+    expect(el.getAttribute('role')).toBe('group');
+    expect(el.getAttribute('data-proposal-state')).toBe('NO_EDITOR');
+    expect(await violations()).toEqual([]);
+    await shot(`proposal-card-no-editor-${locale}`);
+    // The editor mounts: a labeled fake port, READY, accepting at once.
+    const listeners = new Set<() => void>();
+    const port: HelperProposalPort = {
+      availability: () => 'READY',
+      preview: () => undefined,
+      clearPreview: () => undefined,
+      accept: () =>
+        Promise.resolve({
+          kind: 'ACCEPTED',
+          scenarioVersionId: 'v000002',
+          href: '/editor/v000002',
+        }),
+      reject: () => Promise.resolve({ kind: 'REJECTED' }),
+      subscribe: (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+    };
+    act(() => {
+      bridge.registerProposalPort(port);
+    });
+    el = await cardEl();
+    expect(el.getAttribute('data-proposal-state')).toBe('PROPOSED');
+    expect(await violations()).toEqual([]);
+    await shot(`proposal-card-proposed-${locale}`);
+    // Keyboard only: Tab from Show on map to Accept, Enter.
+    const buttons = within(el).getAllByRole('button');
+    buttons[0]?.focus();
+    await realUser.tab();
+    expect(document.activeElement).toBe(buttons[1]);
+    await realUser.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(el.getAttribute('data-proposal-state')).toBe('ACCEPTED');
+    });
+    expect(document.activeElement).toBe(within(el).getByRole('status'));
+    expect(await violations()).toEqual([]);
+    await shot(`proposal-card-accepted-${locale}`);
   });
   it('lists every citation type, says the demand is synthetic, and has no axe violation', async () => {
     const user = userEvent.setup();

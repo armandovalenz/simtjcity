@@ -323,7 +323,17 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
             {/* The chat stays mounted while another view shows, so the scroll position and the
                 draft survive a visit to help. */}
             <div hidden={view !== 'chat'} className="flex min-h-0 flex-1 flex-col">
-              <SpinLog ref={logRef} messages={chat.messages} pending={chat.pending} />
+              <SpinLog
+                ref={logRef}
+                messages={chat.messages}
+                pending={chat.pending}
+                proposals={{
+                  bridge,
+                  proposals: chat.proposals,
+                  onDecide: chat.decideProposal,
+                  onPreview: chat.previewProposal,
+                }}
+              />
               <div className="px-4">
                 {chat.pending ? (
                   <p role="status" className="m-0 flex items-center gap-2 py-1 text-sm text-muted">

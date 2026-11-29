@@ -2,10 +2,15 @@ export {
   HelperBridgeProvider,
   createHelperBridge,
   useHelperContext,
+  useHelperProposalPort,
   useHelperUiActions,
   type HelperActiveTool,
   type HelperBridge,
   type HelperContextValue,
+  type HelperProposalAvailability,
+  type HelperProposalOutcome,
+  type HelperProposalPort,
+  type HelperReviewAction,
   type HelperUiActionListener,
 } from './helper-bridge';
 export type { HelperUiAction } from './helper-endpoints';

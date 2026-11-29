@@ -4,7 +4,8 @@
 // The bridge is a plain object behind a React context. Without a provider both hooks do nothing,
 // so a feature renders the same in isolation and in tests.
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { HelperMapFocus, HelperPlaybackContext } from '@simtj/contracts';
+import type { ErrorCode, HelperMapFocus, HelperPlaybackContext } from '@simtj/contracts';
+import type { MessageKey } from '../i18n/i18n';
 import type { HelperUiAction } from './helper-endpoints';
 
 export type HelperActiveTool = 'SELECT' | 'DIRECTION' | 'SIGNAL' | 'TRANSIT';
@@ -40,6 +41,47 @@ export interface HelperContextValue {
 
 export type HelperUiActionListener = (action: HelperUiAction) => void;
 
+/** The `reviewScenarioProposal` action (DC-55): what a Proposal_Card shows. Never built client-side. */
+export type HelperReviewAction = Extract<HelperUiAction, { type: 'reviewScenarioProposal' }>;
+
+/**
+ * What the editor says about a card right now. `NOT_ALLOWED` means the caller lacks
+ * `proposal.approve`; `STALE` means the displayed head is not `sourceScenarioVersionId`.
+ * "No editor" is not an availability: it is the absence of a registered port.
+ */
+export type HelperProposalAvailability = 'READY' | 'STALE' | 'NOT_ALLOWED';
+
+/** How `accept` or `reject` ended. `CANCELLED` (the user declined a confirmation) changes nothing. */
+export type HelperProposalOutcome =
+  | { readonly kind: 'ACCEPTED'; readonly scenarioVersionId: string; readonly href: string }
+  | { readonly kind: 'REJECTED' }
+  | { readonly kind: 'CANCELLED' }
+  | { readonly kind: 'STALE' }
+  | {
+      readonly kind: 'FAILED';
+      readonly code: ErrorCode;
+      /** True: the card offers a retry (the port reuses the same Idempotency-Key). False: terminal. */
+      readonly retryable: boolean;
+      /** A catalog key of plain-language text; the card shows it as the reason. */
+      readonly messageKey: MessageKey;
+    };
+
+/**
+ * What the editor implements (task 19) and registers with `useHelperProposalPort`. The shell
+ * calls it and never calls an API itself. `accept` and `reject` must not throw; the card still
+ * treats a rejected promise as a retryable failure.
+ */
+export interface HelperProposalPort {
+  availability(card: HelperReviewAction): HelperProposalAvailability;
+  /** Show the candidate operations on the map as a layer apart from the saved network. */
+  preview(card: HelperReviewAction): void;
+  clearPreview(proposalId: string): void;
+  accept(card: HelperReviewAction): Promise<HelperProposalOutcome>;
+  reject(card: HelperReviewAction): Promise<HelperProposalOutcome>;
+  /** Calls `listener` whenever `availability` may have changed (head version, role, unsaved state). */
+  subscribe(listener: () => void): () => void;
+}
+
 export interface HelperBridge {
   /** Sets or replaces the registration `token` holds. Returns nothing; call `unregister` to drop it. */
   register(token: symbol, value: HelperContextValue): void;
@@ -48,6 +90,12 @@ export interface HelperBridge {
   snapshot(): HelperContextValue;
   subscribeUiActions(listener: HelperUiActionListener): () => void;
   dispatchUiActions(actions: readonly HelperUiAction[]): void;
+  /** Registers the editor's proposal port. The latest registration wins; call the result to drop it. */
+  registerProposalPort(port: HelperProposalPort): () => void;
+  /** The registered port, or `null` when no editor is mounted (cards show `NO_EDITOR`). */
+  proposalPort(): HelperProposalPort | null;
+  /** Fires when a port is registered or dropped, and when the current port's availability may change. */
+  subscribeProposalPort(listener: () => void): () => void;
 }
 
 const FIELDS = [
@@ -68,6 +116,20 @@ const FIELDS = [
 export function createHelperBridge(): HelperBridge {
   const registrations = new Map<symbol, HelperContextValue>();
   const listeners = new Set<HelperUiActionListener>();
+  const ports: HelperProposalPort[] = [];
+  const portListeners = new Set<() => void>();
+  let portUnsubscribe: (() => void) | null = null;
+  const notifyPort = (): void => {
+    for (const listener of [...portListeners]) listener();
+  };
+  // Follows the newest registered port: its availability changes reach the card listeners.
+  const attachCurrent = (): void => {
+    portUnsubscribe?.();
+    portUnsubscribe = null;
+    const current = ports.at(-1);
+    if (current !== undefined) portUnsubscribe = current.subscribe(notifyPort);
+    notifyPort();
+  };
   return {
     register(token, value) {
       registrations.delete(token);
@@ -95,6 +157,25 @@ export function createHelperBridge(): HelperBridge {
       for (const action of actions) {
         for (const listener of [...listeners]) listener(action);
       }
+    },
+    registerProposalPort(port) {
+      ports.push(port);
+      attachCurrent();
+      return () => {
+        const at = ports.lastIndexOf(port);
+        if (at < 0) return;
+        ports.splice(at, 1);
+        attachCurrent();
+      };
+    },
+    proposalPort() {
+      return ports.at(-1) ?? null;
+    },
+    subscribeProposalPort(listener) {
+      portListeners.add(listener);
+      return () => {
+        portListeners.delete(listener);
+      };
     },
   };
 }
@@ -163,4 +244,16 @@ export function useHelperUiActions(handler: HelperUiActionListener): void {
       latest.current(action);
     });
   }, [bridge]);
+}
+
+/**
+ * Register the editor's proposal port while the component is mounted. `null` registers nothing,
+ * and without a provider nothing happens. Memoize the port: a new object re-registers.
+ */
+export function useHelperProposalPort(port: HelperProposalPort | null): void {
+  const bridge = useOptionalHelperBridge();
+  useEffect(() => {
+    if (bridge === null || port === null) return;
+    return bridge.registerProposalPort(port);
+  }, [bridge, port]);
 }

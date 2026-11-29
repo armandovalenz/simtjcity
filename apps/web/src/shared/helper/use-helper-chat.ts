@@ -15,7 +15,13 @@ import type { ApiClient } from '../api/api-client';
 import type { ClientError } from '../api/types';
 import type { Locale } from '../i18n/locale';
 import { newIdempotencyKey } from '../ids';
-import type { HelperBridge, HelperContextValue } from './helper-bridge';
+import type {
+  HelperBridge,
+  HelperContextValue,
+  HelperProposalAvailability,
+  HelperProposalOutcome,
+  HelperReviewAction,
+} from './helper-bridge';
 import {
   helperChat,
   type HelperChatRequest,
@@ -36,6 +42,174 @@ interface Turn {
   readonly idempotencyKey: string;
 }
 
+// ---- Proposal_Card state (Requirement 17, decided 2026-11-28) -------------------------------
+
+/** The states of a Proposal_Card (17.19). UI-only: not part of the contracts. */
+export const PROPOSAL_CARD_STATES = [
+  'PROPOSED',
+  'STALE',
+  'NOT_ALLOWED',
+  'NO_EDITOR',
+  'ACCEPTING',
+  'ACCEPTED',
+  'REJECTING',
+  'REJECTED',
+  'FAILED',
+] as const;
+export type ProposalCardState = (typeof PROPOSAL_CARD_STATES)[number];
+
+/** What the user asked for: `ACCEPT` or `REJECT`. */
+export type ProposalIntent = 'ACCEPT' | 'REJECT';
+
+/** What the editor reports for a card; `NO_EDITOR` is the absence of a registered port. */
+export type ProposalCardAvailability = HelperProposalAvailability | 'NO_EDITOR';
+
+/** One settled decision attempt: what was asked and how the port answered. */
+export interface ProposalAttempt {
+  readonly intent: ProposalIntent;
+  readonly outcome: HelperProposalOutcome;
+}
+
+/** Everything the chat remembers about one card, in memory only. */
+export interface ProposalRecord {
+  /** The attempt in flight, or `null`. */
+  readonly pending: ProposalIntent | null;
+  /** Settled attempts, oldest first. */
+  readonly history: readonly ProposalAttempt[];
+}
+export const EMPTY_PROPOSAL_RECORD: ProposalRecord = Object.freeze({ pending: null, history: [] });
+
+/** The key a card is stored under: both IDs, because a proposal could one day hold more candidates. */
+export const proposalKey = (
+  action: Pick<HelperReviewAction, 'proposalId' | 'candidateId'>,
+): string => `${action.proposalId}:${action.candidateId}`;
+
+/** The review action of a reply, or `undefined`. The contract allows at most one per reply. */
+export function reviewActionOf(
+  uiActions: readonly HelperUiAction[] | undefined,
+): HelperReviewAction | undefined {
+  for (const action of uiActions ?? []) {
+    if (action.type === 'reviewScenarioProposal') return action;
+  }
+  return undefined;
+}
+
+/** The last attempt that decided something: a cancelled attempt leaves the card as it was. */
+function lastDecisive(history: readonly ProposalAttempt[]): ProposalAttempt | undefined {
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    const attempt = history[i];
+    if (attempt !== undefined && attempt.outcome.kind !== 'CANCELLED') return attempt;
+  }
+  return undefined;
+}
+
+/**
+ * The state of a card (17.19, 17.27, 17.39 to 17.45). Pure and total. Precedence:
+ * 1. a terminal outcome sticks (accepted, rejected, or a failure that is not retryable);
+ * 2. a request in flight;
+ * 3. a missing editor or a missing permission (no control can work);
+ * 4. a stale head, or a stale answer from the last attempt (a retry on a stale base is pointless);
+ * 5. a retryable failure of the last attempt;
+ * 6. `PROPOSED`.
+ * The literal flags are read from the action, not assumed: a card that does not carry all three
+ * (`requiresUserApproval`, `validated` true; `simulated` false) is never actionable.
+ */
+export function proposalCardState(
+  // Widened on purpose: the contract types these as literals, the function still reads them.
+  action: {
+    readonly requiresUserApproval: boolean;
+    readonly validated: boolean;
+    readonly simulated: boolean;
+  },
+  availability: ProposalCardAvailability,
+  pending: ProposalIntent | null,
+  history: readonly ProposalAttempt[],
+): ProposalCardState {
+  for (const { outcome } of history) {
+    if (outcome.kind === 'ACCEPTED') return 'ACCEPTED';
+    if (outcome.kind === 'REJECTED') return 'REJECTED';
+    if (outcome.kind === 'FAILED' && !outcome.retryable) return 'FAILED';
+  }
+  if (pending !== null) return pending === 'ACCEPT' ? 'ACCEPTING' : 'REJECTING';
+  if (!action.requiresUserApproval || !action.validated || action.simulated) return 'NOT_ALLOWED';
+  if (availability === 'NO_EDITOR') return 'NO_EDITOR';
+  if (availability === 'NOT_ALLOWED') return 'NOT_ALLOWED';
+  const last = lastDecisive(history)?.outcome;
+  if (last?.kind === 'STALE' || availability === 'STALE') return 'STALE';
+  if (last?.kind === 'FAILED') return 'FAILED';
+  return 'PROPOSED';
+}
+
+export interface ProposalControls {
+  /** Show on map. */
+  readonly preview: boolean;
+  readonly accept: boolean;
+  readonly reject: boolean;
+  /** Retry of the failed attempt, which reuses the port's idempotency key. */
+  readonly retry: boolean;
+  /** Controls are drawn (disabled) so the reader sees what the editor unlocks. */
+  readonly visible: boolean;
+}
+
+/**
+ * Which controls work in a state (17.17, 17.19, 17.27, 17.39, 17.43, 17.44, 17.45). Accept works
+ * only in `PROPOSED`; nothing works without an editor, without permission, in flight or after a
+ * terminal state. A retryable failure offers retry and, after a failed accept, reject.
+ */
+export function proposalControls(
+  state: ProposalCardState,
+  history: readonly ProposalAttempt[],
+): ProposalControls {
+  const none = { preview: false, accept: false, reject: false, retry: false, visible: false };
+  switch (state) {
+    case 'PROPOSED':
+      return { preview: true, accept: true, reject: true, retry: false, visible: true };
+    case 'STALE':
+      return { preview: false, accept: false, reject: true, retry: false, visible: true };
+    case 'NO_EDITOR':
+      return { ...none, visible: true };
+    case 'ACCEPTING':
+    case 'REJECTING':
+      return { ...none, visible: true };
+    case 'FAILED': {
+      const last = lastDecisive(history);
+      if (last?.outcome.kind !== 'FAILED' || !last.outcome.retryable) return none;
+      return {
+        preview: false,
+        accept: false,
+        reject: last.intent === 'ACCEPT',
+        retry: true,
+        visible: true,
+      };
+    }
+    case 'NOT_ALLOWED':
+    case 'ACCEPTED':
+    case 'REJECTED':
+      return none;
+  }
+}
+
+/** The intent a retry repeats: the last decisive attempt, when it failed. */
+export function retryIntent(history: readonly ProposalAttempt[]): ProposalIntent | null {
+  const last = lastDecisive(history);
+  return last?.outcome.kind === 'FAILED' && last.outcome.retryable ? last.intent : null;
+}
+
+/** The availability the card reads from the bridge at this moment. */
+export function readAvailability(
+  bridge: HelperBridge | null,
+  action: HelperReviewAction,
+): ProposalCardAvailability {
+  const port = bridge?.proposalPort() ?? null;
+  if (port === null) return 'NO_EDITOR';
+  try {
+    return port.availability(action);
+  } catch {
+    // An editor that cannot answer is treated as unable to act: the safe reading.
+    return 'NOT_ALLOWED';
+  }
+}
+
 export interface UseHelperChat {
   readonly messages: readonly HelperMessage[];
   readonly pending: boolean;
@@ -43,6 +217,12 @@ export interface UseHelperChat {
   readonly send: (text: string) => void;
   /** Sends the failed turn again with the same idempotency key. */
   readonly retry: () => void;
+  /** What the chat remembers about each card, by `proposalKey`. */
+  readonly proposals: ReadonlyMap<string, ProposalRecord>;
+  /** Accept or reject through the registered port. Does nothing without a port or while in flight. */
+  readonly decideProposal: (action: HelperReviewAction, intent: ProposalIntent) => void;
+  /** Show on map: asks the port to preview the card. */
+  readonly previewProposal: (action: HelperReviewAction) => void;
 }
 
 /** The playback context as sent: the position is rounded to 0.1 s and kept inside the run. */
@@ -161,18 +341,22 @@ export function useHelperChat(args: {
   const [messages, setMessages] = useState<readonly HelperMessage[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ClientError | null>(null);
+  const [proposals, setProposals] = useState<ReadonlyMap<string, ProposalRecord>>(new Map());
+  const inFlight = useRef(new Set<string>());
+  const mounted = useRef(true);
   const failedTurn = useRef<Turn | null>(null);
   const busy = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const latest = useRef({ locale, bridge, projectId, client });
   latest.current = { locale, bridge, projectId, client };
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       abort.current?.abort();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const run = useCallback(async (turn: Turn): Promise<void> => {
     if (busy.current) return;
@@ -218,6 +402,17 @@ export function useHelperChat(args: {
       },
     ]);
     if (reply.uiActions.length > 0) b?.dispatchUiActions(reply.uiActions);
+    // A card arriving while the editor is mounted is previewed at once (17.25). The preview is
+    // the editor's to draw; a failing port must not fail the chat turn.
+    const card = reviewActionOf(reply.uiActions);
+    const port = b?.proposalPort() ?? null;
+    if (card !== undefined && port !== null) {
+      try {
+        if (port.availability(card) === 'READY') port.preview(card);
+      } catch {
+        /* the card still shows; Show on map can be tried again */
+      }
+    }
   }, []);
 
   const send = useCallback(
@@ -239,5 +434,58 @@ export function useHelperChat(args: {
     if (turn !== null) void run(turn);
   }, [run]);
 
-  return { messages, pending, error, send, retry };
+  const patchProposal = useCallback((key: string, patch: (r: ProposalRecord) => ProposalRecord) => {
+    setProposals((prev) => {
+      const next = new Map(prev);
+      next.set(key, patch(prev.get(key) ?? EMPTY_PROPOSAL_RECORD));
+      return next;
+    });
+  }, []);
+  const previewProposal = useCallback((action: HelperReviewAction): void => {
+    try {
+      latest.current.bridge?.proposalPort()?.preview(action);
+    } catch {
+      /* nothing to draw; the card keeps its state */
+    }
+  }, []);
+  const decideProposal = useCallback(
+    (action: HelperReviewAction, intent: ProposalIntent): void => {
+      const key = proposalKey(action);
+      const bridgeNow = latest.current.bridge;
+      const port = bridgeNow?.proposalPort() ?? null;
+      if (port === null || inFlight.current.has(key)) return;
+      inFlight.current.add(key);
+      patchProposal(key, (r) => ({ ...r, pending: intent }));
+      const call = intent === 'ACCEPT' ? port.accept(action) : port.reject(action);
+      void Promise.resolve(call)
+        .catch((): HelperProposalOutcome => ({
+          kind: 'FAILED',
+          code: 'SERVICE_UNAVAILABLE',
+          retryable: true,
+          messageKey: 'helper.proposal.failedGeneric',
+        }))
+        .then((outcome) => {
+          inFlight.current.delete(key);
+          if (!mounted.current) return;
+          patchProposal(key, (r) => ({
+            pending: null,
+            history: [...r.history, { intent, outcome }],
+          }));
+          // A terminal state removes the preview (17.26).
+          if (
+            outcome.kind === 'ACCEPTED' ||
+            outcome.kind === 'REJECTED' ||
+            (outcome.kind === 'FAILED' && !outcome.retryable)
+          ) {
+            try {
+              port.clearPreview(action.proposalId);
+            } catch {
+              /* the preview is the editor's; nothing else to do */
+            }
+          }
+        });
+    },
+    [patchProposal],
+  );
+  return { messages, pending, error, send, retry, proposals, decideProposal, previewProposal };
 }

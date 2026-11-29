@@ -7,8 +7,10 @@ import {
   HelperBridgeProvider,
   createHelperBridge,
   useHelperContext,
+  useHelperProposalPort,
   useHelperUiActions,
   type HelperContextValue,
+  type HelperProposalPort,
 } from './helper-bridge';
 import { buildMemoryListQuery } from './helper-endpoints';
 import { buildChatRequest } from './use-helper-chat';
@@ -215,5 +217,78 @@ describe('buildMemoryListQuery', () => {
   });
   it('rejects an invalid project ID', () => {
     expect(buildMemoryListQuery({ projectId: 'nope' }).ok).toBe(false);
+  });
+});
+
+describe('the proposal port (Requirement 17.25, 17.27)', () => {
+  const makePort = (): HelperProposalPort & { fire: () => void } => {
+    const listeners = new Set<() => void>();
+    return {
+      availability: () => 'READY',
+      preview: () => undefined,
+      clearPreview: () => undefined,
+      accept: () => Promise.resolve({ kind: 'REJECTED' }),
+      reject: () => Promise.resolve({ kind: 'REJECTED' }),
+      subscribe: (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+      fire: () => {
+        for (const l of [...listeners]) l();
+      },
+    };
+  };
+  it('has no port until one registers, the latest wins, and dropping it restores the earlier one', () => {
+    const bridge = createHelperBridge();
+    expect(bridge.proposalPort()).toBeNull();
+    const a = makePort();
+    const b = makePort();
+    const offA = bridge.registerProposalPort(a);
+    const offB = bridge.registerProposalPort(b);
+    expect(bridge.proposalPort()).toBe(b);
+    offB();
+    expect(bridge.proposalPort()).toBe(a);
+    offA();
+    expect(bridge.proposalPort()).toBeNull();
+    offA();
+    expect(bridge.proposalPort()).toBeNull();
+  });
+  it('notifies on register, on drop and when the current port says its availability changed', () => {
+    const bridge = createHelperBridge();
+    const seen = vi.fn();
+    const stop = bridge.subscribeProposalPort(seen);
+    const a = makePort();
+    const off = bridge.registerProposalPort(a);
+    expect(seen).toHaveBeenCalledTimes(1);
+    a.fire();
+    expect(seen).toHaveBeenCalledTimes(2);
+    off();
+    expect(seen).toHaveBeenCalledTimes(3);
+    a.fire();
+    expect(seen).toHaveBeenCalledTimes(3);
+    stop();
+  });
+  it('useHelperProposalPort registers while mounted, ignores null, and does nothing without a provider', () => {
+    const bridge = createHelperBridge();
+    const port = makePort();
+    function Host({ p }: { p: HelperProposalPort | null }): null {
+      useHelperProposalPort(p);
+      return null;
+    }
+    const view = render(
+      <HelperBridgeProvider bridge={bridge}>
+        <Host p={port} />
+      </HelperBridgeProvider>,
+    );
+    expect(bridge.proposalPort()).toBe(port);
+    view.unmount();
+    expect(bridge.proposalPort()).toBeNull();
+    render(
+      <HelperBridgeProvider bridge={bridge}>
+        <Host p={null} />
+      </HelperBridgeProvider>,
+    );
+    expect(bridge.proposalPort()).toBeNull();
+    expect(() => render(<Host p={port} />)).not.toThrow();
   });
 });

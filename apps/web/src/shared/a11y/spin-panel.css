@@ -12,12 +12,12 @@
   position: relative;
   isolation: isolate;
   display: inline-flex;
-  width: 3.75rem;
-  height: 3.75rem;
+  width: 4.5rem;
+  height: 4.5rem;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--spin-launcher-border);
-  border-radius: 1.125rem;
+  border-radius: 1.375rem;
   background: linear-gradient(145deg, #0b1020 0%, #111a33 100%);
   color: #fff;
   box-shadow:
@@ -30,7 +30,7 @@
   content: '';
   position: absolute;
   right: 14%;
-  bottom: -7px;
+  bottom: -8px;
   left: 14%;
   height: 2px;
   border-radius: 2px;
@@ -76,11 +76,11 @@
 .spin-launcher::after {
   content: '';
   position: absolute;
-  inset: -4px;
+  inset: -5px;
   z-index: -1;
-  border-radius: 1.375rem;
+  border-radius: 1.625rem;
   background: radial-gradient(circle, var(--spin-glow) 0%, transparent 70%);
-  filter: blur(8px);
+  filter: blur(10px);
   opacity: 0;
   pointer-events: none;
 }
@@ -91,6 +91,30 @@
 }
 .spin-launcher[data-thinking='true']::after {
   opacity: 0.55;
+}
+/* Idle presence: every 9 s the same halo fades in and out over about 1.5 s (a 17% window of the
+   cycle, peak opacity 0.3), then rests. The launcher is not rendered while the panel is open, and
+   thinking owns the halo with its own steady opacity, so the pulse runs only when idle. It only
+   animates opacity on a pointer-events-none pseudo-element, so layout is unaffected. Without
+   motion preference there is no pulse at all. */
+@media (prefers-reduced-motion: no-preference) {
+  .spin-launcher[data-thinking='false']::after {
+    animation: spin-launcher-halo 9s ease-in-out 3s infinite;
+  }
+  @keyframes spin-launcher-halo {
+    0% {
+      opacity: 0;
+    }
+    8.5% {
+      opacity: 0.3;
+    }
+    17% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 }
 
 /* Docked card. Docked: floats 10 px in from the right and bottom edge, under the header. Under

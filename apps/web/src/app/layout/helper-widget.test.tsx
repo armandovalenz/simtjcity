@@ -245,6 +245,62 @@ describe('chat', () => {
     expect(document.querySelector('[data-state="thinking"]')).toBeNull();
   });
 
+  it('puts the header logo in the thinking state while pending, never the avatar of a finished reply', async () => {
+    const user = userEvent.setup();
+    const gate: { release: (r: Response) => void } = { release: () => undefined };
+    let calls = 0;
+    const s = renderScreen(
+      <HelperBridgeProvider>
+        <HelperWidgetMount projectId={PROJECT} />
+      </HelperBridgeProvider>,
+      {
+        responder: () => {
+          calls += 1;
+          if (calls === 1) return Promise.resolve(reply());
+          return new Promise<Response>((resolve) => {
+            gate.release = resolve;
+          });
+        },
+      },
+    );
+    act(() => {
+      s.writer.addVisibleProjects([PROJECT]);
+      s.writer.setActiveProject(PROJECT);
+    });
+    await user.click(toggle());
+    const dialog = screen.getByRole('dialog');
+    const states = (root: ParentNode): (string | null)[] =>
+      Array.from(root.querySelectorAll('[data-testid="spin-logo"]')).map((e) =>
+        e.getAttribute('data-state'),
+      );
+    const header = dialog.querySelector('header') as HTMLElement;
+    expect(states(header)).toEqual(['idle']);
+    const input = screen.getByLabelText('Message to Spín');
+    await user.type(input, 'one{Enter}');
+    await screen.findByText('A lane is one strip of a road segment.');
+    expect(states(header)).toEqual(['idle']);
+    await user.type(input, 'two{Enter}');
+    await screen.findByText(/Spín is thinking/i);
+    expect(states(header)).toEqual(['thinking']);
+    // The finished first answer stays still; the pending row below the log carries the thinking.
+    const log = screen.getByRole('log');
+    expect(states(log)).toEqual(['idle']);
+    await act(async () => {
+      gate.release(reply());
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(/Spín is thinking/i)).toBeNull();
+    });
+    expect(states(header)).toEqual(['idle']);
+    expect(states(screen.getByRole('log'))).toEqual(['idle', 'idle']);
+  });
+  it('renders the floating launcher emblem at 50 px', () => {
+    mount({});
+    const logo = toggle().querySelector<HTMLElement>('[data-testid="spin-logo"]');
+    expect(logo?.style.width).toBe('50px');
+    expect(logo?.querySelector('img')?.getAttribute('width')).toBe('50');
+  });
   it('shows an error and retries the same turn with the same idempotency key', async () => {
     const user = userEvent.setup();
     let calls = 0;

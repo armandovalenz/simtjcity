@@ -18,7 +18,7 @@
   "promptVersion": "planning-system@1+d57d58af53ba",
   "rejections": [],
   "requestId": "req-00000000000000000000000001",
-  "resultChecksum": "sha256:9acd7bce0889aa14be664e276775af8efe9646b0c9aa74c46a07460ae3e67e2c",
+  "resultChecksum": "sha256:75f254e4983b83ffe53b3c0b77c61709314933bc31de4978a663534f23b39212",
   "resultS3Key": "projects/prj-fixture-zona-rio/ai/req-00000000000000000000000001/result.json",
   "scenarioId": "scn-zona-rio-a",
   "sourceScenarioVersionId": "v000001",

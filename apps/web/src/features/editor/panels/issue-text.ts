@@ -3,10 +3,10 @@
 // `roads.geojson`, falling back to the ID. The engine's `message` is never rendered.
 import { MAX_SIGNAL_CYCLE_SECONDS, MIN_SIGNAL_CYCLE_SECONDS } from '@simtj/contracts';
 import type { NetworkContext, ValidationIssue } from '@simtj/scenario-engine';
-import type { MessageKey } from '../../../shared';
+import type { EditorMessageKey } from '../i18n/editor-messages';
 
 export interface IssueText {
-  readonly key: MessageKey;
+  readonly key: EditorMessageKey;
   readonly params: Readonly<Record<string, string>>;
 }
 
@@ -29,6 +29,17 @@ export function issueText(issue: ValidationIssue, ctx: NetworkContext): IssueTex
         key: 'editor.issue.SIGNAL_CYCLE_OUT_OF_RANGE',
         params: {
           intersection: name(a),
+          min: String(MIN_SIGNAL_CYCLE_SECONDS),
+          max: String(MAX_SIGNAL_CYCLE_SECONDS),
+        },
+      };
+    case 'SIGNAL_CYCLE_STILL_OUT_OF_RANGE':
+      return {
+        key: 'editor.issue.SIGNAL_CYCLE_STILL_OUT_OF_RANGE',
+        params: {
+          intersection: name(a),
+          cycle: String(issue.cycleSeconds ?? ''),
+          original: String(issue.baseCycleSeconds ?? ''),
           min: String(MIN_SIGNAL_CYCLE_SECONDS),
           max: String(MAX_SIGNAL_CYCLE_SECONDS),
         },

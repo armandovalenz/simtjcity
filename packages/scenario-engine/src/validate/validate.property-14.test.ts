@@ -7,6 +7,7 @@ import { arbDefectivePatchSetFor, arbNetworkContext } from '../testing/index.js'
 
 const STEP_5_TO_8 = new Set([
   'SIGNAL_CYCLE_OUT_OF_RANGE',
+  'SIGNAL_CYCLE_STILL_OUT_OF_RANGE',
   'TOPOLOGY_DEAD_END',
   'TRANSIT_ROUTE_UNROUTABLE',
   'TRIPS_MAY_REROUTE',

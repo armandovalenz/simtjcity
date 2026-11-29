@@ -175,6 +175,7 @@ export const SHELL_EDITOR_KEYS: readonly MessageKey[] = [
 ];
 
 export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
+  'editor.issue.SIGNAL_CYCLE_STILL_OUT_OF_RANGE',
   'editor.setup.stepTitle',
   'editor.setup.heading',
   'editor.setup.lead',

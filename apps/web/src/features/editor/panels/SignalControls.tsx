@@ -10,6 +10,7 @@ import {
   MIN_SIGNAL_CYCLE_SECONDS,
   MIN_SIGNAL_PHASE_SECONDS,
 } from '@simtj/contracts';
+import { isGrandfatheredCycle } from '@simtj/scenario-engine';
 import { useId, useState, type ReactElement } from 'react';
 import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
@@ -191,7 +192,11 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
     drafts.get(phaseId) ?? effective?.get(phaseId) ?? fallback;
   const total = info.phases.reduce((sum, p) => sum + durationOf(p.phaseId, p.durationSeconds), 0);
   const baseTotal = info.phases.reduce((sum, p) => sum + p.durationSeconds, 0);
-  const outOfRange = total < MIN_SIGNAL_CYCLE_SECONDS || total > MAX_SIGNAL_CYCLE_SECONDS;
+  // A cycle the network revision already had out of range stays editable unless the change makes
+  // it worse (ED-3, A-30); the validation list then shows a warning instead of this alert.
+  const outOfRange =
+    (total < MIN_SIGNAL_CYCLE_SECONDS || total > MAX_SIGNAL_CYCLE_SECONDS) &&
+    !isGrandfatheredCycle(baseTotal, total);
   const cycleAlert = outOfRange ? (
     <p role="alert" className="m-0 text-sm text-danger-text">
       {te('editor.v2.signal.cycleOut', {

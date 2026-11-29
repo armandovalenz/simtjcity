@@ -1,4 +1,5 @@
 {
+  "editor.issue.SIGNAL_CYCLE_STILL_OUT_OF_RANGE": "The signal cycle at {intersection} is {cycle} seconds, outside the recommended {min} to {max} seconds. It was already {original} seconds in this network and this change does not move it further out of range, so you can still save.",
   "editor.areaMode.banner": "No scenario yet. Create a scenario to plan street changes.",
   "editor.common.cancel": "Cancel",
   "editor.common.labelValue": "{label}: {value}",

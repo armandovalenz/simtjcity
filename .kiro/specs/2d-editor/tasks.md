@@ -151,6 +151,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
   - [x] 5.3 Implement the semantic steps: `src/graph.ts` and `src/validate/{signals,topology,transit,warnings}.ts`
     - Signals: `SIGNAL_CYCLE_OUT_OF_RANGE` with `[junctionId]` only for junctions with a `SET_SIGNAL_PHASE` operation (ED-3).
+    - Signals, amended 2026-11-29 (A-30): a cycle outside the bounds that is on the same side as, and no further out than, an already out-of-range base cycle is the `WARNING` `SIGNAL_CYCLE_STILL_OUT_OF_RANGE`; the `ERROR` message states the resulting and original cycles and the range. Tests: `src/validate/signals.test.ts`.
     - Topology: `TOPOLOGY_DEAD_END` with `[junctionId, ...changed canonical edgeIds incident, sorted]` over vehicle arcs, base versus effective.
     - Transit: `graph.ts` builds the effective adjacency once per call and runs one memoized BFS per distinct source stop edge; `TRANSIT_ROUTE_UNROUTABLE` with `[routeId, fromStopId, toStopId]` and the route `opId` if any; upserted routes always checked; base routes checked when a direction operation exists and reported only when routable in the base.
     - Warnings: one `TRIPS_MAY_REROUTE` `WARNING` per direction operation with `[edgeId]`.

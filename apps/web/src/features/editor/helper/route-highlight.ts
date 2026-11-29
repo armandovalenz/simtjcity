@@ -18,7 +18,9 @@ export function resolveRouteHighlight(
 /** The route IDs of a `highlightTransitRoutes` action, or null for anything else (unknown type, bad shape). */
 export function routeIdsOfAction(action: unknown): readonly string[] | null {
   const parsed = HelperUiActionSchema.safeParse(action);
-  return parsed.success ? parsed.data.routeIds : null;
+  return parsed.success && parsed.data.type === 'highlightTransitRoutes'
+    ? parsed.data.routeIds
+    : null;
 }
 
 /** Bounds `[west, south, east, north]` of the named line features, or null when none has points. */

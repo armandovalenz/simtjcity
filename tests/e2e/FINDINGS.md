@@ -68,3 +68,18 @@ DynamoDB Local images run on `ubuntu-24.04-arm` (not verified).
       - name: E2E default-demand path (Local_Fixture_Mode)
         run: pnpm --filter @simtj/e2e test:default-demand
 ```
+## F-10 The Helper reject route is not in the CDK route table; deployed reject would 404 — infra-agent (ai-planning-agent 18.2, IR-H*)
+Repro: `pnpm --filter infrastructure test --run` → `test/handler-contracts.test.ts` "serves every routed key" fails with
+`handler routes missing from routes.ts: POST /projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject`.
+The `services/api` approval handler dispatches the reject route, `infrastructure/cdk` does not route it. The local Spín slice cannot see this
+(its API is a fake), so a green `test:helper-proposals` does not prove Reject works in a deployed stack.
+## F-11 `pnpm lint` fails on property-run-count overrides in tasks 15 to 20 — contracts-agent, web-shell-agent, map-editor-agent, geo-agent
+Repro: `pnpm lint` → 9 × `WS-PBT … property run-count/seed override 'numRuns' is not allowed (Requirement 7.10)` in
+`packages/contracts/src/ai/helper-proposal.test.ts` (4), `apps/web/src/features/editor/helper/proposal-port-logic.test.ts` (2),
+`apps/web/src/shared/helper/proposal-card-state.property-36.test.ts`, `proposal-strings.property-37.test.ts`,
+`services/api/src/domain/helper-proposals.property.test.ts` (1 each). `testing.md` allows a raised budget only with a stated reason; the rule wants none.
+`pnpm --filter @simtj/e2e lint` itself passes.
+## F-12 Spín slice (task 21.1): what the local run does not prove
+Not proven: the Helper_Proposal_Persister, Patch_Set_Validator and Approval/reject endpoints in `services/api` (replaced by a Contract Fake in
+`helper-proposals/backend.ts`), the planning agent and any model, Cognito signatures, deployed CORS and IAM. Task 21.2 (live test) is written and
+skipped: no deployed Environment was available. See the "Spín proposal slice" section of `README.md`.

@@ -69,6 +69,19 @@ describe('logger (Requirements 18.4, 18.5)', () => {
       ).toThrow(TypeError);
     }
   });
+  it('accepts issue codes on a refusal line and rejects anything but codes', () => {
+    const ok = buildLogLine('warn', 'helper_proposal.refused', {
+      issueCodes: ['SIGNAL_CYCLE_OUT_OF_RANGE', 'UNKNOWN_REFERENCE'],
+    });
+    expect(ok['issueCodes']).toEqual(['SIGNAL_CYCLE_OUT_OF_RANGE', 'UNKNOWN_REFERENCE']);
+    for (const bad of [['has space'], ['lower_case'], 'CODE', Array(11).fill('A'), [1]]) {
+      expect(() =>
+        buildLogLine('warn', 'helper_proposal.refused', {
+          issueCodes: bad,
+        } as unknown as LogFields),
+      ).toThrow(TypeError);
+    }
+  });
   it('rejects a message outside the catalogue', () => {
     expect(() => buildLogLine('info', 'user said hello' as never)).toThrow(/catalogue/);
   });

@@ -202,6 +202,58 @@ describe('persistHelperProposal (17.9 to 17.14)', () => {
     expect(writes(h)).toBe(before);
   });
 
+  it('a WARNING-only validator result does not refuse the proposal', async () => {
+    const { h } = await helperWorld();
+    const out = stored(
+      await persistHelperProposal(
+        deps(h),
+        input({
+          validator: () => [
+            { code: 'TRIPS_MAY_REROUTE', severity: 'WARNING', message: 'm', affectedIds: ['e-1'] },
+            {
+              code: 'CYCLE_ALREADY_OUT_OF_RANGE',
+              severity: 'WARNING',
+              message: 'm',
+              affectedIds: [],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(out.replay).toBe(false);
+    expect(helperPointers(h)).toHaveLength(1);
+  });
+  it('an ERROR next to a WARNING refuses and reports only the ERROR code', async () => {
+    const { h } = await helperWorld();
+    const out = refused(
+      await persistHelperProposal(
+        deps(h),
+        input({
+          draft: draft([phase('op-h1', 0, 0, 5)]),
+          validator: () => [
+            { code: 'TRIPS_MAY_REROUTE', severity: 'WARNING', message: 'm', affectedIds: [] },
+            {
+              code: 'CONFLICTING_OPERATIONS',
+              severity: 'ERROR',
+              message: 'm',
+              affectedIds: ['j-0'],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(out.reasons).toEqual([{ code: 'CONFLICTING_OPERATIONS', ids: ['j-0'] }]);
+  });
+  it('an unresolved signal phase is an UNKNOWN_REFERENCE reason marked PHASE', async () => {
+    const { h } = await helperWorld();
+    const out = refused(
+      await persistHelperProposal(deps(h), input({ draft: draft([phase('op-h1', 0, 9, 30)]) })),
+    );
+    expect(out.reasons).toEqual([{ code: 'UNKNOWN_REFERENCE', detail: 'PHASE', ids: ['phase-9'] }]);
+    expect(proposalFailureMessage('es-MX', out.failure, out.featureIds, out.reasons)).toContain(
+      'fase',
+    );
+  });
   it('a validator that fails closed is PROPOSAL_UNAVAILABLE, not a stored proposal', async () => {
     const { h } = await helperWorld();
     const before = writes(h);

@@ -52,6 +52,8 @@ import {
   scenarioVersionKey,
 } from '../store/items.js';
 import { checksumOf, loadMergeInputs, parseJson } from './approval.js';
+import type { RefusalReason } from './helper-proposal-messages.js';
+import { reasonsFromIssues } from './helper-refusal-reasons.js';
 import type { PatchSetValidator } from './patch-set-validation.js';
 
 const JSON_TYPE = 'application/json';
@@ -93,6 +95,8 @@ export type HelperProposalOutcome =
       readonly failure: HelperProposalFailure;
       /** Feature IDs of a `PROPOSAL_INVALID` refusal, for the fixed message. */
       readonly featureIds: readonly string[];
+      /** Structured reasons of a `PROPOSAL_INVALID` refusal; empty when none is known. */
+      readonly reasons: readonly RefusalReason[];
     };
 
 /** Thrown inside the persister to stop with a refusal. Never leaves this module. */
@@ -101,6 +105,7 @@ class Refusal extends Error {
   constructor(
     readonly failure: HelperProposalFailure,
     readonly featureIds: readonly string[] = [],
+    readonly reasons: readonly RefusalReason[] = [],
   ) {
     super(failure);
   }
@@ -153,9 +158,14 @@ export async function persistHelperProposal(
     return await persist(deps, input);
   } catch (error) {
     if (error instanceof Refusal) {
-      return { kind: 'REFUSED', failure: error.failure, featureIds: error.featureIds };
+      return {
+        kind: 'REFUSED',
+        failure: error.failure,
+        featureIds: error.featureIds,
+        reasons: error.reasons,
+      };
     }
-    return { kind: 'REFUSED', failure: 'PROPOSAL_UNAVAILABLE', featureIds: [] };
+    return { kind: 'REFUSED', failure: 'PROPOSAL_UNAVAILABLE', featureIds: [], reasons: [] };
   }
 }
 
@@ -335,7 +345,16 @@ async function checkMerged(
     const unresolved = references.flatMap((error) =>
       error.code === 'UNKNOWN_REFERENCE' ? [error.unresolvedId] : [],
     );
-    throw new Refusal('PROPOSAL_INVALID', [...new Set(unresolved)]);
+    const reasons: RefusalReason[] = references.map((error) =>
+      error.code === 'UNKNOWN_REFERENCE'
+        ? {
+            code: 'UNKNOWN_REFERENCE',
+            ...(error.path.endsWith('/phaseId') ? { detail: 'PHASE' as const } : {}),
+            ids: [error.unresolvedId],
+          }
+        : { code: error.code, ids: [] },
+    );
+    throw new Refusal('PROPOSAL_INVALID', [...new Set(unresolved)], reasons);
   }
   const errors = input
     .validator(merged.value, index, roads)
@@ -346,7 +365,11 @@ async function checkMerged(
       const operation = issue.opId === undefined ? undefined : byOpId.get(issue.opId);
       return [...issue.affectedIds, ...(operation === undefined ? [] : featureIdsOf(operation))];
     });
-    throw new Refusal('PROPOSAL_INVALID', [...new Set(named)]);
+    throw new Refusal(
+      'PROPOSAL_INVALID',
+      [...new Set(named)],
+      reasonsFromIssues(errors, merged.value, index, roads),
+    );
   }
 }
 

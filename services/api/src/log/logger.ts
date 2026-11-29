@@ -56,7 +56,7 @@ const NUMBER_FIELDS = [
 ] as const;
 
 /** Structured diagnostics fields, validated by shape in `buildLogLine`. */
-const REPLY_FIELDS = ['replyTopLevelKeys', 'replyIssues'] as const;
+const REPLY_FIELDS = ['replyTopLevelKeys', 'replyIssues', 'issueCodes'] as const;
 /** Every key a log line may carry besides `level` and `message`. */
 export const LOG_FIELD_NAMES: ReadonlySet<string> = new Set([
   ...STRING_FIELDS,
@@ -65,6 +65,7 @@ export const LOG_FIELD_NAMES: ReadonlySet<string> = new Set([
 ]);
 const REPLY_KEY = /^[A-Za-z0-9_*]{1,40}$/;
 const REPLY_PATH = /^(\/|(\/[A-Za-z0-9_*]{1,40}){1,64})$/;
+const ISSUE_CODE = /^[A-Z][A-Z0-9_]{0,39}$/;
 const REPLY_CODE = /^[A-Za-z0-9_]{1,40}$/;
 const REPLY_TYPE = /^[a-z]{1,16}$/;
 function checkReplyKeys(value: unknown): readonly string[] {
@@ -74,6 +75,16 @@ function checkReplyKeys(value: unknown): readonly string[] {
     !value.every((k) => typeof k === 'string' && REPLY_KEY.test(k))
   ) {
     throw new TypeError('log field must be an array of safe keys: replyTopLevelKeys');
+  }
+  return value as string[];
+}
+function checkIssueCodes(value: unknown): readonly string[] {
+  if (
+    !Array.isArray(value) ||
+    value.length > 10 ||
+    !value.every((c) => typeof c === 'string' && ISSUE_CODE.test(c))
+  ) {
+    throw new TypeError('log field must be an array of issue codes: issueCodes');
   }
   return value as string[];
 }
@@ -139,6 +150,8 @@ export function buildLogLine(
     if (!LOG_FIELD_NAMES.has(name)) throw new TypeError(`log field not allowed: ${name}`);
     if (name === 'replyTopLevelKeys') {
       line[name] = checkReplyKeys(value);
+    } else if (name === 'issueCodes') {
+      line[name] = checkIssueCodes(value);
     } else if (name === 'replyIssues') {
       line[name] = checkReplyIssues(value);
     } else if (stringFields.has(name)) {

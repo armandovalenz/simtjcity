@@ -2,7 +2,7 @@
 // agent is a FAKE (`FakeHelperAgent`); nothing here is evidence of a live agent run.
 import { parseContract, type HelperChatRequest } from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
-import { PROJECT, T0, reverse } from '../../test/support/approval-world.js';
+import { PROJECT, T0, phase, reverse } from '../../test/support/approval-world.js';
 import {
   ADMIN_SUB,
   USER_A_SUB,
@@ -153,6 +153,40 @@ describe('POST …/ai/helper/chat with a proposal draft', () => {
     expect(helperPointers(h)).toHaveLength(0);
   });
 
+  it('a signal cycle refusal tells the user why and logs the issue codes only', async () => {
+    const { h } = await helperWorld();
+    const agent = new FakeHelperAgent();
+    agent.reply = (rec) => ({
+      sessionId: (rec.request as HelperChatRequest).sessionId,
+      reply: 'I can propose that change.',
+      citations: [],
+      uiActions: [draft([phase('op-h1', 0, 0, 300)])],
+      disclosure: 'AI',
+      correlationId: rec.call.correlationId,
+    });
+    const chat = makeHelperChatRoute(agent, () => [
+      {
+        code: 'SIGNAL_CYCLE_OUT_OF_RANGE',
+        severity: 'ERROR',
+        message: 'The signal cycle at junction j-0 is 3060 seconds',
+        opId: 'op-h1',
+        affectedIds: ['j-0'],
+      },
+    ]);
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(String(out['reply'])).toContain('30');
+    expect(String(out['reply'])).toContain('300');
+    expect(String(out['reply'])).not.toContain('3060');
+    expect(out['uiActions']).toEqual([]);
+    const refusedLine = h.logger.lines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((l) => l['message'] === 'helper_proposal.refused');
+    expect(refusedLine).toMatchObject({
+      failureCategory: 'INVALID',
+      issueCodes: ['SIGNAL_CYCLE_OUT_OF_RANGE'],
+    });
+    expect(JSON.stringify(refusedLine)).not.toContain('3060');
+  });
   it('the daily limit gives PROPOSAL_RATE_LIMITED as HTTP 200, no card, and logs RATE_LIMITED (17.60)', async () => {
     const { h } = await helperWorld();
     h.ports.params.set('maxAiRequestsPerUserPerDay', 1);

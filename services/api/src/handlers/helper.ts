@@ -163,10 +163,18 @@ async function publicReply(
   ctx.deps.logger.log('warn', 'helper_proposal.refused', {
     ...fields,
     failureCategory: refusalCategory(outcome.failure),
+    ...(outcome.reasons.length === 0
+      ? {}
+      : { issueCodes: [...new Set(outcome.reasons.map((reason) => reason.code))].slice(0, 10) }),
   });
   return {
     ...rest,
-    reply: proposalFailureMessage(ctx.body.locale, outcome.failure, outcome.featureIds),
+    reply: proposalFailureMessage(
+      ctx.body.locale,
+      outcome.failure,
+      outcome.featureIds,
+      outcome.reasons,
+    ),
     citations: [],
     uiActions: others,
   };

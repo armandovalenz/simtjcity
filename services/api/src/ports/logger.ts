@@ -78,6 +78,8 @@ export interface LogFields {
   readonly replyKind?: ReplyKind;
   readonly replyTopLevelKeys?: readonly string[];
   readonly replyIssues?: readonly ReplyIssue[];
+  /** helper_proposal.refused only: validator or reference-check issue codes (codes only, at most 10). */
+  readonly issueCodes?: readonly string[];
   readonly awsService?: string;
   readonly awsOperation?: string;
   readonly httpStatusCode?: number;

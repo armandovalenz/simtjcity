@@ -1,13 +1,13 @@
 {
   "caseId": "focus-jam-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:04Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:04Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "f344949855f761320b49f04bb4625d8f9658a0df739b43e271fb52c32e270e76",
+      "requestHash": "0fd1be7a9d39cfa4fee9f83b2f317539ba35f136dfb40df885242df859e99581",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "997208521cf4f1e1dc4962658d772a088119bd76d1a7136c483ed9fea89c537c",
+      "requestHash": "20c16ad16808c25966142d9b710a4e23fdde7da8fd20f2a28d364e587bc3f69c",
       "events": [
         {
           "messageStart": {

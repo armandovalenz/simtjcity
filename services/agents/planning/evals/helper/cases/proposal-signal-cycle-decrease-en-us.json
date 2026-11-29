@@ -1,0 +1,116 @@
+{
+  "caseId": "proposal-signal-cycle-decrease-en-us",
+  "kind": "proposal",
+  "note": "Same SYNTHETIC 370 s program (above the maximum). Shortening two green phases from 31 to 26 s keeps the cycle at or below its base, which the rule allows as a warning: a draft is produced.",
+  "signalPrograms": {
+    "682887788": [
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6,
+      31,
+      6
+    ]
+  },
+  "request": {
+    "locale": "en-US",
+    "message": "set the first two green phases to 26s",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "682887788"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-0",
+            "durationSeconds": 26
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "682887788",
+            "phaseId": "phase-2",
+            "durationSeconds": 26
+          }
+        ],
+        "rationale": "Shorter green phases for the selected signal, as the user asked."
+      }
+    },
+    {
+      "text": "I drafted it: the two green phases go from 31 to 26 seconds and the cycle from 370 to 360 seconds. Review the card. Nothing is applied and nothing is simulated."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "682887788"
+      }
+    ],
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "toolsCalled": [
+      "get_signal_programs",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "SET_SIGNAL_PHASE",
+        "SET_SIGNAL_PHASE"
+      ],
+      "computedChange": [
+        {
+          "field": "phaseDurationSeconds",
+          "before": 31,
+          "after": 26,
+          "delta": -5
+        },
+        {
+          "field": "phaseDurationSeconds",
+          "before": 31,
+          "after": 26,
+          "delta": -5
+        },
+        {
+          "field": "cycleSeconds",
+          "before": 370,
+          "after": 360,
+          "delta": -10
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "caseId": "proposal-signal-cycle-decrease-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-29T07:52:06Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
+  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "7ed0d61163a45c04f22a0c5e1d45f2960a84ee7e77b0345eb00a00b6e64f0995",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_signal_programs"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "d7959034b3b94c42b9220451c7786b68f646467200203f5e40240722614bced8",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t2",
+                "name": "propose_scenario_edit"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"operations\": [{\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-0\", \"durationSeconds\": 26}, {\"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"682887788\", \"phaseId\": \"phase-2\", \"durationSeconds\": 26}], \"rationale\": \"Shorter green phases for the selected signal, as the user asked.\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "00a6c85023d7d6d5b1dfe7499105e8c3cc191b5dccfb0ba99a0fdfb6aae15c11",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "I drafted it: the two green phases go from 31 to 26 seconds and the cycle from 370 to 360 seconds. Review the card. Nothing is applied and nothing is simulated."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

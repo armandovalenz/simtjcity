@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-direction-reverse-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:06Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:06Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a8f4d6aac8904e2abcde8fc54bda8e1c18581bb45a3d7ca53dec195db693f422",
+      "requestHash": "c06889030a2202a7d6f271fe9302e283fb56bebbe8f73151713cc1e12db736dc",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "6b9078086917e9c8ebb2aa72c723972ec21efd37711b68a530e5c72cac282e72",
+      "requestHash": "eb41f03a3bcf6f2ea30a1e82872bde82bd4968badc40e71cb74642c721dedf80",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "dcc31aa16694e35deccb8ce58d346033a433c29ce74d2d312f21472b1a63964c",
+      "requestHash": "644d0fb64d052670a828c084200e84f361f137756c8dc75edcad3047c3a6cf65",
       "events": [
         {
           "messageStart": {

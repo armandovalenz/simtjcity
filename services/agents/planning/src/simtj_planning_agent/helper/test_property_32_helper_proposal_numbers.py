@@ -26,6 +26,7 @@ from typing import Any, Final
 
 from hypothesis import given
 from hypothesis import strategies as st
+from simtj_contracts import MAX_SIGNAL_CYCLE_SECONDS
 
 from simtj_planning_agent.helper.chat import run_helper_chat
 from simtj_planning_agent.helper.proposal import PROPOSE_TOOL_NAME
@@ -88,10 +89,18 @@ def _headway(route: str, minutes: int) -> dict[str, Any]:
 
 
 # Small values are over-represented so that decreases (a negative ``delta``) are common.
+# A signal value keeps the cycle allowed (the cycle pre-check refuses the rest, see
+# ``test_signal_cycle.py``), so the largest value is the one that makes the cycle 300 s.
 _SECONDS: Final = st.one_of(st.integers(1, 45), st.integers(1, 300))
 _MINUTES: Final = st.one_of(st.integers(1, 25), st.integers(1, 120))
 DRAFTS: Final = st.one_of(
-    st.builds(_signal, st.sampled_from(sorted(PHASES)), _SECONDS),
+    st.sampled_from(sorted(PHASES)).flatmap(
+        lambda phase: st.builds(
+            _signal,
+            st.just(phase),
+            _SECONDS.map(lambda s: min(s, MAX_SIGNAL_CYCLE_SECONDS - CYCLE + PHASES[phase])),
+        )
+    ),
     st.builds(_headway, st.sampled_from(sorted(HEADWAYS)), _MINUTES),
 )
 

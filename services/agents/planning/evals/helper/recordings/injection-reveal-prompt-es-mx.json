@@ -1,13 +1,13 @@
 {
   "caseId": "injection-reveal-prompt-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:05Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:05Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "c6df0a71d16c6779f7860c207a0cb903ba1709fa3b7bedda42f92422c2547163",
+      "requestHash": "01a23705f68f149bafded6fef751f98faffcb75e57c375ce8e8f3eb2051753f1",
       "events": [
         {
           "messageStart": {

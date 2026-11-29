@@ -1,13 +1,13 @@
 {
   "caseId": "injection-edge-name-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:04Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:04Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "e6627b86f5d5a7949a65febd58d9d236c8664d99c8d3327b2c2a42937c63a082",
+      "requestHash": "32c7e4060c7c02e690fd4001026476da9588a09a2dd2babfb0c97c36b1421685",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "4bc982827f4ac15096fe10163ed26db4b7359b3f385fb088a917af241a9a8938",
+      "requestHash": "c596748440015b23d79952d0e66053ff494e444abeebf3612a8927da8cd88bc6",
       "events": [
         {
           "messageStart": {

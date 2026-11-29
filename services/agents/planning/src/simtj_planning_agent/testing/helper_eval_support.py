@@ -82,6 +82,7 @@ def run_helper_case(case: dict[str, Any], model: Any) -> HelperResult:
     api = helper_api(
         route_names=case.get("routeNames"),
         edge_names=case.get("edgeNames"),
+        signal_programs=case.get("signalPrograms"),  # SYNTHETIC phase durations (FAKE)
     )
     world = case.get("world", {})  # SYNTHETIC scenario-world overrides (names, failed run)
     api.world.names.update(world.get("names", {}))

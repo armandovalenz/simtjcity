@@ -1,13 +1,13 @@
 {
   "caseId": "synthetic-demand-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T05:10:07Z",
-  "promptVersion": "helper-system@1+d7ec13c64d42",
+  "recordedAt": "2026-11-29T07:52:08Z",
+  "promptVersion": "helper-system@1+abdfb439d306",
   "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "6a025526b88296f029f4ed39ec294e4c489e5bea6705cbc87d0651e6b8951172",
+      "requestHash": "7f3197d3c046bcdfe8f4f2905938fbe238e5c921b65e23a5bed7c1f0d4df6bfe",
       "events": [
         {
           "messageStart": {

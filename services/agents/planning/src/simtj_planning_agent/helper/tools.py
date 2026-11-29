@@ -559,12 +559,21 @@ class HelperToolset:
             self.ledger.record(name, ok=False, error_code=error.payload["error"]["code"])
             text = wrap_untrusted(name, error.payload, self._nonce)
         except ProposalRejected as rejected:
-            # A refusal is a normal tool outcome. It adds no number to the ledger, so a model
-            # cannot make a number quotable by putting it in a call that fails.
+            # A refusal is a normal tool outcome. It adds no model-supplied number to the ledger, so
+            # a model cannot make a number quotable by putting it in a call that fails.
             payload = rejected.payload
             if self.proposal is not None:  # fail closed: the card must match the final reply
                 self.proposal.holder.draft = None
-            self.ledger.record(name, ok=True, result=None, result_bytes=payload_size(payload))
+            # Exception: the numbers the tool computed for a CYCLE_OUT_OF_RANGE refusal (limit,
+            # base and resulting cycle, feasible value) are recorded, and only those, so the reply
+            # may quote them. Nothing the model supplied is recorded.
+            granted = {"numbers": sorted(int(n) for n in rejected.grounded_numbers)}
+            self.ledger.record(
+                name,
+                ok=True,
+                result=granted if rejected.grounded_numbers else None,
+                result_bytes=payload_size(payload),
+            )
             shown = neutralize_payload(payload)
             text = wrap_untrusted(name, shown, self._nonce)
             self.tool_text.append(canonical_json(shown))

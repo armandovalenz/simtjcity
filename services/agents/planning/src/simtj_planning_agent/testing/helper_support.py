@@ -60,8 +60,13 @@ def helper_api(
     members: Sequence[str] = (SUB_A,),
     route_names: Mapping[str, str] | None = None,
     edge_names: Mapping[str, str] | None = None,
+    signal_programs: Mapping[str, Sequence[int]] | None = None,
 ) -> FixtureApi:
-    """``route_names`` / ``edge_names`` override SYNTHETIC names (adversarial tests use them)."""
+    """``route_names`` / ``edge_names`` override SYNTHETIC names (adversarial tests use them).
+
+    ``signal_programs`` maps a junction id to SYNTHETIC phase durations (``phase-0``, ``phase-1``,
+    ...). A junction that is not in the fixture is added as a signalized junction (FAKE data).
+    """
     api = FixtureApi()
     for sub in members:
         api.add_caller(make_token(sub), sub, "simtj-scenario-admin")
@@ -74,6 +79,14 @@ def helper_api(
     for feature in doc["features"]:
         if feature["id"] in (edge_names or {}):
             feature["properties"]["name"] = (edge_names or {})[feature["id"]]
+    for junction_id, durations in (signal_programs or {}).items():
+        phases = [{"phaseId": f"phase-{i}", "durationSeconds": d} for i, d in enumerate(durations)]
+        found = next((f for f in doc["features"] if f["id"] == junction_id), None)
+        if found is None:
+            template = next(f for f in doc["features"] if f["properties"]["kind"] == "junction")
+            found = {**template, "id": junction_id, "properties": dict(template["properties"])}
+            doc["features"].append(found)
+        found["properties"] = {**found["properties"], "signalized": True, "signalPhases": phases}
     stop_ids = [s for route in ROUTES.values() for s in route["stops"]]
     doc["features"] += [
         {"id": sid, "properties": {"kind": "stop", "edgeId": edge_ids[i]}}

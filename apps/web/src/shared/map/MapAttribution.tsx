@@ -21,7 +21,7 @@ export function MapAttribution(): ReactElement {
         display: 'flex',
         gap: '8px',
         padding: '2px 8px',
-        fontSize: '12px',
+        fontSize: '0.75rem',
         color: 'var(--on-surface)',
         background: 'var(--surface-raised)',
       }}

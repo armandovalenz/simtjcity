@@ -90,7 +90,7 @@ export function MapChrome(): ReactElement | null {
         data-testid="area-chip"
         className="pointer-events-none absolute left-3 top-3 z-10 max-w-[60%] rounded-md border border-line bg-raised px-3 py-1 shadow-md"
       >
-        <p className="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">
+        <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted">
           {te('editor.v3.chrome.area')}
         </p>
         <p className="m-0 truncate text-sm font-semibold text-on-surface">{area.area.name}</p>
@@ -114,7 +114,7 @@ export function MapChrome(): ReactElement | null {
       <MapKey />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-2 left-2 z-10 flex items-end gap-3 text-[11px] text-on-surface"
+        className="pointer-events-none absolute bottom-2 left-2 z-10 flex items-end gap-3 text-xs text-on-surface"
       >
         <div data-testid="scale-bar" className="rounded bg-raised/90 px-2 py-1 shadow-sm">
           <div

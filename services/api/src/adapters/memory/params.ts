@@ -2,7 +2,10 @@ import type { Params } from '../../ports/services.js';
 import type { LimitName } from '../../ports/types.js';
 
 /** Defaults of the numeric limits (D-01: study areas are capped at 4 km²). */
-export const DEFAULT_LIMITS: Readonly<Record<LimitName, number>> = { maxStudyAreaKm2: 4 };
+export const DEFAULT_LIMITS: Readonly<Record<LimitName, number>> = {
+  maxStudyAreaKm2: 4,
+  maxAiRequestsPerUserPerDay: 30,
+};
 
 /** Parameter store fake. It never caches: every `getNumber` reads the current value. */
 export class FakeParams implements Params {

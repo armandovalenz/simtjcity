@@ -105,7 +105,7 @@ function messageOfCode(code: string): string {
 const checksumOf = (bytes: Uint8Array): `sha256:${string}` => `sha256:${sha256Hex(bytes)}`;
 
 /** `VERSION_CONFLICT` naming the head that is stored now (5.2). */
-function versionConflict(currentHeadVersionId: string): DomainError {
+export function versionConflict(currentHeadVersionId: string): DomainError {
   return new DomainError(
     'VERSION_CONFLICT',
     [],

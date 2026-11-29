@@ -30,17 +30,19 @@ import {
 import { RoadsFeatureCollectionSchema, type RoadsFeatureCollection } from '@simtj/geospatial';
 import { DomainError } from '../http/errors.js';
 import type { Blob } from '../ports/blob.js';
-import { fromItem, scenarioKey, scenarioVersionKey } from '../store/items.js';
+import { fromItem, proposalPointerKey, scenarioKey, scenarioVersionKey } from '../store/items.js';
+import { readDecision, recordAccepted } from './proposal-decisions.js';
 import type { PatchSetIssue, PatchSetValidator } from './patch-set-validation.js';
-import { writeVersion, type ReservationHooks, type VersionDeps } from './versions.js';
+import {
+  versionConflict,
+  writeVersion,
+  type ReservationHooks,
+  type VersionDeps,
+} from './versions.js';
 
 const MAX_FIELD_MESSAGE = 500;
 
-/** `PK = PROPOSAL#<proposalId>`, `SK = META` (GP-16). Owned by `ai-planning-agent`. */
-export const proposalPointerKey = (proposalId: string) => ({
-  PK: `PROPOSAL#${proposalId}`,
-  SK: 'META',
-});
+export { proposalPointerKey };
 
 export interface ApprovalInput extends ReservationHooks {
   readonly projectId: string;
@@ -49,13 +51,17 @@ export interface ApprovalInput extends ReservationHooks {
   readonly sub: string;
   readonly request: ApproveCandidateRequest;
   readonly validator: PatchSetValidator;
+  /** The request's correlation ID, recorded in the Decision_Record of a Helper proposal (17.53). */
+  readonly correlationId: string;
+  /** Called, without any value, when the Decision_Record of an accepted Helper proposal is lost (17.34). */
+  readonly onDecisionRecordFailed?: () => void;
   /** Called, without any value, when the Source_Version object fails its checksum (23.11). */
   readonly onSourceChecksumMismatch?: () => void;
 }
 
-const checksumOf = (bytes: Uint8Array): `sha256:${string}` => `sha256:${sha256Hex(bytes)}`;
+export const checksumOf = (bytes: Uint8Array): `sha256:${string}` => `sha256:${sha256Hex(bytes)}`;
 
-function parseJson(bytes: Uint8Array): unknown {
+export function parseJson(bytes: Uint8Array): unknown {
   try {
     return JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
   } catch {
@@ -73,7 +79,7 @@ function proposalInvalid(): DomainError {
   ]);
 }
 
-async function loadMergeInputs(
+export async function loadMergeInputs(
   blob: Blob,
   scenario: Scenario,
 ): Promise<{ index: NetworkIdIndex; roads: RoadsFeatureCollection }> {
@@ -149,6 +155,12 @@ export async function approveCandidate(
   // 4. The candidate; absent gives the same 404 (23.2).
   const candidate = proposal.candidates.find((c) => c.candidateId === input.candidateId);
   if (candidate === undefined) throw new DomainError('NOT_FOUND');
+  // 4b. A Helper proposal: a rejected candidate cannot be accepted (17.34).
+  const isHelperProposal = proposal.origin === 'HELPER_CHAT';
+  if (isHelperProposal) {
+    const decided = await readDecision(db, input.proposalId, input.candidateId);
+    if (decided?.decision === 'REJECTED') throw new DomainError('PROPOSAL_DECIDED');
+  }
 
   // 5. Scenario and Source_Version, consistent reads (GP-17).
   const scenarioItem = await db.get(scenarioKey(projectId, scenarioId), { consistent: true });
@@ -159,6 +171,13 @@ export async function approveCandidate(
     { consistent: true },
   );
   if (sourceItem === null) throw new DomainError('NOT_FOUND');
+  // A Helper proposal is accepted only on the version it was made for (17.31).
+  if (
+    isHelperProposal &&
+    input.request.expectedHeadVersionId !== proposal.sourceScenarioVersionId
+  ) {
+    throw versionConflict(scenario.headVersionId);
+  }
   const source = fromItem('ScenarioVersion', sourceItem);
   if (source.projectId !== projectId) throw new DomainError('NOT_FOUND');
   // The proposal was made over a network revision this scenario no longer uses.
@@ -215,7 +234,7 @@ export async function approveCandidate(
   }
 
   // 7. The single write path. Parent is the Source_Version; `writeVersion` guards the head (23.8).
-  return writeVersion(deps, {
+  const version = await writeVersion(deps, {
     projectId,
     scenario,
     parent: source,
@@ -232,4 +251,17 @@ export async function approveCandidate(
     ...(input.reserved === undefined ? {} : { reserved: input.reserved }),
     ...(input.saveReserved === undefined ? {} : { saveReserved: input.saveReserved }),
   });
+  // 8. Best-effort ACCEPTED marker of a Helper proposal. It never fails the approval (17.34).
+  if (isHelperProposal) {
+    const recorded = await recordAccepted(db, {
+      projectId,
+      proposalId: input.proposalId,
+      candidateId: input.candidateId,
+      sub: input.sub,
+      decidedAt: deps.clock.now().toISOString(),
+      correlationId: input.correlationId,
+    });
+    if (!recorded) input.onDecisionRecordFailed?.();
+  }
+  return version;
 }

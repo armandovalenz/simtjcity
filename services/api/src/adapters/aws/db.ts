@@ -154,7 +154,7 @@ export class AwsDb implements Db {
 
   async update(key: Key, update: UpdateSpec, cond?: Condition): Promise<Item> {
     const b = new ExpressionBuilder();
-    const updateExpression = compileUpdate(update.set, update.remove, b);
+    const updateExpression = compileUpdate(update.set, update.remove, b, update.add);
     const condition = this.condition(cond, b);
     try {
       const out = await this.client.send(
@@ -238,7 +238,7 @@ export class AwsDb implements Db {
         };
       }
       case 'update': {
-        const updateExpression = compileUpdate(op.update.set, op.update.remove, b);
+        const updateExpression = compileUpdate(op.update.set, op.update.remove, b, op.update.add);
         const condition = this.condition(op.cond, b);
         return {
           Update: {

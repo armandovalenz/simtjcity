@@ -126,7 +126,11 @@ export function agentFailureCategory(
  * fails any check is `INVALID_RESPONSE`; it is never repaired.
  */
 export function checkAgentReply<
-  N extends 'HelperChatResponse' | 'HelperMemoryListResponse' | 'HelperMemoryClearResponse',
+  N extends
+    | 'HelperChatResponse'
+    | 'HelperAgentChatResponse'
+    | 'HelperMemoryListResponse'
+    | 'HelperMemoryClearResponse',
 >(
   name: N,
   raw: unknown,
@@ -218,7 +222,11 @@ function valueAt(raw: unknown, path: readonly PropertyKey[]): unknown {
  * copies a message: those can hold agent or user text.
  */
 export function replyDiagnostics(
-  name: 'HelperChatResponse' | 'HelperMemoryListResponse' | 'HelperMemoryClearResponse',
+  name:
+    | 'HelperChatResponse'
+    | 'HelperAgentChatResponse'
+    | 'HelperMemoryListResponse'
+    | 'HelperMemoryClearResponse',
   raw: unknown,
 ): ReplyDiagnostics {
   const replyKind = kindOf(raw);

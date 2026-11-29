@@ -26,6 +26,8 @@ export type Condition =
 export interface UpdateSpec {
   readonly set?: Readonly<Record<string, unknown>>;
   readonly remove?: readonly string[];
+  /** `ADD attribute :n` for a number: creates the attribute at `n` when it is absent. */
+  readonly add?: Readonly<Record<string, number>>;
   readonly table?: TableName;
 }
 
@@ -56,7 +58,7 @@ export type TransactOp =
     };
 
 /** Names of the numeric limits read per request from SSM Parameter Store. */
-export type LimitName = 'maxStudyAreaKm2';
+export type LimitName = 'maxStudyAreaKm2' | 'maxAiRequestsPerUserPerDay';
 
 export type { IdPrefix } from '@simtj/contracts';
 

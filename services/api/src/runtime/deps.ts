@@ -35,6 +35,20 @@ function unavailable(port: string): object {
   );
 }
 
+/** A port that is built on first use, so a missing environment value fails that call only. */
+function lazy<T extends object>(build: () => T): T {
+  let instance: T | undefined;
+  return new Proxy({} as T, {
+    get(_target, property) {
+      instance ??= build();
+      const value: unknown = Reflect.get(instance, property, instance);
+      return typeof value === 'function'
+        ? (value as (...a: unknown[]) => unknown).bind(instance)
+        : value;
+    },
+  });
+}
+
 /** `PROJECTS_TABLE`, `SIMULATIONS_TABLE`, `PROJECT_ITEMS_INDEX_NAME`, `USER_POOL_ID`. */
 export function createProjectComponentDeps(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -229,7 +243,10 @@ export function createDefaultDemandComponentDeps(
 /**
  * `helper` component: `PROJECTS_TABLE`, `SIMULATIONS_TABLE`, `PROJECT_ITEMS_INDEX_NAME` (project
  * access and the idempotency record), plus `PLANNING_RUNTIME_ARN` and the optional
- * `HELPER_AGENT_TIMEOUT_MS`, read when the first request builds the agent client.
+ * `HELPER_AGENT_TIMEOUT_MS`, read when the first request builds the agent client. A proposal
+ * also needs `ARTIFACT_BUCKET` and `MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM` (the SSM parameter
+ * name), read when the first proposal is stored; without them the proposal is refused with
+ * `PROPOSAL_UNAVAILABLE` and chat, memory and every other reply keep working.
  */
 export function createHelperComponentDeps(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -246,10 +263,20 @@ export function createHelperComponentDeps(
     clock,
     ids: new UlidIds(clock, () => randomBytes(4).readUInt32BE(0) / 4294967296),
     logger: createLogger(),
-    blob: unavailable('blob') as Blob,
+    blob: lazy(
+      () => new AwsBlob({ client: new S3Client({}), bucket: requireEnv(env, 'ARTIFACT_BUCKET') }),
+    ),
     cognito: unavailable('cognito') as Deps['cognito'],
     jobs: unavailable('jobs') as Jobs,
     invoker: unavailable('invoker') as Invoker,
-    params: unavailable('params') as Params,
+    params: lazy(
+      () =>
+        new AwsParams({
+          client: new SSMClient({}),
+          parameterNames: {
+            maxAiRequestsPerUserPerDay: requireEnv(env, 'MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM'),
+          },
+        }),
+    ),
   };
 }

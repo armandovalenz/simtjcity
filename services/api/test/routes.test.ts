@@ -82,6 +82,12 @@ const ROUTE_TABLE: readonly Expected[] = [
     'proposal.approve',
     true,
   ),
+  row(
+    'approval',
+    `POST ${P}/ai/proposals/{proposalId}/candidates/{candidateId}/reject`,
+    'proposal.approve',
+    true,
+  ),
   row('helper', `POST ${P}/ai/helper/chat`, HELPER_PERMISSION, true),
   row('helper', `GET ${P}/ai/helper/memory`, HELPER_PERMISSION),
   row('helper', `POST ${P}/ai/helper/memory/clear`, HELPER_PERMISSION, true),

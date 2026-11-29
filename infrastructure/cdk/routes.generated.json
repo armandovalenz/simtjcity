@@ -128,6 +128,12 @@
       "agentThrottle": false
     },
     {
+      "method": "POST",
+      "path": "/projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject",
+      "component": "approval",
+      "agentThrottle": false
+    },
+    {
       "method": "GET",
       "path": "/projects/{projectId}/areas",
       "component": "area",

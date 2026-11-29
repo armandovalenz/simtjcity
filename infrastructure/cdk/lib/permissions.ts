@@ -1480,6 +1480,82 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestId: 'IR-045',
     reason: 'Invoke the planning runtime and its endpoints only (3.9).',
   },
+  // `helper` persists a Helper_Proposal (Requirement 17, tasks 18.1 and 18.2). The artifact is the
+  // `aiResultKey` object; the pointer and the daily counter are written in one transaction, so
+  // each item needs its own leading-keys-scoped action (no ConditionCheckItem is used).
+  {
+    component: 'helper',
+    actions: [S3A.put],
+    resources: [s3('planningResult')],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-046',
+    reason: 'Write the Helper_Proposal artifact (aiResultKey only, put-if-absent).',
+  },
+  {
+    // The key it wrote: cleanup of this call's artifact after a cancelled transaction.
+    component: 'helper',
+    actions: [S3A.del],
+    resources: [s3('planningResult')],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-046',
+    reason: 'Self-cleanup of the artifact this call wrote when the pointer transaction cancels.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.put],
+    resources: [table('projects')],
+    conditions: leadingKeys('PROPOSAL#*'),
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-046',
+    reason:
+      'Conditional PutItem of the PROPOSAL# pointer (attribute_not_exists) in the persist transaction.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.update],
+    resources: [table('projects')],
+    conditions: leadingKeys('AIRATE#*'),
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-047',
+    reason:
+      'Increment the AIRATE#<sub>/DAY# counter in the same transaction as the pointer (Req 9 condition).',
+  },
+  {
+    component: 'helper',
+    actions: ['ssm:GetParameter'],
+    resources: [limits(['maxAiRequestsPerUserPerDay'])],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-047',
+    reason: 'Read the AI request rate limit for the Helper_Proposal daily count.',
+  },
+  // `helper` persist-path reads (IR-048), mirroring the `approval` reads (A-48, 3.14) but scoped
+  // to the exact keys: the scenario/version items, the proposal item, the proposal artifact,
+  // the network id index and roads, and the source version patch set. No ListBucket: `approval`
+  // holds none either.
+  {
+    component: 'helper',
+    actions: [DDB.get],
+    resources: [table('projects')],
+    conditions: leadingKeys('PROJECT#*', 'SCENARIO#*', 'PROPOSAL#*'),
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-048',
+    reason:
+      'GetItem of the project, scenario version and PROPOSAL#/META items the Helper_Proposal persist path reads.',
+  },
+  {
+    component: 'helper',
+    actions: [S3A.get],
+    resources: [
+      s3('planningResult'),
+      s3('networkRevision/*/network-id-index.json'),
+      s3('networkRevision/*/roads.geojson'),
+      s3('scenarioVersion/*/interventions.json'),
+    ],
+    requestingSpec: 'ai-planning-agent',
+    requestId: 'IR-048',
+    reason:
+      'Read the proposal artifact, the network id index and roads, and the source-version patch set.',
+  },
   {
     component: 'planning-api',
     actions: [DDB.get, DDB.query, DDB.put, DDB.update],
@@ -2134,6 +2210,7 @@ const ALLOWED_NARROW_DELETE: Readonly<Record<string, ReadonlySet<S3PatternName>>
   'run-create': new Set<S3PatternName>(['runInputs']),
   'demand-build-task': new Set<S3PatternName>(['demand']),
   'planning-worker': new Set<S3PatternName>(['planningResult']),
+  helper: new Set<S3PatternName>(['planningResult']),
   'evaluation-worker': new Set<S3PatternName>(['evaluationReport']),
 };
 

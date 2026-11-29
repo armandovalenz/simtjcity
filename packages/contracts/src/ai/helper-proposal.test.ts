@@ -16,6 +16,8 @@
 //
 // Validates: DC-55 (AI Helper scenario edit proposals); ai-planning-agent Requirement 17.5,
 // 17.10, 17.11, 17.18, 17.34, 17.55, 17.60.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -31,6 +33,7 @@ import {
   parseContract,
   type ContractName,
 } from '../index.js';
+import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
 import {
   candidateDecisionArbitrary,
   helperAgentChatResponseArbitrary,
@@ -63,8 +66,19 @@ function clone<T>(value: T): T {
 }
 type Doc = Record<string, unknown>;
 
-const REVIEW = fc.sample(helperReviewScenarioProposalActionArbitrary, { numRuns: 1, seed: 7 })[0] as Doc;
-const DRAFT = fc.sample(helperProposeScenarioEditActionArbitrary, { numRuns: 1, seed: 7 })[0] as Doc;
+// Fixed documents come from the committed valid fixtures, so no per-test fast-check run count
+// or seed is needed (Requirement 7.10).
+function fixture(contract: string, version: string, file: string): Doc {
+  return JSON.parse(
+    readFileSync(join(CONTRACT_FIXTURES_DIR, 'valid', contract, version, file), 'utf8'),
+  ) as Doc;
+}
+const REVIEW = fixture(
+  'helper-review-scenario-proposal-action',
+  'unversioned',
+  'example-review-action.json',
+);
+const DRAFT = fixture('helper-propose-scenario-edit-action', 'unversioned', 'example-draft.json');
 const ENVELOPE = {
   sessionId: 'session-0123456789abcdef',
   reply: 'I prepared a proposal.',
@@ -73,18 +87,12 @@ const ENVELOPE = {
   correlationId: '11111111-2222-3333-4444-555555555555',
 };
 const HELPER_PROPOSAL = (): Doc =>
-  clone(
-    fc.sample(planningProposalArbitrary, { numRuns: 200, seed: 3 }).find(
-      (p) => (p as Doc)['origin'] === 'HELPER_CHAT',
-    ) as Doc,
-  );
-const PLANNING_PROPOSAL = (): Doc =>
-  clone(
-    fc.sample(planningProposalArbitrary, { numRuns: 200, seed: 3 }).find(
-      (p) => (p as Doc)['origin'] === undefined,
-    ) as Doc,
-  );
-
+  fixture('planning-proposal', '1.1.0', 'helper-chat-proposal-without-goal.json');
+// A proposal with no `origin` is a planning-request proposal and carries a goal.
+const PLANNING_PROPOSAL = (): Doc => ({
+  ...fixture('planning-proposal', '1.0.0', 'example-planning-proposal.json'),
+  schemaVersion: '1.1.0',
+});
 describe('constants and registration (DC-55)', () => {
   it('lists the public and the agent-internal action types', () => {
     expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'reviewScenarioProposal']);
@@ -214,7 +222,9 @@ describe('properties (DC-55)', () => {
           const pairs = fieldPairs('HelperChatResponse', two);
           const tooMany = actions.length + 2 > 5;
           if (!tooMany) {
-            expect(pairs).toEqual([[`/uiActions/${String(actions.length + 1)}`, 'INVARIANT_VIOLATED']]);
+            expect(pairs).toEqual([
+              [`/uiActions/${String(actions.length + 1)}`, 'INVARIANT_VIOLATED'],
+            ]);
           }
         },
       ),

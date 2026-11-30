@@ -23,6 +23,9 @@ export const LOG_MESSAGES = [
   'helper_proposal.decided',
   'helper_delegation.requested',
   'helper_delegation.failed',
+  'recommendation.stored',
+  'recommendation.failed',
+  'recommendation.deleted',
 ] as const;
 
 export type LogMessage = (typeof LOG_MESSAGES)[number];
@@ -68,6 +71,9 @@ export interface LogFields {
   readonly delegationRequestId?: string;
   /** helper_delegation.* only: the scenario stage the server derived. */
   readonly scenarioStage?: string;
+  /** recommendation.* only: the durable record and the request it came from. */
+  readonly recommendationId?: string;
+  readonly sourceRequestId?: string;
   readonly candidateId?: string;
   readonly durationMs?: number;
   readonly outcome?: string;

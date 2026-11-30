@@ -27,8 +27,8 @@ import { FakeHelperAgent } from '../adapters/memory/helper-agent.js';
 import { FakeHelperDelegationGateway } from '../adapters/memory/helper-delegation.js';
 import { HELPER_DELEGATION_MESSAGES } from '../domain/helper-delegation-messages.js';
 import { deriveScenarioStage } from '../domain/helper-delegation.js';
-import type { DelegationRun } from '../ports/helper-delegation.js';
-import { makeHelperChatRoute } from './helper.js';
+import { DelegationGatewayError, type DelegationRun } from '../ports/helper-delegation.js';
+import { awsGatewayFromEnv, makeHelperChatRoute } from './helper.js';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const RUN_A = 'run-01aaaa';
@@ -566,5 +566,102 @@ describe('deriveScenarioStage', () => {
     ],
   ] as const)('%s gives %s', (_name, runs, stage) => {
     expect(deriveScenarioStage({ runs, ...args }).stage).toBe(stage);
+  });
+});
+
+describe('a gateway whose request code counts the daily limit', () => {
+  function enforcing() {
+    const gateway = new FakeHelperDelegationGateway();
+    gateway.enforcesDailyLimit = true;
+    return gateway;
+  }
+
+  it('is not counted a second time by the Helper_API, and forwards the caller token and role', async () => {
+    const { h } = await helperWorld();
+    const gateway = enforcing();
+    const { chat } = setup([planning()], { gateway });
+    h.ports.params.getNumber = () => Promise.reject(new Error('limit must not be read here'));
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(types(out)).toEqual(['showDelegation']);
+    expect(await counterOf(h, ADMIN_SUB)).toBe(0);
+    expect(gateway.planningRequests[0]).toMatchObject({
+      accessToken: 'opaque-access-token-1',
+      callerRole: 'simtj-admin',
+    });
+  });
+
+  it.each([
+    ['RATE_LIMITED', 'DELEGATION_RATE_LIMITED'],
+    ['NOT_ALLOWED', 'DELEGATION_NOT_ALLOWED'],
+    ['INVALID', 'DELEGATION_INVALID'],
+    ['UNAVAILABLE', 'DELEGATION_UNAVAILABLE'],
+  ] as const)('maps a %s gateway refusal to %s and starts no card', async (kind, failure) => {
+    const { h } = await helperWorld();
+    const gateway = enforcing();
+    gateway.createPlanningRequest = () => Promise.reject(new DelegationGatewayError(kind));
+    const { chat } = setup([planning()], { gateway });
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'][failure]);
+    expect(out['uiActions']).toEqual([]);
+    expect(out['delegation']).toBeUndefined();
+  });
+
+  it('maps an evaluation refusal the same way', async () => {
+    const { h } = await helperWorld();
+    const gateway = enforcing();
+    twoRuns(gateway);
+    gateway.createEvaluationRequest = () =>
+      Promise.reject(new DelegationGatewayError('NOT_ALLOWED'));
+    const { chat } = setup([evaluation()], { gateway });
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_NOT_ALLOWED);
+  });
+});
+
+describe('the production gateway wiring', () => {
+  it('builds a gateway only when both request Lambdas are named', async () => {
+    const { h } = await helperWorld();
+    expect(awsGatewayFromEnv(h.ports.db, {})).toBeUndefined();
+    expect(awsGatewayFromEnv(h.ports.db, { PLANNING_API_FUNCTION: 'p' })).toBeUndefined();
+    const gateway = awsGatewayFromEnv(h.ports.db, {
+      PLANNING_API_FUNCTION: 'p',
+      EVALUATION_API_FUNCTION: 'e',
+    });
+    expect(gateway?.enforcesDailyLimit).toBe(true);
+  });
+
+  it('chat answers DELEGATION_UNAVAILABLE with the flag on and no gateway, and starts a card once a gateway exists', async () => {
+    const { h } = await helperWorld();
+    const agent = new FakeHelperAgent();
+    agent.reply = (rec) => ({
+      sessionId: (rec.request as HelperChatRequest).sessionId,
+      reply: 'Handing over.',
+      citations: [],
+      uiActions: [planning()],
+      disclosure: 'AI',
+      correlationId: rec.call.correlationId,
+    });
+    const on = makeHelperChatRoute(agent, noIssues, {
+      enabled: () => true,
+      createGateway: (db) => awsGatewayFromEnv(db, {}),
+    });
+    expect(json(await on(chatEvent(), h.deps))['reply']).toBe(
+      HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_UNAVAILABLE,
+    );
+    const withGateway = makeHelperChatRoute(agent, noIssues, {
+      enabled: () => true,
+      createGateway: () => {
+        const g = new FakeHelperDelegationGateway();
+        g.enforcesDailyLimit = true;
+        return g;
+      },
+    });
+    const out = json(
+      await withGateway(
+        chatEvent({ idempotencyKey: 'idem-second-turn-one' }, 'idem-second-turn-one'),
+        h.deps,
+      ),
+    );
+    expect(types(out)).toEqual(['showDelegation']);
   });
 });

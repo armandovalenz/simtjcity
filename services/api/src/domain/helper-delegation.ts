@@ -32,11 +32,13 @@ import {
   type Role,
 } from '@simtj/contracts';
 import { ConditionFailed, type Db } from '../ports/db.js';
-import type {
-  CreatedDelegationRequest,
-  DelegationRun,
-  HelperDelegationGateway,
-  ScenarioStage,
+import {
+  DelegationGatewayError,
+  type CreatedDelegationRequest,
+  type DelegationGatewayFailure,
+  type DelegationRun,
+  type HelperDelegationGateway,
+  type ScenarioStage,
 } from '../ports/helper-delegation.js';
 import type { Logger } from '../ports/logger.js';
 import type { Clock, Params } from '../ports/services.js';
@@ -64,6 +66,8 @@ export interface HelperDelegationInput {
   readonly correlationId: string;
   /** The Helper request id, for the log lines. */
   readonly requestId: string;
+  /** The caller's bearer token, forwarded to the request code. Never stored or logged. */
+  readonly accessToken: string;
 }
 
 export type HelperDelegationOutcome =
@@ -84,6 +88,14 @@ class Refusal extends Error {
     super(failure);
   }
 }
+
+/** What each way a gateway can fail means for the user. */
+const GATEWAY_REFUSALS: Readonly<Record<DelegationGatewayFailure, HelperDelegationFailure>> = {
+  RATE_LIMITED: 'DELEGATION_RATE_LIMITED',
+  NOT_ALLOWED: 'DELEGATION_NOT_ALLOWED',
+  INVALID: 'DELEGATION_INVALID',
+  UNAVAILABLE: 'DELEGATION_UNAVAILABLE',
+};
 
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED']);
 
@@ -163,7 +175,14 @@ export async function startHelperDelegation(
     });
     return { kind: 'STARTED', action: outcome.action, delegation: outcome.delegation };
   } catch (error) {
-    const refusal = error instanceof Refusal ? error : new Refusal('DELEGATION_UNAVAILABLE');
+    const refusal =
+      error instanceof Refusal
+        ? error
+        : new Refusal(
+            error instanceof DelegationGatewayError
+              ? GATEWAY_REFUSALS[error.kind]
+              : 'DELEGATION_UNAVAILABLE',
+          );
     deps.logger.log('warn', 'helper_delegation.failed', {
       ...fields,
       failureCategory: refusal.failure.replace(/^DELEGATION_/, ''),
@@ -284,30 +303,34 @@ async function startPlanning(
   }
   // 3. Stage.
   const stage = await checkStage(deps, input.projectId, 'planning', scope, undefined);
-  // 5. The daily counter, read per request and fail closed.
-  const limit = await readDailyLimit(deps.params);
+  // 5. The daily counter, read per request and fail closed. A gateway whose request code
+  // counts the request itself is not counted twice.
+  const countHere = deps.gateway.enforcesDailyLimit !== true;
   const now = deps.clock.now();
   const counter = aiRateCounterKey(input.sub, utcDay(now));
-  const belowLimit: Condition = {
-    kind: 'or',
-    conditions: [
-      { kind: 'attributeNotExists', attribute: 'requestCount' },
-      { kind: 'lessThan', attribute: 'requestCount', value: limit },
-    ],
-  };
-  try {
-    await deps.db.update(
-      counter,
-      {
-        set: { expiresAt: Math.floor(now.getTime() / 1000) + COUNTER_TTL_SECONDS },
-        add: { requestCount: 1 },
-      },
-      belowLimit,
-    );
-  } catch (error) {
-    throw new Refusal(
-      error instanceof ConditionFailed ? 'DELEGATION_RATE_LIMITED' : 'DELEGATION_UNAVAILABLE',
-    );
+  if (countHere) {
+    const limit = await readDailyLimit(deps.params);
+    const belowLimit: Condition = {
+      kind: 'or',
+      conditions: [
+        { kind: 'attributeNotExists', attribute: 'requestCount' },
+        { kind: 'lessThan', attribute: 'requestCount', value: limit },
+      ],
+    };
+    try {
+      await deps.db.update(
+        counter,
+        {
+          set: { expiresAt: Math.floor(now.getTime() / 1000) + COUNTER_TTL_SECONDS },
+          add: { requestCount: 1 },
+        },
+        belowLimit,
+      );
+    } catch (error) {
+      throw new Refusal(
+        error instanceof ConditionFailed ? 'DELEGATION_RATE_LIMITED' : 'DELEGATION_UNAVAILABLE',
+      );
+    }
   }
   // 6. Create the request. Anything but a new request gives the counter unit back.
   let created: CreatedDelegationRequest | undefined;
@@ -323,9 +346,11 @@ async function startPlanning(
       locale: input.request.locale,
       ...(action.note === undefined ? {} : { note: action.note }),
       correlationId: input.correlationId,
+      callerRole: input.role,
+      accessToken: input.accessToken,
     });
   } finally {
-    if (created?.created !== true) await giveBack(deps, counter, now);
+    if (countHere && created?.created !== true) await giveBack(deps, counter, now);
   }
   return {
     stage,
@@ -362,6 +387,8 @@ async function startEvaluation(
     ...(action.goal === undefined ? {} : { goal: action.goal }),
     locale: input.request.locale,
     correlationId: input.correlationId,
+    callerRole: input.role,
+    accessToken: input.accessToken,
   });
   return {
     stage,

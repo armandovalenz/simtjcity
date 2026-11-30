@@ -26,6 +26,8 @@ const STRING_FIELDS = [
   'delegationTarget',
   'delegationRequestId',
   'scenarioStage',
+  'recommendationId',
+  'sourceRequestId',
   'candidateId',
   'outcome',
   'errorCode',

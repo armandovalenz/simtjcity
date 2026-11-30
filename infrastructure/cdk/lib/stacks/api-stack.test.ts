@@ -1288,15 +1288,26 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     expect(Object.keys(vars).sort()).toEqual(
       [
         'ARTIFACT_BUCKET',
+        'EVALUATION_API_FUNCTION',
         'HELPER_AGENT_TIMEOUT_MS',
         'MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM',
+        'PLANNING_API_FUNCTION',
         'PLANNING_RUNTIME_ARN',
         'PROJECTS_TABLE',
         'PROJECT_ITEMS_INDEX_NAME',
         'SIMULATIONS_TABLE',
+        'SPIN_DELEGATION_ENABLED',
       ].sort(),
     );
     expect(vars['HELPER_AGENT_TIMEOUT_MS']).toBe('25000');
+    // IR-049: the gateway invokes the request Lambdas by name; the flag defaults off.
+    expect(vars['PLANNING_API_FUNCTION']).toBe(`SimTJ-${prefixWord(env)}-planning-api`);
+    expect(vars['EVALUATION_API_FUNCTION']).toBe(`SimTJ-${prefixWord(env)}-evaluation-api`);
+    expect(vars['SPIN_DELEGATION_ENABLED']).toBe('false');
+    // The helper timeout stays at least the agent timeout (IR-049).
+    expect((fn?.['Timeout'] as number) * 1000).toBeGreaterThanOrEqual(
+      Number(vars['HELPER_AGENT_TIMEOUT_MS']),
+    );
     expect(vars['MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM']).toBe(
       `/simtj/${env}/limits/maxAiRequestsPerUserPerDay`,
     );
@@ -1312,6 +1323,11 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         'POST /projects/{projectId}/ai/helper/chat',
         'GET /projects/{projectId}/ai/helper/memory',
         'POST /projects/{projectId}/ai/helper/memory/clear',
+        'GET /projects/{projectId}/ai/recommendations',
+        'GET /projects/{projectId}/ai/recommendations/{recommendationId}',
+        'DELETE /projects/{projectId}/ai/recommendations/{recommendationId}',
+        'PUT /projects/{projectId}/ai/planning-requests/{requestId}/recommendation',
+        'PUT /projects/{projectId}/ai/evaluation-requests/{requestId}/recommendation',
       ]) {
         const route = routes.find((r) => r.RouteKey === key);
         expect(route, key).toBeDefined();
@@ -1328,12 +1344,20 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         [
           'bedrock-agentcore:InvokeAgentRuntime',
           'dynamodb:BatchGetItem',
+          'dynamodb:DeleteItem',
+          'dynamodb:GetItem',
+          'dynamodb:GetItem',
           'dynamodb:GetItem',
           'dynamodb:GetItem',
           'dynamodb:PutItem',
           'dynamodb:PutItem',
+          'dynamodb:PutItem',
+          'dynamodb:Query',
+          'dynamodb:Query',
+          'dynamodb:Query',
           'dynamodb:UpdateItem',
           'dynamodb:UpdateItem',
+          'lambda:InvokeFunction',
           's3:DeleteObject',
           's3:GetObject',
           's3:PutObject',
@@ -1399,6 +1423,36 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       );
       expect(actionsOf(rateUpdate)).toEqual(['dynamodb:UpdateItem']);
       expect(toArray(leading(rateUpdate))).toEqual(['AIRATE#*']);
+      // IR-049: delegation gateway grants. Only the two request Lambdas are invokable, the
+      // Recommendation writes are scoped to PROJECT#* and the run reads to RUN#* / SCENARIO#*.
+      const invokeFn = only(
+        statements.filter((s) => actionsOf(s).includes('lambda:InvokeFunction')),
+      );
+      expect(
+        resourceTexts(invokeFn)
+          .map((r) => r.slice(r.indexOf('function:')))
+          .sort(),
+      ).toEqual([
+        `function:SimTJ-${prefixWord(env)}-evaluation-api`,
+        `function:SimTJ-${prefixWord(env)}-planning-api`,
+      ]);
+      const recPut = only(
+        statements.filter(
+          (s) =>
+            actionsOf(s).includes('dynamodb:PutItem') && toArray(leading(s)).includes('PROJECT#*'),
+        ),
+      );
+      expect(toArray(leading(recPut))).toEqual(['PROJECT#*']);
+      const recDelete = only(
+        statements.filter((s) => actionsOf(s).includes('dynamodb:DeleteItem')),
+      );
+      expect(toArray(leading(recDelete))).toEqual(['PROJECT#*']);
+      const runGet = only(
+        statements.filter(
+          (s) => actionsOf(s).includes('dynamodb:GetItem') && toArray(leading(s)).includes('RUN#*'),
+        ),
+      );
+      expect(toArray(leading(runGet))).toEqual(['RUN#*']);
       // The limit read is exactly one parameter.
       const ssm = only(statements.filter((s) => actionsOf(s).includes('ssm:GetParameter')));
       const ssmResources = resourceTexts(ssm);

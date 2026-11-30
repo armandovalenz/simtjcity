@@ -28,6 +28,7 @@
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "terrainSourceUrl": "https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json",
         "iotLoggingOwner": "demo",
+        "spinDelegationEnabled": false,
         "githubRepo": "armandovalenz/simtjcity",
         "githubOwnerId": 60020693,
         "githubRepoId": 1440599644,
@@ -52,6 +53,7 @@
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
+        "spinDelegationEnabled": false,
         "githubRepo": "armandovalenz/simtjcity",
         "githubOwnerId": 60020693,
         "githubRepoId": 1440599644

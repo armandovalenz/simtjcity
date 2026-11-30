@@ -358,6 +358,31 @@ export const ROUTES: readonly RouteDefinition[] = [
     component: 'helper',
     source: 'IR-045',
   },
+  // IR-049 (Spín delegation): durable Recommendation records on the same `helper` function.
+  {
+    methods: ['GET'],
+    path: '/projects/{projectId}/ai/recommendations',
+    component: 'helper',
+    source: 'IR-049',
+  },
+  {
+    methods: ['GET', 'DELETE'],
+    path: '/projects/{projectId}/ai/recommendations/{recommendationId}',
+    component: 'helper',
+    source: 'IR-049',
+  },
+  {
+    methods: ['PUT'],
+    path: '/projects/{projectId}/ai/planning-requests/{requestId}/recommendation',
+    component: 'helper',
+    source: 'IR-049',
+  },
+  {
+    methods: ['PUT'],
+    path: '/projects/{projectId}/ai/evaluation-requests/{requestId}/recommendation',
+    component: 'helper',
+    source: 'IR-049',
+  },
   // `evaluation-api` — IR-016 (POST request route throttled as an agent route)
   {
     methods: ['POST'],

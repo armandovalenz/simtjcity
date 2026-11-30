@@ -503,3 +503,22 @@ describe('loadConfig example — demoPasswordLogin', () => {
     expect(committed['demo']).not.toHaveProperty('demoPasswordLogin');
   });
 });
+
+// ---------------------------------------------------------------------------
+// spinDelegationEnabled — Spín delegation flag (IR-049)
+// ---------------------------------------------------------------------------
+
+describe('loadConfig example — spinDelegationEnabled', () => {
+  it('defaults to false in dev and demo', () => {
+    expect(loadWith('dev', {}).spinDelegationEnabled).toBe(false);
+    expect(loadWith('demo', {}).spinDelegationEnabled).toBe(false);
+  });
+  it('can be turned on per environment', () => {
+    expect(loadWith('dev', { spinDelegationEnabled: true }).spinDelegationEnabled).toBe(true);
+  });
+  it('is explicitly off in committed dev and demo cdk.json', () => {
+    const committed = cdkJson.context.environments as Record<string, Record<string, unknown>>;
+    expect(committed['dev']?.['spinDelegationEnabled']).toBe(false);
+    expect(committed['demo']?.['spinDelegationEnabled']).toBe(false);
+  });
+});

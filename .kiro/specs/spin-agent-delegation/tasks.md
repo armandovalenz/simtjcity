@@ -51,7 +51,7 @@ Order matters: contracts first, then the API, agent and UI.
     routes (the list route uses the shared page envelope over `Recommendation`, so no
     new contract was needed)
   - [x] 4a.1b `docs/DATA_MODEL.md`: entity, keys, access pattern, retention
-  - [ ] 4a.1c CDK: table entity access, routes and permissions for the Helper
+  - [x] 4a.1c CDK: table entity access, routes and permissions for the Helper
     Lambda (`infra-agent`)
   - [x] 4a.2 Helper API: write the durable record and the memory entry when a
     delegated result completes with recommendations. Trigger: the card calls
@@ -74,7 +74,7 @@ Order matters: contracts first, then the API, agent and UI.
   - [ ] 4a.6 Evals: card shown only with recommendations, no invented advice,
     prompt injection inside a stored entry, stale source, expired memory
 - [ ] 5. Infra (`infra-agent`)
-  - [ ] 5.1 `SPIN_DELEGATION_ENABLED` config per environment
+  - [x] 5.1 `SPIN_DELEGATION_ENABLED` config per environment
 - [ ] 6. Docs
   - [ ] 6.1 Update `docs/runbooks/ai-helper.md`
   - [ ] 6.2 Update Requirement 17 of `ai-planning-agent`, which still lists "starting a planning request from chat" as out of scope

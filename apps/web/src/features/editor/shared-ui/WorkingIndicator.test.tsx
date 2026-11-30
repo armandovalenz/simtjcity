@@ -126,17 +126,20 @@ describe('Feature: WorkingIndicator', () => {
     expect(seen.length).toBeLessThanOrEqual(1);
   });
 
-  it('animates the text and the current dot when motion is allowed', () => {
+  it('shows the shared heartbeat icon on the current step and animates the text', () => {
     render(view({ label: 'Working', steps: STEPS, currentIndex: 1 }));
     expect(screen.getByText('Working').className).toContain('simtj-shimmer');
-    expect(document.querySelector('.simtj-dot-pulse')).not.toBeNull();
+    const mark = document.querySelector('[data-mark="current"]');
+    expect(mark?.querySelector('[data-in-progress]')).not.toBeNull();
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('applies no animation class and no inline style when the user prefers reduced motion', () => {
     mockMotion(true);
     const { container } = render(view({ label: 'Working', steps: STEPS, currentIndex: 1 }));
     expect(screen.getByText('Working').className).not.toContain('simtj-shimmer');
-    expect(container.querySelector('.simtj-dot-pulse')).toBeNull();
+    // The heartbeat is CSS-driven and static under reduced motion; the mark is still present.
+    expect(container.querySelector('[data-mark="current"] [data-in-progress]')).not.toBeNull();
     expect(container.querySelector('[style]')).toBeNull();
     expect(container.querySelector('style')).toBeNull();
     // The text is still there, and the current step is still marked in words.
@@ -147,6 +150,7 @@ describe('Feature: WorkingIndicator', () => {
   it('does not animate a finished result', () => {
     render(view({ label: 'Network ready', tone: 'success', steps: STEPS, currentIndex: 2 }));
     expect(screen.getByText('Network ready').className).not.toContain('simtj-shimmer');
+    expect(document.querySelector('[data-in-progress]')).toBeNull();
     expect(
       screen.getAllByRole('listitem').every((li) => li.getAttribute('data-state') === 'done'),
     ).toBe(true);
@@ -155,6 +159,7 @@ describe('Feature: WorkingIndicator', () => {
   it('marks the step that failed, in words, not only by color', () => {
     render(view({ label: 'Failed', tone: 'failed', steps: STEPS, currentIndex: 1 }));
     const items = screen.getAllByRole('listitem');
+    expect(document.querySelector('[data-in-progress]')).toBeNull();
     expect(items.map((li) => li.getAttribute('data-state'))).toEqual(['done', 'failed', 'pending']);
     expect(items[1]?.textContent).toContain('(failed)');
   });

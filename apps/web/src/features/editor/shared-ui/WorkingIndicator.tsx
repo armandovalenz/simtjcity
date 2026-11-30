@@ -6,7 +6,7 @@
 // Accessibility: the stage line is the only live region (`role="status"`, polite). Its text changes
 // only when the stage changes, so a screen reader hears each stage once; the elapsed clock sits
 // outside it and is never announced. State is carried by words and marks, never by color alone.
-// With `prefers-reduced-motion: reduce` the shimmer and the pulsing dot are not applied at all.
+// With `prefers-reduced-motion: reduce` the shimmer is not applied; the shared heartbeat icon is static (its own CSS).
 import {
   useEffect,
   useState,
@@ -14,6 +14,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { InProgressIcon } from '../../../shared/icons/InProgressIcon';
 import { useEditorT } from '../i18n/editor-messages';
 import './working-indicator.css';
 
@@ -96,7 +97,6 @@ function useElapsedSeconds(active: boolean, now: () => number): number {
 
 function StepMark(props: {
   readonly state: 'done' | 'current' | 'pending' | 'failed';
-  readonly animate: boolean;
 }): ReactElement {
   if (props.state === 'done') {
     return (
@@ -117,11 +117,12 @@ function StepMark(props: {
   }
   if (props.state === 'current') {
     return (
-      <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
-        <span
-          data-mark="current"
-          className={`inline-block size-2.5 rounded-full bg-primary${props.animate ? ' simtj-dot-pulse' : ''}`}
-        />
+      <span
+        aria-hidden="true"
+        data-mark="current"
+        className="flex w-4 shrink-0 justify-center text-primary"
+      >
+        <InProgressIcon size={14} />
       </span>
     );
   }
@@ -170,11 +171,12 @@ export function WorkingIndicator(props: WorkingIndicatorProps): ReactElement {
         {CROSS}
       </span>
     ) : (
-      <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
-        <span
-          data-mark="current"
-          className={`inline-block size-2.5 rounded-full bg-primary${animate ? ' simtj-dot-pulse' : ''}`}
-        />
+      <span
+        aria-hidden="true"
+        data-mark="current"
+        className="flex w-4 shrink-0 justify-center text-primary"
+      >
+        <InProgressIcon size={14} />
       </span>
     );
   const text = (
@@ -231,7 +233,7 @@ export function WorkingIndicator(props: WorkingIndicatorProps): ReactElement {
             const state = stateOf(i);
             return (
               <li key={step.id} data-state={state} className="flex items-center gap-1">
-                <StepMark state={state} animate={animate} />
+                <StepMark state={state} />
                 <span className={state === 'pending' ? 'text-muted' : undefined}>{step.label}</span>
                 <span className="sr-only">{srState(stateWord[state])}</span>
               </li>

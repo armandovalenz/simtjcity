@@ -20,6 +20,8 @@ export type EditAction =
   | { kind: 'setDirection'; edgeId: string; direction: Direction }
   | { kind: 'reverseDirection'; edgeId: string }
   | { kind: 'setSignalPhase'; junctionId: string; phaseId: string; durationSeconds: number }
+  | { kind: 'addSignal'; junctionId: string }
+  | { kind: 'removeSignal'; junctionId: string }
   | { kind: 'upsertRoute'; route: TransitRouteDef }
   | { kind: 'removeRoute'; routeId: string };
 
@@ -31,6 +33,9 @@ export type EditRejection =
   | 'DUPLICATE_STOP'
   | 'HEADWAY_OUT_OF_RANGE'
   | 'UNKNOWN_TARGET'
+  | 'ALREADY_SIGNALIZED'
+  | 'NO_SIGNAL'
+  | 'SIGNAL_REMOVED'
   | 'TOO_MANY_OPERATIONS';
 
 export type EditResult =
@@ -78,6 +83,8 @@ const signalKey = (junctionId: string, phaseId: string): string =>
     durationSeconds: 1,
   });
 
+const signalProgramKey = (junctionId: string): string =>
+  operationTargetKey({ opId: 'op-k', type: 'ADD_TRAFFIC_SIGNAL', junctionId });
 function setDirection(
   ctx: NetworkContext,
   current: PatchSet,
@@ -145,6 +152,10 @@ function setSignalPhase(
   ) {
     return reject('DURATION_OUT_OF_RANGE');
   }
+  const program = current.operations.find(
+    (operation) => operationTargetKey(operation) === signalProgramKey(junctionId),
+  );
+  if (program?.type === 'REMOVE_TRAFFIC_SIGNAL') return reject('SIGNAL_REMOVED');
   const key = signalKey(junctionId, phaseId);
   if (durationSeconds === phase.durationSeconds) {
     return finish(current, withOperation(current, key, null));
@@ -161,6 +172,71 @@ function setSignalPhase(
   );
 }
 
+/**
+ * Add a signal at an unsignalized base junction. Adding where a `REMOVE_TRAFFIC_SIGNAL` is
+ * pending cancels the removal (the effect equals the base). Phase edits dropped by that removal
+ * are not restored here; undo restores them.
+ */
+function addSignal(
+  ctx: NetworkContext,
+  current: PatchSet,
+  junctionId: string,
+  ids: OpIdSource,
+): EditResult {
+  const junction = ctx.junctions.get(junctionId);
+  if (junction === undefined) return reject('UNKNOWN_TARGET');
+  const key = signalProgramKey(junctionId);
+  const existing = current.operations.find((operation) => operationTargetKey(operation) === key);
+  if (junction.signalized) {
+    if (existing?.type !== 'REMOVE_TRAFFIC_SIGNAL') return reject('ALREADY_SIGNALIZED');
+    return finish(current, withOperation(current, key, null));
+  }
+  if (existing !== undefined) return finish(current, current.operations.slice());
+  return finish(
+    current,
+    withOperation(current, key, () => ({
+      opId: ids.next(),
+      type: 'ADD_TRAFFIC_SIGNAL',
+      junctionId,
+    })),
+  );
+}
+/**
+ * Remove the signal at a base signalized junction, dropping that junction's phase edits (they
+ * would be invalid next to the removal). Removing where an `ADD_TRAFFIC_SIGNAL` is pending
+ * cancels the addition.
+ */
+function removeSignal(
+  ctx: NetworkContext,
+  current: PatchSet,
+  junctionId: string,
+  ids: OpIdSource,
+): EditResult {
+  const junction = ctx.junctions.get(junctionId);
+  if (junction === undefined) return reject('UNKNOWN_TARGET');
+  const key = signalProgramKey(junctionId);
+  const existing = current.operations.find((operation) => operationTargetKey(operation) === key);
+  if (!junction.signalized) {
+    if (existing?.type !== 'ADD_TRAFFIC_SIGNAL') return reject('NO_SIGNAL');
+    return finish(current, withOperation(current, key, null));
+  }
+  if (existing !== undefined) return finish(current, current.operations.slice());
+  const trimmed: PatchSet = {
+    ...current,
+    operations: current.operations.filter(
+      (operation) =>
+        !(operation.type === 'SET_SIGNAL_PHASE' && operation.junctionId === junctionId),
+    ),
+  };
+  return finish(
+    current,
+    withOperation(trimmed, key, () => ({
+      opId: ids.next(),
+      type: 'REMOVE_TRAFFIC_SIGNAL',
+      junctionId,
+    })),
+  );
+}
 function sameRoute(a: TransitRouteDef, b: TransitRouteDef): boolean {
   return (
     a.name === b.name &&
@@ -241,6 +317,10 @@ export function applyEdit(
       return reverseDirection(ctx, current, action.edgeId, ids);
     case 'setSignalPhase':
       return setSignalPhase(ctx, current, action, ids);
+    case 'addSignal':
+      return addSignal(ctx, current, action.junctionId, ids);
+    case 'removeSignal':
+      return removeSignal(ctx, current, action.junctionId, ids);
     case 'upsertRoute':
       return upsertRoute(ctx, current, action.route, ids);
     case 'removeRoute':

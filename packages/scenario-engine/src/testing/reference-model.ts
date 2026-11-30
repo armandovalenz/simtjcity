@@ -34,6 +34,27 @@ export function referenceDirections(
   return directions;
 }
 
+/**
+ * Which junctions have a signal after the operations, from the operations alone: the base
+ * signals, plus ADD_TRAFFIC_SIGNAL junctions that have none, minus REMOVE_TRAFFIC_SIGNAL ones.
+ */
+export function referenceSignalized(
+  ctx: NetworkContext,
+  operations: readonly Operation[],
+): Map<string, boolean> {
+  const result = new Map<string, boolean>();
+  for (const junction of ctx.junctions.values())
+    result.set(junction.junctionId, junction.signalized);
+  for (const operation of operations) {
+    if (operation.type === 'ADD_TRAFFIC_SIGNAL' && result.get(operation.junctionId) === false) {
+      result.set(operation.junctionId, true);
+    }
+    if (operation.type === 'REMOVE_TRAFFIC_SIGNAL' && result.get(operation.junctionId) === true) {
+      result.set(operation.junctionId, false);
+    }
+  }
+  return result;
+}
 export function referenceArcs(
   ctx: NetworkContext,
   directions: ReadonlyMap<string, Direction>,

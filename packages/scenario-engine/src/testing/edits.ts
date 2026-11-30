@@ -105,6 +105,17 @@ export function arbEditActionFor(ctx: NetworkContext): fc.Arbitrary<EditAction> 
         .map(({ kind, target, durationSeconds }) => ({ kind, ...target, durationSeconds })),
     );
   }
+  const junctionIds = [...ctx.junctions.keys()];
+  if (junctionIds.length > 0) {
+    // Add and remove both target any junction: on a base signal a remove is valid, on a base
+    // unsignalized junction an add is valid, and the opposite pairing cancels or is rejected.
+    arbitraries.push(
+      fc.record({
+        kind: fc.constantFrom('addSignal' as const, 'removeSignal' as const),
+        junctionId: fc.constantFrom(...junctionIds),
+      }),
+    );
+  }
   for (const route of validRouteArbitrary(ctx)) {
     arbitraries.push(route.map((value) => ({ kind: 'upsertRoute' as const, route: value })));
   }
@@ -155,6 +166,35 @@ export function arbInvalidEditFor(ctx: NetworkContext): fc.Arbitrary<InvalidEdit
       },
     ),
   ];
+  const signalized = [...ctx.junctions.values()].filter((j) => j.signalized);
+  const unsignalized = [...ctx.junctions.values()].filter((j) => !j.signalized);
+  cases.push(
+    fc.constant<InvalidEdit>({
+      action: { kind: 'addSignal', junctionId: 'no-such-junction' },
+      reason: 'UNKNOWN_TARGET',
+    }),
+    fc.constant<InvalidEdit>({
+      action: { kind: 'removeSignal', junctionId: 'no-such-junction' },
+      reason: 'UNKNOWN_TARGET',
+    }),
+  );
+  // From an empty patch set (Property 2): a pending operation could cancel instead of reject.
+  if (signalized.length > 0) {
+    cases.push(
+      fc.constantFrom(...signalized).map<InvalidEdit>((j) => ({
+        action: { kind: 'addSignal', junctionId: j.junctionId },
+        reason: 'ALREADY_SIGNALIZED',
+      })),
+    );
+  }
+  if (unsignalized.length > 0) {
+    cases.push(
+      fc.constantFrom(...unsignalized).map<InvalidEdit>((j) => ({
+        action: { kind: 'removeSignal', junctionId: j.junctionId },
+        reason: 'NO_SIGNAL',
+      })),
+    );
+  }
   const twins = twinSideEdgeIds(ctx);
   if (twins.length > 0) {
     cases.push(

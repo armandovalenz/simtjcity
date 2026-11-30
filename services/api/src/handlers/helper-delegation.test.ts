@@ -25,6 +25,7 @@ import {
 } from '../../test/support/helper-world.js';
 import { FakeHelperAgent } from '../adapters/memory/helper-agent.js';
 import { FakeHelperDelegationGateway } from '../adapters/memory/helper-delegation.js';
+import { InMemoryRecommendationStore } from '../adapters/memory/recommendation-store.js';
 import { HELPER_DELEGATION_MESSAGES } from '../domain/helper-delegation-messages.js';
 import { deriveScenarioStage } from '../domain/helper-delegation.js';
 import { DelegationGatewayError, type DelegationRun } from '../ports/helper-delegation.js';
@@ -60,6 +61,7 @@ const run = (
 interface Options {
   readonly enabled?: boolean;
   readonly gateway?: FakeHelperDelegationGateway | null;
+  readonly recommendations?: InMemoryRecommendationStore;
 }
 
 function setup(uiActions: unknown[], options: Options = {}) {
@@ -77,6 +79,9 @@ function setup(uiActions: unknown[], options: Options = {}) {
   const chat = makeHelperChatRoute(agent, noIssues, {
     enabled: () => options.enabled ?? true,
     ...(gateway === undefined ? {} : { gateway }),
+    ...(options.recommendations === undefined
+      ? {}
+      : { recommendationStore: () => options.recommendations as InMemoryRecommendationStore }),
   });
   return { chat, gateway };
 }
@@ -663,5 +668,152 @@ describe('the production gateway wiring', () => {
       ),
     );
     expect(types(out)).toEqual(['showDelegation']);
+  });
+});
+
+describe('a plan from a stored recommendation (requirement 17, task 4a.4)', () => {
+  const REC = 'rec-01aaaa';
+  const SRC = 'req-01source';
+  const TEXT = 'Next step to test: a longer green phase. Compare it with the baseline run.';
+  const record = (over: Record<string, unknown> = {}) =>
+    ({
+      schemaVersion: '1.0.0',
+      recommendationId: REC,
+      projectId: PROJECT,
+      sourceAgent: 'evaluation',
+      sourceRequestId: SRC,
+      scenarioId: SCENARIO,
+      scenarioVersionId: SOURCE_VERSION,
+      runIds: [RUN_A, RUN_B],
+      recommendations: [{ text: TEXT }],
+      createdAt: T0,
+      createdBy: ADMIN_SUB,
+      ...over,
+    }) as never;
+
+  async function world(over: Record<string, unknown> = {}) {
+    const { h } = await helperWorld();
+    const gateway = new FakeHelperDelegationGateway();
+    twoRuns(gateway);
+    gateway.setView(PROJECT, 'evaluation', SRC, { requestId: SRC });
+    const recommendations = new InMemoryRecommendationStore();
+    await recommendations.create(record(over));
+    const { chat } = setup([planning({ recommendationId: REC, note: 'MODEL NOTE' })], {
+      gateway,
+      recommendations,
+    });
+    return { h, gateway, chat };
+  }
+
+  it('builds the planning note from the stored text, drops the model note and names the record', async () => {
+    const { h, gateway, chat } = await world();
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(types(out)).toEqual(['showDelegation']);
+    expect(parseContract('HelperChatResponse', out).ok).toBe(true);
+    expect(gateway.planningRequests).toHaveLength(1);
+    expect(gateway.planningRequests[0]).toMatchObject({
+      scenarioId: SCENARIO,
+      scenarioVersionId: SOURCE_VERSION,
+      note: TEXT,
+    });
+    expect(out['delegation']).toMatchObject({
+      target: 'planning',
+      recommendationId: REC,
+      note: TEXT,
+    });
+    expect(JSON.stringify(out)).not.toContain('MODEL NOTE');
+    const [line] = lines(h, 'helper_delegation.requested');
+    expect(line).toContain(`"recommendationId":"${REC}"`);
+    expect(line).toContain(`"sourceRequestId":"${SRC}"`);
+    expect(gateway.readers[0]).toMatchObject({
+      sub: ADMIN_SUB,
+      accessToken: 'opaque-access-token-1',
+    });
+  });
+
+  it('cuts a long recommendation at a sentence boundary within the note cap', async () => {
+    const long = Array.from(
+      { length: 9 },
+      (_, i) => `Sentence number ${String(i)} says to test the change.`,
+    );
+    const { h, gateway, chat } = await world({
+      recommendations: [{ text: long.slice(0, 5).join(' ') }, { text: long.slice(5).join(' ') }],
+    });
+    await chat(chatEvent(), h.deps);
+    const note = gateway.planningRequests[0]?.note ?? '';
+    expect(note.length).toBeLessThanOrEqual(500);
+    expect(note.endsWith('.')).toBe(true);
+    expect(note).toContain('Sentence number 0');
+  });
+
+  const refusedWith = async (over: Record<string, unknown>, category: string) => {
+    const { h, gateway, chat } = await world(over);
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_INVALID);
+    expect(out['uiActions']).toEqual([]);
+    expect(gateway.planningRequests).toHaveLength(0);
+    expect(await counterOf(h, ADMIN_SUB)).toBe(0);
+    expect(lines(h, 'helper_delegation.failed')[0]).toContain(`"failureCategory":"${category}"`);
+  };
+
+  it('refuses a record made for another scenario version as stale', async () => {
+    await refusedWith({ scenarioVersionId: OTHER_VERSION }, 'STALE_RECOMMENDATION');
+  });
+  it('refuses a record of another scenario as stale', async () => {
+    await refusedWith({ scenarioId: 'scn-01other' }, 'STALE_RECOMMENDATION');
+  });
+  it('refuses a record that names a place in another network revision as stale', async () => {
+    await refusedWith(
+      {
+        recommendations: [
+          {
+            text: TEXT,
+            targets: [{ kind: 'ROAD_SEGMENT', id: 'edge-0', networkRevisionId: 'net-01zzzz' }],
+          },
+        ],
+      },
+      'STALE_RECOMMENDATION',
+    );
+  });
+  it('refuses a record whose source request no longer exists as stale', async () => {
+    const { h, gateway, chat } = await world();
+    gateway.views.clear();
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_INVALID);
+    expect(gateway.planningRequests).toHaveLength(0);
+    expect(lines(h, 'helper_delegation.failed')[0]).toContain('STALE_RECOMMENDATION');
+  });
+  it('refuses an evaluation record whose compared run no longer exists as stale', async () => {
+    const { h, gateway, chat } = await world({ runIds: [RUN_A, 'run-01gone'] });
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_INVALID);
+    expect(gateway.planningRequests).toHaveLength(0);
+  });
+
+  it('refuses an unknown record, and a record of another project', async () => {
+    const { h, gateway } = await world();
+    const recommendations = new InMemoryRecommendationStore();
+    await recommendations.create(record({ projectId: 'prj-01other' }));
+    const { chat } = setup([planning({ recommendationId: REC })], { gateway, recommendations });
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_INVALID);
+    expect(lines(h, 'helper_delegation.failed')[0]).toContain('RECOMMENDATION_NOT_FOUND');
+  });
+
+  it('is unavailable when no recommendation store is configured', async () => {
+    const { h } = await helperWorld();
+    const { chat, gateway } = setup([planning({ recommendationId: REC })]);
+    const out = json(await chat(chatEvent(), h.deps));
+    expect(out['reply']).toBe(HELPER_DELEGATION_MESSAGES['en-US'].DELEGATION_UNAVAILABLE);
+    expect(gateway?.planningRequests).toHaveLength(0);
+  });
+
+  it('a plan without a recommendation keeps the model note', async () => {
+    const { h } = await helperWorld();
+    const { chat, gateway } = setup([planning({ note: 'Own note.' })], {
+      recommendations: new InMemoryRecommendationStore(),
+    });
+    await chat(chatEvent(), h.deps);
+    expect(gateway?.planningRequests[0]?.note).toBe('Own note.');
   });
 });

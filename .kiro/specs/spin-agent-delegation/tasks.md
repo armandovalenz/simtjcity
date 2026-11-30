@@ -64,7 +64,11 @@ Order matters: contracts first, then the API, agent and UI.
   - [ ] 4a.3 Agent: `get_delegation_recommendations` read tool, sanitising on
     read-back, stale-entry handling
   - [ ] 4a.4 Agent and API: create a scenario from stored recommendations through
-    the existing edit proposal flow
+    the existing edit proposal flow. API part done: `delegateToPlanning` with a
+    `recommendationId` re-reads the record and its source, rejects a stale one and builds the
+    planning note from the stored text (the plan then reaches approval as any proposal does).
+    Open: the agent part, and recording the source request id on the approved version, which
+    needs a `PlanningProposal` field
   - [ ] 4a.5 Web: recommendations section and "Create scenario from this" action
     on the card, plus memory list and clear
   - [ ] 4a.6 Evals: card shown only with recommendations, no invented advice,

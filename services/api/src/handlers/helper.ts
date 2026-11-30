@@ -13,6 +13,7 @@ import {
   type HelperMemoryListRequest,
 } from '@simtj/contracts';
 import { LambdaClient } from '@aws-sdk/client-lambda';
+import { DbRecommendationStore } from '../adapters/aws/recommendation-store.js';
 import { AgentCoreHelperAgent } from '../adapters/aws/helper-agent.js';
 import { AwsHelperDelegationGateway, AwsRouteInvoker } from '../adapters/aws/helper-delegation.js';
 import { createAgentCoreRuntimeClient } from '../adapters/aws/agentcore-client.js';
@@ -42,6 +43,7 @@ import { createHelperComponentDeps } from '../runtime/deps.js';
 import { HelperAgentError, type HelperAgent, type HelperAgentCall } from '../ports/helper-agent.js';
 import type { Db } from '../ports/db.js';
 import type { HelperDelegationGateway } from '../ports/helper-delegation.js';
+import type { RecommendationStore } from '../ports/recommendations.js';
 
 /** Route keys follow the DC-49 contract header (`…/ai/helper/…`). One place to change. */
 export const HELPER_CHAT_ROUTE = 'POST /projects/{projectId}/ai/helper/chat';
@@ -122,6 +124,8 @@ export interface HelperDelegationConfig {
   readonly gateway?: HelperDelegationGateway;
   /** Builds the gateway over the request's `Db`; used when `gateway` is absent. */
   readonly createGateway?: (db: Db) => HelperDelegationGateway | undefined;
+  /** The stored recommendations a plan may start from; without it that request is unavailable. */
+  readonly recommendationStore?: (db: Db) => RecommendationStore;
 }
 
 let routeInvoker: AwsRouteInvoker | undefined;
@@ -155,6 +159,7 @@ export const delegationEnabledFromEnv = (
 const DEFAULT_DELEGATION: HelperDelegationConfig = {
   enabled: () => delegationEnabledFromEnv(),
   createGateway: (db) => awsGatewayFromEnv(db),
+  recommendationStore: (db) => new DbRecommendationStore(db),
 };
 
 /** `failureCategory` of a refused proposal in the log line: the key without its prefix. */
@@ -285,6 +290,9 @@ async function delegate(
       clock: ctx.deps.clock,
       logger: ctx.deps.logger,
       gateway,
+      ...(config.recommendationStore === undefined
+        ? {}
+        : { recommendations: config.recommendationStore(ctx.deps.db) }),
     },
     {
       projectId: ctx.path.projectId,

@@ -21,6 +21,7 @@
 //      already named a request (a replay), gives the counter unit back.
 //   7. the `showDelegation` action and the `delegation` object of the response.
 import {
+  MAX_PLANNING_NOTE_LENGTH,
   authorize,
   sha256Hex,
   type HelperChatRequest,
@@ -41,10 +42,12 @@ import {
   type ScenarioStage,
 } from '../ports/helper-delegation.js';
 import type { Logger } from '../ports/logger.js';
+import type { RecommendationStore } from '../ports/recommendations.js';
 import type { Clock, Params } from '../ports/services.js';
 import type { Condition } from '../ports/types.js';
 import { aiRateCounterKey, fromItem, scenarioKey, scenarioVersionKey } from '../store/items.js';
 import { COUNTER_TTL_SECONDS, utcDay } from './helper-proposals.js';
+import { truncateAtSentence } from './recommendations.js';
 
 export interface HelperDelegationDeps {
   readonly db: Db;
@@ -52,6 +55,8 @@ export interface HelperDelegationDeps {
   readonly clock: Clock;
   readonly logger: Logger;
   readonly gateway: HelperDelegationGateway;
+  /** Needed only to start a plan from a stored recommendation; without it that is unavailable. */
+  readonly recommendations?: RecommendationStore;
 }
 
 export type HelperDelegationAction =
@@ -84,6 +89,8 @@ class Refusal extends Error {
   constructor(
     readonly failure: HelperDelegationFailure,
     readonly stage?: ScenarioStage,
+    /** A finer log category than the failure key, for example `STALE_RECOMMENDATION`. */
+    readonly category?: string,
   ) {
     super(failure);
   }
@@ -172,6 +179,12 @@ export async function startHelperDelegation(
       ...fields,
       delegationRequestId: outcome.delegation.requestId,
       ...(outcome.stage === undefined ? {} : { scenarioStage: outcome.stage }),
+      ...(outcome.recommendationId === undefined
+        ? {}
+        : { recommendationId: outcome.recommendationId }),
+      ...(outcome.sourceRequestId === undefined
+        ? {}
+        : { sourceRequestId: outcome.sourceRequestId }),
     });
     return { kind: 'STARTED', action: outcome.action, delegation: outcome.delegation };
   } catch (error) {
@@ -185,7 +198,7 @@ export async function startHelperDelegation(
           );
     deps.logger.log('warn', 'helper_delegation.failed', {
       ...fields,
-      failureCategory: refusal.failure.replace(/^DELEGATION_/, ''),
+      failureCategory: refusal.category ?? refusal.failure.replace(/^DELEGATION_/, ''),
       ...(refusal.stage === undefined ? {} : { scenarioStage: refusal.stage }),
     });
     return { kind: 'REFUSED', failure: refusal.failure };
@@ -196,6 +209,8 @@ interface Started {
   readonly action: HelperShowDelegationAction;
   readonly delegation: HelperDelegation;
   readonly stage?: ScenarioStage;
+  readonly recommendationId?: string;
+  readonly sourceRequestId?: string;
 }
 
 async function start(
@@ -301,6 +316,12 @@ async function startPlanning(
   if (scope === null || action.scenarioVersionId !== scope.scenarioVersionId) {
     throw new Refusal('DELEGATION_INVALID');
   }
+  // 2a. A plan from a stored recommendation: the record, not the model, decides the note.
+  const fromRecommendation =
+    action.recommendationId === undefined
+      ? undefined
+      : await resolveRecommendation(deps, input, scope, action.recommendationId);
+  const note = fromRecommendation === undefined ? action.note : fromRecommendation.note;
   // 3. Stage.
   const stage = await checkStage(deps, input.projectId, 'planning', scope, undefined);
   // 5. The daily counter, read per request and fail closed. A gateway whose request code
@@ -344,7 +365,7 @@ async function startPlanning(
       scenarioVersionId: scope.scenarioVersionId,
       goal: action.goal,
       locale: input.request.locale,
-      ...(action.note === undefined ? {} : { note: action.note }),
+      ...(note === undefined ? {} : { note }),
       correlationId: input.correlationId,
       callerRole: input.role,
       accessToken: input.accessToken,
@@ -354,6 +375,12 @@ async function startPlanning(
   }
   return {
     stage,
+    ...(fromRecommendation === undefined
+      ? {}
+      : {
+          recommendationId: fromRecommendation.recommendationId,
+          sourceRequestId: fromRecommendation.sourceRequestId,
+        }),
     action: { type: 'showDelegation', target: 'planning', requestId: created.requestId },
     delegation: {
       target: 'planning',
@@ -361,8 +388,69 @@ async function startPlanning(
       scenarioId: scope.scenarioId,
       scenarioVersionId: scope.scenarioVersionId,
       goal: action.goal,
-      ...(action.note === undefined ? {} : { note: action.note }),
+      ...(note === undefined ? {} : { note }),
+      ...(fromRecommendation === undefined
+        ? {}
+        : { recommendationId: fromRecommendation.recommendationId }),
     },
+  };
+}
+
+const STALE = 'STALE_RECOMMENDATION';
+
+interface ResolvedRecommendation {
+  readonly recommendationId: string;
+  readonly sourceRequestId: string;
+  readonly note: string;
+}
+
+/**
+ * Re-reads the stored record and its source (the authority, requirement 17) and refuses a
+ * stale one: the record must belong to this project and this scenario, name the version the
+ * user is on (the head), and its source request must still exist, with every run an
+ * evaluation source compared. The planning note is built from the stored text, cut at a
+ * sentence boundary; the note the model wrote is dropped.
+ */
+async function resolveRecommendation(
+  deps: HelperDelegationDeps,
+  input: HelperDelegationInput,
+  scope: Scope,
+  recommendationId: string,
+): Promise<ResolvedRecommendation> {
+  if (deps.recommendations === undefined) throw new Refusal('DELEGATION_UNAVAILABLE');
+  const record = await deps.recommendations.get(input.projectId, recommendationId);
+  if (record === null)
+    throw new Refusal('DELEGATION_INVALID', undefined, 'RECOMMENDATION_NOT_FOUND');
+  const staleHere =
+    record.scenarioId !== scope.scenarioId ||
+    record.scenarioVersionId !== scope.scenarioVersionId ||
+    record.recommendations.some((item) =>
+      item.targets?.some((target) => target.networkRevisionId !== scope.networkRevisionId),
+    );
+  if (staleHere) throw new Refusal('DELEGATION_INVALID', undefined, STALE);
+  const view = await deps.gateway.readRequestView(
+    input.projectId,
+    record.sourceAgent,
+    record.sourceRequestId,
+    {
+      sub: input.sub,
+      role: input.role,
+      accessToken: input.accessToken,
+      correlationId: input.correlationId,
+    },
+  );
+  if (view === null) throw new Refusal('DELEGATION_INVALID', undefined, STALE);
+  if (record.runIds.length > 0) {
+    const runs = await deps.gateway.getRuns(input.projectId, record.runIds);
+    if (runs.length !== record.runIds.length) {
+      throw new Refusal('DELEGATION_INVALID', undefined, STALE);
+    }
+  }
+  const text = record.recommendations.map((item) => item.text).join(' ');
+  return {
+    recommendationId: record.recommendationId,
+    sourceRequestId: record.sourceRequestId,
+    note: truncateAtSentence(text, MAX_PLANNING_NOTE_LENGTH).text,
   };
 }
 

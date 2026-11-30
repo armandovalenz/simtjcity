@@ -69,6 +69,10 @@ export function describeOperation(op: Operation, changes: readonly Change[], t: 
     }
     case 'REMOVE_TRANSIT_ROUTE':
       return t('helper.proposal.opRemoveRoute', { id: op.routeId });
+    case 'ADD_TRAFFIC_SIGNAL':
+      return t('helper.proposal.opAddSignal', { id: op.junctionId });
+    case 'REMOVE_TRAFFIC_SIGNAL':
+      return t('helper.proposal.opRemoveSignal', { id: op.junctionId });
   }
 }
 

@@ -46,6 +46,8 @@ const REVIEW = {
       stopIds: ['s1', 's2'],
       headwayMinutes: 10,
     },
+    { opId: 'op-004', type: 'ADD_TRAFFIC_SIGNAL', junctionId: 'j2' },
+    { opId: 'op-005', type: 'REMOVE_TRAFFIC_SIGNAL', junctionId: 'j3' },
   ],
   rationale: 'A longer green phase moves more cars through the intersection.',
   assumptions: ['Demand holds steady during the peak hour.'],
@@ -194,6 +196,8 @@ describe('Proposal_Card content (17.15 to 17.18)', () => {
     expect(
       within(c).getByText(/transit route r1 with 2 stops and a headway of 10 min/),
     ).toBeTruthy();
+    expect(within(c).getByText('Add a traffic signal at intersection j2.')).toBeTruthy();
+    expect(within(c).getByText('Remove the traffic signal at intersection j3.')).toBeTruthy();
     expect(within(c).getByText('Signal cycle total: from 90 s to 155 s.')).toBeTruthy();
     expect(within(c).getByText(REVIEW.rationale)).toBeTruthy();
     expect(within(c).getByText('Demand holds steady during the peak hour.')).toBeTruthy();
@@ -510,6 +514,8 @@ describe('Spanish (es-MX)', () => {
     const c = await screen.findByRole('group', { name: 'Cambio sugerido' });
     expect(within(c).getByText('Invertir el sentido del tramo de calle e1.')).toBeTruthy();
     expect(within(c).getByText(/de la intersección j1/)).toBeTruthy();
+    expect(within(c).getByText('Agregar un semáforo en la intersección j2.')).toBeTruthy();
+    expect(within(c).getByText('Quitar el semáforo de la intersección j3.')).toBeTruthy();
     expect(within(c).getByText('No simulado. Sin resultados predichos.')).toBeTruthy();
     expect(within(c).getByText('Sugerido por IA')).toBeTruthy();
     expect(within(c).getByText(/Al recargar la página desaparece/)).toBeTruthy();

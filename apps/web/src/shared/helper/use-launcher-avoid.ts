@@ -31,7 +31,8 @@ export function useLauncherAvoid(
     function measure(): void {
       frame = 0;
       if (container === null || button === null) return;
-      const fullscreen = document.fullscreenElement;
+      // `undefined` where the Fullscreen API is missing (some browsers, jsdom); treat as not fullscreen.
+      const fullscreen = document.fullscreenElement ?? null;
       if (fullscreen !== null && !fullscreen.contains(container)) return;
       const root: ParentNode = fullscreen ?? document;
       const elements = Array.from(root.querySelectorAll(SELECTOR)).filter(

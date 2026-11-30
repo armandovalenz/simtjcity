@@ -17,6 +17,7 @@ from simtj_runner.patch.signals import (
     PROGRAM_ID,
     build_tls_program,
     check_signal_conflicts,
+    signal_tl_ids,
     tls_programs_for_ops,
     write_tls_additional,
 )
@@ -59,10 +60,14 @@ def test_min_and_max_duration_follow_the_new_duration() -> None:
     assert (only.get("duration"), only.get("minDur"), only.get("maxDur")) == ("20", "20", "20")
 
 
-def test_the_program_takes_the_junction_id_when_the_base_id_differs() -> None:
+def test_the_program_keeps_the_tls_id_when_it_differs_from_the_junction_id() -> None:
+    """Production run-01m8pmmnda2r88bgzypzsb3n4n: an additional ``tlLogic`` named after the
+    junction instead of its ``tl`` made SUMO exit with "No initial signal plan loaded for tls"
+    (SL-16)."""
     base = tl_logic("cluster_1", [("40", "GG"), ("5", "yy")])
     program = build_tls_program(base, _ops(signal_op("op-1", "J1", "phase-1", 9)))
-    assert program.id == "J1" and base.id == "cluster_1"
+    assert program.id == "cluster_1" and base.id == "cluster_1"
+    assert program.get("programID") == PROGRAM_ID
 
 
 @pytest.mark.parametrize(
@@ -125,7 +130,7 @@ def test_phase_n_retimes_exactly_phase_n_of_a_geoprep_shaped_program() -> None:
     node = signal_node("J1", 0, 0, "traffic_light", tl="cluster_1")
     net = network([node], [], tl_logics=[base])
     programs = tls_programs_for_ops(net, _ops(signal_op("op-1", "J1", "phase-3", 8)))
-    assert [p.id for p in programs] == ["J1"]
+    assert [p.id for p in programs] == ["cluster_1"]
     assert [p.duration for p in programs[0].phases] == ["31", "0", "6", "8", "20"]
     assert [p.state for p in programs[0].phases] == [p.state for p in base.phases]
 
@@ -222,3 +227,30 @@ def test_with_several_programs_the_lowest_program_id_in_sorted_order_is_used() -
     net = network([signal_node("J1", 0, 0, "traffic_light")], [], tl_logics=[other, first, middle])
     programs = tls_programs_for_ops(net, _ops(signal_op("op-1", "J1", "phase-2", 8)))
     assert [p.duration for p in programs[0].phases] == ["31", "0", "8"]
+
+
+def test_junctions_of_one_joined_signal_share_one_program() -> None:
+    """Two junctions with the same ``tl`` give one program, not two with the same ID (SL-16)."""
+    base = tl_logic("cluster_1", [("31", "GGrr"), ("6", "yyrr"), ("20", "rrGG"), ("6", "rryy")])
+    net = network(
+        [
+            signal_node("J1", 0, 0, "traffic_light", tl="cluster_1"),
+            signal_node("J2", 5, 0, "traffic_light", tl="cluster_1"),
+        ],
+        [],
+        tl_logics=[base],
+    )
+    programs = tls_programs_for_ops(
+        net, _ops(signal_op("op-1", "J1", "phase-0", 40), signal_op("op-2", "J2", "phase-2", 25))
+    )
+    assert [p.id for p in programs] == ["cluster_1"]
+    assert [p.duration for p in programs[0].phases] == ["40", "6", "25", "6"]
+    assert signal_tl_ids(net, ["J1", "J2", "J3"]) == {
+        "J1": "cluster_1",
+        "J2": "cluster_1",
+        "J3": "J3",
+    }
+    clash = _ops(signal_op("op-1", "J1", "phase-0", 40), signal_op("op-2", "J2", "phase-0", 25))
+    with pytest.raises(RunnerFailure) as raised:
+        tls_programs_for_ops(net, clash)
+    assert raised.value.detail_code == "SIGNAL_TARGET_UNKNOWN" and raised.value.op_id == "op-2"

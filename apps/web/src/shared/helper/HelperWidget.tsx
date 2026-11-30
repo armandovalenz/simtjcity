@@ -17,6 +17,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
+import { MAX_HELPER_MESSAGE_LENGTH } from '@simtj/contracts';
 import type { ApiClient } from '../api/api-client';
 import { ErrorMessage } from '../errors/ErrorMessage';
 import { useLocale, useT } from '../i18n/i18n';
@@ -46,6 +47,8 @@ interface FocusRequest {
   readonly n: number;
 }
 
+/** How long the "message prepared" announcement stays in the live region. */
+const ANNOUNCE_MS = 3000;
 const LAUNCHER_GAP_PX = 16;
 /** Launcher emblem size: 42 px scaled by 1.2 and rounded. The button in spin-panel.css scales with it. */
 const LAUNCHER_LOGO_PX = 50;
@@ -129,6 +132,8 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
   const [draft, setDraft] = useState('');
   const [view, setView] = useState<SpinMenuItemId>('chat');
   const [focusRequest, setFocusRequest] = useState<FocusRequest>({ target: 'input', n: 0 });
+  /** 0 = nothing to announce; each prepared message gets a new number so it is read again. */
+  const [announcement, setAnnouncement] = useState(0);
   const [top, setTop] = useState(0);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -136,9 +141,15 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
   const panelRef = useRef<HTMLElement>(null);
   const wasOpen = useRef(false);
   const wantInput = useRef(false);
+  const caretToEnd = useRef(false);
+  const draftRef = useRef('');
+  draftRef.current = draft;
+  const announceCount = useRef(0);
+  const pendingRef = useRef(false);
   const panelId = useId();
   const titleId = useId();
   const chat = useHelperChat({ client, projectId, locale, bridge });
+  pendingRef.current = chat.pending;
   const docked = open && !narrow;
 
   const requestFocus = (target: FocusTarget): void => {
@@ -151,8 +162,11 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
       if (wasOpen.current) toggleRef.current?.focus();
     } else if (focusRequest.target === 'input') {
       const input = inputRef.current;
-      if (input !== null && !input.disabled) input.focus();
-      else panelRef.current?.querySelector<HTMLElement>('[role="log"]')?.focus();
+      if (input !== null && !input.disabled) {
+        input.focus();
+        if (caretToEnd.current) input.setSelectionRange(input.value.length, input.value.length);
+        caretToEnd.current = false;
+      } else panelRef.current?.querySelector<HTMLElement>('[role="log"]')?.focus();
     } else {
       panelRef.current
         ?.querySelector<HTMLElement>(`[data-spin-view="${focusRequest.target}"]`)
@@ -171,8 +185,50 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
     // Only take focus back if it is still where we parked it (the log) or was dropped.
     if (open && view === 'chat' && (active === document.body || active === log)) {
       inputRef.current?.focus();
+      if (caretToEnd.current) {
+        const end = inputRef.current?.value.length ?? 0;
+        inputRef.current?.setSelectionRange(end, end);
+      }
     }
+    caretToEnd.current = false;
   }, [chat.pending, open, view]);
+
+  // A feature asked for a prepared message (`bridge.compose`). Open the chat view and fill the
+  // message box without sending. An empty (or blank) draft is replaced; a draft the user has
+  // typed is kept and the new text goes on a new line after it, cut to fit the message limit.
+  useEffect(() => {
+    if (bridge === null) return;
+    return bridge.subscribeCompose(({ text }) => {
+      const current = draftRef.current;
+      let next = text;
+      if (current.trim() !== '') {
+        const head = `${current.trimEnd()}\n`;
+        next =
+          `${head}${text.slice(0, Math.max(0, MAX_HELPER_MESSAGE_LENGTH - head.length))}`.trimEnd();
+        if (next.length <= head.length - 1) next = current;
+      }
+      if (next !== current) {
+        draftRef.current = next;
+        setDraft(next);
+        announceCount.current += 1;
+        setAnnouncement(announceCount.current);
+      }
+      setView('chat');
+      setOpen(true);
+      caretToEnd.current = true;
+      wantInput.current = pendingRef.current;
+      setFocusRequest((prev) => ({ target: 'input', n: prev.n + 1 }));
+    });
+  }, [bridge]);
+  useEffect(() => {
+    if (announcement === 0) return;
+    const timer = window.setTimeout(() => {
+      setAnnouncement(0);
+    }, ANNOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [announcement]);
 
   // The message box is disabled while a reply is pending. Park focus on the conversation log so a
   // keyboard user keeps their place (and Escape still reaches the panel) instead of losing focus.
@@ -250,6 +306,9 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
   const panelStyle = docked ? { top, width: panelWidth.width } : { top };
   return (
     <div data-helper-widget="" onKeyDown={onKeyDown}>
+      <p role="status" aria-live="polite" className="sr-only" data-spin-compose-status="">
+        {announcement === 0 ? null : <span key={announcement}>{t('helper.composePrepared')}</span>}
+      </p>
       {open ? (
         <section
           ref={panelRef}

@@ -4,7 +4,12 @@
 // The bridge is a plain object behind a React context. Without a provider both hooks do nothing,
 // so a feature renders the same in isolation and in tests.
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { ErrorCode, HelperMapFocus, HelperPlaybackContext } from '@simtj/contracts';
+import {
+  MAX_HELPER_MESSAGE_LENGTH,
+  type ErrorCode,
+  type HelperMapFocus,
+  type HelperPlaybackContext,
+} from '@simtj/contracts';
 import type { MessageKey } from '../i18n/i18n';
 import type { HelperUiAction } from './helper-endpoints';
 
@@ -82,6 +87,12 @@ export interface HelperProposalPort {
   subscribe(listener: () => void): () => void;
 }
 
+/** A message a feature prepares for Spín. The user reads it and sends it; nothing is sent for them. */
+export interface HelperComposeRequest {
+  /** Trimmed and cut to `MAX_HELPER_MESSAGE_LENGTH` by the bridge; empty text is ignored. */
+  readonly text: string;
+}
+export type HelperComposeListener = (request: HelperComposeRequest) => void;
 export interface HelperBridge {
   /** Sets or replaces the registration `token` holds. Returns nothing; call `unregister` to drop it. */
   register(token: symbol, value: HelperContextValue): void;
@@ -90,6 +101,13 @@ export interface HelperBridge {
   snapshot(): HelperContextValue;
   subscribeUiActions(listener: HelperUiActionListener): () => void;
   dispatchUiActions(actions: readonly HelperUiAction[]): void;
+  /**
+   * Ask Spín to open with `request.text` in its message box (not sent). The text is trimmed and
+   * cut to `MAX_HELPER_MESSAGE_LENGTH`; empty text is ignored. Dropped when no widget is mounted.
+   */
+  compose(request: HelperComposeRequest): void;
+  /** The widget listens here. Returns the unsubscribe function. */
+  subscribeCompose(listener: HelperComposeListener): () => void;
   /** Registers the editor's proposal port. The latest registration wins; call the result to drop it. */
   registerProposalPort(port: HelperProposalPort): () => void;
   /** The registered port, or `null` when no editor is mounted (cards show `NO_EDITOR`). */
@@ -116,6 +134,7 @@ const FIELDS = [
 export function createHelperBridge(): HelperBridge {
   const registrations = new Map<symbol, HelperContextValue>();
   const listeners = new Set<HelperUiActionListener>();
+  const composeListeners = new Set<HelperComposeListener>();
   const ports: HelperProposalPort[] = [];
   const portListeners = new Set<() => void>();
   let portUnsubscribe: (() => void) | null = null;
@@ -157,6 +176,17 @@ export function createHelperBridge(): HelperBridge {
       for (const action of actions) {
         for (const listener of [...listeners]) listener(action);
       }
+    },
+    compose(request) {
+      const text = request.text.trim().slice(0, MAX_HELPER_MESSAGE_LENGTH).trimEnd();
+      if (text === '') return;
+      for (const listener of [...composeListeners]) listener({ text });
+    },
+    subscribeCompose(listener) {
+      composeListeners.add(listener);
+      return () => {
+        composeListeners.delete(listener);
+      };
     },
     registerProposalPort(port) {
       ports.push(port);
@@ -246,6 +276,22 @@ export function useHelperUiActions(handler: HelperUiActionListener): void {
   }, [bridge]);
 }
 
+/**
+ * A function that prepares a message in Spín (opens the panel, fills the message box, does not
+ * send), or `null` outside a `HelperBridgeProvider`. Render the menu item only when it is not null.
+ */
+export function useHelperCompose(): ((request: HelperComposeRequest) => void) | null {
+  const bridge = useOptionalHelperBridge();
+  return useMemo(
+    () =>
+      bridge === null
+        ? null
+        : (request: HelperComposeRequest): void => {
+            bridge.compose(request);
+          },
+    [bridge],
+  );
+}
 /**
  * Register the editor's proposal port while the component is mounted. `null` registers nothing,
  * and without a provider nothing happens. Memoize the port: a new object re-registers.

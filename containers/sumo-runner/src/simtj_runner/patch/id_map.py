@@ -7,7 +7,7 @@ or the patch set changed nothing. Pure.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 from simtj_contracts import CandidateIdMap, parse_contract
@@ -20,11 +20,15 @@ SCHEMA_VERSION = "1.0.0"
 
 
 def transit_and_signal_changes(
-    ops: Iterable[Any], base_route_ids: Collection[str]
+    ops: Iterable[Any],
+    base_route_ids: Collection[str],
+    tl_by_junction: Mapping[str, str] | None = None,
 ) -> list[IdChange]:
     """ID-map entries of the signal and transit operations.
 
-    ``SET_SIGNAL_PHASE`` gives a ``TLS_PROGRAM`` ``PROGRAM_ADDED`` entry per junction. An
+    ``SET_SIGNAL_PHASE`` gives a ``TLS_PROGRAM`` ``PROGRAM_ADDED`` entry per traffic light. Its
+    ID is the TLS ID: the junction's ``tl`` for a joined signal (``tl_by_junction``, SL-16), the
+    junction ID otherwise. An
     upsert gives ``ROUTE_REPLACED`` for a base route and ``ROUTE_ADDED`` otherwise; a removal
     of a base route gives ``ROUTE_REMOVED``. A removal of a route that does not exist
     removes nothing and has no entry (``validatePatchSet`` reports it before a run).
@@ -33,7 +37,8 @@ def transit_and_signal_changes(
     by_junction: dict[str, list[str]] = {}
     for op in ops:
         if op.type == "SET_SIGNAL_PHASE":
-            by_junction.setdefault(op.junction_id, []).append(op.op_id)
+            tl_id = (tl_by_junction or {}).get(op.junction_id, op.junction_id)
+            by_junction.setdefault(tl_id, []).append(op.op_id)
         elif op.type == "UPSERT_TRANSIT_ROUTE":
             change = "ROUTE_REPLACED" if op.route_id in base_route_ids else "ROUTE_ADDED"
             changes.append(IdChange("ROUTE", op.route_id, change, (op.op_id,)))

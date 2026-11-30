@@ -14,6 +14,7 @@ from simtj_contracts import PatchSet
 
 from simtj_runner.errors import RunnerFailure
 from simtj_runner.exit_codes import RunnerExit
+from simtj_runner.patch import applier
 from simtj_runner.patch.applier import PatchResult, apply_patch_set, summarize_net
 from simtj_runner.patch.transit import parse_base_routes
 from simtj_runner.test_runner_sumo import run_case
@@ -249,3 +250,72 @@ def test_a_full_run_with_an_added_and_a_removed_signal_simulates_the_candidate_n
         for c in json.loads(run.text("candidate-id-map.json"))["changes"]
     }
     assert {("TLS_PROGRAM", "ADDED", UNSIGNALIZED), ("TLS_PROGRAM", "REMOVED", SIGNALIZED)} <= kinds
+
+
+JOINED_TLS = "joinedS_14073401563_cluster_14073401564_14073401565_285735071"
+
+
+def _write_patch(tmp_path: Path, *raw: dict[str, Any]) -> str:
+    path = tmp_path / "patch.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schemaVersion": "1.1.0",
+                "baseNetworkRevisionId": NETWORK_REVISION,
+                "operations": list(raw),
+            }
+        )
+    )
+    return str(path)
+
+
+@pytest.mark.sumo
+def test_a_phase_edit_on_a_joined_signal_names_the_tls_and_the_run_succeeds(
+    tmp_path: Path,
+) -> None:
+    """SL-16, the production bug of run-01m8pmmnda2r88bgzypzsb3n4n: the program of a joined
+    signal's junction must carry the TLS ID (the node's ``tl``), not the junction ID. With the
+    junction ID real SUMO stops with "No initial signal plan loaded for tls"."""
+    patch = _write_patch(
+        tmp_path,
+        signal_op("op-1", JOINED, "phase-0", 41),
+        signal_op("op-2", JOINED, "phase-2", 17),
+    )
+    run = run_case(tmp_path / "run", patch_set=patch, duration=300)
+    assert run.exit_code is RunnerExit.OK
+    program = next(
+        element
+        for element in ET.fromstring(run.text("tls.add.xml"))  # noqa: S314 - our own output
+        if element.tag == "tlLogic"
+    )
+    assert program.attrib["id"] == JOINED_TLS and program.attrib["id"] != JOINED
+    assert program.attrib["programID"] == "simtj"
+    phases = program.findall("phase")
+    assert phases[0].attrib["duration"] == "41" and phases[2].attrib["duration"] == "17"
+    changes = json.loads(run.text("candidate-id-map.json"))["changes"]
+    assert {(c["kind"], c["change"], c["id"], tuple(c["opIds"])) for c in changes} >= {
+        ("TLS_PROGRAM", "PROGRAM_ADDED", JOINED_TLS, ("op-1", "op-2"))
+    }
+
+
+@pytest.mark.sumo
+def test_a_program_for_an_unknown_tls_exits_3_and_the_sumo_stderr_reaches_the_task_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The old behaviour (program ID = junction ID) is injected on purpose, to see real SUMO's
+    refusal: exit 3 ``SIGNAL_PROGRAM_REJECTED`` (the cause is the patch set), SUMO's own text only
+    in the task's stderr with paths reduced, never in the report."""
+    real = applier.tls_programs_for_ops
+
+    def junction_named(*args: Any, **kwargs: Any) -> list[Any]:
+        return [program.with_attr("id", JOINED) for program in real(*args, **kwargs)]
+
+    monkeypatch.setattr(applier, "tls_programs_for_ops", junction_named)
+    patch = _write_patch(tmp_path, signal_op("op-1", JOINED, "phase-0", 41))
+    run = run_case(tmp_path / "run", patch_set=patch, duration=300)
+    assert run.exit_code is RunnerExit.VALIDATION_FAILED
+    report = run.report()
+    assert report["detailCode"] == "SIGNAL_PROGRAM_REJECTED" and report["exitCode"] == 3
+    assert report["category"] == "VALIDATION_FAILED" and "op-1" in report["message"]
+    assert "signal plan" not in json.dumps(report)
+    assert "No initial signal plan loaded for tls" in capsys.readouterr().err

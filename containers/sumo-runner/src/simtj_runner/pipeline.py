@@ -46,7 +46,7 @@ from simtj_runner.demand import (
     shift_departures,
 )
 from simtj_runner.edge_metrics import edge_metrics_bytes, parse_edgedata
-from simtj_runner.errors import RunnerFailure, sumo_failure
+from simtj_runner.errors import RunnerFailure, sumo_failure, validation_failure
 from simtj_runner.events import (
     EventError,
     ProgressThrottle,
@@ -88,6 +88,8 @@ from simtj_runner.signals import (
     export_signals,
     signalized_links,
 )
+from simtj_runner.sumo_diagnostics import is_signal_load_error, log_tool_stderr
+from simtj_runner.sumo_diagnostics import read_stderr as read_sumo_stderr
 from simtj_runner.sumocfg import (
     EDGEDATA_ADD_FILE,
     EDGEDATA_OUTPUT_FILE,
@@ -616,9 +618,27 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
         cleanup.callback(overlap.abort)
         overlap.start()  # a start failure is absorbed: the upload then runs sequentially
     simulation_started = clock.monotonic()
-    ports.engine.run(
-        sumocfg_path, seed=manifest.seed, duration_seconds=manifest.duration_seconds, control=hooks
-    )
+    try:
+        ports.engine.run(
+            sumocfg_path,
+            seed=manifest.seed,
+            duration_seconds=manifest.duration_seconds,
+            control=hooks,
+        )
+    except RunnerFailure as failure:
+        if failure.exit_code is not RunnerExit.SUMO_ERROR:
+            raise
+        sumo_stderr = read_sumo_stderr(work)
+        log_tool_stderr(sumo_stderr, log, run_id=ctx.run_id, correlation_id=ctx.correlation_id)
+        signal_ops = [op for op in patch_set.operations if op.type == "SET_SIGNAL_PHASE"]
+        if patch.tls_additional is not None and signal_ops and is_signal_load_error(sumo_stderr):
+            # The simulation refused the traffic signal programs this patch set produced (SL-17).
+            raise validation_failure(
+                "SIGNAL_PROGRAM_REJECTED",
+                opId=signal_ops[0].op_id,
+                ids=sorted({op.junction_id for op in signal_ops}),
+            ) from None
+        raise
     simulation_seconds = clock.monotonic() - simulation_started
     mark = timer.step("simulation", mark)
     control.check()

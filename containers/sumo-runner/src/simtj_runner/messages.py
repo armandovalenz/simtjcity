@@ -100,6 +100,9 @@ TEMPLATES: Final[dict[str, str]] = {
         "The rebuilt road network does not have the traffic signals the patch set asks for."
     ),
     "SUMO_FAILED": "The simulation stopped with an error.",
+    "SIGNAL_PROGRAM_REJECTED": (
+        "The simulation could not load the traffic signal changes of operation {opId}."
+    ),
     "NO_ARRIVALS": "No vehicle reached its destination before the run ended.",
     "OUTPUT_INCONSISTENT": "The simulation outputs disagree with each other.",
     "SIGNAL_OUTPUT_INVALID": "The traffic signal output is missing or not valid.",

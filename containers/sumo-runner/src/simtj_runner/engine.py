@@ -32,6 +32,9 @@ BATCH_SECONDS: Final[int] = 10
 ALLOW_FAKE_ENV: Final[str] = "SIMTJ_ALLOW_FAKE_ENGINE"
 FAKE_SUFFIX: Final[str] = "-fake"
 CONNECT_RETRIES: Final[int] = 120
+# SUMO's stderr goes to this file beside ``run.sumocfg`` so the pipeline can log its tail and
+# classify a load error; it lives in the work directory and is removed with it.
+SUMO_STDERR_FILE: Final[str] = "sumo.stderr.log"
 _KILL_WAIT_SECONDS: Final[float] = 10.0
 
 
@@ -88,13 +91,14 @@ class SumoEngine:
         del seed
         port = _free_port()
         label = f"simtj-{os.getpid()}-{port}"
-        process = subprocess.Popen(  # noqa: S603
-            [self._binary, "-c", str(sumocfg_path), "--remote-port", str(port)],
-            cwd=sumocfg_path.parent,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+        with (sumocfg_path.parent / SUMO_STDERR_FILE).open("wb") as stderr_file:
+            process = subprocess.Popen(  # noqa: S603
+                [self._binary, "-c", str(sumocfg_path), "--remote-port", str(port)],
+                cwd=sumocfg_path.parent,
+                stdout=subprocess.DEVNULL,
+                stderr=stderr_file,
+                start_new_session=True,
+            )
         conn: Any = None
         try:
             try:

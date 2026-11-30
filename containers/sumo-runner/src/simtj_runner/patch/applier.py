@@ -35,7 +35,11 @@ from simtj_runner.patch.id_map import (
     transit_and_signal_changes,
 )
 from simtj_runner.patch.plain import PlainFiles, parse_plain, write_plain
-from simtj_runner.patch.signals import tls_programs_for_ops, write_tls_additional
+from simtj_runner.patch.signals import (
+    signal_tl_ids,
+    tls_programs_for_ops,
+    write_tls_additional,
+)
 from simtj_runner.patch.traffic_signals import (
     SIGNAL_TOPOLOGY_OP_TYPES,
     apply_signal_topology_ops,
@@ -315,6 +319,7 @@ def apply_patch_set(
         candidate_net.write_bytes(base_net_bytes)
 
     tls_path: Path | None = None
+    tl_by_junction: dict[str, str] = {}
     if signal_ops:
         assert plain is not None
         regenerated = affected_junctions(plain, direction_ops, twins) if direction_ops else {}
@@ -325,6 +330,7 @@ def apply_patch_set(
             generated = read_generated_programs(candidate_net, added_signals)
             lookup = replace(plain, tl_logics=(*plain.tl_logics, *generated))
         programs = tls_programs_for_ops(lookup, signal_ops, regenerated)
+        tl_by_junction = signal_tl_ids(lookup, {op.junction_id for op in signal_ops})
         if programs:
             tls_path = workdir / "tls.add.xml"
             tls_path.write_bytes(write_tls_additional(programs))
@@ -345,7 +351,9 @@ def apply_patch_set(
             transit_add_path.write_bytes(files.add_xml)
             transit_rou_path.write_bytes(files.rou_xml)
 
-    changes.extend(transit_and_signal_changes(ops, {route.route_id for route in base_routes}))
+    changes.extend(
+        transit_and_signal_changes(ops, {route.route_id for route in base_routes}, tl_by_junction)
+    )
     id_map = build_candidate_id_map(
         run_id=run_id,
         network_revision_id=network_revision_id,

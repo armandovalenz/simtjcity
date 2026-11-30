@@ -1,8 +1,11 @@
 """Signal programs for ``SET_SIGNAL_PHASE`` (design "Signals", task 13.5).
 
-``build_tls_program`` copies the base program of a junction under ``programID="simtj"`` and
-changes only the targeted phases. The programs go into ``tls.add.xml``, which SUMO loads as an
-additional file; the network is not rebuilt for them. ``phaseId`` is the zero-based index, as a
+``build_tls_program`` copies the base program of a traffic light under ``programID="simtj"`` and
+changes only the targeted phases. The copy keeps the base program's own ``id``: SUMO attaches an
+additional ``tlLogic`` to the traffic light it names, and that is the junction's ``tl``, which is
+not the junction ID for a joined or cluster signal (SL-16). The programs go into
+``tls.add.xml``, which SUMO loads as an additional file; the network is not rebuilt for them.
+``phaseId`` is the zero-based index, as a
 ``phase-<i>`` where ``i`` is the zero-based index of the phase in the base program whose ``id``
 is the junction's ``tl`` (or the junction ID), as geoprep names them (SL-11).
 """
@@ -58,19 +61,17 @@ def _retimed(phase: PlainPhase, seconds: int) -> PlainPhase:
 
 
 def build_tls_program(base_tl: PlainTlLogic, ops: Sequence[SignalOperation]) -> PlainTlLogic:
-    """The ``simtj`` program of one junction. Pure.
-
-    ``ops`` are the ``SET_SIGNAL_PHASE`` operations of that junction. Every phase they do not
-    name keeps its ``duration`` and ``state`` byte for byte.
+    """The ``simtj`` program of one traffic light. Pure.
+    ``ops`` are the ``SET_SIGNAL_PHASE`` operations whose junctions share ``base_tl`` (one
+    junction, or several junctions of one joined signal). The program keeps ``base_tl``'s ``id``
+    (the TLS ID, SL-16); every phase the operations do not name keeps its ``duration`` and
+    ``state`` byte for byte.
     """
     if not ops:
         raise ValueError("no signal operations")
-    junction = ops[0].junction_id
     phases = base_tl.phases
     targets: dict[int, int] = {}
     for op in ops:
-        if op.junction_id != junction:
-            raise ValueError("operations of one program must share a junction")
         index = _phase_index(op, len(phases))
         if index in targets:  # one operation per phase (RF-02)
             raise validation_failure(
@@ -85,8 +86,18 @@ def build_tls_program(base_tl: PlainTlLogic, ops: Sequence[SignalOperation]) -> 
             children.append(_retimed(child, targets[index]) if index in targets else child)
         else:
             children.append(child)
-    program = base_tl.with_attr("id", junction).with_attr("programID", PROGRAM_ID)
+    program = base_tl.with_attr("programID", PROGRAM_ID)
     return replace(program, children=tuple(children))
+
+
+def signal_tl_ids(plain: PlainNetwork, junctions: Iterable[str]) -> dict[str, str]:
+    """``junction -> TLS ID``: the junction's ``tl`` attribute, or its own ID (SL-16)."""
+    nodes = plain.node_by_id()
+    result: dict[str, str] = {}
+    for junction in junctions:
+        node = nodes.get(junction)
+        result[junction] = (node.tl_id if node is not None else None) or junction
+    return result
 
 
 def check_signal_conflicts(
@@ -117,20 +128,20 @@ def tls_programs_for_ops(
     """
     ops = list(ops)
     check_signal_conflicts(ops, regenerated or {})
-    by_junction: dict[str, list[SignalOperation]] = {}
+    tl_by_junction = signal_tl_ids(plain, {op.junction_id for op in ops})
+    by_tl: dict[str, list[SignalOperation]] = {}
     for op in ops:
-        by_junction.setdefault(op.junction_id, []).append(op)
-    nodes = plain.node_by_id()
+        by_tl.setdefault(tl_by_junction[op.junction_id], []).append(op)
     programs_by_id = plain.tl_logic_by_id()
     result: list[PlainTlLogic] = []
-    for junction in sorted(by_junction):
-        node = nodes.get(junction)
-        tl_id = (node.tl_id if node is not None else None) or junction
+    for tl_id in sorted(by_tl):
         base = programs_by_id.get(tl_id)
         if base is None:
-            first = by_junction[junction][0]
-            raise validation_failure("SIGNAL_TARGET_UNKNOWN", opId=first.op_id, junctionId=junction)
-        result.append(build_tls_program(base, by_junction[junction]))
+            first = by_tl[tl_id][0]
+            raise validation_failure(
+                "SIGNAL_TARGET_UNKNOWN", opId=first.op_id, junctionId=first.junction_id
+            )
+        result.append(build_tls_program(base, by_tl[tl_id]))
     return result
 
 

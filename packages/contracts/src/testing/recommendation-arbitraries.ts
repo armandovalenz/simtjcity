@@ -114,13 +114,14 @@ export const recommendationArbitrary = fc
     }),
   );
 
-/** `delegateToPlanning`: a goal, a scenario version and an optional note. */
+/** `delegateToPlanning`: a goal, a scenario version, and an optional note and stored recommendation. */
 export const helperDelegateToPlanningActionArbitrary = fc.record(
   {
     type: fc.constant('delegateToPlanning' as const),
     goal: planningGoalArbitrary,
     scenarioVersionId: versionIdArbitrary,
     note: textArbitrary,
+    recommendationId: recommendationIdArbitrary,
   },
   { requiredKeys: ['type', 'goal', 'scenarioVersionId'] },
 );

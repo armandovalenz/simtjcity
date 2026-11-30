@@ -158,6 +158,22 @@ describe('delegation actions (requirements 2, 6, 9)', () => {
       fieldPairs('HelperAgentChatResponse', { ...REPLY_BASE, uiActions: [draft, PLAN] }),
     ).toEqual([]);
   });
+  it('a planning request may name a stored recommendation, and only a rec- id', () => {
+    expect(ok('HelperDelegateToPlanningAction', { ...PLAN, recommendationId: 'rec-001' })).toBe(true);
+    expect(fieldPairs('HelperDelegateToPlanningAction', { ...PLAN, recommendationId: 'req-001' })).toEqual([
+      ['/recommendationId', 'INVALID_FORMAT'],
+    ]);
+    expect(
+      fieldPairs('HelperAgentChatResponse', {
+        ...REPLY_BASE,
+        uiActions: [{ ...PLAN, recommendationId: 'rec-001' }],
+      }),
+    ).toEqual([]);
+    // An evaluation request has no such field: it reads runs, not a recommendation.
+    expect(
+      fieldPairs('HelperDelegateToEvaluationAction', { ...EVAL, recommendationId: 'rec-001' }),
+    ).toEqual([['/recommendationId', 'UNDECLARED_PROPERTY']]);
+  });
   it('the evaluation request keeps the one-of rule of CreateEvaluationRequest', () => {
     const cases: [Doc, string][] = [
       [{ type: 'delegateToEvaluation' }, '/comparisonId'],

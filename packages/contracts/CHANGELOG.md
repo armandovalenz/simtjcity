@@ -480,6 +480,11 @@ chat contracts are views and carry no `schemaVersion` (DC-9).
   public schema rejects both and the agent schema rejects `showDelegation`.
 - **Helper memory** — `HELPER_MEMORY_KINDS` gains `DELEGATION_RECOMMENDATION`. A client that
   rejects an unknown `kind` must be rebuilt before the Helper_API lists such an entry.
+- **HelperDelegateToPlanningAction** — optional `recommendationId` (`rec-`), the stored
+  `Recommendation` a plan starts from ("create a scenario from that"). Additive MINOR on an
+  embedded view with no `schemaVersion`. The Helper_API re-reads the record and ignores the
+  agent's `note` when it is present. A reader built before this change rejects the unknown field,
+  so ship the schema before the agent change.
 - **Constants** `HELPER_DELEGATION_TARGETS`, `HELPER_DELEGATION_FAILURES`,
   `RECOMMENDATION_TARGET_KINDS`, `MAX_RECOMMENDATION_TARGET_NAME_LENGTH` (100),
   `MAX_RECOMMENDATION_CROSS_STREETS` (2), `MAX_RECOMMENDATION_TARGETS` (4),

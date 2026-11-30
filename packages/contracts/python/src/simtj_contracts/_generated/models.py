@@ -3529,6 +3529,10 @@ class HelperDelegateToPlanningAction(ContractModel):
         "reduce_stops",
     ]
     note: Annotated[str | MISSING, Field(max_length=500, min_length=1)] = MISSING
+    recommendation_id: Annotated[
+        str | MISSING,
+        Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
     type: Literal["delegateToPlanning"]
 

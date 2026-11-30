@@ -2043,6 +2043,13 @@ durations (`SET_SIGNAL_PHASE`) on a junction that already had a signal.
 - **Size.** The caps (4 recommendations of 600 characters, 4 targets of at most 100-character names
   and 2 cross streets) keep a worst-case record, counting 3 bytes per non-ASCII character, under
   `MAX_METADATA_ITEM_BYTES`. A test asserts it. There is no S3 overflow.
+- **`recommendationId` on `delegateToPlanning` (added with task 4a.4).** Creating a scenario from a
+  stored recommendation must not trust text the model writes, so the action names the record and
+  the Helper_API builds the planning note from the stored text. Without the field the API could not
+  tell a recommendation-based plan from any other and could not reject a stale source. Additive
+  MINOR. It reuses the optional `recommendationId` that `HelperDelegation` already carries, so the
+  card payload of a plan started from a recommendation points at its source record. An evaluation
+  delegation has no such field: it reads runs.
 - **Not in this change.** The three recommendation routes and their request and view schemas
   (task 4a.1a), the DynamoDB key design (4a.1b) and the `UNRESOLVED_TARGET` guard reason in the
   evaluation agent (3a.2) follow in their own tasks.

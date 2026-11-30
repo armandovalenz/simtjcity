@@ -475,7 +475,10 @@ export const HelperDelegationTargetSchema = z.enum(HELPER_DELEGATION_TARGETS);
 /**
  * What the agent asks the Helper_API to start for a planning delegation (spin-agent-
  * delegation): the `goal` and the scenario version to plan from, and an optional `note`
- * of at most MAX_PLANNING_NOTE_LENGTH characters. The agent supplies no scenario,
+ * of at most MAX_PLANNING_NOTE_LENGTH characters. `recommendationId` names a stored
+ * `Recommendation` the plan starts from ("create a scenario from that"): the Helper_API
+ * re-reads the record, refuses a stale one and builds the planning note from it, so the
+ * agent only names the record and its own `note` is ignored. The agent supplies no scenario,
  * area, locale or request ID: the API takes those from the request it already validated,
  * never from model output. It only requests; it starts nothing itself.
  */
@@ -485,6 +488,7 @@ export const HelperDelegateToPlanningActionSchema = z
     goal: PlanningGoalSchema,
     scenarioVersionId: VersionIdSchema,
     note: boundedString('MAX_PLANNING_NOTE_LENGTH', { min: 1 }).optional(),
+    recommendationId: ID_SCHEMAS.rec.optional(),
   })
   .meta({ title: 'HelperDelegateToPlanningAction' });
 export type HelperDelegateToPlanningAction = z.infer<typeof HelperDelegateToPlanningActionSchema>;

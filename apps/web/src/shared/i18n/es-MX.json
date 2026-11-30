@@ -1026,6 +1026,7 @@
     "empty": "Pregunta por un término de SUMO o por la configuración del mapa que estás viendo. Spín es de solo lectura. Las respuestas son explicaciones escritas por IA, no resultados de simulación.",
     "inputLabel": "Mensaje a Spín",
     "inputHint": "Enter envía. Shift+Enter agrega una línea.",
+    "composePrepared": "Mensaje de Spín preparado",
     "send": "Enviar",
     "thinking": "Spín está pensando…",
     "citationsTitle": "Basado en",

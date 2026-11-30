@@ -1026,6 +1026,7 @@
     "empty": "Ask about a SUMO term or the map setup you are looking at. Spín is read-only. Answers are explanations written by AI, not simulation results.",
     "inputLabel": "Message to Spín",
     "inputHint": "Enter sends. Shift+Enter adds a line.",
+    "composePrepared": "Spín message prepared",
     "send": "Send",
     "thinking": "Spín is thinking…",
     "citationsTitle": "Based on",

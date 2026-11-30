@@ -374,8 +374,7 @@
   "editor.v2.transit.catalogRoute": "Reference route from Ruta 664 (no published license, possibly out of date). Synthetic stops every 500 m; assumed frequency.",
   "editor.v2.transit.stopsOnRoute": "{count} stops on this route",
   "editor.v2.hint.directions": "Click a road segment to change its direction.",
-  "editor.v2.hint.signals": "Click a signalized intersection to change its timing.",
-  "editor.v2.hint.notSignalized": "That intersection has no traffic signal.",
+  "editor.v2.hint.signals": "Click an intersection without a traffic signal to add one. Select one with a signal to change its timing or remove it.",
   "editor.v2.hint.escape": "Esc clears the selection.",
   "editor.v2.chip.unnamed": "Unnamed road segment",
   "editor.v2.chip.summary": "{name} · {length} m · {direction} · {lanes} lanes",
@@ -749,5 +748,16 @@
   "editor.runChip.stage.FAILED": "failed",
   "editor.runChip.stage.CANCELLED": "cancelled",
   "editor.helper.routesShown": "AI Helper is highlighting bus routes on the map: {names}.",
-  "editor.helper.routesClear": "Clear highlight"
+  "editor.helper.routesClear": "Clear highlight",
+  "editor.signal.add": "Add traffic signal",
+  "editor.signal.remove": "Remove traffic signal",
+  "editor.signal.restore": "Restore traffic signal",
+  "editor.signal.addedNotice": "Traffic signal added at intersection {id}.",
+  "editor.signal.cannotAddNotice": "A traffic signal cannot be added right now.",
+  "editor.signal.addedNote": "This traffic signal is new in this draft. It uses the simulator's default timing. Its phases cannot be edited in this version; they become editable in a later version, once the network contains the signal.",
+  "editor.signal.removedNote": "This traffic signal is removed in this draft. Restore it to undo the removal.",
+  "editor.signal.joinedNote": "This traffic signal is shared with other intersections, so it cannot be removed. You can still change its timing.",
+  "editor.signal.joinedUnknownNote": "This network has no lane geometry, so the editor cannot tell whether this traffic signal is shared with other intersections. The simulation rejects the removal of a shared signal.",
+  "editor.signal.stateAdded": "Traffic signal, added in this draft",
+  "editor.signal.stateRemoved": "No traffic signal, removed in this draft"
 }

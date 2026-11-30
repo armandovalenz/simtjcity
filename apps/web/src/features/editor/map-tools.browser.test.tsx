@@ -51,6 +51,10 @@ interface MapLike {
   getSource(id: string): unknown;
   loaded(): boolean;
   getCanvasContainer(): HTMLElement;
+  querySourceFeatures(
+    source: string,
+    options?: { filter?: unknown },
+  ): Array<{ id?: string | number; properties: Record<string, unknown> }>;
 }
 
 let probed: MapLike | null = null;
@@ -130,6 +134,15 @@ const click = (lngLat: { lng: number; lat: number }): void => {
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r));
 };
+/** Properties of one feature of an overlay GeoJSON source, as the map holds them. */
+function featureOf(source: string, id: string): Record<string, unknown> | undefined {
+  const data = (
+    map().getSource(source) as
+      { serialize(): { data?: { features?: Array<Record<string, unknown>> } } } | undefined
+  )?.serialize().data;
+  const feature = data?.features?.find((f) => f['id'] === id);
+  return feature?.['properties'] as Record<string, unknown> | undefined;
+}
 const selected = (source: string, id: string): boolean | undefined =>
   map().getFeatureState({ source, id })['selected'];
 
@@ -151,24 +164,153 @@ describe('Feature: 2d-editor map tools on a real map (Requirement 28.6, task 24.
     expect(screen.getByRole('radiogroup', { name: /direction/i })).toBeTruthy();
   });
 
-  it('Signals selects signalized intersections only and says why an unsignalized one is refused', async () => {
+  it('Signals selects a signalized intersection and adds a signal at one without (Requirement 31)', async () => {
     const user = userEvent.setup();
     await open();
     await user.click(screen.getByRole('button', { name: /Signals/ }));
+    // A click on a road segment is not a click on an intersection.
     click(MID_E);
     await flush();
     expect(selected(SRC.edges, 'E')).toBeUndefined();
     expect(screen.queryByRole('slider')).toBeNull();
-    click(A);
-    await screen.findByText('That intersection has no traffic signal.');
-    expect(selected(SRC.junctions, 'a')).toBeUndefined();
+    // An intersection with a signal is selected, with its timing and a remove button.
     click(B);
     await waitFor(() => {
       expect(selected(SRC.junctions, 'b')).toBe(true);
     });
     expect(await screen.findByRole('slider', { name: /Phase phase-0 duration/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove traffic signal' })).toBeTruthy();
+    expect(screen.getByTestId('status-pending').textContent).toBe('No pending changes');
+    // One without a signal gets one, and the map and the Inspector show it.
+    click(A);
+    await screen.findByText('Traffic signal added at intersection a.');
+    await waitFor(() => {
+      expect(screen.getByTestId('status-pending').textContent).toBe('1 pending changes');
+    });
+    expect(selected(SRC.junctions, 'a')).toBe(true);
+    expect(screen.getByText('Traffic signal, added in this draft')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(featureOf(SRC.junctions, 'a')?.['signalized']).toBe(true);
+    expect(featureOf(SRC.signalChanges, 'a')).toMatchObject({ change: 'added', mark: '+' });
+    // Undo from the toolbar removes it from the map again.
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(featureOf(SRC.junctions, 'a')?.['signalized']).toBe(false);
+    });
+    expect(featureOf(SRC.signalChanges, 'a')).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await waitFor(() => {
+      expect(featureOf(SRC.junctions, 'a')?.['signalized']).toBe(true);
+    });
   });
-
+  it('Remove traffic signal in the Inspector hides the signal on the map, and restore brings it back', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(screen.getByRole('button', { name: /Signals/ }));
+    click(B);
+    await user.click(await screen.findByRole('button', { name: 'Remove traffic signal' }));
+    await waitFor(() => {
+      expect(featureOf(SRC.junctions, 'b')?.['signalized']).toBe(false);
+    });
+    expect(featureOf(SRC.signalChanges, 'b')).toMatchObject({ change: 'removed' });
+    expect(screen.queryByRole('slider')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Restore traffic signal' }));
+    await waitFor(() => {
+      expect(featureOf(SRC.junctions, 'b')?.['signalized']).toBe(true);
+    });
+    expect(featureOf(SRC.signalChanges, 'b')).toBeUndefined();
+  });
+  it('the cursor says what a click would do, follows edits and resets on a tool change', async () => {
+    const user = userEvent.setup();
+    await open();
+    const canvas = map().getCanvasContainer();
+    const hover = (lngLat: { lng: number; lat: number }): void => {
+      map().fire('mousemove', { lngLat, point: { x: 10, y: 10 } });
+    };
+    await user.click(screen.getByRole('button', { name: /Signals/ }));
+    hover(A);
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('copy');
+    });
+    hover(B);
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('pointer');
+    });
+    hover({ lng: -116.9985, lat: 32.502 });
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('');
+    });
+    // The add makes the same spot a signalized one, without the pointer moving.
+    hover(A);
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('copy');
+    });
+    click(A);
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('pointer');
+    });
+    // The intersection d is outside the study area: not-allowed.
+    hover({ lng: -116.997, lat: 32.5 });
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('not-allowed');
+    });
+    // A tool change recomputes the cursor over the same spot with the new tool's rule: the end of
+    // road segment F (outside the study area) is not-allowed for Directions.
+    await user.click(screen.getByRole('button', { name: /Directions/ }));
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('not-allowed');
+    });
+    hover(MID_F);
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('not-allowed');
+    });
+    hover(MID_E);
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('pointer');
+    });
+    map().fire('mouseout', {});
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('');
+    });
+  });
+  it('the Routes cursor adds only where a stop can be added', async () => {
+    const user = userEvent.setup();
+    await open();
+    const canvas = map().getCanvasContainer();
+    await user.click(screen.getByRole('button', { name: /Routes/ }));
+    map().fire('mousemove', { lngLat: MID_E, point: { x: 10, y: 10 } });
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('copy');
+    });
+    map().fire('mousemove', { lngLat: MID_F, point: { x: 10, y: 10 } });
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('not-allowed');
+    });
+  });
+  it('a read-only role gets not-allowed over an intersection that would take a signal', async () => {
+    const user = userEvent.setup();
+    await open({ role: 'simtj-player' });
+    await user.click(screen.getByRole('button', { name: /Signals/ }));
+    map().fire('mousemove', { lngLat: A, point: { x: 10, y: 10 } });
+    await waitFor(() => {
+      expect(map().getCanvasContainer().style.cursor).toBe('not-allowed');
+    });
+    click(A);
+    await screen.findByText('A traffic signal cannot be added right now.');
+    expect(screen.getByTestId('status-pending').textContent).toBe('No pending changes');
+  });
+  it('the cursor is reset when the editor unmounts', async () => {
+    const user = userEvent.setup();
+    await open();
+    const canvas = map().getCanvasContainer();
+    await user.click(screen.getByRole('button', { name: /Signals/ }));
+    map().fire('mousemove', { lngLat: A, point: { x: 10, y: 10 } });
+    await waitFor(() => {
+      expect(canvas.style.cursor).toBe('copy');
+    });
+    cleanup();
+    expect(canvas.style.cursor).toBe('');
+  });
   it('Routes adds the stops of a clicked road segment to the active route, and says when there are none', async () => {
     const user = userEvent.setup();
     await open();

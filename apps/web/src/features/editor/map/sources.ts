@@ -78,7 +78,14 @@ export function edgeSourceData(
   return collection(features);
 }
 
-export function junctionSourceData(roads: RoadsFeatureCollection): OverlayCollection {
+/**
+ * One point per intersection. `signalized` is the network revision's, or the Effective_Network's
+ * when `signalized` is given, so a signal added in the draft is drawn and a removed one is not.
+ */
+export function junctionSourceData(
+  roads: RoadsFeatureCollection,
+  signalized?: ReadonlySet<string>,
+): OverlayCollection {
   const features: OverlayFeature[] = [];
   for (const f of roads.features) {
     if (f.properties.kind !== 'junction' || f.geometry.type !== 'Point') continue;
@@ -86,7 +93,52 @@ export function junctionSourceData(roads: RoadsFeatureCollection): OverlayCollec
       type: 'Feature',
       id: f.id,
       geometry: { type: 'Point', coordinates: copyPosition(f.geometry.coordinates) },
-      properties: { fid: f.id, kind: 'junction', signalized: f.properties.signalized },
+      properties: {
+        fid: f.id,
+        kind: 'junction',
+        signalized: signalized === undefined ? f.properties.signalized : signalized.has(f.id),
+      },
+    });
+  }
+  return collection(features);
+}
+
+/**
+ * One point per intersection whose signal this patch set adds or removes (Requirement 31).
+ * `change` is `added` or `removed`, `mark` the "+" or "−" drawn on it, and `label` is `proposal`
+ * when the operation's `opId` is in `proposalOpIds`, else `user`.
+ */
+export function signalChangeSourceData(
+  roads: RoadsFeatureCollection,
+  patch: PatchSet,
+  proposalOpIds: ReadonlySet<string> = new Set(),
+): OverlayCollection {
+  const positions = new Map<string, Position>();
+  for (const f of roads.features) {
+    if (f.properties.kind === 'junction' && f.geometry.type === 'Point') {
+      positions.set(f.id, copyPosition(f.geometry.coordinates));
+    }
+  }
+  const features: OverlayFeature[] = [];
+  const seen = new Set<string>();
+  for (const op of patch.operations) {
+    if (op.type !== 'ADD_TRAFFIC_SIGNAL' && op.type !== 'REMOVE_TRAFFIC_SIGNAL') continue;
+    const position = positions.get(op.junctionId);
+    if (position === undefined || seen.has(op.junctionId)) continue;
+    seen.add(op.junctionId);
+    const added = op.type === 'ADD_TRAFFIC_SIGNAL';
+    features.push({
+      type: 'Feature',
+      id: op.junctionId,
+      geometry: { type: 'Point', coordinates: position },
+      properties: {
+        fid: op.junctionId,
+        kind: 'signalChange',
+        change: added ? 'added' : 'removed',
+        mark: added ? '+' : '\u2212',
+        label: proposalOpIds.has(op.opId) ? 'proposal' : 'user',
+        opId: op.opId,
+      },
     });
   }
   return collection(features);

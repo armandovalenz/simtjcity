@@ -21,6 +21,7 @@ import { inspectorControls } from '../session/editor-state';
 import { useAvailability, useEditorState } from '../session/store';
 import { DirectionControls } from './DirectionControls';
 import { SignalControls } from './SignalControls';
+import { SignalToggle } from './SignalToggle';
 import { useEffectiveNetwork } from './use-effective';
 
 const MAX_CONNECTION_ROWS = 40;
@@ -139,6 +140,7 @@ export function Inspector(): ReactElement {
     // No editing control while a Proposal_Preview is open (17.10).
     state.preview === null ? availability : NO_CONTROLS,
     state.mode !== 'version',
+    eff?.signalized,
   );
   let details: ReactElement | null = null;
   if (selection.kind === 'edge') {
@@ -189,6 +191,10 @@ export function Inspector(): ReactElement {
       (sum, p) => sum + (phases?.get(p.phaseId) ?? p.durationSeconds),
       0,
     );
+    const now = eff?.signalized.has(selection.id) ?? info?.signalized === true;
+    const base = info?.signalized === true;
+    const signalState =
+      now && !base ? 'added' : !now && base ? 'removed' : now ? 'signalized' : 'none';
     details = (
       <dl className={DL}>
         <div>
@@ -214,9 +220,13 @@ export function Inspector(): ReactElement {
         <div>
           <dt>{t('editor.inspector.state')}</dt>
           <dd>
-            {info?.signalized === true
-              ? t('editor.inspector.signalized', { seconds: String(cycle) })
-              : t('editor.inspector.unsignalized')}
+            {signalState === 'added'
+              ? te('editor.signal.stateAdded')
+              : signalState === 'removed'
+                ? te('editor.signal.stateRemoved')
+                : signalState === 'signalized'
+                  ? t('editor.inspector.signalized', { seconds: String(cycle) })
+                  : t('editor.inspector.unsignalized')}
           </dd>
         </div>
       </dl>
@@ -269,10 +279,16 @@ export function Inspector(): ReactElement {
       {controls.note === 'unsignalized' ? (
         <p className={BODY_TEXT}>{t('editor.signal.noSignal')}</p>
       ) : null}
+      {controls.note === 'signalAdded' ? (
+        <p className={BODY_TEXT}>{te('editor.signal.addedNote')}</p>
+      ) : null}
+      {controls.note === 'signalRemoved' ? (
+        <p className={BODY_TEXT}>{te('editor.signal.removedNote')}</p>
+      ) : null}
       {controls.note === 'outsideStudyArea' ? (
         <p className={BODY_TEXT}>{t('editor.inspector.outsideStudyArea')}</p>
       ) : null}
-      {controls.direction || controls.signal ? (
+      {controls.direction || controls.signal || controls.signalToggleEnabled ? (
         <h4 className={PANEL_SUBHEADING}>{te('editor.shell.modification.heading')}</h4>
       ) : null}
       {controls.direction && selection.kind === 'edge' ? (
@@ -289,6 +305,11 @@ export function Inspector(): ReactElement {
             ))}
           </ul>
         </>
+      ) : null}
+      {controls.signalToggle !== null &&
+      controls.signalToggleEnabled &&
+      selection.kind === 'junction' ? (
+        <SignalToggle junctionId={selection.id} kind={controls.signalToggle} />
       ) : null}
       {controls.signal && selection.kind === 'junction' ? (
         <SignalControls junctionId={selection.id} />

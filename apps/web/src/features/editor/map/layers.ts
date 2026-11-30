@@ -275,6 +275,53 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
       },
     },
     {
+      // A signal added or removed in this draft (or in a proposal preview): a ring in the change
+      // color, a "+" or "\u2212" so the kind reads without color, and the proposal color for a
+      // candidate operation.
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.signalChangesRing,
+        type: 'circle',
+        source: SRC.signalChanges,
+        paint: {
+          'circle-radius': 13,
+          'circle-color': MAP_COLOR.textHalo,
+          'circle-opacity': ['case', ['==', ['get', 'change'], 'added'], 0.35, 0.85],
+          'circle-stroke-color': [
+            'case',
+            ['==', ['get', 'label'], 'proposal'],
+            MAP_COLOR.preview,
+            MAP_COLOR.change,
+          ],
+          'circle-stroke-width': 3,
+        },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: LAYER.signalChangesMark,
+        type: 'symbol',
+        source: SRC.signalChanges,
+        layout: {
+          'text-field': ['get', 'mark'],
+          'text-size': 18,
+          'text-allow-overlap': true,
+          'text-offset': [1.3, -1.1],
+        },
+        paint: {
+          'text-color': [
+            'case',
+            ['==', ['get', 'label'], 'proposal'],
+            MAP_COLOR.preview,
+            MAP_COLOR.change,
+          ],
+          'text-halo-color': MAP_COLOR.textHalo,
+          'text-halo-width': 1.5,
+        },
+      },
+    },
+    {
       placement: 'top',
       spec: {
         id: LAYER.stops,

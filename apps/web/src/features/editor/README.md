@@ -148,3 +148,19 @@ The Feature list (search) stays inline: it is navigation. The "Draw zone" button
   "Simple" tab inside the trips table dialog, so the trips dialog and the setup step stay independent.
 - **The map column has an explicit height** (`70vh`, min 480 px); with only `min-height` the
   Map_Provider's `height: 100%` resolved to 0 and the map never loaded.
+
+## Add and remove a traffic signal (Requirement 31, task 27.2)
+
+- **Signals tool:** a click on an intersection without a signal records `ADD_TRAFFIC_SIGNAL`; a click
+  on one with a signal selects it, and the Inspector offers "Remove traffic signal"
+  (`panels/SignalToggle.tsx`). Both are ordinary edits, so undo, redo and the shortcuts apply.
+  Keyboard path: feature list, Inspector button, live-region announcement.
+- **Cursor:** `map/tool-cursor.ts` (`cursorFor`, pure). Signals: `copy` over an intersection that
+  can take a signal, `pointer` over one with a signal, `not-allowed` where the add cannot apply or
+  the signal is joined. Directions: `not-allowed` outside the study area. Routes and Stops: `copy`
+  where a stop would be added, else `not-allowed`.
+- **Joined signals:** `map/signal-sharing.ts` mirrors the runner's `_is_joined` rule on the `tlsId`
+  of the `NetworkGeometry` junctions. A revision without that artifact cannot be checked; the
+  Inspector says so and does not guess.
+- **Map:** `ed-junctions` follows the Effective_Network signals; `ed-signal-changes` draws a ring and
+  a "+" or "−" for an added or removed signal, in the proposal color for a Proposal_Preview.

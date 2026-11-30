@@ -91,3 +91,21 @@ export function clickToEvent(
     ? { type: 'select', selection: { kind: 'junction', id: near.match.junctionId } }
     : { type: 'select', selection: { kind: 'edge', id: near.match.edgeId } };
 }
+
+/**
+ * The intersection under a point for the Signals tool: the nearest junction within the larger of
+ * the junction hit radius and `toleranceMeters`. Clicks and hover share it, so the cursor says
+ * what a click does.
+ */
+export function junctionAt(
+  featureIndex: FeatureIndex,
+  point: readonly [number, number],
+  toleranceMeters: number,
+): string | null {
+  const hit = lookupFeature(
+    featureIndex,
+    [point[0], point[1]],
+    Math.max(JUNCTION_HIT_METERS, toleranceMeters),
+  );
+  return hit.ok && hit.match?.kind === 'junction' ? hit.match.junctionId : null;
+}

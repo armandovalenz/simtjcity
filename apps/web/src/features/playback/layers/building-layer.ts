@@ -16,6 +16,23 @@ export interface BuildingSpec {
 }
 
 const DEFAULT_HEIGHT = ['coalesce', ['get', 'render_height'], 0];
+// Height-based tint (visual only): low buildings stay warm grey, towers go cooler and lighter.
+function colorByHeight(heightExpr: unknown): unknown {
+  return [
+    'interpolate',
+    ['linear'],
+    ['to-number', heightExpr, 0],
+    0,
+    '#C9CCD1',
+    30,
+    '#B8C4D6',
+    100,
+    '#9FB4D3',
+    200,
+    '#8AA6D0',
+  ];
+}
+
 const DEFAULT_BASE = ['coalesce', ['get', 'render_min_height'], 0];
 
 type AnyLayer = StyleSpecification['layers'][number] & Record<string, unknown>;
@@ -68,7 +85,7 @@ export function mountBuildingLayer(map: BuildingMap, spec: BuildingSpec): () => 
       source: spec.source,
       'source-layer': spec.sourceLayer,
       paint: {
-        'fill-extrusion-color': '#C9CCD1',
+        'fill-extrusion-color': colorByHeight(spec.heightExpr),
         'fill-extrusion-height': spec.heightExpr,
         'fill-extrusion-base': spec.baseExpr,
         'fill-extrusion-opacity': 0.85,

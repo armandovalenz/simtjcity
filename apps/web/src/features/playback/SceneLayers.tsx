@@ -41,6 +41,7 @@ import {
 } from './layers/vehicle-layer';
 import { enterSharedView, setSelectedEdge, writeSharedView } from './session/shared-view';
 import type { RoadsIndex } from './session/roads';
+import { mountAtmosphere, mountHillshade } from './terrain/atmosphere';
 import { createElevationSampler } from './terrain/elevation-sampler';
 import { createTerrainController, type TerrainController } from './terrain/terrain-controller';
 import { TerrainAttribution, TerrainToggle } from './terrain/TerrainToggle';
@@ -186,6 +187,12 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     if (!ready || buildingSpec === null || !wantBuildings) return undefined;
     return mountBuildingLayer(map, buildingSpec);
   }, [ready, map, buildingSpec, wantBuildings]);
+
+  // Sky and light for the pitched view (visual only, best effort).
+  useEffect(() => {
+    if (!ready) return undefined;
+    return mountAtmosphere(map);
+  }, [ready, map]);
 
   // The selection ring follows the controller's selection (27.2). A function, not a hook, so the
   // vehicle layer effect and the camera effect can both call it.
@@ -333,8 +340,11 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     const controller = createTerrainController(map, terrainSourceId, p.logger);
     setTerrain(controller);
     setTerrainState(controller.state());
+    let unmountHillshade: (() => void) | null = null;
     const off = controller.onChange(() => {
       const on = controller.state() === 'on';
+      unmountHillshade?.();
+      unmountHillshade = on ? mountHillshade(map) : null;
       setTerrainState(controller.state());
       vehicleRef.current?.setTerrainOn(on);
       pedestrianRef.current?.setTerrainOn(on);
@@ -355,6 +365,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     map.on('data', onData);
     return () => {
       off();
+      unmountHillshade?.();
       map.off('data', onData);
       controller.dispose();
       setTerrain(null);

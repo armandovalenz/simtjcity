@@ -191,8 +191,8 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   // Sky and light for the pitched view (visual only, best effort).
   useEffect(() => {
     if (!ready) return undefined;
-    return mountAtmosphere(map);
-  }, [ready, map]);
+    return mountAtmosphere(map, p.logger);
+  }, [ready, map, p.logger]);
 
   // The selection ring follows the controller's selection (27.2). A function, not a hook, so the
   // vehicle layer effect and the camera effect can both call it.
@@ -344,7 +344,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     const off = controller.onChange(() => {
       const on = controller.state() === 'on';
       unmountHillshade?.();
-      unmountHillshade = on ? mountHillshade(map) : null;
+      unmountHillshade = on ? mountHillshade(map, p.logger) : null;
       setTerrainState(controller.state());
       vehicleRef.current?.setTerrainOn(on);
       pedestrianRef.current?.setTerrainOn(on);

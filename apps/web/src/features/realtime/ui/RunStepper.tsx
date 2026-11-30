@@ -5,6 +5,8 @@
 import type { RunStatus } from '@simtj/contracts';
 import type { ReactElement } from 'react';
 import { Icon, cx, useT, type IconName } from '../../../shared';
+// Not yet re-exported from the shared barrel (web-shell-agent owns it); import from its module.
+import { InProgressIcon } from '../../../shared/icons';
 
 const PATH: readonly RunStatus[] = [
   'CREATED',
@@ -19,7 +21,7 @@ type StepState = 'done' | 'current' | 'pending' | 'succeeded' | 'failed' | 'canc
 
 const GLYPH: Readonly<Record<StepState, IconName>> = {
   done: 'check',
-  current: 'activity',
+  current: 'activity', // rendered as the shared heartbeat, see below
   pending: 'minus',
   succeeded: 'check-circle',
   failed: 'alert-circle',
@@ -88,7 +90,11 @@ export function RunStepper({ status }: { status: RunStatus | null }): ReactEleme
               MARKER[state],
             )}
           >
-            <Icon name={GLYPH[state]} size={14} />
+            {state === 'current' ? (
+              <InProgressIcon size={14} />
+            ) : (
+              <Icon name={GLYPH[state]} size={14} />
+            )}
           </span>
           <span className={cx('text-sm', TEXT[state])}>{t(`realtime.status.${step}`)}</span>
         </span>

@@ -54,4 +54,32 @@ describe('icons never replace text', () => {
     ).not.toBeNull();
     expect(container.querySelector('[data-state="done"]')).toBeNull();
   });
+  it('RunStepper: only the current step animates the heartbeat and keeps aria-current', () => {
+    const { container } = render(wrap(<RunStepper status="RUNNING" />));
+    const beating = container.querySelectorAll('svg[data-animate="heartbeat"]');
+    expect(beating).toHaveLength(1);
+    const current = container.querySelector('[data-state="current"]');
+    expect(current?.getAttribute('data-step')).toBe('RUNNING');
+    expect(current?.getAttribute('aria-current')).toBe('step');
+    expect(
+      current?.querySelector('svg[data-animate="heartbeat"][aria-hidden="true"]'),
+    ).not.toBeNull();
+    expect(screen.getByText('Running')).toBeTruthy();
+    for (const state of ['done', 'pending']) {
+      const el = container.querySelector(`[data-state="${state}"]`);
+      expect(el?.querySelector('[data-animate]')).toBeNull();
+    }
+  });
+  it.each(['SUCCEEDED', 'FAILED', 'CANCELLED'] as const)(
+    'RunStepper: terminal %s has no heartbeat',
+    (status) => {
+      const { container } = render(wrap(<RunStepper status={status} />));
+      expect(container.querySelector('[data-animate]')).toBeNull();
+      expect(container.querySelector('[aria-current]')).toBeNull();
+    },
+  );
+  it('RunStepper: no status has no heartbeat', () => {
+    const { container } = render(wrap(<RunStepper status={null} />));
+    expect(container.querySelector('[data-animate]')).toBeNull();
+  });
 });

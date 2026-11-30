@@ -62,17 +62,23 @@ const INITIAL_SCHEMA_VERSION: SemVer = '1.0.0';
  * `NetworkRevisionManifest` 1.1.0 adds the optional `sidewalks` artifact role (DC-46).
  * `ConversionSettings` and `IdMapping` 1.1.0 add the transit stop catalog provenance (DC-48).
  * `PlanningProposal` 1.1.0 adds `origin` and makes `goal` optional for Helper proposals (DC-55).
+ * `PatchSet` 1.1.0 adds the `ADD_TRAFFIC_SIGNAL` and `REMOVE_TRAFFIC_SIGNAL` operation types (DC-56).
  */
-const SCHEMA_VERSION_OVERRIDES: Readonly<Partial<Record<DocumentContractName, SemVer>>> = Object.freeze({
-  NetworkRevisionManifest: '1.1.0',
-  ConversionSettings: '1.1.0',
-  IdMapping: '1.1.0',
-  PlanningProposal: '1.1.0',
-});
+const SCHEMA_VERSION_OVERRIDES: Readonly<Partial<Record<DocumentContractName, SemVer>>> =
+  Object.freeze({
+    NetworkRevisionManifest: '1.1.0',
+    ConversionSettings: '1.1.0',
+    IdMapping: '1.1.0',
+    PlanningProposal: '1.1.0',
+    PatchSet: '1.1.0',
+  });
 /** Current reader version per document contract; every contract starts at 1.0.0 (18.1, 18.2). */
 export const CURRENT_SCHEMA_VERSION: Readonly<Record<DocumentContractName, SemVer>> = Object.freeze(
   Object.fromEntries(
-    DOCUMENT_CONTRACT_NAMES.map((name) => [name, SCHEMA_VERSION_OVERRIDES[name] ?? INITIAL_SCHEMA_VERSION]),
+    DOCUMENT_CONTRACT_NAMES.map((name) => [
+      name,
+      SCHEMA_VERSION_OVERRIDES[name] ?? INITIAL_SCHEMA_VERSION,
+    ]),
   ) as Record<DocumentContractName, SemVer>,
 );
 

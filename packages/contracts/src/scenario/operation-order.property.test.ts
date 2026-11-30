@@ -68,14 +68,15 @@ function permutationOf<T>(items: readonly T[]): fc.Arbitrary<T[]> {
   if (items.length <= 1) return fc.constant([...items]);
   const indices = Array.from({ length: items.length }, (_unused, i) => i);
   // A shuffled subarray of the full index range is a permutation of the indices.
-  return fc.shuffledSubarray(indices, { minLength: items.length, maxLength: items.length }).map(
-    (order) =>
+  return fc
+    .shuffledSubarray(indices, { minLength: items.length, maxLength: items.length })
+    .map((order) =>
       order.map((i) => {
         const item = items[i];
         if (item === undefined) throw new Error('permutation index out of range');
         return item;
       }),
-  );
+    );
 }
 
 /**
@@ -105,6 +106,10 @@ function conflictPartner(op: Operation): Operation {
     case 'REMOVE_TRANSIT_ROUTE':
       // Same route target; pick the sibling transit type to vary `type`.
       return { opId, type: 'REMOVE_TRANSIT_ROUTE', routeId: op.routeId };
+    case 'ADD_TRAFFIC_SIGNAL':
+    case 'REMOVE_TRAFFIC_SIGNAL':
+      // Same junction signal target; pick the sibling signal type to vary `type`.
+      return { opId, type: 'REMOVE_TRAFFIC_SIGNAL', junctionId: op.junctionId };
   }
 }
 
@@ -165,10 +170,7 @@ describe('Feature: data-contracts', () => {
         nonEmptyPatchSetArbitrary.chain((patchSet) => {
           const n = patchSet.operations.length;
           return fc
-            .tuple(
-              fc.integer({ min: 0, max: n - 1 }),
-              fc.integer({ min: 0, max: n }),
-            )
+            .tuple(fc.integer({ min: 0, max: n - 1 }), fc.integer({ min: 0, max: n }))
             .map(([pickIndex, insertIndex]) => {
               const picked = patchSet.operations[pickIndex] as Operation;
               const partner = conflictPartner(picked);

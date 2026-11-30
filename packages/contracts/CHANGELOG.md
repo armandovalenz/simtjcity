@@ -352,6 +352,12 @@ MINOR or MAJOR change to a published version.
   role, still parse, and a manifest without it means the revision has no sidewalk data. A
   reader must not treat that as an error. The other nine roles (including `networkGeometry`, DC-41) are unchanged.
 
+- **PatchSet** — two new operation types, `ADD_TRAFFIC_SIGNAL` and `REMOVE_TRAFFIC_SIGNAL`
+  (strict `{opId, type, junctionId}`), with target key `signalProgram` + `junctionId` so one
+  junction cannot carry both (`CONFLICTING_OPERATIONS`) (DC-56). MINOR: a 1.0.x patch set still
+  parses. A reader built before this change rejects the new types, so deploy consumers before
+  producers. `OperationSchema` is shared, so `PlanningProposal` candidates and the Helper
+  proposal actions accept the new types without a version of their own.
 - **PlanningProposal** — optional `origin` (`PLANNING_REQUEST` or `HELPER_CHAT`) and `goal` now
   optional, coupled by RF-14b: `goal` is present exactly when `origin` is absent or
   `PLANNING_REQUEST`, and a `HELPER_CHAT` proposal has exactly one candidate with

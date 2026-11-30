@@ -13,7 +13,7 @@
 //   (25.4), and performs no I/O, reads no clock and reads no environment.
 //
 // `operationTargetKey` throws a `TypeError` for an operation whose `type` is not
-// one of the five known types, WITHOUT including the operation in the message
+// one of the seven known types, WITHOUT including the operation in the message
 // (so a rejected input value never leaks). The Python twin `operation_target.py`
 // raises `ValueError` for the same case.
 
@@ -27,6 +27,7 @@ export const OPERATION_TARGET_KEY_SEPARATOR = '\u0000';
  * - `REVERSE_DIRECTION`, `SET_EDGE_DIRECTION` → `edge`, `edgeId`
  * - `SET_SIGNAL_PHASE` → `signal`, `junctionId`, `phaseId`
  * - `UPSERT_TRANSIT_ROUTE`, `REMOVE_TRANSIT_ROUTE` → `route`, `routeId`
+ * - `ADD_TRAFFIC_SIGNAL`, `REMOVE_TRAFFIC_SIGNAL` → `signalProgram`, `junctionId` (DC-54)
  *
  * The parts are joined by U+0000, which cannot appear in a SUMO ID, so the join
  * is unambiguous. An unknown `type` throws a `TypeError` whose message does not
@@ -43,6 +44,9 @@ export function operationTargetKey(operation: Operation): string {
     case 'UPSERT_TRANSIT_ROUTE':
     case 'REMOVE_TRANSIT_ROUTE':
       return `route${sep}${operation.routeId}`;
+    case 'ADD_TRAFFIC_SIGNAL':
+    case 'REMOVE_TRAFFIC_SIGNAL':
+      return `signalProgram${sep}${operation.junctionId}`;
     default: {
       // Exhaustive: every member of the discriminated union is handled above.
       // The `never` assignment makes an unhandled type a compile error. An

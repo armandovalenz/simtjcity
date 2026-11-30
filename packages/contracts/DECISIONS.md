@@ -1944,3 +1944,72 @@ follow-up that `uiActions` gains a member in a MINOR change.
   reject endpoint. `map-editor-agent` and `web-shell-agent` (tasks 18, 20): the card, and narrowing
   `goal` in the proposal panel. `docs/DATA_MODEL.md` and `docs/CONTRACT_EXAMPLES.md` are outside
   this package; their owners add the Helper proposal shapes.
+### DC-56 — Patch set operations `ADD_TRAFFIC_SIGNAL` and `REMOVE_TRAFFIC_SIGNAL`
+The 2D editor can add and remove traffic signals. Until now a patch set could only change phase
+durations (`SET_SIGNAL_PHASE`) on a junction that already had a signal.
+- **Scope.** MVP scope widens from signal phase timing only to add and remove a signal. Moving a
+  signal is explicitly out of scope. `product.md` lists "traffic-signal phase timing" under MVP;
+  that line needs a human-approved update outside this package.
+- **Shapes.** Two strict operations, each `opId`, `type` and `junctionId` (`SumoIdSchema`), and
+  nothing else. `OPERATION_TYPES` and the discriminated union grow from five to seven members.
+  `PatchSet` moves to `schemaVersion` `1.1.0` (see Versioning below). A strict older parser
+  rejects the new types, so deploy consumers before producers.
+- **ADD semantics.** The junction takes SUMO's default tlLogic program for that junction. Phases
+  are edited afterward with `SET_SIGNAL_PHASE`. The junction must have no signal in the base
+  network revision. That rule needs the network, so scenario-engine enforces it; the schema does
+  not.
+- **REMOVE semantics.** The operation deletes the junction's tlLogic. Any pending
+  `SET_SIGNAL_PHASE` operation for that junction becomes invalid. scenario-engine rejects it,
+  naming the junction.
+- **Target key.** Both new operations have the key `signalProgram` + `junctionId`, so RF-02 rejects
+  an ADD and a REMOVE (or two of either) for one junction in a patch set with
+  `CONFLICTING_OPERATIONS`. The key is distinct from the `signal` + `junctionId` + `phaseId` key of
+  `SET_SIGNAL_PHASE`, so the schema does not relate the two. As a consequence,
+  `mergeCandidateOperations` does not drop source `SET_SIGNAL_PHASE` operations when a candidate
+  carries a REMOVE for that junction. The scenario-engine rule above is the only guard.
+- **Reference checker.** `ADD_TRAFFIC_SIGNAL`: `junctionId` must be in `junctionIds`.
+  `REMOVE_TRAFFIC_SIGNAL`: `junctionId` must be in `signalizedJunctionIds`. The checker resolves
+  against the base revision only, so an ADD followed by `SET_SIGNAL_PHASE` for the same junction
+  in one patch set reports `UNKNOWN_REFERENCE` on the `SET_SIGNAL_PHASE`. Consumers must resolve
+  that case against the effective network, not the base index.
+- **TS and Python.** `operationTargetKey` / `operation_target_key`, the reference checker and the
+  Pydantic models cover both operations. The shared `operationArbitrary` and the Python
+  `operations` strategy generate them.
+- **Fixtures.** `valid/patch-set/1.1.0/traffic-signal-operations.json`;
+  `invalid/patch-set/{conflicting-traffic-signal,add-traffic-signal-missing-junction-id,
+  remove-traffic-signal-extra-field}`. The parity corpora are regenerated.
+- **Versioning.** The package rules (Compatibility policy above) allow a MINOR bump for adding an
+  enum member, and DC-55 set the precedent by moving `PlanningProposal` to `1.1.0` for an additive
+  change. Two new members of the operation `type` enum are such a change, so `PatchSet` is `1.1.0`
+  (`SCHEMA_VERSION_OVERRIDES`, `CHANGELOG.md`). 1.0.x patch sets still parse. The earlier draft of
+  this decision kept `1.0.0` on the grounds that the contract was unreleased; main no longer treats
+  it that way. The schema does not tie the new types to `schemaVersion` 1.1.0 (the DC-55 `origin`
+  precedent), so a 1.0.x document that carries them also parses. Because `PlanningProposal` and
+  the Helper actions embed `OperationSchema`, they accept the new types too without a version
+  move of their own. A producer that writes `ADD_TRAFFIC_SIGNAL` or `REMOVE_TRAFFIC_SIGNAL` should
+  stamp the patch set `1.1.0`.
+- **Interaction with DC-55 (Helper proposals).** `HelperProposeScenarioEditAction` and
+  `HelperReviewScenarioProposalAction` reuse `OperationSchema`, so Spín can now return the two new
+  types. Nothing breaks: `HELPER_COMPUTED_CHANGE_FIELDS` (`phaseDurationSeconds`, `cycleSeconds`,
+  `headwayMinutes`) and `computedChange` are independent of the operation list and the contract does
+  not relate them, so a proposal with ADD or REMOVE simply has no matching `computedChange` entry
+  (the field is optional). Support in the product agent (tool surface, prompt, computed-change
+  tool, validation against the effective network) is a separate follow-up owned by
+  `planning-agent`. Recommendation, not applied: until that follow-up lands, exclude the two types
+  from the helper action schemas by narrowing the operations union there to a constant such as
+  `HELPER_PROPOSABLE_OPERATION_TYPES = OPERATION_TYPES minus the two`. This is reversible by
+  deleting the constant, but it narrows the accepted set and adds a Python mirror and fixtures, so
+  it is left for a human decision. `PlanningProposal` candidates are not affected by this
+  recommendation.
+- **`mergeCandidateOperations`.** It drops a source operation only when a candidate operation has
+  the same target key. A candidate `REMOVE_TRAFFIC_SIGNAL` (key `signalProgram` + `junctionId`)
+  never matches a source `SET_SIGNAL_PHASE` (key `signal` + `junctionId` + `phaseId`), so the merged
+  patch set can hold both. Merge semantics are unchanged. The only guard is scenario-engine
+  validation, which must reject a `SET_SIGNAL_PHASE` for a junction that a `REMOVE_TRAFFIC_SIGNAL`
+  in the same patch set removes, naming the junction. Neither the schema, RF-02 nor the reference
+  checker catches it.
+- **Follow-ups (owned elsewhere).** `map-editor-agent` (scenario-engine: apply, undo, validate
+  both operations and the REMOVE-invalidates-SET_SIGNAL_PHASE rule); `simulation-agent` (SUMO
+  runner: generate a default tlLogic, delete a tlLogic, reroute as needed); `planning-agent`
+  (prompt and tool surface may propose the new operations; the candidate must resolve in the
+  stated `networkRevisionId`).

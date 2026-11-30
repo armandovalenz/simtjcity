@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.1.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    { "opId": "op-addsig1", "type": "ADD_TRAFFIC_SIGNAL", "junctionId": "j-cruce-3" },
+    {
+      "opId": "op-signal1",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j-cruce-9",
+      "phaseId": "p-0",
+      "durationSeconds": 45
+    },
+    { "opId": "op-remsig1", "type": "REMOVE_TRAFFIC_SIGNAL", "junctionId": "j-cruce-12" }
+  ]
+}

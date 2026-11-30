@@ -27,10 +27,7 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  OPERATION_TARGET_KEY_SEPARATOR,
-  operationTargetKey,
-} from './operation-target.js';
+import { OPERATION_TARGET_KEY_SEPARATOR, operationTargetKey } from './operation-target.js';
 import type { Operation } from './operations.js';
 
 const SEP = OPERATION_TARGET_KEY_SEPARATOR;
@@ -50,7 +47,8 @@ const ROUTE_IDS = ['r1', 'r2', 'r3'] as const;
 type Target =
   | readonly ['edge', string]
   | readonly ['signal', string, string]
-  | readonly ['route', string];
+  | readonly ['route', string]
+  | readonly ['signalProgram', string];
 
 function referenceTarget(op: Operation): Target {
   switch (op.type) {
@@ -62,6 +60,9 @@ function referenceTarget(op: Operation): Target {
     case 'UPSERT_TRANSIT_ROUTE':
     case 'REMOVE_TRANSIT_ROUTE':
       return ['route', op.routeId];
+    case 'ADD_TRAFFIC_SIGNAL':
+    case 'REMOVE_TRAFFIC_SIGNAL':
+      return ['signalProgram', op.junctionId];
   }
 }
 
@@ -74,9 +75,7 @@ function sameTarget(a: Operation, b: Operation): boolean {
 // --- Generators: target drawn from the shared pool, non-target fields -----
 // --- drawn independently so they cannot leak into the key -----------------
 
-const opIdArb: fc.Arbitrary<string> = fc
-  .integer({ min: 0, max: 9 })
-  .map((n) => `op-${String(n)}`);
+const opIdArb: fc.Arbitrary<string> = fc.integer({ min: 0, max: 9 }).map((n) => `op-${String(n)}`);
 
 const checksumArb: fc.Arbitrary<string | undefined> = fc.option(
   fc.constantFrom(`sha256:${'a'.repeat(64)}`, `sha256:${'b'.repeat(64)}`),
@@ -119,11 +118,10 @@ const upsertTransitRouteArb: fc.Arbitrary<Operation> = fc.record(
     routeId: fc.constantFrom(...ROUTE_IDS),
     name: fc.option(fc.constantFrom('A', 'B', 'C'), { nil: undefined }),
     mode: fc.constant('BUS' as const),
-    stopIds: fc
-      .uniqueArray(fc.constantFrom('s0', 's1', 's2', 's3'), {
-        minLength: 2,
-        maxLength: 4,
-      }),
+    stopIds: fc.uniqueArray(fc.constantFrom('s0', 's1', 's2', 's3'), {
+      minLength: 2,
+      maxLength: 4,
+    }),
     headwayMinutes: fc.integer({ min: 1, max: 120 }),
   },
   { requiredKeys: ['opId', 'type', 'routeId', 'mode', 'stopIds', 'headwayMinutes'] },

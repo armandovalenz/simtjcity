@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    { "opId": "op-sig-a", "type": "ADD_TRAFFIC_SIGNAL", "junctionId": "j-cruce-3" },
+    { "opId": "op-sig-b", "type": "REMOVE_TRAFFIC_SIGNAL", "junctionId": "j-cruce-3" }
+  ]
+}

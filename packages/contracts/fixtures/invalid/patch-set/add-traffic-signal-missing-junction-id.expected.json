@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/operations/0/junctionId"],
+  "fieldCodes": {
+    "/operations/0/junctionId": "REQUIRED"
+  },
+  "criteria": ["4.7"],
+  "refinements": []
+}

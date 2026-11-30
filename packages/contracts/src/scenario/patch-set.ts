@@ -10,7 +10,7 @@
 //   `/operations/{j}/opId` of the second occurrence.
 // - RF-02 (4.8, 25.2): no two operations share an Operation_Target_Key — at most
 //   one direction op per `edgeId`, one `SET_SIGNAL_PHASE` per (`junctionId`,
-//   `phaseId`), one transit op per `routeId`. Reported at `/operations/{j}` of
+//   `phaseId`), one transit op per `routeId`, one signal add/remove per `junctionId`. Reported at `/operations/{j}` of
 //   the second occurrence with top code CONFLICTING_OPERATIONS. The refinement
 //   calls the exported `operationTargetKey`, so the conflict rule and the merge
 //   rule use one definition and cannot diverge.

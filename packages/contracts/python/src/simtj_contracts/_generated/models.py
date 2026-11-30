@@ -1155,6 +1155,40 @@ class Operations5(ContractModel):
     type: Literal["REMOVE_TRANSIT_ROUTE"]
 
 
+class Operations6(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations7(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
+
+
 class PatchSet(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1166,7 +1200,13 @@ class PatchSet(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations1 | Operations2 | Operations3 | Operations4 | Operations5,
+                Operations1
+                | Operations2
+                | Operations3
+                | Operations4
+                | Operations5
+                | Operations6
+                | Operations7,
                 Field(discriminator="type"),
             ]
         ],
@@ -1174,7 +1214,11 @@ class PatchSet(ContractModel):
     ]
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
 
 
@@ -3266,7 +3310,7 @@ class ExpectedDirection(ContractModel):
     ]
 
 
-class Operations7(ContractModel):
+class Operations9(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3282,7 +3326,7 @@ class Operations7(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations8(ContractModel):
+class Operations10(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3299,7 +3343,7 @@ class Operations8(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations9(ContractModel):
+class Operations11(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3321,7 +3365,7 @@ class Operations9(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations10(ContractModel):
+class Operations12(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3337,7 +3381,7 @@ class Operations10(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations11(ContractModel):
+class Operations13(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3347,6 +3391,40 @@ class Operations11(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations14(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations15(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
 type Risk = Annotated[str, Field(max_length=2000, min_length=1)]
@@ -3367,7 +3445,13 @@ class HelperProposeScenarioEditAction(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations7 | Operations8 | Operations9 | Operations10 | Operations11,
+                Operations9
+                | Operations10
+                | Operations11
+                | Operations12
+                | Operations13
+                | Operations14
+                | Operations15,
                 Field(discriminator="type"),
             ]
         ],
@@ -3638,7 +3722,7 @@ class HelperHighlightTransitRoutesAction1(ContractModel):
     type: Literal["highlightTransitRoutes"]
 
 
-class Operations13(ContractModel):
+class Operations17(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3654,7 +3738,7 @@ class Operations13(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations14(ContractModel):
+class Operations18(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3671,7 +3755,7 @@ class Operations14(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations15(ContractModel):
+class Operations19(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3693,7 +3777,7 @@ class Operations15(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations16(ContractModel):
+class Operations20(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3709,7 +3793,7 @@ class Operations16(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations17(ContractModel):
+class Operations21(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3719,6 +3803,40 @@ class Operations17(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations22(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations23(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
 class HelperReviewScenarioProposalAction(ContractModel):
@@ -3737,7 +3855,13 @@ class HelperReviewScenarioProposalAction(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations13 | Operations14 | Operations15 | Operations16 | Operations17,
+                Operations17
+                | Operations18
+                | Operations19
+                | Operations20
+                | Operations21
+                | Operations22
+                | Operations23,
                 Field(discriminator="type"),
             ]
         ],
@@ -3924,115 +4048,6 @@ class HelperMemoryRecord(ContractModel):
     text: Annotated[str, Field(max_length=1000, min_length=1)]
 
 
-class Operations19(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    edge_id: Annotated[
-        str,
-        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
-    ]
-    expected_edge_revision: Annotated[
-        str | MISSING,
-        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
-    ] = MISSING
-    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
-    type: Literal["REVERSE_DIRECTION"]
-
-
-class Operations20(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
-    edge_id: Annotated[
-        str,
-        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
-    ]
-    expected_edge_revision: Annotated[
-        str | MISSING,
-        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
-    ] = MISSING
-    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
-    type: Literal["SET_EDGE_DIRECTION"]
-
-
-class Operations21(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
-    junction_id: Annotated[
-        str,
-        Field(
-            alias="junctionId",
-            max_length=128,
-            min_length=1,
-            pattern="^[!-.0-~]{1,128}$",
-        ),
-    ]
-    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
-    phase_id: Annotated[
-        str,
-        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
-    ]
-    type: Literal["SET_SIGNAL_PHASE"]
-
-
-class Operations22(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
-    mode: Literal["BUS"]
-    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
-    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
-    route_id: Annotated[
-        str,
-        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
-    ]
-    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
-    type: Literal["UPSERT_TRANSIT_ROUTE"]
-
-
-class Operations23(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
-    route_id: Annotated[
-        str,
-        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
-    ]
-    type: Literal["REMOVE_TRANSIT_ROUTE"]
-
-
-class HelperProposeScenarioEditAction1(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    assumptions: Annotated[list[Assumption], Field(max_length=10)]
-    computed_change: Annotated[
-        list[HelperComputedChange] | MISSING,
-        Field(alias="computedChange", max_length=20),
-    ] = MISSING
-    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
-        MISSING
-    )
-    operations: Annotated[
-        list[
-            Annotated[
-                Operations19 | Operations20 | Operations21 | Operations22 | Operations23,
-                Field(discriminator="type"),
-            ]
-        ],
-        Field(max_length=20, min_length=1),
-    ]
-    rationale: Annotated[str, Field(max_length=2000)]
-    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
-    type: Literal["proposeScenarioEdit"]
-
-
 class Operations25(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4116,6 +4131,189 @@ class Operations29(ContractModel):
     type: Literal["REMOVE_TRANSIT_ROUTE"]
 
 
+class Operations30(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations31(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
+
+
+class HelperProposeScenarioEditAction1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions: Annotated[list[Assumption], Field(max_length=10)]
+    computed_change: Annotated[
+        list[HelperComputedChange] | MISSING,
+        Field(alias="computedChange", max_length=20),
+    ] = MISSING
+    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
+        MISSING
+    )
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations25
+                | Operations26
+                | Operations27
+                | Operations28
+                | Operations29
+                | Operations30
+                | Operations31,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=20, min_length=1),
+    ]
+    rationale: Annotated[str, Field(max_length=2000)]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    type: Literal["proposeScenarioEdit"]
+
+
+class Operations33(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations34(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations35(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+class Operations36(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations37(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations38(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations39(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
+
+
 class HelperReviewScenarioProposalAction1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4132,7 +4330,13 @@ class HelperReviewScenarioProposalAction1(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations25 | Operations26 | Operations27 | Operations28 | Operations29,
+                Operations33
+                | Operations34
+                | Operations35
+                | Operations36
+                | Operations37
+                | Operations38
+                | Operations39,
                 Field(discriminator="type"),
             ]
         ],
@@ -4736,7 +4940,7 @@ class PageQuery(ContractModel):
     limit: Annotated[int | MISSING, Field(ge=1, le=100)] = MISSING
 
 
-class Operations31(ContractModel):
+class Operations41(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4752,7 +4956,7 @@ class Operations31(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations32(ContractModel):
+class Operations42(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4769,7 +4973,7 @@ class Operations32(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations33(ContractModel):
+class Operations43(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4791,7 +4995,7 @@ class Operations33(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations34(ContractModel):
+class Operations44(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4807,7 +5011,7 @@ class Operations34(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations35(ContractModel):
+class Operations45(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4817,6 +5021,40 @@ class Operations35(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations46(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations47(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
 class PatchSet1(ContractModel):
@@ -4830,7 +5068,13 @@ class PatchSet1(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations31 | Operations32 | Operations33 | Operations34 | Operations35,
+                Operations41
+                | Operations42
+                | Operations43
+                | Operations44
+                | Operations45
+                | Operations46
+                | Operations47,
                 Field(discriminator="type"),
             ]
         ],
@@ -4838,7 +5082,11 @@ class PatchSet1(ContractModel):
     ]
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
 
 
@@ -4856,7 +5104,7 @@ class PerClassCounts(ContractModel):
     truck: Annotated[int, Field(ge=0, le=10000000)]
 
 
-class Operations37(ContractModel):
+class Operations49(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4872,7 +5120,7 @@ class Operations37(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations38(ContractModel):
+class Operations50(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4889,7 +5137,7 @@ class Operations38(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations39(ContractModel):
+class Operations51(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4911,7 +5159,7 @@ class Operations39(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations40(ContractModel):
+class Operations52(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4927,7 +5175,7 @@ class Operations40(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations41(ContractModel):
+class Operations53(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4937,6 +5185,40 @@ class Operations41(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations54(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations55(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
 class PlanningCandidate(ContractModel):
@@ -4951,7 +5233,13 @@ class PlanningCandidate(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations37 | Operations38 | Operations39 | Operations40 | Operations41,
+                Operations49
+                | Operations50
+                | Operations51
+                | Operations52
+                | Operations53
+                | Operations54
+                | Operations55,
                 Field(discriminator="type"),
             ]
         ],
@@ -4962,7 +5250,7 @@ class PlanningCandidate(ContractModel):
     validated: bool
 
 
-class Operations43(ContractModel):
+class Operations57(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4978,7 +5266,7 @@ class Operations43(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations44(ContractModel):
+class Operations58(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4995,7 +5283,7 @@ class Operations44(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations45(ContractModel):
+class Operations59(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5017,7 +5305,7 @@ class Operations45(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations46(ContractModel):
+class Operations60(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5033,7 +5321,7 @@ class Operations46(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations47(ContractModel):
+class Operations61(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5043,6 +5331,40 @@ class Operations47(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations62(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations63(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
 class Candidate2(ContractModel):
@@ -5057,7 +5379,13 @@ class Candidate2(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations43 | Operations44 | Operations45 | Operations46 | Operations47,
+                Operations57
+                | Operations58
+                | Operations59
+                | Operations60
+                | Operations61
+                | Operations62
+                | Operations63,
                 Field(discriminator="type"),
             ]
         ],
@@ -5200,7 +5528,7 @@ class Failure4(ContractModel):
     retryable: bool
 
 
-class Operations49(ContractModel):
+class Operations65(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5216,7 +5544,7 @@ class Operations49(ContractModel):
     type: Literal["REVERSE_DIRECTION"]
 
 
-class Operations50(ContractModel):
+class Operations66(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5233,7 +5561,7 @@ class Operations50(ContractModel):
     type: Literal["SET_EDGE_DIRECTION"]
 
 
-class Operations51(ContractModel):
+class Operations67(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5255,7 +5583,7 @@ class Operations51(ContractModel):
     type: Literal["SET_SIGNAL_PHASE"]
 
 
-class Operations52(ContractModel):
+class Operations68(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5271,7 +5599,7 @@ class Operations52(ContractModel):
     type: Literal["UPSERT_TRANSIT_ROUTE"]
 
 
-class Operations53(ContractModel):
+class Operations69(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5281,6 +5609,40 @@ class Operations53(ContractModel):
         Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
     type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Operations70(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["ADD_TRAFFIC_SIGNAL"]
+
+
+class Operations71(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
 class Candidate3(ContractModel):
@@ -5295,7 +5657,13 @@ class Candidate3(ContractModel):
     operations: Annotated[
         list[
             Annotated[
-                Operations49 | Operations50 | Operations51 | Operations52 | Operations53,
+                Operations65
+                | Operations66
+                | Operations67
+                | Operations68
+                | Operations69
+                | Operations70
+                | Operations71,
                 Field(discriminator="type"),
             ]
         ],

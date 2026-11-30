@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/operations/0/phaseId"],
+  "fieldCodes": {
+    "/operations/0/phaseId": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["4.7"],
+  "refinements": []
+}

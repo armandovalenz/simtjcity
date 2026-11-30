@@ -1009,7 +1009,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "DemandRevisionManifest": "1.0.0",
         "Scenario": "1.0.0",
         "ScenarioVersion": "1.0.0",
-        "PatchSet": "1.0.0",
+        "PatchSet": "1.1.0",
         "Run": "1.0.0",
         "ResultManifest": "1.0.0",
         "RunMetrics": "1.0.0",

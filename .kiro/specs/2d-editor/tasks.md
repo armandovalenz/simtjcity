@@ -738,6 +738,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 29.1, 29.2, 29.3, 29.4_
   - [x] 25.2 Stop flex shrink in the side column, wrap identifiers, collapse turn movements; add the no-overlap browser test
     - _Requirements: 29.5, 29.6_
+- [ ] 27. Add and remove a traffic signal (Requirement 31, DC-56, 2026-11-29)
+  - [x] 27.1 Engine: `EffectiveNetwork.signalized`, `addSignal` and `removeSignal` edits, validation of 31.5 and 31.6, generators, reference model, README and Property 59
+    - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7, 31.8_
+  - [ ] 27.2 Editor UI (open, separate task): Inspector controls, catalog keys, overlay state, rejection copy, keyboard and screen-reader path, Playwright check
+    - _Requirements: 31.9, 7_
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -776,7 +781,9 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 21, "tasks": ["23.1"] },
     { "id": 22, "tasks": ["23.2", "23.4"] },
     { "id": 23, "tasks": ["23.3", "23.5", "23.6", "23.7"] },
-    { "id": 24, "tasks": ["26.1", "26.2", "26.3", "26.4"] }
+    { "id": 24, "tasks": ["26.1", "26.2", "26.3", "26.4"] },
+    { "id": 25, "tasks": ["27.1"] },
+    { "id": 26, "tasks": ["27.2"] }
   ]
 }
 ```

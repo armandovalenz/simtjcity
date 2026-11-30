@@ -31,6 +31,8 @@ export function signalIssues(
   const range = `${String(MIN_SIGNAL_CYCLE_SECONDS)} to ${String(MAX_SIGNAL_CYCLE_SECONDS)} seconds`;
   const issues: ValidationIssue[] = [];
   for (const junctionId of edited) {
+    // A junction whose signal the patch set removes has no cycle to check.
+    if (!effective.signalized.has(junctionId)) continue;
     const phases = effective.phaseDurations.get(junctionId);
     if (phases === undefined) continue;
     const cycle = sum(phases);

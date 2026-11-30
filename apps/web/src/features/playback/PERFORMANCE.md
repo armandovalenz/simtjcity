@@ -177,6 +177,14 @@ models are separate hashed files fetched on demand: vehicles 3,349,036 bytes (29
 playback opens), people 16,182,936 bytes (28 files, a run loads its 12 when the pedestrian toggle
 turns on), dog 117,280 bytes. None of them is fetched at app start.
 
+## Sky, light and hillshade: not measured
+
+**Not measured.** The sky and fog (`setSky`), the scene light (`setLight`), the terrain hillshade
+layer (`terrain/atmosphere.ts`) and the height-tinted building colour add GPU work per frame, and
+no benchmark has been run with them on. No fps, frame time or memory figure is claimed for them. The
+fps and memory rows above predate them and do not include their cost. A human measures this on the
+Benchmark_Machine with a real GPU and fills this section in.
+
 ## Lighting and shadows (P2, not started)
 
 | Item                            | Status       | Evidence                                                                                            |

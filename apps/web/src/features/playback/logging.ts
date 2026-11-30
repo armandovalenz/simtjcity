@@ -30,6 +30,8 @@ export const PLAYBACK_LOG_CATEGORIES = [
   // ADR-014 models (Requirements 24.12, 25.12): a load that fell back to boxes or to no figures
   'PLAYBACK_MODELS_LOADED',
   'PLAYBACK_MODELS_UNAVAILABLE',
+  // Sky, light or hillshade could not be applied; the scene is drawn without them.
+  'PLAYBACK_ATMOSPHERE_UNAVAILABLE',
 ] as const;
 export type PlaybackLogCategory = (typeof PLAYBACK_LOG_CATEGORIES)[number];
 
@@ -78,6 +80,7 @@ const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
   PLAYBACK_SIDEWALKS_UNAVAILABLE: 'warn',
   PLAYBACK_MODELS_LOADED: 'info',
   PLAYBACK_MODELS_UNAVAILABLE: 'warn',
+  PLAYBACK_ATMOSPHERE_UNAVAILABLE: 'warn',
 };
 
 const NUMERIC = [

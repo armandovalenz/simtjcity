@@ -140,13 +140,13 @@ Spín, with the existing safeguards unchanged.
 2. Spín does not start simulation runs. The user starts them from the editor.
    Spín knows the scenario's stage and routes with it (requirement 14).
 3. The feature flag is per environment (`SPIN_DELEGATION_ENABLED`).
+4. The card shows the target agent and inputs, with a cancel button. That is
+   enough in place of an approval step.
+5. Durable recommendation records are visible to every project member with
+   `evaluation.view`, matching evaluation reports.
+6. Durable records live in DynamoDB for fast retrieval, with length caps and no
+   S3 overflow.
 
 ## Open questions
 
-2. Should durable recommendation records be visible to every project member
-   with `evaluation.view`, or only to the user who requested them? (This draft
-   assumes every member with that permission, matching evaluation reports.)
-
-1. Should Spín tell the user which agent it is delegating to before it starts?
-   (The design shows the target and inputs on the card, with cancel. Confirm this
-   is enough, since there is no approval step.)
+None.

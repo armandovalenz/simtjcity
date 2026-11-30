@@ -99,11 +99,13 @@ Later turn: "create a scenario from that"
 - **Durable store.** Memory expires in 30 days and chat history is not persisted,
   so memory cannot be the long-term copy. The Helper API (not the model, not the
   agent) writes a `Recommendation` record to DynamoDB under the project, next to
-  the memory entry. Recommendations are short text, so they fit the "DynamoDB
-  holds metadata" rule only if the text stays small. Cap the text length in the
-  contract. If a recommendation would exceed the cap, store the full text in S3
-  under an immutable key and keep the key in the record. Product agents still
-  never write to either store.
+  the memory entry. DynamoDB is chosen for fast retrieval when listing and
+  opening recommendations. Recommendations are short text, so they stay inside
+  the "DynamoDB holds metadata" rule only because the contract caps the text
+  length per recommendation and the number of recommendations per record. There
+  is no S3 overflow. A result over the cap is truncated at a sentence boundary
+  with a visible "truncated" marker, and the full text stays in the source
+  planning or evaluation request. Product agents still never write to the store.
 - **Record shape.** `recommendationId`, `projectId`, `sourceAgent`,
   `sourceRequestId`, `scenarioVersionId`, `runIds`, `recommendations[]`,
   `createdAt`, `createdBy`. Records are immutable. Nothing updates them, and

@@ -791,12 +791,282 @@ Whether a failed (non-2xx) approval is cached by the Idempotency_Record is verif
 1. **Reject is server-side** (A-26): reject endpoint and Decision_Record stay; the UI-only fallback is rejected.
 2. **`goal` optional exactly when `origin` is `HELPER_CHAT`** (A-24); consumer audit stays in task 15.3.
 3. **Helper proposals count against the daily limit** (A-28): one unit per turn that persists a new Helper_Proposal, enforced in the persist step above, shared `AIRATE#` counter, failure code `PROPOSAL_RATE_LIMITED`. Needs from `infra-agent`: `ssm:GetParameter` on the limit and `UpdateItem` with `LeadingKeys` `AIRATE#*` for the Helper Lambda (IR-H2, task 18.2). Web-shell shows the fixed reply and the unsaved-card notice (task 20.5).
-4. **Card lost on reload is accepted** (A-27, criteria 63 and 64): the card shows a fixed "not saved" notice; the stored proposal is harmless.
+4. ~~**Card lost on reload is accepted** (A-27, criteria 63 and 64)~~ **Superseded 2026-11-30 by Requirement 18:** chats and their proposal cards are kept 30 days and re-hydrated with a computed state (section "Proposal re-hydration").
 5. **Accept only from the editor** (A-27): `NO_EDITOR` stays.
 6. **`MAX_HELPER_TOOL_CALLS` is 8** (A-29): latency measured in 16.6; measured value: _not yet recorded_.
 ### Out of scope
 
-Simulation from chat or any predicted effect; demand and zone edits; multi-candidate proposals; editing a proposal in chat; accepting outside the editor; stored chat history or a list of past Helper_Proposals; changes to the Planning_API, Planning_Worker or Proposal_Review_Panel.
+Simulation from chat or any predicted effect; demand and zone edits; multi-candidate proposals; editing a proposal in chat; accepting outside the editor; ~~stored chat history or a list of past Helper_Proposals~~ (chat history is now Requirement 18; a standalone list of past Helper_Proposals stays out of scope); changes to the Planning_API, Planning_Worker or Proposal_Review_Panel.
+
+## AI Helper location context and chat sessions (Requirement 18)
+
+Two changes in one section because they share one request shape. First, Spín always knows where the user is. Second, a user's chats are stored per project and can be found, opened, continued and deleted for 30 days, and no one else can read them. Nothing here lets a product agent write product data. The only mutation by the planning runtime is deleting the caller's own conversation events on the caller's explicit request.
+
+Evidence that motivates it (2026-11-30): on the live run page (status `RUNNING`, 54 % on screen) "what's happening?" got "No scenario is currently open in the editor…". The cause is in the prompt: the page is inferred from IDs, and for a run page the old prompt said `NO_SCOPE`. The branches `feat/web-shell-live-run-helper-context` (live page registers the run and the LIVE playback state) and `feat/ai-planning-agent-helper-live-run` (prompt `LIVE_RUN` and `REPLAY_RUN`) are open work on the same defect. This design keeps their content and replaces the inference by an explicit `section` (task 26.2 and 23.1 absorb them; if they merge first, those tasks only rebase).
+
+### Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Where does `section` come from? | The Web_Shell derives it from the matched route, in one pure function | One place, testable against `ROUTE_PERMISSION_TABLE`. Features register IDs, not a section. A feature cannot forget it |
+| Section optional on the wire? | Optional, always sent by the shell | MINOR: an older client still parses. Absent means "location unknown", never a guess |
+| Run status of a LIVE run | `list_runs` (existing tool), never the context | `GET /scenarios/{s}/runs` returns the `Run` with its `status`. No new tool, no new endpoint (A-33) |
+| Run progress | "simulated time X of Y s" from `context.playback`, attributed to the screen; no percentage | `Run` has no progress field; the percentage exists only in MQTT `run.progress`. A model-derived percentage fails the numeric grounding rule |
+| Session title | None (A-31) | A title from message text copies user text into DynamoDB. The browser builds the label |
+| Who writes the session metadata | The Helper_API, per successful chat turn | It already authorizes the caller, validates both directions and persists proposals. The runtime stays free of DynamoDB (ai-agents.md) |
+| History: where text lives | AgentCore Memory (Turn_Event) | Messages are already there. The DynamoDB record keeps references only |
+| History read path | Option (a): runtime operations invoked by the Helper_API | See the comparison below |
+| Continue | `resume: true` on the existing chat route, no new endpoint | The turn is the continue. A flag gives a clean `NOT_FOUND` instead of silently creating a chat under a deleted id |
+| Past proposal cards | Re-hydrate from the pointer, with a computed state | The Decision_Record and the head version are the truth; a stored copy of the card would go stale |
+
+### Section map
+
+`helperSectionForRoute(routeId, playbackMode?)` is a pure function in `apps/web/src/app/` (owner `web-shell-agent`). It reads `ROUTE_PERMISSION_TABLE` keys, so a new route fails the exhaustive switch at compile time.
+
+| Route id (`route-permissions.ts`) | Path | `section` | IDs registered | Registered by | Owner |
+|---|---|---|---|---|---|
+| `overview` | `/projects/:projectId` | `OVERVIEW` | none | — | `web-shell-agent` |
+| `editor` | `/projects/:projectId/editor` | `EDITOR_2D` | `areaId`, `scenarioId`, `scenarioVersionId`, `networkRevisionId`, selection, `activeTool`, `focus` | editor `shell-adapter` (exists) | `map-editor-agent` |
+| `playback` | `/projects/:projectId/playback` | `SIMULATE_REPLAY` | the editor IDs minus selection, plus `runId`, `playback` (mode `REPLAY`) | `replay-helper-context` (exists) | `3d-agent` |
+| `live` | `/projects/:projectId/runs/:runId/live` | `SIMULATE_LIVE` | `areaId`, `networkRevisionId`, `scenarioId`, `scenarioVersionId`, `runId`, `playback` (mode `LIVE`, once a sample arrived) | `app/live/live-helper-context.ts` (open branch) | `web-shell-agent` |
+| `runs` | `/projects/:projectId/runs` | `RUNS` | `scenarioId` when the list is scoped to one scenario, else none | `app/runs` | `web-shell-agent` |
+| `comparison`, `/comparisons/*` | `/projects/:projectId/comparison` | `COMPARE` | `scenarioId` when one is open | `features/comparison` | `comparison-agent` |
+| `members` | `/projects/:projectId/members` | `MEMBERS` | none | — | `web-shell-agent` |
+| any other project route | | `OTHER` | none | — | `web-shell-agent` |
+
+`/projects` (picker), `/admin/users` and the public pages have no project and do not mount Spín. The `realtime` feature is not a page; `realtime-agent` has no task unless the live page needs the latest simulated time from it (task 27.4 confirms and closes).
+
+If the playback page is in LIVE mode, the route stays `playback` and the shell passes `SIMULATE_LIVE` (the function takes the registered `playback.mode`), so the contract invariant of criterion 3 holds.
+
+### Agent framing (`LOCATION` block)
+
+Built in `helper/location.py` from the strict request only:
+
+```
+LOCATION (from the app, not from the user's text)
+section: SIMULATE_LIVE  (en-US: "Simulate, live run" / es-MX: "Simular, corrida en vivo")
+scenarioId: scn-…  scenarioVersionId: v000003  runId: run-…  networkRevisionId: net-…
+playback: mode LIVE, simulated time 540 of 1800 s, paused false   (as shown on the user's screen)
+```
+
+Prompt rules (version bump of `helper-system`, evals in `evals/helper/cases/`):
+
+1. The `LOCATION` block is authoritative for where the user is. Never say "no scenario is open" when `scenarioId` is present. For a section without a scenario by design say where the user is and how to reach a scenario (Plan tab).
+2. `SIMULATE_LIVE`: call `list_runs` first, report the status of the run marked `current`. Disagreement with the context goes to the tool. `RUNNING` or earlier: "simulated time X of Y seconds", never a percentage, results only after `SUCCEEDED`. `FAILED`: the `failureCategory` the tool returned. Always "simulated", and "synthetic demand" when demand is mentioned.
+3. `SIMULATE_REPLAY`: unchanged from DC-52, with `RUN_OPEN` fallback kept for a request without `section`.
+4. `OVERVIEW`, `RUNS`, `COMPARE`, `MEMBERS`, `OTHER`: location answers and the existing read tools only. No member data, no run comparison.
+5. Earlier messages in the chat may have been written in another section or scenario; the current `LOCATION` wins.
+
+The reply guard gains one deterministic check (`location_guard`): a reply to a request with `scenarioId` must not match the "no scenario open" phrases of the localized wording list. A violation takes the existing repair-once path, then the safe reply.
+
+### Storage: Session_Record and Turn_Record
+
+Projects_Table (`SimTJ-Projects`), existing `PK`/`SK`, TTL attribute `expiresAt` (epoch seconds, already enabled).
+
+| Item | `PK` | `SK` | Written by |
+|---|---|---|---|
+| Session_Record | `HELPERSESSION#<ownerKey>` | `SESSION#<sessionId>` | Helper_API |
+| Turn_Record | `HELPERSESSION#<ownerKey>` | `TURN#<sessionId>#<turnNumber:6 digits>` | Helper_API |
+
+`ownerKey` = `<projectId>#<first 32 hex of sha256("helper-session\n" + projectId + "\n" + sub)>`. The `sub` comes from `ctx.caller.sub` (verified by the authorizer), the `projectId` from the path. The raw `sub` is never stored. The domain separator keeps this hash apart from the Memory `actorId` hash. Owner isolation is structural: every query is `PK = HELPERSESSION#<ownerKey of the caller>`, so there is no code path in which a request names another owner. Two users who pick the same `sessionId` never collide.
+
+Session_Record attributes (no free text):
+
+| Attribute | Type | Notes |
+|---|---|---|
+| `schemaVersion`, `entity` = `HELPER_SESSION` | | |
+| `projectId`, `sessionId` | string | `sessionId` per `HelperSessionIdSchema` |
+| `startedContext`, `lastContext` | map | `{ section, areaId?, scenarioId?, scenarioVersionId?, runId? }`. `startedContext` is set once (`if_not_exists`) |
+| `locale` | `es-MX` or `en-US` | last turn |
+| `createdAt`, `lastActivityAt` | UTC timestamp | |
+| `turnCount` | int 1..100 | |
+| `lastTurnKey` | 32 hex | idempotency of the last turn |
+| `deleting` | bool, optional | set first on delete |
+| `expiresAt` | epoch s | `lastActivityAt` + 30 d |
+| `ProjectItemsPK` | string | cascade (criterion 23, R-12) |
+
+Turn_Record attributes: `turnNumber`, `turnKey` (first 32 hex of sha256("turn\n" + sessionId + "\n" + idempotencyKey)), `memoryEventId?`, `createdAt`, `locale`, `citations` (the `HelperCitation[]` of the reply: IDs, source and type only, at most 20), `proposal?` `{ proposalId, candidateId }`, `proposalFailure?` (a `HELPER_PROPOSAL_FAILURES` key) with `proposalFeatureIds?` (at most 10 SUMO IDs), `expiresAt` = `createdAt` + 30 d, `ProjectItemsPK`. Size: well under 16 KB, far below 400 KB.
+
+**Write (one per successful turn, after `publicReply`).**
+
+1. `GetItem` the Session_Record (consistent read). If `deleting` or expired, treat as absent.
+2. If `resume` and absent, `NOT_FOUND` (before the agent is called: the route does this check first, so a deleted chat costs no model call).
+3. If `turnCount` is 100, `VALIDATION_ERROR` at `/sessionId` (also checked before the agent call).
+4. After the agent reply: if `lastTurnKey` equals this turn's key, stop (replay). Otherwise `TransactWriteItems`: `Update` the Session_Record (`SET lastActivityAt, expiresAt, lastContext, locale, lastTurnKey, turnCount = :n, createdAt = if_not_exists(...), startedContext = if_not_exists(...)`) with condition `attribute_not_exists(PK) OR turnCount = :prev`, and `Put` the Turn_Record with `attribute_not_exists(SK)`.
+5. On `TransactionCanceled` by the condition, re-read once: same `lastTurnKey` means done; otherwise log `helper_session.conflict` and drop (the reply is already computed).
+6. A new Session_Record also checks the 100-chat cap (criterion 20): `Query` `begins_with(SK, 'SESSION#')`, and when 100 are live, run the delete procedure on the oldest first.
+
+A turn that the agent fails writes nothing. A write failure never fails the reply (criterion 16). The route's own `idempotent: true` Idempotency_Record already returns the stored reply for a repeated request; the `lastTurnKey` check covers a retry that bypasses it (a new header with the same body key is rejected by `checkBodyScope`).
+
+**Read.** List: `Query` `PK`, `begins_with(SK, 'SESSION#')`, at most 100 items (about 60 KB), drop `deleting` and expired, filter on `lastContext`, sort by `lastActivityAt` desc then `sessionId`, page in memory. The cursor is the opaque base64url of `{ lastActivityAt, sessionId }` of the last returned item plus a hash of the filters, so a cursor from a different filter set is rejected. No GSI. History: `Query` `begins_with(SK, 'TURN#<sessionId>#')`, `ScanIndexForward = false`, `Limit` 20, cursor = `LastEvaluatedKey` encoded and bound to `sessionId` and `ownerKey`.
+
+### History retrieval: options compared
+
+| | (a) Runtime operation invoked by the Helper_API | (b) Helper Lambda reads Memory |
+|---|---|---|
+| Least privilege | No new grant. The planning runtime role already holds `ListEvents`, `GetEvent`, `DeleteEvent`, `ListSessions`, `ListMemoryRecords`, `DeleteMemoryRecord` (IR-045) | Adds Memory actions to the Helper Lambda role, which also holds DynamoDB write, S3 and the runtime invoke. IR-045 ("only the planning runtime role may use Memory") would be amended |
+| Owner check | Two layers: the DynamoDB key derived from `sub`, and the runtime derives its own `actorId` from the token; `GetEvent` takes `actorId` and `sessionId` in the path, so another user's event id returns not found | One layer in TypeScript; the `actorId` derivation would be duplicated in two languages and must stay equal |
+| Format knowledge | One owner (Python): event shape, sanitizing and hashing of session ids | A second parser in TypeScript for the same events |
+| Latency | One `InvokeAgentRuntime` plus up to 20 `GetEvent` (parallel, 5 at a time) per page. A cold runtime session adds start-up time. **Hypothesis, not measured** (task 23.9) | One hop fewer. Hypothesis, not measured |
+| Cost | A runtime invocation per history or delete call; one extra `CreateEvent` per turn in both options | No runtime seconds for reads |
+| "Product agent read-only" | History is read-only. Delete mutates only the caller's own events, on explicit user request, with the same grant as memory clear | The Helper Lambda would mutate Memory |
+| Failure surface | Runtime down means no history, but the list still works | Memory down means no history |
+
+**Choice: (a).** The deciding points are least privilege and one owner of the event format. The cost is one runtime hop per history or delete call, which `agentThrottle` bounds. If task 23.9 measures a history call that is too slow to open a chat, the fallback is to cache nothing and to raise the page size from 20 to 50 before considering (b), which needs its own ADR row.
+
+### Turn_Event (written by the runtime)
+
+After the final reply is accepted by the guards (the same moment the chat result is returned) the runtime calls `CreateEvent` once:
+
+| Field | Value |
+|---|---|
+| `actorId` | the existing `actor_id(project, sub)` |
+| `sessionId` | sibling id `t<first 40 hex of sha256(sessionId)>` (the conversation session, written by Strands, is `c<same 40 hex>`; both ≤ 41 characters, pattern `[a-zA-Z0-9][a-zA-Z0-9-_]*`) |
+| `payload` | conversational `USER` (sanitized request message) and `ASSISTANT` (sanitized final reply) |
+| `metadata` | `turnKey` (string), `schema` = `1` |
+| `extractionMode` | `SKIP` (the conversation session already feeds long-term extraction) |
+| `clientToken` | `sha256("turn-event\n" + actor + "\n" + sessionId + "\n" + idempotencyKey)` so a replayed turn writes once |
+| `eventTimestamp` | the injected clock |
+
+It returns `eventId` as the internal `turnEventId`. The text is the final reply of the runtime. When the API later replaces it by a fixed `PROPOSAL_*` message, the Turn_Record carries the failure key and history rebuilds the fixed message (criterion 31). The conversation session id also changes from the raw `sessionId` to the hash (criterion 27, R-10); `summaries/{sessionId}` records then live under the hashed id, which `helper.session.delete` also knows.
+
+### Runtime operations (planning runtime, same entrypoint)
+
+`OPERATIONS` in `helper/entrypoint.py` grows to `helper.chat`, `helper.memory.list`, `helper.memory.clear`, `helper.session.history`, `helper.session.delete`. Same closed envelope, same token checks (`sub` of the token must equal `caller.sub`, `projectId` must equal `request.projectId`).
+
+| Operation | `request` | Reply |
+|---|---|---|
+| `helper.session.history` | `{ projectId, sessionId, turns: [{ turnNumber, memoryEventId }] }`, 1 to 20 entries | `{ projectId, sessionId, turns: [{ turnNumber, status: 'OK' \| 'TEXT_UNAVAILABLE', userText?, assistantText? }], correlationId }` |
+| `helper.session.delete` | `{ projectId, sessionId }` | `{ projectId, sessionId, deletedEvents, deletedRecords, correlationId }` |
+
+`history` calls `GetEvent(actorId, sessionId = turn session, eventId)` for each entry, and reads text only from `conversational` payloads. A not-found or malformed event is `TEXT_UNAVAILABLE`. It never calls `ListEvents`. `delete` lists and deletes all events of the conversation session and of the turn session (paged, bounded by the 100-turn cap and the tool-call events of Strands, with a fixed ceiling and a stated failure if hit), and lists and deletes the records under `.../summaries/<conversation session id>/`. Both operations are bounded: iteration ceilings, no unbounded loop (`ai-agents.md`).
+
+Both are internal: not in the public contracts index, registered as `HelperAgentSessionHistory*` and `HelperAgentSessionDelete*` for the API-to-runtime hop only, like `HelperAgentChatResponse`.
+
+### Proposal re-hydration (`state`)
+
+For a Turn_Record with `proposal`, the History handler reads: the Proposal_Pointer `PROPOSAL#<proposalId>/META`, the Proposal_Artifact (checksum verified, as the Approval_Endpoint does), the Decision_Record `PROPOSAL#<proposalId>/DECISION#<candidateId>`, and the scenario head version of `scenarioId`. Pure function `proposalHistoryState`:
+
+| Pointer and artifact | Decision | Head equals `sourceScenarioVersionId` | `state` | `card` |
+|---|---|---|---|---|
+| missing, wrong project, bad checksum, unreadable | any | any | `UNAVAILABLE` | absent |
+| ok | `ACCEPTED` | any | `ACCEPTED` | present |
+| ok | `REJECTED` | any | `REJECTED` | present |
+| ok | none | yes | `OPEN` | present |
+| ok | none | no, or scenario missing | `STALE` | present |
+
+The `card` is rebuilt from the artifact by the same builder that `persistHelperProposal` uses (`geo-agent` extracts it into one function). The history route needs no write. An `OPEN` card shows the existing Proposal_Card controls, and accepting still requires the editor port (17.27); the server checks of 17.34 to 17.38 decide. A hidden project or a foreign proposal is `UNAVAILABLE`, never an error that leaks existence.
+
+### Contract delta (MINOR, `contracts-agent`, one PR, merges first)
+
+All names exact; Python models mirror them with camelCase aliases.
+
+**`constants/helper-chat.ts`**
+- `HELPER_SECTIONS = ['OVERVIEW','EDITOR_2D','SIMULATE_REPLAY','SIMULATE_LIVE','COMPARE','RUNS','MEMBERS','OTHER']`.
+- `HELPER_HISTORY_PROPOSAL_STATES = ['OPEN','ACCEPTED','REJECTED','STALE','UNAVAILABLE']`.
+- `HELPER_HISTORY_TURN_STATUSES = ['OK','TEXT_UNAVAILABLE']`.
+- `HELPER_SESSION_RETENTION_DAYS = 30`.
+
+**`constants/bounds.ts`**: `MAX_HELPER_SESSION_TURNS = 100`, `MAX_HELPER_SESSIONS_PER_USER_PROJECT = 100`, `MAX_HELPER_SESSION_PAGE = 50`, `MAX_HELPER_HISTORY_PAGE = 20`, `MAX_HELPER_CURSOR_LENGTH = 512`.
+
+**`ai/helper-chat.ts`**
+- `HelperSectionSchema = z.enum(HELPER_SECTIONS)`.
+- `HelperChatContextSchema` adds `section: HelperSectionSchema.optional()`.
+- `HelperChatRequestSchema` adds `resume: z.literal(true).optional()`, and refinements: `section` in (`SIMULATE_REPLAY`, `SIMULATE_LIVE`) needs `runId` (`INVARIANT_VIOLATED` at `/runId`); `playback.mode` matches the section (`INVARIANT_VIOLATED` at `/context/playback/mode`).
+- `HelperAgentChatResponseSchema` adds `turnEventId: boundedString(100, {min:1}).optional()` (internal; `HelperChatResponse` is unchanged and the API strips it).
+- `HelperSessionContextSchema` (strict): `{ section: HelperSectionSchema, areaId?, scenarioId?, scenarioVersionId?, runId? }`.
+- `HelperSessionSummarySchema` (strict): `{ sessionId, startedContext, lastContext, locale, createdAt, lastActivityAt, expiresAt, turnCount: int 1..MAX_HELPER_SESSION_TURNS }`.
+- `HelperSessionListRequestSchema` (strict, query): `{ projectId, scenarioId?, section?, limit?: int 1..MAX_HELPER_SESSION_PAGE, cursor?: string ≤ MAX_HELPER_CURSOR_LENGTH }`.
+- `HelperSessionListResponseSchema`: `{ projectId, sessions: HelperSessionSummary[≤ MAX_HELPER_SESSION_PAGE], nextCursor?, retentionDays: literal(30), maxSessions: literal(100), correlationId }`.
+- `HelperHistoryRequestSchema` (strict, query + path): `{ projectId, sessionId, limit?: int 1..MAX_HELPER_HISTORY_PAGE, cursor? }`.
+- `HelperHistoryProposalSchema` (strict, refined): `{ state, card?: HelperReviewScenarioProposalAction }`; `card` is present exactly when `state` is not `UNAVAILABLE` (`INVARIANT_VIOLATED` at `/card`).
+- `HelperHistoryTurnSchema` (strict, refined): `{ turnNumber, askedAt, locale, status, user?: { text }, assistant?: { text, citations: HelperCitation[≤20], disclosure: 'AI' }, proposal?: HelperHistoryProposal }`. `user` and `assistant` are present exactly when `status` is `OK` (`INVARIANT_VIOLATED`). Text length bounds: `MAX_HELPER_MESSAGE_LENGTH` and `MAX_NARRATIVE_LENGTH`.
+- `HelperHistoryResponseSchema`: `{ projectId, session: HelperSessionSummary, turns: HelperHistoryTurn[≤ MAX_HELPER_HISTORY_PAGE], nextCursor?, olderMessagesExpired: boolean, correlationId }`.
+- `HelperSessionDeleteResponseSchema`: `{ projectId, sessionId, deleted: boolean, correlationId }`.
+- Agent-internal: `HelperAgentSessionHistoryRequest`, `HelperAgentSessionHistoryResponse`, `HelperAgentSessionDeleteRequest`, `HelperAgentSessionDeleteResponse` as in the table above. Not part of the public route Contracts; registered like `HelperAgentChatResponse`.
+
+**Registry and docs**: the three routes in the route registry with `helper.use`; `CURRENT_SCHEMA_VERSION` MINOR bumps for `HelperChatRequest`, `HelperAgentChatResponse`; fixtures for each new schema, an invalid case each (section `SIMULATE_LIVE` without `runId`, mode mismatch, `OK` turn without text, `UNAVAILABLE` with a card, unknown query key); `DECISIONS.md` entry.
+
+**Error codes.** All existing. List and history: `VALIDATION_ERROR` (bad cursor, limit, unknown key), `NOT_FOUND` (history of an unknown, expired, deleted or foreign chat), `FORBIDDEN`, `UNAUTHENTICATED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`. Chat adds `NOT_FOUND` (resume on a missing chat) and `VALIDATION_ERROR` at `/sessionId` for the 100-turn cap. Delete: `deleted: false` instead of `NOT_FOUND`.
+
+### API routes (`services/api`, owner `geo-agent`)
+
+| Route | Permission | Runtime call | Throttle |
+|---|---|---|---|
+| `GET /projects/{projectId}/ai/helper/sessions` | `helper.use` | none | default |
+| `GET /projects/{projectId}/ai/helper/sessions/{sessionId}/history` | `helper.use` | `helper.session.history` | agent route |
+| `DELETE /projects/{projectId}/ai/helper/sessions/{sessionId}` | `helper.use` | `helper.session.delete` | agent route |
+| `POST /projects/{projectId}/ai/helper/chat` | `helper.use` | `helper.chat` (unchanged) | agent route (unchanged) |
+
+The `{sessionId}` path segment is validated with `HelperSessionIdSchema`. Domain code lives in `services/api/src/domain/helper-sessions.ts` (keys, record builders, `proposalHistoryState`, cursor codec, pure) and `services/api/src/ports/helper-sessions.ts` plus an in-memory fake and a DynamoDB adapter. Handlers extend `handlers/helper.ts`. The delete procedure is shared by the route and the 100-chat eviction.
+
+**Delete sequence.** `UpdateItem` `SET deleting = true` (condition: record exists, same owner by key) → `helper.session.delete` → `Query` and `BatchWrite` delete the Turn_Records → `DeleteItem` the Session_Record. A failure after step 1 leaves the chat hidden. A retry finds `deleting`, skips step 1, and completes. TTL removes any leftover within 30 days, and the Memory events expire on their own.
+
+### Web (`apps/web/src/shared/helper`, `apps/web/src/app`, owner `web-shell-agent`)
+
+**Session lifecycle in `use-helper-chat.ts`.** `sessionId` moves from "once per mount" to "once per opening": the hook takes an `openingId` (the dock `open` transition counter from `helper-dock.tsx`) and creates a new `sessionId` when it changes or when the user chooses New chat. `startNew()`, `openExisting(summary)` (loads history, sets `sessionId`, sets `resume = true` for the next request) and `deleteChat(sessionId)` are added. State: `{ view: 'CHAT' | 'CHATS', chatSource: 'NEW' | 'RESUMED', history: { status, turns, nextCursor, olderMessagesExpired } }`. A reply is appended to the chat identified by the `sessionId` it was sent with (criterion 51).
+
+**Components (new, in `shared/helper/`).**
+- `SpinChatsView.tsx`: heading, "New chat", section filter (`<select>` with a visible label), the list. Group header per scenario (the current scenario first, then by `lastActivityAt`; chats without a scenario last under "No scenario"). Rows are real `<button>`s inside a `ul`, each with an accessible name "Open chat: <section>, <scenario>, <time>, <n> messages" and a separate "Delete" button. The retention and cap notice at the foot.
+- `use-helper-sessions.ts`: list query with cursor and filters, refresh after a turn, delete.
+- `use-helper-history.ts`: newest page, "Show earlier messages", abort on close.
+- `SpinHistoryTurn.tsx`: renders a stored turn through the existing `SpinMessages` pieces (markdown, citations), the `AI` badge, and `SpinProposalCard` with `history` state input (`OPEN` live controls, others read-only; `UNAVAILABLE` text).
+- `helper-session-label.ts`: pure label builder (section name, scenario name or ID, time, count), `en-US` and `es-MX` via `Intl`.
+- `helper-endpoints.ts` adds `listHelperSessions`, `getHelperHistory`, `deleteHelperSession`.
+
+**Section.** `helperSectionForRoute` (in `apps/web/src/app/helper-section.ts`) feeds `HelperWidgetMount`, which merges `section` into every request in `buildChatRequest`. The bridge value does not carry `section`: a feature cannot override it.
+
+**Accessibility.** The Chats view is a `region` with an `h2` that takes focus when it opens; closing returns focus to the toolbar "Chats" button. Loading, loaded (count), empty and failed states use one polite live region. Delete uses the shared `ConfirmDialog` (focus trap, Escape). Every control has a text name. No hover-only action.
+
+**i18n keys** `helper.sessions.*` in `en-US.json` and `es-MX.json`: `title`, `newChat`, `empty`, `filter.section`, `filter.all`, `group.noScenario`, `open`, `delete`, `delete.confirm.title`, `delete.confirm.body` (says that long-term memory is untouched and links to the memory section), `retention` ("Messages are kept for 30 days from when they were sent."), `limit`, `startedElsewhere`, `olderExpired`, `turnUnavailable`, `proposal.unavailable`, `proposal.readOnly.*`, `loading`, `loaded`, `failed`, `retry`, `section.<each of the 8>`. Parity is checked by a catalog test (Property 48). The strings of Requirement 17 criterion 64 are removed.
+
+### Infrastructure (`infra-agent`, requested through the Request_Register)
+
+| Row | Component | Grant or change | Reason |
+|---|---|---|---|
+| IR-H3 | `helper` Lambda | DynamoDB `GetItem`, `Query`, `UpdateItem`, `PutItem`, `DeleteItem`, `BatchWriteItem` and `TransactWriteItems` on the Projects_Table with `dynamodb:LeadingKeys` `HELPERSESSION#*`. For the card re-hydration, `GetItem` on `PROPOSAL#*` (pointer and `DECISION#`) and on the scenario head item, and S3 `GetObject` on `projects/*/ai/*/result.json`: `infra-agent` lists which of these IR-H1 and IR-H2 already grant and adds only the gaps (task 25.2). **No** `bedrock-agentcore:*` | Session metadata, history cards, delete |
+| IR-H4 | routes | the three routes of the table above, component `helper`; `agentThrottle` on history and delete only | IR-045 pattern |
+| IR-H5 | `planning-runtime` | no new action. `CreateEvent`, `GetEvent`, `ListEvents`, `DeleteEvent`, `ListSessions`, `ListMemoryRecords`, `DeleteMemoryRecord` are in `HELPER_MEMORY_ACTIONS` | records that nothing is added |
+| — | Projects_Table | none. `expiresAt` TTL exists; no GSI | |
+| — | Agents_Stack | `HELPER_MEMORY_EVENT_EXPIRY_DAYS` stays 30; a test asserts it equals `HELPER_SESSION_RETENTION_DAYS` from contracts | criterion 18 |
+
+CDK assertion tests: the Helper Lambda policy has no `bedrock-agentcore` action; every DynamoDB statement of `helper` carries `LeadingKeys` limited to `HELPERSESSION#*`, `PROPOSAL#*`, `AIRATE#*` and the existing read prefixes; the three routes exist with the stated throttles; the planning runtime action set is unchanged.
+
+**Deploy order.** (1) contracts PR merged. (2) infra PR (routes, IAM) deployed. (3) planning runtime and API together: the API first tolerates a runtime without `turnEventId` (turns show `TEXT_UNAVAILABLE`), so either order is safe, but the runtime must be deployed before the web exposes the Chats view. (4) web. Rollback: web first, then API and runtime; no data migration, because the new items are additive and expire.
+
+### Idempotency and error mapping
+
+| Step | Key | Replay |
+|---|---|---|
+| Chat turn | existing `idempotencyKey` | agent cache and Idempotency_Record return the same reply; `lastTurnKey` makes the record write a no-op |
+| Turn_Event | `clientToken` from actor, session, key | AgentCore ignores a repeat |
+| Delete | the chat itself | second call `deleted: false` |
+| List and history | none (reads) | |
+
+| Where | Condition | Result |
+|---|---|---|
+| Chat | `resume` and no live chat | `NOT_FOUND`, no model call |
+| Chat | chat at 100 turns | `VALIDATION_ERROR` at `/sessionId` |
+| Chat | metadata write fails | reply returned, `helper_session.write_failed` logged |
+| Chat | Turn_Event write fails | reply returned, that turn is `TEXT_UNAVAILABLE` later |
+| History | unknown, foreign, expired or deleted chat | `NOT_FOUND` |
+| History | runtime error | coded error from `agentFailureCode`, no partial page |
+| History | one event unreadable | that turn `TEXT_UNAVAILABLE` |
+| History | proposal artifact unreadable | `proposal.state` `UNAVAILABLE` |
+| Delete | runtime fails | coded error, chat stays hidden, retry completes |
+| List | bad cursor, limit or key | `VALIDATION_ERROR` with the path |
+
+### Decisions of 2026-11-30
+
+1. Section is explicit, derived from the route by the shell (criterion 2).
+2. Chats: private, 30 days, new on every open, continuable, listed by project, scenario and section.
+3. History path (a), runtime operations; no Memory grant for the Helper Lambda.
+4. No title or preview (A-31). Oldest chat evicted at 100 (A-34).
+5. Run progress is simulated time from the playback context, no percentage (A-33).
+
+### Out of scope
+
+Title, rename, preview and search of chats; sharing and export; chats across projects; any Admin read; more than 30 days; a server-side run percentage or a new run-status endpoint; live list updates across tabs; recovering a deleted chat; accepting a proposal outside the editor (17.27 stands).
 
 ## Correctness Properties
 
@@ -1029,6 +1299,50 @@ Every property is one Hypothesis test, 100 examples under the root `conftest.py`
 ### Property 38: Helper proposals count once per persisted proposal against the shared daily limit
 *For all* generated sequences of Helper_Chat turns (text only, refused, failed, replayed with the same `idempotencyKey`, proposal persisted), planning admissions, approve and reject calls, subjects, UTC days and a limit in 1..500, the subject's counter for a UTC day equals the number of admitted planning requests plus the number of newly persisted Helper_Proposals, a proposal turn with the counter at the limit persists no pointer and no artifact and returns the `PROPOSAL_RATE_LIMITED` message with no card, and no other event changes the counter.
 **Validates: Requirements 17.58, 17.59, 17.60, 17.62**
+### Property 39: The section is a total function of the route and the playback mode
+*For all* route ids of `ROUTE_PERMISSION_TABLE`, project IDs and playback modes (`LIVE`, `REPLAY`, none), `helperSectionForRoute` returns exactly the section of the section map, returns `SIMULATE_LIVE` for the playback route when the registered mode is `LIVE`, returns `OTHER` for a project route outside the table, and the result of every (route, mode) pair satisfies the contract invariants of criterion 3 together with the IDs its page registers. A model-based test over the pure function, not the DOM.
+**Validates: Requirements 18.1, 18.2, 18.3, 18.4**
+
+### Property 40: A request is accepted exactly when section, run and playback agree
+*For all* generated `HelperChatRequest` values over the section set, optional `runId`, optional `playback` with each mode, and the existing context fields, parsing succeeds if and only if criterion 3 holds in addition to the existing invariants, and the failing path is `/runId` or `/context/playback/mode`. A request without `section` and without `resume` parses exactly as before the change (backward compatibility, 18.39).
+**Validates: Requirements 18.1, 18.3, 18.39**
+
+### Property 41: The owner key separates users and projects and ignores the client
+*For all* project IDs, subjects and client session IDs, `ownerKey(projectId, sub)` is stable, differs for any two distinct (project, sub) pairs, never contains the raw `sub`, and the Session_Record key of a request depends on the `sessionId` only after the owner key. A model test over an in-memory table with two users who pick the same `sessionId`: each lists, reads and deletes only their own chat, and a foreign `sessionId` gives the same result as an unknown one.
+**Validates: Requirements 18.13, 18.14, 18.15**
+
+### Property 42: Recording a turn is idempotent and ordered
+*For all* sequences of turns with repeated and reordered replays of the same `(sessionId, idempotencyKey)`, conflicting concurrent writes (modelled as a failing condition) and failed agent turns, the Session_Record `turnCount` equals the number of distinct completed turn keys, Turn_Record numbers are 1 to `turnCount` without gap or repeat, `startedContext` never changes, `lastContext` equals that of the last recorded turn, and a failed turn changes nothing.
+**Validates: Requirements 18.16, 18.17, 18.19, 18.22**
+
+### Property 43: Expiry, listing and paging cover every live chat exactly once
+*For all* sets of chats with generated `lastActivityAt`, clocks, filters (scenario, section) and page sizes 1 to 50, a record is live iff `expiresAt` is later than the injected clock and `deleting` is unset; `expiresAt` of a Session_Record equals `lastActivityAt` plus 30 days and of a Turn_Record `createdAt` plus 30 days; the pages of the list concatenate to every live matching chat exactly once, ordered by `lastActivityAt` descending then `sessionId`; a cursor made for other filters is rejected. At the 100-chat limit the chat with the oldest `lastActivityAt` is the one removed.
+**Validates: Requirements 18.18, 18.20, 18.36, 18.38**
+
+### Property 44: Stored records and logs hold no free text
+*For all* generated turns (user text, reply text, citations, proposals, failures) the serialized Session_Record and Turn_Record contain only the attribute names of the design table, no substring of the user text or the reply text of length 8 or more, and the log lines of the Helper_API, runtime and web for the same turns contain none either and no `sub`. A schema-walk test over the record builders and the logging allowlist.
+**Validates: Requirements 18.13, 18.55**
+
+### Property 45: History keeps every turn, in order, and never invents text
+*For all* pages of Turn_Records with generated missing, expired or malformed events, the assembled history has one entry per Turn_Record in ascending `turnNumber`, entries whose event was unreadable have `status` `TEXT_UNAVAILABLE` and no text, readable entries carry exactly the sanitized stored text and the stored citations, a turn with a stored `proposalFailure` shows the fixed localized message of its locale and never the stored reply, and `olderMessagesExpired` is true exactly when `createdAt` is older than 30 days at the injected clock.
+**Validates: Requirements 18.28 to 18.31**
+
+### Property 46: The proposal state is a total function of its four inputs
+*For all* combinations of pointer and artifact validity (including a checksum mismatch and another project's proposal), decision (`ACCEPTED`, `REJECTED`, none) and head match, `proposalHistoryState` returns exactly the state of the design table, a `card` exists iff the state is not `UNAVAILABLE`, and a decided proposal is never `OPEN`.
+**Validates: Requirements 18.32, 18.33**
+
+### Property 47: The LOCATION block follows the request and never denies a present scenario
+*For all* sections, subsets of IDs and both locales, the `LOCATION` block names the localized section, lists exactly the IDs of the request and no others, and the Recorded_Model replies in the eval cases for each section pass `location_guard`: no reply to a request with `scenarioId` contains a "no scenario is open" phrase, a `SIMULATE_LIVE` reply states a run status that equals the `list_runs` status, gives simulated time and no percentage, and says "simulated". A live-model confirmation is reported separately.
+**Validates: Requirements 18.5 to 18.10**
+
+### Property 48: Session strings exist in both locales
+*For all* keys under `helper.sessions.*` and the eight `section` names, `en-US` and `es-MX` have the same key set, no value is empty, and no value contains a rejected glossary term.
+**Validates: Requirements 18.49**
+
+### Property 49: Delete hides at once, is idempotent and removes every record of the chat
+*For all* chats with generated turn counts, runtime or table failures at each step of the sequence, and repeated calls, after the first call that passes step 1 the chat is absent from list and history; a repeated call returns `deleted: false` or finishes the interrupted steps; when all steps succeeded no Session_Record, Turn_Record, conversation event, Turn_Event or `summaries/<id>` record of that chat remains, and `semantic` and `preference` records are untouched.
+**Validates: Requirements 18.15, 18.40, 18.41**
+
 ## Error Handling
 
 Every error response is an `ErrorEnvelope` built with `to_error_envelope`, so `retryable` comes from `ERROR_CODE_TABLE` and no exception text, stack or AWS detail reaches a client.

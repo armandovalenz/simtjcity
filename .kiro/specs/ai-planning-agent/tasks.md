@@ -546,6 +546,138 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [ ] 21.3 Checkpoint
     - Run the Verify commands of tasks 15 to 21 on a clean clone, report what ran and what was blocked, and list anything still unresolved. The six Requirement 17 questions are resolved (2026-11-28, A-24, A-26 to A-29).
 
+- [ ] 22. Helper location and chat sessions: contracts (Requirement 18) — **Owner: `contracts-agent`** (request through the Request_Register; own PR, merges first, no feature code)
+  - [ ] 22.1 Add the section, session and history contract delta
+    - Constants `HELPER_SECTIONS`, `HELPER_HISTORY_PROPOSAL_STATES`, `HELPER_HISTORY_TURN_STATUSES`, `HELPER_SESSION_RETENTION_DAYS` (30), bounds `MAX_HELPER_SESSION_TURNS` (100), `MAX_HELPER_SESSIONS_PER_USER_PROJECT` (100), `MAX_HELPER_SESSION_PAGE` (50), `MAX_HELPER_HISTORY_PAGE` (20), `MAX_HELPER_CURSOR_LENGTH` (512). Schemas as listed in the design "Contract delta": `context.section`, `resume`, the two request refinements, `turnEventId` on `HelperAgentChatResponse`, `HelperSessionContext`, `HelperSessionSummary`, list and history requests and responses, `HelperHistoryProposal`, `HelperHistoryTurn`, `HelperSessionDeleteResponse`, and the four agent-internal session operation schemas. Route registry entries for the three routes. MINOR `CURRENT_SCHEMA_VERSION` bumps. `DECISIONS.md` entry.
+    - _Requirements: 18.1, 18.3, 18.21, 18.26, 18.28, 18.29, 18.35, 18.36, 18.39_
+  - [ ] 22.2 Add fixtures, registry entries, generated artifacts and parity tests
+    - Fixtures for each new schema plus the invalid cases of the design (live section without `runId`, playback mode mismatch, `OK` turn without text, `UNAVAILABLE` with a card, unknown query key, oversized cursor). JSON Schema and Pydantic regenerate; TypeScript and Python parse every fixture identically. Property 40 (`fast-check`) and its Python twin (`hypothesis`). A parity test that `HELPER_SESSION_RETENTION_DAYS` is exported for the CDK test of 25.4.
+    - Verify: `pnpm --filter @simtj/contracts build`, `pnpm --filter @simtj/contracts test --run`, `uv run pytest packages/contracts` exit 0.
+    - _Requirements: 18.3, 18.39, 18.18_
+  - [ ] 22.3 Audit consumers
+    - List every reader of `HelperChatContext`, `HelperChatRequest` and `HelperAgentChatResponse` in TypeScript and Python (`services/api`, `services/agents/planning`, `apps/web/src/shared/helper`, editor and playback adapters) and attach the list to the PR. No consumer edit in this PR.
+    - Verify: `pnpm typecheck` lists the consumers that must adapt; the PR records them.
+    - _Requirements: 18.39_
+- [ ] 23. Helper location and chat sessions: product agent (Requirement 18) — **Owner: `planning-agent`**, depends on 22
+  - [ ] 23.1 Build the `LOCATION` block and the prompt rules
+    - `helper/location.py` builds the block from the strict request (localized section names, the IDs present, the LIVE playback as "simulated time X of Y s, as shown on the user's screen"). Bump the `helper-system` prompt: the rules of the design "Agent framing" (never deny a present scenario; `SIMULATE_LIVE` via `list_runs`; no percentage; results only after `SUCCEEDED`; "simulated" and "synthetic demand"; earlier messages may be from elsewhere). Absorb or rebase the `feat/ai-planning-agent-helper-live-run` work (`LIVE_RUN`, `REPLAY_RUN`, `RUN_OPEN`) as the fallback for a request without `section`.
+    - _Requirements: 18.5 to 18.11_
+  - [ ] 23.2 Add `location_guard` to the reply guard
+    - Deterministic check of the localized "no scenario is open" phrases against a request with `scenarioId`; a violation takes the repair-once path, then the safe reply. No model call in the check.
+    - _Requirements: 18.6, 18.7_
+  - [ ] 23.3 Map AgentCore session ids by hash
+    - `helper/session_ids.py`: `conversation_session_id` = `c` + 40 hex of sha256(sessionId), `turn_session_id` = `t` + same. Strands uses the conversation id. Pure, bounded, pattern `[a-zA-Z0-9][a-zA-Z0-9-_]*`, ≤ 41 characters.
+    - _Requirements: 18.25, 18.27_
+  - [ ] 23.4 Write the Turn_Event after a successful turn
+    - `helper/turn_events.py` with a `TurnEventsPort` (boto3 adapter for `CreateEvent` and `GetEvent`, fake for tests): sanitized user and final reply text, `extractionMode` `SKIP`, `clientToken`, metadata `turnKey`. Returns `turnEventId`; a failure is logged with a category and the turn still succeeds without the field. The sanitizer path of `SanitizingSessionManager` is reused, not copied.
+    - _Requirements: 18.25, 18.26, 18.55_
+  - [ ] 23.5 Add `helper.session.history`
+    - Envelope operation, strict request (1 to 20 entries), `GetEvent` per entry with the runtime-derived `actorId`, text from `conversational` payloads only, `TEXT_UNAVAILABLE` for a missing or malformed event, bounded concurrency, no `ListEvents`.
+    - _Requirements: 18.24, 18.29, 18.30, 18.34_
+  - [ ] 23.6 Add `helper.session.delete`
+    - Lists and deletes events of the conversation and turn sessions and the records under `summaries/<conversation id>/`, paged with a fixed ceiling, idempotent, never touching `semantic` or `preference` records. `memory_records.py` gains no write other than `delete_record`; the events port gains `list_events` and `delete_event`.
+    - _Requirements: 18.40, 18.41_
+  - [ ] 23.7 Add eval cases, including the evidence case
+    - Cases in `evals/helper/cases/` for each section in both locales. The evidence case: `SIMULATE_LIVE`, run `RUNNING`, "what's happening?" must give the `list_runs` status, "simulated time X of Y seconds" and no "no scenario open". Recordings with `modelId` `scripted` are labeled as authored inputs, not live results.
+    - _Requirements: 18.5 to 18.10_
+  - [ ] 23.8 Write tests, including the property tests
+    - Unit and boundary tests for 23.1 to 23.6 against fakes (happy path, invalid input with its code, one fixture boundary each), `test_property_47_location_block.py`, and the owner and bound checks of the envelope (sub mismatch is 403, unknown key is 400). Update `test_ts_contract_parity.py` for the new schemas.
+    - Verify: `uv run pytest services/agents/planning`, `uv run ruff check .`, `uv run ruff format --check .` exit 0.
+    - _Requirements: 18.5 to 18.11, 18.24 to 18.27, 18.30, 18.40, 18.41_
+  - [ ] 23.9 Measure and record
+    - Environment-dependent (`@pytest.mark.live`, skipped without a deployed Environment): record the latency of a chat turn with and without the Turn_Event write, a history page of 20, and a delete of a 100-turn chat, with the environment stated. Until then write "not yet recorded" in the design decisions.
+    - _Requirements: 18.56_
+- [ ] 24. Helper location and chat sessions: Helper_API — **Owner: `geo-agent`** (`services/api/**`; request through the Request_Register), depends on 22; 24.1 before the rest
+  - [ ] 24.1 Build the session domain, port and fakes
+    - `domain/helper-sessions.ts` (owner key, record builders, TTL, the 100 limits, cursor codec bound to filters, `proposalHistoryState`, label-free summaries), `ports/helper-sessions.ts`, an in-memory fake with an injected clock, and the DynamoDB adapter (transactional write, `Query` paths of the design). No free text in any builder.
+    - _Requirements: 18.13 to 18.20, 18.32, 18.36_
+  - [ ] 24.2 Extend the chat route
+    - Pre-checks before the agent call (`resume` without a live chat is `NOT_FOUND`; 100 turns is `VALIDATION_ERROR` at `/sessionId`; 100 chats evicts the oldest), the record write after `publicReply` (idempotent, never fails the reply), `turnEventId` stored and stripped from the public reply, the proposal pointer and the failure key stored on the Turn_Record, `lastContext` update, log lines.
+    - _Requirements: 18.16, 18.17, 18.19 to 18.22, 18.26, 18.31, 18.55_
+  - [ ] 24.3 Add `GET …/helper/sessions`
+    - Filters, ordering, cursor, `retentionDays`, `maxSessions`; DynamoDB only.
+    - _Requirements: 18.35 to 18.38_
+  - [ ] 24.4 Add `GET …/helper/sessions/{sessionId}/history`
+    - Turn page from DynamoDB, one `helper.session.history` call, assembly with `TEXT_UNAVAILABLE`, the stored fixed messages for `PROPOSAL_*` turns, `olderMessagesExpired`, and proposal re-hydration through one shared card builder extracted from `persistHelperProposal` (checksum verified, decision and head read). Response validated before it returns.
+    - _Requirements: 18.24, 18.28 to 18.34_
+  - [ ] 24.5 Add `DELETE …/helper/sessions/{sessionId}`
+    - The four-step sequence of the design, shared with the eviction, idempotent, `deleted: false` for an unknown chat.
+    - _Requirements: 18.15, 18.40, 18.41_
+  - [ ] 24.6 Audit project listings and the cascade
+    - Add `ProjectItemsPK` to both records. List every reader of the `ProjectItemsPK` index and every cascade step; assert by test that no reader returns a `HELPERSESSION#` item and that the cascade deletes them.
+    - _Requirements: 18.23_
+  - [ ] 24.7 Write tests, including the property tests
+    - Happy path, invalid input with its code, one fixture boundary per route; two users with the same `sessionId` and an Admin caller who sees nothing; `property-41` to `property-46` and `property-49` with `fast-check` against the fake. Tests are labeled local-fixture; none claims a cloud run.
+    - Verify: `pnpm --filter @simtj/api test --run`, `pnpm typecheck`, `pnpm lint` exit 0.
+    - _Requirements: 18.13 to 18.23, 18.28 to 18.38, 18.40, 18.41, 18.55_
+- [ ] 25. Helper location and chat sessions: infrastructure request — **Owner: `infra-agent`** (`infrastructure/cdk/**`), runs in parallel with 23 and 24, depends on 22
+  - [ ] 25.1 Add the three routes
+    - Rows in `lib/routes.ts` (source IR-H4): `GET …/sessions` (default throttle), `GET …/sessions/{sessionId}/history` and `DELETE …/sessions/{sessionId}` (`agentThrottle`), component `helper`, handler wiring and the CORS `DELETE` method if absent.
+    - _Requirements: 18.35, 18.42, 18.52_
+  - [ ] 25.2 Add the IR-H3 grants
+    - Helper Lambda DynamoDB actions with `LeadingKeys` `HELPERSESSION#*`; list which proposal, decision and head reads and which `result.json` read IR-H1 and IR-H2 already grant and add only the gaps. No `bedrock-agentcore` action. Record IR-H5 as "no change".
+    - _Requirements: 18.24, 18.52_
+  - [ ] 25.3 Confirm TTL and indexes
+    - `expiresAt` TTL is on the Projects_Table and no GSI is needed; document the `ProjectItemsPK` use and the 24.6 result in `REQUESTS.md`.
+    - _Requirements: 18.18, 18.23, 18.53_
+  - [ ] 25.4 Add assertion tests
+    - The Helper Lambda has no `bedrock-agentcore` action and no DynamoDB action outside its allowed prefixes; the planning runtime action set is unchanged; `HELPER_MEMORY_EVENT_EXPIRY_DAYS` equals `HELPER_SESSION_RETENTION_DAYS`; the routes and throttles exist.
+    - Verify: `pnpm --filter @simtj/infrastructure synth` and `pnpm --filter @simtj/infrastructure test --run` exit 0. No deploy.
+    - _Requirements: 18.18, 18.42, 18.52, 18.54_
+- [ ] 26. Helper location and chat sessions: shell and Spín panel — **Owner: `web-shell-agent`** (`apps/web/src/shared/helper/**`, `apps/web/src/app/**`), depends on 22; 26.1 merges before 27
+  - [ ] 26.1 Derive the section from the route
+    - `helperSectionForRoute` and its use in `HelperWidgetMount` and `buildChatRequest`; the bridge value cannot override `section`. A compile-time exhaustive switch over the route ids.
+    - _Requirements: 18.1, 18.2, 18.3_
+  - [ ] 26.2 Register IDs on the shell-owned pages
+    - Live page (rebase or absorb `feat/web-shell-live-run-helper-context`: run, scenario, version, area, network revision, LIVE playback once a sample exists), runs page (`scenarioId` when scoped). Overview and members register nothing.
+    - _Requirements: 18.4_
+  - [ ] 26.3 Add the endpoint client and hooks
+    - `listHelperSessions`, `getHelperHistory`, `deleteHelperSession`, `use-helper-sessions.ts`, `use-helper-history.ts`; cursors treated as opaque; abort on close.
+    - _Requirements: 18.35, 18.36, 18.44_
+  - [ ] 26.4 Change the session lifecycle
+    - New `sessionId` per panel opening and per "New chat"; `openExisting` loads history and sends `resume: true`; late replies never cross chats; the composer disables at 100 turns.
+    - _Requirements: 18.12, 18.19, 18.21, 18.44, 18.45, 18.51_
+  - [ ] 26.5 Build the Chats view
+    - `SpinChatsView`, `helper-session-label.ts`, grouping by scenario with the current context first, section filter, New chat, open, delete with `ConfirmDialog`, retention and limit notice, the "started elsewhere" notice, truthful empty, loading and failed states.
+    - _Requirements: 18.43, 18.46, 18.47, 18.50_
+  - [ ] 26.6 Render stored turns and cards
+    - `SpinHistoryTurn` with citations and the `AI` badge; `SpinProposalCard` accepts a history state (`OPEN` with live controls, others read-only, `UNAVAILABLE` text); `TEXT_UNAVAILABLE` and `olderMessagesExpired` shown; remove the "card is not saved" notice of 17.64 and its limitation line.
+    - _Requirements: 18.32, 18.33, 18.44, 18.50, 18.57_
+  - [ ] 26.7 Strings and accessibility
+    - `helper.sessions.*` in `en-US.json` and `es-MX.json`; focus order and live regions of the design; a11y checks for the Chats view, the history and the delete dialog; `property-39` and `property-48`.
+    - _Requirements: 18.48, 18.49_
+  - [ ] 26.8 Write tests
+    - Component tests per state, keyboard-only flow (open list, open chat, load earlier, delete), screen-reader names, the pure label builder, the lifecycle reducer (no reuse of a `sessionId`, no cross-chat append). Local fixtures; MSW-style fakes labeled as fakes.
+    - Verify: `pnpm --filter @simtj/web test --run`, `pnpm --filter @simtj/web typecheck`, `pnpm lint`, `pnpm format:check` exit 0.
+    - _Requirements: 18.2, 18.12, 18.43 to 18.51_
+- [ ] 27. Helper location: page registrations — **Owners: `map-editor-agent`, `3d-agent`, `comparison-agent`, `realtime-agent`** (each only inside its own feature directory), depend on 26.1
+  - [ ] 27.1 Editor (`map-editor-agent`, `apps/web/src/features/editor/**`)
+    - Confirm the editor `shell-adapter` registers exactly the IDs of the section map for `EDITOR_2D` and no `section`; add the test that the registered value never carries `section`. An editor with no scenario open registers no `scenarioId`.
+    - _Requirements: 18.4_
+  - [ ] 27.2 Replay (`3d-agent`, `apps/web/src/features/playback/**`)
+    - Confirm `replay-helper-context` registers `runId` and the REPLAY playback for `SIMULATE_REPLAY`, and that a LIVE run opened on the playback route registers mode `LIVE` so the shell derives `SIMULATE_LIVE`.
+    - _Requirements: 18.3, 18.4_
+  - [ ] 27.3 Comparison (`comparison-agent`, `apps/web/src/features/comparison/**`)
+    - Register `scenarioId` with `useHelperContext` when a comparison of one scenario is open; nothing else. Spín does not compare runs.
+    - _Requirements: 18.4, 18.11_
+  - [ ] 27.4 Realtime (`realtime-agent`, `apps/web/src/features/realtime/**`)
+    - Confirm whether the live page can read the newest simulated time through an exported hook of the realtime feature. If it can, no change; if the live page reads it elsewhere, close this task with that statement. No new MQTT contract.
+    - _Requirements: 18.4, 18.8_
+  - [ ] 27.5 Verify
+    - Verify: `pnpm --filter @simtj/web test --run`, `pnpm typecheck`, `pnpm lint` exit 0 for each feature's own tests.
+    - _Requirements: 18.4_
+- [ ] 28. Helper location and chat sessions: integrated slice — **Owner: `integration-owner`** (`tests/e2e/**`), depends on 23, 24, 26, 27
+  - [ ] 28.1 Local-fixture end-to-end test
+    - With the Recorded_Model and in-memory stores seeded from Zona Río: on the live run page ask "what's happening?" and check status, simulated time and no "no scenario open"; send a second message; reload; open Spín (a new empty chat); open the earlier chat from the list; load history; continue it; reopen from another section and see the "started elsewhere" notice; a proposal turn re-hydrates as `OPEN`, then `ACCEPTED` after accepting in the editor; delete the chat and see it gone. Labeled a local fixture; no claim of a cloud or live-model run.
+    - _Requirements: 18.5 to 18.10, 18.12, 18.21, 18.22, 18.28 to 18.33, 18.40, 18.43 to 18.47_
+  - [ ] 28.2 Privacy test
+    - Two members of one project and an Admin: each sees only their own chats; the Admin's list and history of another user's `sessionId` return the same result as an unknown one; delete by another user is `deleted: false` and changes nothing.
+    - _Requirements: 18.14, 18.15_
+  - [ ] 28.3 Environment-dependent live test (skipped by marker)
+    - One real chat on a deployed Environment: record the three latencies of 23.9 and whether the evidence case replies correctly. Skipped everywhere else with the reason stated.
+    - _Requirements: 18.5 to 18.10, 18.56_
+  - [ ] 28.4 Checkpoint
+    - Run the Verify commands of tasks 22 to 28 on a clean clone, report what ran and what was blocked, and list anything unresolved (A-31 and A-34 defaults).
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -589,7 +721,14 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 27, "tasks": ["16.3", "17.2", "17.6", "19.1", "20.3"] },
     { "id": 28, "tasks": ["16.4", "16.5", "17.5", "19.2", "20.4", "20.5"] },
     { "id": 29, "tasks": ["16.6", "19.3", "21.1", "21.2"] },
-    { "id": 30, "tasks": ["21.3"] }
+    { "id": 30, "tasks": ["21.3"] },
+    { "id": 31, "tasks": ["22.1"] },
+    { "id": 32, "tasks": ["22.2", "22.3", "23.1", "23.3", "24.1", "25.1", "25.2", "26.1"] },
+    { "id": 33, "tasks": ["23.2", "23.4", "24.2", "24.6", "25.3", "26.2", "26.3", "27.1", "27.2", "27.3", "27.4"] },
+    { "id": 34, "tasks": ["23.5", "23.6", "24.3", "24.4", "24.5", "25.4", "26.4", "27.5"] },
+    { "id": 35, "tasks": ["23.7", "23.8", "24.7", "26.5", "26.6"] },
+    { "id": 36, "tasks": ["23.9", "26.7", "26.8", "28.1", "28.2", "28.3"] },
+    { "id": 37, "tasks": ["28.4"] }
   ]
 }
 ```

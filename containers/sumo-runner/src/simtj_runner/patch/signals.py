@@ -3,11 +3,13 @@
 ``build_tls_program`` copies the base program of a junction under ``programID="simtj"`` and
 changes only the targeted phases. The programs go into ``tls.add.xml``, which SUMO loads as an
 additional file; the network is not rebuilt for them. ``phaseId`` is the zero-based index, as a
-decimal string, of the phase in the base program whose ``id`` equals the junction (SL-11).
+``phase-<i>`` where ``i`` is the zero-based index of the phase in the base program whose ``id``
+is the junction's ``tl`` (or the junction ID), as geoprep names them (SL-11).
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Final, Protocol
@@ -22,6 +24,8 @@ from simtj_runner.patch.plain import (
 )
 
 PROGRAM_ID: Final[str] = "simtj"
+# ``phase-<i>``: ASCII digits, no leading zeros except "0" (SL-11).
+_PHASE_ID: Final = re.compile(r"phase-(0|[1-9][0-9]*)", re.ASCII)
 
 
 class SignalOperation(Protocol):
@@ -38,13 +42,10 @@ class SignalOperation(Protocol):
 
 
 def _phase_index(op: SignalOperation, phase_count: int) -> int:
-    text = op.phase_id
-    if not (text.isascii() and text.isdigit()) or (len(text) > 1 and text.startswith("0")):
+    match = _PHASE_ID.fullmatch(op.phase_id)
+    if match is None or int(match.group(1)) >= phase_count:
         raise validation_failure("SIGNAL_TARGET_UNKNOWN", opId=op.op_id, junctionId=op.junction_id)
-    index = int(text)
-    if index >= phase_count:
-        raise validation_failure("SIGNAL_TARGET_UNKNOWN", opId=op.op_id, junctionId=op.junction_id)
-    return index
+    return int(match.group(1))
 
 
 def _retimed(phase: PlainPhase, seconds: int) -> PlainPhase:

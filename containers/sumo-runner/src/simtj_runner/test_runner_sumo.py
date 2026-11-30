@@ -604,7 +604,7 @@ def test_a_direction_signal_and_transit_run_has_another_fingerprint_and_the_same
                 "opId": "op-2",
                 "type": "SET_SIGNAL_PHASE",
                 "junctionId": "282878232",
-                "phaseId": "0",
+                "phaseId": "phase-0",
                 "durationSeconds": 40,
             },
             {

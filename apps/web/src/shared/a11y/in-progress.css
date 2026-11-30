@@ -1,0 +1,78 @@
+/* In-progress heartbeat: one shared, calm treatment for every in-progress status icon. Decorative
+   only; the status text stays the accessible signal. Imported by theme.css in the `components`
+   layer.
+   Cycle 1.8 s. The pulse line draws left to right (stroke-dashoffset on a path with pathLength=1),
+   holds, then the icon gives a double beat (scale up to 1.06) while the ring fades outward (peak
+   opacity 0.25, currentColor so it follows the accent on a blue chip or a primary button). Only
+   transform, opacity and stroke-dashoffset animate: no layout, no paint of new areas, no color
+   change. The ring is an absolutely positioned pseudo-element, so nothing shifts.
+   Reduced motion: no rule below applies, so the icon is the plain, fully drawn static icon. */
+.hb-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+.hb-wrap::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .icon-heartbeat {
+    transform-origin: center;
+    animation: hb-beat 1.8s ease-in-out infinite;
+  }
+  .icon-heartbeat path {
+    stroke-dasharray: 1;
+    animation: hb-draw 1.8s ease-in-out infinite;
+  }
+  .hb-wrap::after {
+    animation: hb-ring 1.8s ease-out infinite;
+  }
+  @keyframes hb-draw {
+    0% {
+      stroke-dashoffset: 1;
+    }
+    55%,
+    100% {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes hb-beat {
+    0%,
+    50%,
+    78%,
+    100% {
+      transform: scale(1);
+    }
+    58% {
+      transform: scale(1.06);
+    }
+    66% {
+      transform: scale(1.01);
+    }
+    72% {
+      transform: scale(1.04);
+    }
+  }
+  @keyframes hb-ring {
+    0%,
+    55% {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+    62% {
+      opacity: 0.25;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+  }
+}

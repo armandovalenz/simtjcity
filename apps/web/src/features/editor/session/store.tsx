@@ -61,6 +61,10 @@ function useStore(): Store {
   return store;
 }
 
+/** The store itself, for readers that need the state at event time rather than at render time. */
+export function useEditorStore(): Pick<Store, 'getState'> {
+  return useStore();
+}
 export function useEditorState(): EditorState {
   const store = useStore();
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);

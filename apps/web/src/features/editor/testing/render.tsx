@@ -269,6 +269,8 @@ export interface RenderOptions {
   readonly dataRouter?: boolean;
   /** Wrap the editor in the shell's HelperBridgeProvider with this bridge. */
   readonly helperBridge?: HelperBridge;
+  /** Mount the Proposal_Review_Panel, which production hides (`SHOW_PLANNING_PROPOSAL_PANEL`). */
+  readonly proposalPanel?: boolean;
 }
 
 export function captureAnnouncements(
@@ -371,6 +373,9 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
                 <EditorStoreProvider projectId={PROJECT_ID} route={route}>
                   {withHelper(
                     <EditorView
+                      {...(o.proposalPanel === undefined
+                        ? {}
+                        : { showPlanningProposalPanel: o.proposalPanel })}
                       {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
                     />,
                     o.helperBridge,

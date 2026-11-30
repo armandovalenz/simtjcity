@@ -7,6 +7,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyPatchSet } from './testing/fixtures';
+import { SHOW_PLANNING_PROPOSAL_PANEL } from './proposals/panel-visibility';
 import {
   captureAnnouncements,
   errorResult,
@@ -42,6 +43,14 @@ async function editPhase(user: ReturnType<typeof userEvent.setup>, value: string
   await user.type(input, `${value}{Enter}`);
 }
 
+describe('Feature: 2d-editor AI suggestions panel is hidden (2026-11-30 decision)', () => {
+  it('EditorView does not render the Proposal_Review_Panel by default, for a role that may ask', async () => {
+    await open({ role: 'simtj-admin' });
+    expect(SHOW_PLANNING_PROPOSAL_PANEL).toBe(false);
+    expect(screen.queryByRole('region', { name: 'AI suggestions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask for AI suggestions' })).toBeNull();
+  });
+});
 describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
   it('loads the scenario head, the area and four artifacts through the Api_Client and one fetch each', async () => {
     const view = await open();

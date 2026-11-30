@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 async function open(o: RenderOptions = {}): Promise<EditorRender> {
-  const view = renderEditor(o, capture.spoken);
+  const view = renderEditor({ proposalPanel: true, ...o }, capture.spoken);
   await screen.findByRole('listbox', { name: /road segments and intersections you can edit/i });
   return view;
 }

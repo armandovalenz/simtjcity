@@ -67,6 +67,7 @@ async function open(o: RenderOptions = {}): Promise<EditorRender> {
     {
       config: { tileStyleUrl: STYLE_URL },
       polyfillDialog: false,
+      proposalPanel: true,
       mapChildren: <MapProbe />,
       scene: planningScene([ADDING]),
       ...o,

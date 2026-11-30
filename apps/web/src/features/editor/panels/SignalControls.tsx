@@ -13,6 +13,7 @@ import {
 import { isGrandfatheredCycle } from '@simtj/scenario-engine';
 import { useId, useState, type ReactElement } from 'react';
 import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { SIGNAL_CONTROLS_ID } from '../context-menu/focus-ids';
 import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
 import { sliderKeyValue } from './slider-keys';
 import { useEditorT } from '../i18n/editor-messages';
@@ -229,7 +230,7 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
     </>
   );
   return (
-    <div className="flex flex-col gap-3">
+    <div id={SIGNAL_CONTROLS_ID} className="flex flex-col gap-3">
       {info.phases.length <= INLINE_PHASES ? (
         sliders
       ) : (

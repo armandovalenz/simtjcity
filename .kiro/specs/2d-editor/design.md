@@ -733,6 +733,12 @@ Source and Sink_Edges follow synthetic-demand `effective_zones`: an Internal_Zon
 
 Demand events change only `state.demand` (22.27, 21.10). Zone events change only `state.zones` (20.18). Both are checked by Property 22 over the reducer.
 
+### Context_Menu (Requirement 32)
+
+Files in `features/editor/context-menu/`. `menu-model.ts` is pure: `deriveMenuItems(MenuInput)` returns the ordered items of one Menu_Target with `enabled` and a `DisabledReason`, checked in the fixed order permission, no scenario version, preview, save in flight, study area, engine or editor rule. `menu-target.ts` builds that `MenuInput` from the session (`buildMenuInput`), names the item (`targetLabel`), and places it for the keyboard anchor (`positionOf`). `prompts.ts` lists the 3 to 5 catalog keys per item kind (an intersection with a signal has its own set) and fills `{item}` with the kind word and the label. `hit-test.ts` picks the Menu_Target of a right-click: a bus stop marker and the trip line and zone layers through `queryRenderedFeatures` in a 12 px box, road segments and intersections through the same `clickToEvent` rule as a left click; `isClick` is the 4 px rule. `actions.ts` maps an action to session events and to the editor's own navigation (`useSetupFocus().reveal`, `revealAdvanced`, the Back chip bridge for the trips-on-the-map dialog, `focusSoon` for the signal controls and the route editor), with its dependencies injected. `menu-store.tsx` holds the open menu, the return-focus element and the anchor lookup the map registers, and `isMenuKey`. `ContextMenuHost.tsx` sits inside the Map_Provider next to the NetworkOverlay: it listens to MapLibre `mousedown`, `mouseup` and `contextmenu`, registers the anchors, closes the menu on `move`, tool change and selection change, and renders `ContextMenu.tsx`, the ARIA view with the submenu. `EditorView` wraps the body in the provider and opens the menu on the menu key and Shift+F10 outside text fields.
+
+The menu opens on `mouseup`, not `contextmenu`, because Chromium on macOS fires `contextmenu` on press and on Windows on release; `contextmenu` only stops the browser menu over an item. A zone is not selected on right-click: `zoneHighlighted` fits the camera, which would close the menu. `useEditorCompose` in `helper/shell-adapter.tsx` is the only editor reader of `useHelperCompose`.
+
 ## Data Models
 
 The editor declares no shape that `@simtj/contracts` has. Shapes below are either imported contracts, scenario-engine types or UI-local state.
@@ -1290,6 +1296,10 @@ Targets `applyPatchSet`, `applyEdit` and `undo`.
 
 **Validates: Requirements 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7**
 
+### Property 60: The context menu items and their reasons match the reference model
+*For all* generated `MenuInput` values, `deriveMenuItems` returns the same ordered actions, and for each disabled action the same first reason, as a reference model written as a decision list per action (`menu-model.property-60.test.ts`). Every item has a reason exactly when it is disabled.
+Targets `deriveMenuItems`.
+**Validates: Requirements 32.4, 32.5, 32.13**
 ## Error Handling
 
 ### Rules

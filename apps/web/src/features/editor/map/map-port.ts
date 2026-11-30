@@ -38,7 +38,15 @@ export interface MapClickEvent {
 export interface MapPointerEvent {
   readonly lngLat: { readonly lng: number; readonly lat: number };
   readonly point: { readonly x: number; readonly y: number };
+  /** The DOM event; the context menu reads the button and suppresses the browser menu. */
+  readonly originalEvent?: {
+    readonly button?: number;
+    readonly clientX?: number;
+    readonly clientY?: number;
+    preventDefault?: () => void;
+  };
 }
+export type PixelPoint = { x: number; y: number };
 /** A rendered feature as `queryRenderedFeatures` returns it: layer id and GeoJSON properties. */
 export interface RenderedFeature {
   readonly layer: { readonly id: string };
@@ -72,9 +80,9 @@ export interface MapPort {
   setLayoutProperty(layerId: string, name: string, value: unknown): void;
   /** Map_Focus dims a layer through its opacity paint properties (scenario-setup-ux R9.5). */
   setPaintProperty?(layerId: string, name: string, value: unknown): void;
-  /** Rendered features under a pixel, limited to the named layers (hover tooltip). */
+  /** Rendered features under a pixel or a pixel box, limited to the named layers. */
   queryRenderedFeatures?(
-    point: { x: number; y: number },
+    point: PixelPoint | readonly [PixelPoint, PixelPoint],
     options: { layers: readonly string[] },
   ): RenderedFeature[];
   hasImage(id: string): boolean;

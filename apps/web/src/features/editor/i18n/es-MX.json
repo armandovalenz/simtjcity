@@ -374,8 +374,7 @@
   "editor.v2.transit.catalogRoute": "Ruta de referencia de Ruta 664 (sin licencia publicada, posiblemente desactualizada). Paradas sintéticas cada 500 m; frecuencia supuesta.",
   "editor.v2.transit.stopsOnRoute": "{count} paradas en esta ruta",
   "editor.v2.hint.directions": "Haz clic en un tramo para cambiar su sentido.",
-  "editor.v2.hint.signals": "Haz clic en una intersección con semáforo para cambiar sus tiempos.",
-  "editor.v2.hint.notSignalized": "Esa intersección no tiene semáforo.",
+  "editor.v2.hint.signals": "Haz clic en una intersección sin semáforo para agregarlo. Selecciona una con semáforo para cambiar sus tiempos o quitarlo.",
   "editor.v2.hint.escape": "Esc borra la selección.",
   "editor.v2.chip.unnamed": "Tramo sin nombre",
   "editor.v2.chip.summary": "{name} · {length} m · {direction} · {lanes} carriles",
@@ -749,5 +748,16 @@
   "editor.runChip.stage.FAILED": "fallida",
   "editor.runChip.stage.CANCELLED": "cancelada",
   "editor.helper.routesShown": "El Asistente de IA resalta rutas de autobús en el mapa: {names}.",
-  "editor.helper.routesClear": "Quitar resaltado"
+  "editor.helper.routesClear": "Quitar resaltado",
+  "editor.signal.add": "Agregar semáforo",
+  "editor.signal.remove": "Quitar semáforo",
+  "editor.signal.restore": "Restaurar semáforo",
+  "editor.signal.addedNotice": "Semáforo agregado en la intersección {id}.",
+  "editor.signal.cannotAddNotice": "No se puede agregar un semáforo en este momento.",
+  "editor.signal.addedNote": "Este semáforo es nuevo en este borrador. Usa los tiempos predeterminados del simulador. Sus fases no se pueden editar en esta versión; se podrán editar en una versión posterior, cuando la red ya contenga el semáforo.",
+  "editor.signal.removedNote": "Este semáforo se quitó en este borrador. Restáuralo para deshacer la eliminación.",
+  "editor.signal.joinedNote": "Este semáforo comparte programa con otras intersecciones, así que no se puede quitar. Aún puedes cambiar sus tiempos.",
+  "editor.signal.joinedUnknownNote": "Esta red no tiene geometría de carriles, así que el editor no puede saber si este semáforo comparte programa con otras intersecciones. La simulación rechaza quitar un semáforo compartido.",
+  "editor.signal.stateAdded": "Con semáforo, agregado en este borrador",
+  "editor.signal.stateRemoved": "Sin semáforo, quitado en este borrador"
 }

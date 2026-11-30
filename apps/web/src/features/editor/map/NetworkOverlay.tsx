@@ -3,7 +3,6 @@
 // on every change of the Working_Patch_Set, and feature state follows selection and highlight.
 import { applyPatchSet } from '@simtj/scenario-engine';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { lookupFeature } from '@simtj/geospatial';
 import { useLogger, useMap, useT } from '../../../shared';
 import { useTool } from '../panels/tool-context';
 import { stopsToAdd, useRouteActions } from '../panels/use-route-actions';
@@ -11,13 +10,23 @@ import { useEditorT } from '../i18n/editor-messages';
 import { editorLog } from '../session/editor-log';
 import { browserClock, perfEntry } from '../session/perf';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
-import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
+import { canEdit } from '../session/reduce';
+import { studyAreaJunctions } from '../session/editor-state';
+import {
+  useAvailability,
+  useDispatch,
+  useEditorState,
+  useRegisterMapControls,
+} from '../session/store';
+import { useEffectiveNetwork } from '../panels/use-effective';
 import { setCursor } from './cursor-store';
 import { desiredFeatureState } from './feature-state';
-import { JUNCTION_HIT_METERS, clickToEvent, hitToleranceMeters, nearestEdge } from './interactions';
+import { clickToEvent, hitToleranceMeters, junctionAt, nearestEdge } from './interactions';
 import { boundsOfRouteLines } from '../helper/route-highlight';
 import { useRouteHighlight } from '../helper/route-highlight-store';
 import { SRC } from './layer-ids';
+import { joinedSignalJunctionIds } from './signal-sharing';
+import { createCursorWriter, cursorFor, type HoverTarget } from './tool-cursor';
 import { useAuxLanesVisible } from './lane-visibility';
 import { LaneTooltip } from './LaneTooltip';
 import { SelectionChip } from './SelectionChip';
@@ -37,6 +46,7 @@ import {
   edgeSourceData,
   junctionSourceData,
   routeSourceData,
+  signalChangeSourceData,
   stopSourceData,
 } from './sources';
 
@@ -71,8 +81,18 @@ export function NetworkOverlay(): ReactElement | null {
     noStop: te('editor.v2.transit.noStopOnEdge'),
     added: (stops: string) => te('editor.v2.transit.stopAdded', { stop: stops }),
   };
-  const notSignalizedRef = useRef('');
-  notSignalizedRef.current = te('editor.v2.hint.notSignalized');
+  const signalMessagesRef = useRef({
+    added: (id: string): string => id,
+    cannotAdd: '',
+    outside: '',
+  });
+  signalMessagesRef.current = {
+    added: (id: string) => te('editor.signal.addedNotice', { id }),
+    cannotAdd: te('editor.signal.cannotAddNotice'),
+    outside: t('editor.inspector.outsideStudyArea'),
+  };
+  const availability = useAvailability();
+  const effective = useEffectiveNetwork();
   const helperRoutes = useRouteHighlight();
   const routeLines = useRef<ReturnType<typeof routeSourceData>['features']>([]);
   const area = state.area;
@@ -84,6 +104,36 @@ export function NetworkOverlay(): ReactElement | null {
     () => (geometry === null ? null : indexGeometry(geometry)),
     [geometry],
   );
+  const joined = useMemo(
+    () => (geometryIndex === null ? null : joinedSignalJunctionIds(geometryIndex)),
+    [geometryIndex],
+  );
+  const studyJunctions = useMemo(
+    () => (area === null ? new Set<string>() : studyAreaJunctions(area.context)),
+    [area],
+  );
+  const editing = canEdit(state);
+  // What the pointer handlers read: refs, so the map listeners stay registered across edits.
+  const hoverEnv = useRef({
+    signalized: effective?.signalized ?? null,
+    joined,
+    studyJunctions,
+    canAddSignal: false,
+    canEditTransit: false,
+    routeStops: [] as readonly string[],
+  });
+  hoverEnv.current = {
+    signalized: effective?.signalized ?? null,
+    joined,
+    studyJunctions,
+    canAddSignal: editing && availability['signal.add'],
+    canEditTransit:
+      editing &&
+      (availability['transit.edit'] || availability['transit.new']) &&
+      !drawingRef.current,
+    routeStops: routeActions.active?.stopIds ?? [],
+  };
+  const reevaluateHover = useRef<(() => void) | null>(null);
   const port = map === null || status !== 'ready' ? null : (map as unknown as MapPort);
 
   const geometries = useMemo(() => (area === null ? null : edgeGeometries(area.roads)), [area]);
@@ -144,6 +194,13 @@ export function NetworkOverlay(): ReactElement | null {
     const routes = routeSourceData(area.roads, eff);
     routeLines.current = routes.features;
     overlay.setData({
+      // Signals follow the shown patch set: an added one is drawn, a removed one is not.
+      [SRC.junctions]: junctionSourceData(area.roads, eff.signalized),
+      [SRC.signalChanges]: signalChangeSourceData(
+        area.roads,
+        shown,
+        preview === null ? new Set<string>() : preview.candidateOpIds,
+      ),
       [SRC.changes]: changes,
       [SRC.routes]: routes,
       [SRC.preview]: {
@@ -209,6 +266,10 @@ export function NetworkOverlay(): ReactElement | null {
         );
         return;
       }
+      if (activeTool === 'signals') {
+        onSignalsClick(point);
+        return;
+      }
       clickAt.current = browserClock.now();
       const next = clickToEvent(
         area.featureIndex,
@@ -217,51 +278,109 @@ export function NetworkOverlay(): ReactElement | null {
         tolerance(),
       );
       if (next === null) return;
-      if (next.type === 'select') {
-        // Sentidos selects road segments only, Semáforos signalized intersections only.
-        if (activeTool === 'directions' && next.selection.kind !== 'edge') return;
-        if (activeTool === 'signals') {
-          const junction =
-            next.selection.kind === 'junction'
-              ? area.context.junctions.get(next.selection.id)
-              : null;
-          if (junction?.signalized !== true) {
-            noticeRef.current(next.selection.kind === 'junction' ? notSignalizedRef.current : null);
-            return;
-          }
-        }
+      // Sentidos selects road segments only.
+      if (next.type === 'select' && activeTool === 'directions' && next.selection.kind !== 'edge') {
+        return;
       }
       noticeRef.current(null);
       dispatch(next);
     };
+    // Signals tool: an intersection without a signal gets one, one with a signal is selected so
+    // the Inspector can change its timing or remove it (Requirement 31).
+    const onSignalsClick = (point: [number, number]): void => {
+      if (area.featureIndex.networkRevisionId !== area.context.networkRevisionId) {
+        dispatch({ type: 'networkMismatchOnClick' });
+        return;
+      }
+      const junctionId = junctionAt(area.featureIndex, point, tolerance());
+      if (junctionId === null) {
+        const next = clickToEvent(
+          area.featureIndex,
+          area.context.networkRevisionId,
+          { lng: point[0], lat: point[1] },
+          tolerance(),
+        );
+        if (next?.type === 'selectionCleared') {
+          noticeRef.current(null);
+          dispatch(next);
+        }
+        return;
+      }
+      clickAt.current = browserClock.now();
+      dispatch({ type: 'select', selection: { kind: 'junction', id: junctionId } });
+      const env = hoverEnv.current;
+      const messages = signalMessagesRef.current;
+      if (!env.studyJunctions.has(junctionId)) {
+        noticeRef.current(messages.outside);
+        return;
+      }
+      const info = area.context.junctions.get(junctionId);
+      if (info === undefined || (env.signalized?.has(junctionId) ?? info.signalized)) {
+        noticeRef.current(null);
+        return;
+      }
+      if (!env.canAddSignal) {
+        noticeRef.current(messages.cannotAdd);
+        return;
+      }
+      dispatch({ type: 'edit', action: { kind: 'addSignal', junctionId } });
+      noticeRef.current(messages.added(junctionId));
+    };
     const tolerance = (): number => hitToleranceMeters(port.getZoom(), port.getCenter().lat);
-    const canvas = port.getCanvasContainer();
+    const writer = createCursorWriter(port.getCanvasContainer());
+    let lastAt: [number, number] | null = null;
+    // The cursor and hover highlight for what is under the pointer, from the active tool.
+    const evaluateHover = (): void => {
+      if (lastAt === null || drawingRef.current) {
+        writer.set('');
+        setHovered((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const tool = toolRef.current;
+      const env = hoverEnv.current;
+      let target: HoverTarget = { kind: 'none' };
+      let id: string | null = null;
+      if (tool === 'signals') {
+        const junctionId = junctionAt(area.featureIndex, lastAt, tolerance());
+        const info = junctionId === null ? undefined : area.context.junctions.get(junctionId);
+        if (junctionId !== null && info !== undefined) {
+          const signalized = env.signalized?.has(junctionId) ?? info.signalized;
+          id = junctionId;
+          target = {
+            kind: 'junction',
+            signalized,
+            inStudyArea: env.studyJunctions.has(junctionId),
+            joined: signalized && info.signalized && (env.joined?.has(junctionId) ?? false),
+          };
+        }
+      } else {
+        const edgeId = nearestEdge(area.featureIndex, lastAt, tolerance());
+        if (edgeId !== null) {
+          id = edgeId;
+          target = {
+            kind: 'edge',
+            inStudyArea: area.context.edges.get(edgeId)?.inStudyArea ?? true,
+            addsStop:
+              (tool === 'routes' || tool === 'stops') &&
+              stopsToAdd(area.context, env.routeStops, edgeId, tool).length > 0,
+          };
+        }
+      }
+      writer.set(
+        cursorFor(tool, target, { addSignal: env.canAddSignal, editTransit: env.canEditTransit }),
+      );
+      setHovered((prev) => (prev === id ? prev : id));
+    };
+    reevaluateHover.current = evaluateHover;
     const onHover = (event: MapPointerEvent): void => {
       setCursor({ lng: event.lngLat.lng, lat: event.lngLat.lat });
-      if (drawingRef.current) return;
-      const at: [number, number] = [event.lngLat.lng, event.lngLat.lat];
-      let id: string | null;
-      if (toolRef.current === 'signals') {
-        // Only signalized intersections are clickable with the Signals tool.
-        const hit = lookupFeature(
-          area.featureIndex,
-          at,
-          Math.max(JUNCTION_HIT_METERS, tolerance()),
-        );
-        const junctionId = hit.ok && hit.match?.kind === 'junction' ? hit.match.junctionId : null;
-        id =
-          junctionId !== null && area.context.junctions.get(junctionId)?.signalized === true
-            ? junctionId
-            : null;
-      } else {
-        id = nearestEdge(area.featureIndex, at, tolerance());
-      }
-      canvas.style.cursor = id === null ? '' : 'pointer';
-      setHovered((prev) => (prev === id ? prev : id));
+      lastAt = [event.lngLat.lng, event.lngLat.lat];
+      evaluateHover();
     };
     const onLeave = (): void => {
       setCursor(null);
-      canvas.style.cursor = '';
+      lastAt = null;
+      writer.reset();
       setHovered(null);
     };
     const onMove = (): void => {
@@ -293,10 +412,16 @@ export function NetworkOverlay(): ReactElement | null {
       port.off('move', onMove);
       port.off('mousemove', onHover);
       port.off('mouseout', onLeave);
-      canvas.style.cursor = '';
+      reevaluateHover.current = null;
+      writer.reset();
       setCursor(null);
     };
   }, [port, area, dispatch]);
+  // A tool change, an edit or a permission change moves what a click would do under a pointer
+  // that has not moved: recompute the cursor, and reset it when no pointer is over the map.
+  useEffect(() => {
+    reevaluateHover.current?.();
+  }, [tool, effective, editing, availability, routeActions.active, joined]);
 
   // "Show on map" and the first camera (1.6, 1.7).
   useEffect(() => {

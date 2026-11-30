@@ -828,7 +828,7 @@ function onSelectionCleared(state: EditorState, announceMode: 'none' | 'noFeatur
 
 // --- Editing ----------------------------------------------------------------------------------
 
-function canEdit(state: EditorState): boolean {
+export function canEdit(state: EditorState): boolean {
   return (
     state.load.kind === 'ready' &&
     !state.readOnly &&

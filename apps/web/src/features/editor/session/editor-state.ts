@@ -429,7 +429,7 @@ export interface FeatureListEntry {
 }
 
 /** Junction IDs touched by at least one in-study-area edge: the intersections the user may edit. */
-function studyAreaJunctions(ctx: NetworkContext): Set<string> {
+export function studyAreaJunctions(ctx: NetworkContext): Set<string> {
   const out = new Set<string>();
   for (const edge of ctx.edges.values()) {
     if (!edge.inStudyArea) continue;
@@ -483,25 +483,37 @@ export function featureListEntries(
 
 export interface InspectorControlSet {
   readonly direction: boolean;
+  /** Phase timing controls: a signal of the network revision that this draft keeps. */
   readonly signal: boolean;
+  /**
+   * The add or remove button of an intersection (Requirement 31.9). `restore` re-adds a signal
+   * this draft removed. The button is present, possibly disabled, whenever the intersection is
+   * editable; `signalToggleEnabled` says whether it can be used.
+   */
+  readonly signalToggle: null | 'add' | 'remove' | 'restore';
+  readonly signalToggleEnabled: boolean;
   readonly transit: boolean;
   /** Why a selected feature has no controls: shown instead of them (3.6, 19.14). */
-  readonly note: null | 'unsignalized' | 'outsideStudyArea';
+  readonly note: null | 'unsignalized' | 'outsideStudyArea' | 'signalAdded' | 'signalRemoved';
 }
-
 const NO_CONTROLS_FOR: InspectorControlSet = Object.freeze({
   direction: false,
   signal: false,
+  signalToggle: null,
+  signalToggleEnabled: false,
   transit: false,
   note: null,
 });
-
-/** Which editing controls the Inspector offers for a selection (8.6, 19.13). None in Area_Mode. */
+/**
+ * Which editing controls the Inspector offers for a selection (8.6, 19.13). None in Area_Mode.
+ * `signalized` is the Effective_Network set; without it the base signals count.
+ */
 export function inspectorControls(
   selection: Selection | null,
   ctx: NetworkContext,
   availability: Readonly<Record<string, boolean>>,
   areaMode = false,
+  signalized?: ReadonlySet<string>,
 ): InspectorControlSet {
   if (selection === null || areaMode) return NO_CONTROLS_FOR;
   if (selection.kind === 'edge') {
@@ -515,11 +527,25 @@ export function inspectorControls(
   if (selection.kind === 'junction') {
     const info = ctx.junctions.get(selection.id);
     if (info === undefined) return NO_CONTROLS_FOR;
-    if (!info.signalized) return { ...NO_CONTROLS_FOR, note: 'unsignalized' };
     if (!studyAreaJunctions(ctx).has(selection.id)) {
       return { ...NO_CONTROLS_FOR, note: 'outsideStudyArea' };
     }
-    return { ...NO_CONTROLS_FOR, signal: availability['signal.setPhase'] === true };
+    const now = signalized === undefined ? info.signalized : signalized.has(selection.id);
+    if (!now) {
+      return {
+        ...NO_CONTROLS_FOR,
+        signalToggle: info.signalized ? 'restore' : 'add',
+        signalToggleEnabled: availability['signal.add'] === true,
+        note: info.signalized ? 'signalRemoved' : 'unsignalized',
+      };
+    }
+    return {
+      ...NO_CONTROLS_FOR,
+      signal: info.signalized && availability['signal.setPhase'] === true,
+      signalToggle: 'remove',
+      signalToggleEnabled: availability['signal.remove'] === true,
+      note: info.signalized ? null : 'signalAdded',
+    };
   }
   if (selection.kind === 'stop') {
     return { ...NO_CONTROLS_FOR, transit: availability['transit.edit'] === true };

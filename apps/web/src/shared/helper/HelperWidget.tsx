@@ -8,6 +8,12 @@
 // polite live log. Every assistant message carries the AI label and says it is not a simulation
 // result. Layering (z-index scale) is in `a11y/tokens.css`; the card styles are in
 // `a11y/spin-panel.css`.
+//
+// Keeping clear of other UI: an element the launcher must not cover (for example a player bar at
+// the bottom right) declares `data-spin-avoid` (`SPIN_AVOID_ATTRIBUTE`, exported from
+// `shared/helper`). The launcher lifts itself, with a transform only and no motion under
+// prefers-reduced-motion, so its bottom edge sits at least 12 px above the highest such element in
+// its column, and never leaves the viewport. The hover menu moves with it. See `launcher-avoid.ts`.
 import {
   useEffect,
   useId,
@@ -32,6 +38,7 @@ import { SpinFocusChip } from './SpinFocusChip';
 import { SpinReplayChip } from './SpinReplayChip';
 import { GlossaryBody, HelpBody, ShortcutsBody, SpinView, helpTopicForRoute } from './SpinSections';
 import { SpinToolbar, type SpinMenuItemId } from './SpinToolbar';
+import { useLauncherAvoid } from './use-launcher-avoid';
 import { useNarrowViewport, usePanelWidth } from './use-panel-width';
 import { useHelperChat } from './use-helper-chat';
 export interface HelperWidgetProps {
@@ -136,6 +143,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
   const [announcement, setAnnouncement] = useState(0);
   const [top, setTop] = useState(0);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const launcherRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<SpinLogHandle>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -151,6 +159,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
   const chat = useHelperChat({ client, projectId, locale, bridge });
   pendingRef.current = chat.pending;
   const docked = open && !narrow;
+  useLauncherAvoid(launcherRef, toggleRef, !open);
 
   const requestFocus = (target: FocusTarget): void => {
     setFocusRequest((prev) => ({ target, n: prev.n + 1 }));
@@ -419,7 +428,8 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
       ) : null}
       {open ? null : (
         <div
-          className="group fixed bottom-4 z-(--z-docked) flex flex-col items-center gap-3"
+          ref={launcherRef}
+          className="group fixed bottom-4 z-(--z-docked) flex flex-col items-center gap-3 motion-safe:transition-transform"
           style={{ right: LAUNCHER_GAP_PX }}
         >
           <div className="pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 motion-safe:transition-opacity">

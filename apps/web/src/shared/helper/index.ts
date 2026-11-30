@@ -20,3 +20,4 @@ export type { HelperUiAction } from './helper-endpoints';
 export { HelperDockBody, HelperDockProvider } from './helper-dock';
 export { SpinLogo, SpinLogo as HelperMascot, type SpinLogoProps } from './SpinLogo';
 export type { SpinLogoProps as HelperMascotProps } from './SpinLogo';
+export { SPIN_AVOID_ATTRIBUTE } from './launcher-avoid';

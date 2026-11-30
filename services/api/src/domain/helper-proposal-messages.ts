@@ -101,7 +101,7 @@ export const HELPER_REFUSAL_REASON_MESSAGES: Readonly<
     NETWORK_REVISION_MISMATCH:
       'The change was written for a different version of the network than this scenario uses.',
     INVALID_OPERATION_TARGET:
-      'The change cannot be applied to some items, for example an intersection without a traffic signal or a two-way road segment that cannot be reversed.',
+      'The change cannot be applied to some items, for example an intersection without a traffic signal, an intersection that already has one, or a two-way road segment that cannot be reversed.',
     CONFLICTING_OPERATIONS:
       'Some changes target the same item or conflict with each other, so only one change per item is allowed.',
     VALIDATION_ERROR: 'Part of the change is malformed or has a value outside its allowed range.',
@@ -125,7 +125,7 @@ export const HELPER_REFUSAL_REASON_MESSAGES: Readonly<
     NETWORK_REVISION_MISMATCH:
       'El cambio se escribió para una versión de la red distinta de la que usa este escenario.',
     INVALID_OPERATION_TARGET:
-      'El cambio no se puede aplicar a algunos elementos, por ejemplo una intersección sin semáforo o un tramo de calle de doble sentido que no se puede invertir.',
+      'El cambio no se puede aplicar a algunos elementos, por ejemplo una intersección sin semáforo, una intersección que ya tiene uno o un tramo de calle de doble sentido que no se puede invertir.',
     CONFLICTING_OPERATIONS:
       'Algunos cambios apuntan al mismo elemento o se contradicen, por lo que solo se permite un cambio por elemento.',
     VALIDATION_ERROR:

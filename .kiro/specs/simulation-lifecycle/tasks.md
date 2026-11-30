@@ -505,6 +505,18 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 23. Gate G3 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv run pytest`, `uv run ruff check .`, the DynamoDB Local suites (`pnpm --filter @simtj/simulation test:ddb`, `uv run pytest containers/sumo-runner -m ddb`), the `sumo` suite, the G3 local test of 19.7 and the image test of 21.2. Confirm in the PR that the real SUMO run of the Zona Río baseline reached `SUCCEEDED` with a validated result manifest in Local_Runner_Mode, and that the bad patch set reached `FAILED` with `VALIDATION_FAILED` and `UNKNOWN_REFERENCE`. List every IR-012 row, contract gap (X-01) and `map-editor-agent` request (X-08, X-14) still open, and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
+- [x] 24. Traffic signal operations in the runner (2026-11-29, DC-56, SL-12 to SL-15)
+  - [x] 24.1 Fail closed on unimplemented operation types
+    - `IMPLEMENTED_OP_TYPES` in `patch/applier.py`; any other type exits 3 `OPERATION_UNSUPPORTED` naming the `opId`, before netconvert. A test iterates all seven contract `OPERATION_TYPES` and checks the transcription against the `PatchSet` union.
+    - _Requirements: 3.1, 3.2_
+  - [x] 24.2 Implement `patch/traffic_signals.py` and wire it into the applier
+    - `ADD_TRAFFIC_SIGNAL` / `REMOVE_TRAFFIC_SIGNAL` on the plain XML, joined-signal rejection (SL-14), `SET_SIGNAL_PHASE` conflict on a REMOVEd junction and phase resolution on an ADDed junction (SL-15), candidate signal check (exit 4), `TLS_PROGRAM` `ADDED` / `REMOVED` ID-map entries.
+    - _Requirements: 3.1, 3.2, 3.6_
+  - [x] 24.3 Write unit and property tests
+    - `patch/test_traffic_signals.py`: happy path, invalid input with the documented code, conflicts, joined signal, and the property that ADD and REMOVE flip exactly the named junctions (**Validates: Requirements 3.1, 3.2**).
+  - [x] 24.4 Write the real-SUMO integration test
+    - `patch/test_traffic_signals_sumo.py` (`sumo` marker) on `fixtures/zona-rio`: add at an unsignalized junction, remove at a signalized one, combined, `SET_SIGNAL_PHASE` on an ADDed junction (byte-identical twice), the exit-3 cases, and a full local run that SUCCEEDS on the edited network.
+    - _Requirements: 3.1, 3.2, 16.3_
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -532,7 +544,9 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 12, "tasks": ["10.8", "11.1", "11.3", "19.5", "21.1"] },
     { "id": 13, "tasks": ["11.2", "11.4", "11.5", "11.6", "11.7", "19.6", "21.2"] },
     { "id": 14, "tasks": ["11.8", "19.7"] },
-    { "id": 15, "tasks": ["22.1"] }
+    { "id": 15, "tasks": ["22.1"] },
+    { "id": 16, "tasks": ["24.1", "24.2"] },
+    { "id": 17, "tasks": ["24.3", "24.4"] }
   ]
 }
 ```

@@ -220,6 +220,11 @@ def _build(element: Element) -> Elem:
     return maker(element.tag, attrs, children)
 
 
+def elem_from_xml(element: Element) -> Elem:
+    """A parsed element as a typed ``Elem`` (children and attributes in source order)."""
+    return _build(element)
+
+
 def _root(raw: bytes, expected: str) -> Element:
     try:
         root = parse_xml(raw)

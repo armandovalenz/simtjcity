@@ -82,6 +82,27 @@ describe('PlaybackControls', () => {
     expect(screen.getByRole('combobox', { name: 'Velocidad de reproducción' })).toBeTruthy();
   });
 
+  it('marks the controls container so the Spín launcher lifts above it (both variants)', () => {
+    mount();
+    expect(
+      screen.getByRole('group', { name: 'Playback controls' }).hasAttribute('data-spin-avoid'),
+    ).toBe(true);
+    cleanup();
+    const clock = createSimulationClock({ durationSeconds: 120 });
+    render(
+      <I18nProvider environment={env('en-US')}>
+        <PlaybackControls
+          variant="overlay"
+          clock={clock}
+          sampleIntervalSeconds={1}
+          waitingChunkIndex={null}
+        />
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByRole('group', { name: 'Playback controls' }).hasAttribute('data-spin-avoid'),
+    ).toBe(true);
+  });
   it('opens paused: the clock never autoplays (PB-8)', () => {
     const { clock } = mount();
     expect(clock.snapshot().playIntent).toBe(false);

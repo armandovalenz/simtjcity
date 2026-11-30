@@ -98,6 +98,9 @@ export function PlaybackControls({
       aria-label={t('playback.controls.label')}
       data-variant={variant}
       data-card-avoid={overlay ? 'bottom' : undefined}
+      // TODO: switch to SPIN_AVOID_ATTRIBUTE from shared/helper once web-shell-agent lands it.
+      // The Spín launcher lifts above this bar so it never covers the trailing Full screen button.
+      data-spin-avoid=""
       onKeyDown={onKeyDown}
       className={cx(
         overlay

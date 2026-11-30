@@ -20,6 +20,29 @@ A published or failed demand revision is a `DemandPointer` item at `PROJECT#<pro
 ### Project deletion record
 The cascade deletion of a project is tracked by a `ProjectDeletionRecord` item at `PROJECTDELETION#<projectId>` / `META`, stored outside the project's own partition so the cascade never deletes it. Its fields are `schemaVersion`, `projectId`, `status` (`DELETING`, `DELETED` or `FAILED`), `requestedBy`, `startedAt`, `correlationId`, and the status-coupled fields `finishedAt`, `deletedObjectCount`, `deletedItemCount`, `failure` and `expiresAt`. `expiresAt` is a numeric Unix epoch-seconds **TTL attribute** present only on a `DELETED` record. While a deletion is in progress the project item carries an optional `deleting` attribute set to `true`; an absent `deleting` means `false`.
 
+### Recommendation record
+A `Recommendation` (`packages/contracts`, spin-agent-delegation requirements 15 to 23) is the durable copy of the recommendations a completed delegated planning or evaluation request produced. Only the Helper_API writes it, never a product agent or the model. It lives in `SimTJ-Projects`, in the project's own partition, next to the demand pointer and the membership items.
+
+| Item | `PK` | `SK` | Notes |
+|---|---|---|---|
+| Recommendation | `PROJECT#<projectId>` | `RECOMMENDATION#<recommendationId>` | The `Recommendation` contract fields plus `ProjectItemsPK`. Immutable: no update path exists and there is no "used" flag. |
+| Source marker | `PROJECT#<projectId>` | `RECSRC#<sourceRequestId>` | `{ recommendationId, createdAt }` plus `ProjectItemsPK`. Written in the same transaction as the record, with `attribute_not_exists(PK)`, so one source request yields at most one record. It is not a contract. |
+
+`recommendationId` is `rec-` plus a lowercase ULID, so the sort key orders a project's records by creation time and a `GET` by id needs no scan: the id is the key.
+
+**Access patterns** (every one is a key read or a Query; no scan):
+- List a project's recommendations, newest first: `Query PK = PROJECT#<projectId>, SK begins_with RECOMMENDATION#`, descending, one page per request with the usual opaque cursor.
+- Get one: `GetItem` of the key above. A record whose `projectId` is not the path's project is treated as absent.
+- Capture is idempotent: `GetItem` of `RECSRC#<sourceRequestId>`. A marker whose record is gone means the user deleted it; capture then answers not found and never recreates it.
+
+**Caps.** The text of one recommendation is at most `MAX_RECOMMENDATION_TEXT_LENGTH` (600) characters, a record holds at most `MAX_RECOMMENDATIONS_PER_RECORD` (4) recommendations, each names at most `MAX_RECOMMENDATION_TARGETS` (4) places, and a place name is at most `MAX_RECOMMENDATION_TARGET_NAME_LENGTH` (100) characters. The worst case stays under `MAX_METADATA_ITEM_BYTES`, so there is no S3 overflow. A longer source text is cut at a sentence boundary and flagged `truncated: true`; the full text stays in the source planning or evaluation request.
+
+**Access.** Read with `evaluation.view`, the same as evaluation reports, so every member who can see a report can see its recommendations. Delete is allowed to the user in `createdBy` and to project owners. Writing needs `evaluation.view` on a request that completed with recommendations, and the record names the caller as `createdBy` (audit only).
+
+**Retention.** Records do not expire and carry no TTL, unlike the Helper memory entry (30 days). They go away in two ways: the user deletes one, or the project is deleted. The cascade needs no new code: both items carry `ProjectItemsPK`, so the Project_Deletion_Worker finds them in the project's partition. Clearing the Helper memory never touches them. The source marker is kept when a record is deleted, so a deleted record is not recreated by a later capture; it is removed with the project.
+
+**Stale records.** A record is reported stale, and is not used to start a planning request, when its source request, scenario or scenario version no longer exists or is no longer the scenario head. The record itself is not changed.
+
 ## S3 canonical keys
 ```
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/boundary.geojson

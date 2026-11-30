@@ -18,6 +18,12 @@ Order matters: contracts first, then the API, agent and UI.
   - [x] 2.2 Wire into `handlers/helper.ts` and attach the response object
   - [x] 2.3 Add `helper_delegation.*` and `helper_agent.failed` to `LOG_MESSAGES`
   - [x] 2.4 Unit tests with the in-memory adapters
+  - [x] 2.5 Production `HelperDelegationGateway` (`adapters/aws/helper-delegation.ts`):
+    reads runs, comparisons and reports from the tables, and starts planning and
+    evaluation requests by invoking the existing request Lambdas as the caller
+    (the Python admission code is not copied). Wired in `handlers/helper.ts` when
+    `PLANNING_API_FUNCTION` and `EVALUATION_API_FUNCTION` are set; without them chat
+    answers `DELEGATION_UNAVAILABLE`
 - [ ] 3. Planning runtime (`planning-agent`)
   - [ ] 3.1 `delegate_planning` and `delegate_evaluation` tools
   - [ ] 3.2 Prompt section and context flag `Delegation: AVAILABLE`
@@ -41,14 +47,18 @@ Order matters: contracts first, then the API, agent and UI.
 - [ ] 4a. Recommendations and memory
   - [x] 4a.1 Contracts: `DELEGATION_RECOMMENDATION` memory kind and the
     recommendations section of the Delegation card payload
-  - [ ] 4a.1a Contracts: `Recommendation` record, text length cap, and the three
-    routes
-  - [ ] 4a.1b `docs/DATA_MODEL.md`: entity, keys, access pattern, retention
+  - [x] 4a.1a Contracts: `Recommendation` record, text length cap, and the three
+    routes (the list route uses the shared page envelope over `Recommendation`, so no
+    new contract was needed)
+  - [x] 4a.1b `docs/DATA_MODEL.md`: entity, keys, access pattern, retention
   - [ ] 4a.1c CDK: table entity access, routes and permissions for the Helper
     Lambda (`infra-agent`)
-  - [ ] 4a.2 Helper API: write the durable record and the memory entry when a
-    delegated result completes with recommendations
-  - [ ] 4a.2a Helper API: list, get and delete routes, with permission checks
+  - [x] 4a.2 Helper API: write the durable record and the memory entry when a
+    delegated result completes with recommendations. Trigger: the card calls
+    `PUT …/{planning|evaluation}-requests/{requestId}/recommendation` once when its poll
+    shows SUCCEEDED (idempotent). Includes the production `NetworkFeatureLookup`
+    (`adapters/aws/network-feature-lookup.ts`) and the `DbRecommendationStore`
+  - [x] 4a.2a Helper API: list, get and delete routes, with permission checks
   - [ ] 4a.2b Web: project recommendations list that still works after memory
     expiry
   - [ ] 4a.3 Agent: `get_delegation_recommendations` read tool, sanitising on

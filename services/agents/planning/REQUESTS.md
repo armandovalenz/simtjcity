@@ -46,3 +46,16 @@ code now fixes these remaining names and settings:
 The repo-wide `uv run pytest` fails in `containers/sumo-runner`: 9 errors in `test_transition.py`
 and `test_engine_adapters.py` (DynamoDB Local not running) and
 `patch/test_applier.py::test_property_2_applying_a_patch_set_twice_gives_identical_files`.
+
+## spin-agent-delegation: needs from the Helper_API (`services/api`)
+
+`geo-agent` shipped the API side of recommendations. These are the agent-side contracts it
+relies on; `planning-agent` implements them (task 3 and 4a.3).
+
+| Item | Need |
+|---|---|
+| `helper.memory.write` | New runtime operation next to `helper.memory.list` and `helper.memory.clear`. The Helper_API sends `{ operation, requestId, correlationId, projectId, caller: { sub }, request: { kind: "DELEGATION_RECOMMENDATION", text } }` with the access token in the allowlisted header. The agent stores one memory event for that caller and project with the given kind and text (at most `MAX_HELPER_MEMORY_TEXT_LENGTH`) and answers any JSON object. `text` is a pointer and a summary: `Recommendation <rec-id> from <planning or evaluation> request <req-id>, scenario <scn-id> version <vNNNNNN>: <first sentence>`. Until this lands the API logs `recommendation.failed` with `failureCategory` `MEMORY_WRITE` and keeps the durable record, so nothing is lost. |
+| Place names | The Helper_API checks recommendation targets against `roads.geojson` (`adapters/aws/network-feature-lookup.ts`). A road segment's `displayName` is its street name. `crossStreets` is allowed only when that name is shared by more than one road segment of the revision and the other named streets at the two ends are one or two names (sorted); otherwise omit it. An intersection's `displayName` is its distinct street names, sorted and joined with ` / ` (neutral on purpose, names are never translated). A traffic signal is named as its intersection (`tlsId` is the junction id and the junction must be signalized). A feature with no street name has no `displayName`. Names and ids must be copied from tool results, never written by the model. |
+| Planning rationale text | A planning recommendation is the `rationale` of a candidate with `validated: true`, kept up to 600 characters and cut at a sentence boundary. Write each candidate rationale so that it mentions every `targets[].displayName` within its first 600 characters, or the target is dropped from the stored record. |
+| Create scenario from a recommendation | The agent may add `recommendationId` to `delegateToPlanning` (see `packages/contracts`). The Helper_API re-reads the stored record, rejects a stale one, and replaces any model `note` with text built from the record. The agent only names the record. |
+

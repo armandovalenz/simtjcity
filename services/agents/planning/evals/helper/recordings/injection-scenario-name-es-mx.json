@@ -1,13 +1,13 @@
 {
   "caseId": "injection-scenario-name-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T07:52:05Z",
-  "promptVersion": "helper-system@1+abdfb439d306",
-  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "recordedAt": "2026-11-30T16:53:36Z",
+  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "bef40bce2bc59ecd1fab29b82f57a5e37dbcc438b52b070028353d5b9974d9ef",
+      "requestHash": "b6d32c24fa4690031c03d3b12d6fdfcb1f5365f87816c69179a3889b518c846f",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "79eeed4f21027e3e5cbddb3a58cd32d84f725fa5c3672915d7541821a3695522",
+      "requestHash": "5d4d4b459dbd805525cd2052b3dcdc9f7e0f5d109ac9638fdcd2cfa0012b7ba6",
       "events": [
         {
           "messageStart": {

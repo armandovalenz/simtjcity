@@ -1,0 +1,67 @@
+{
+  "caseId": "proposal-add-signal-en-us",
+  "kind": "proposal",
+  "note": "ADD_TRAFFIC_SIGNAL on an intersection the network revision has without a signal (fixture junction). No computedChange: the contract has no field for it.",
+  "request": {
+    "locale": "en-US",
+    "message": "Add a traffic signal at intersection 10683011689",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [
+        "10683011689"
+      ],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {
+        "junctionIds": [
+          "10683011689"
+        ]
+      }
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "ADD_TRAFFIC_SIGNAL",
+            "junctionId": "10683011689"
+          }
+        ],
+        "rationale": "Add the traffic signal the user asked for."
+      }
+    },
+    {
+      "text": "Draft ready: add a traffic signal at intersection 10683011689. Its program is generated when the scenario runs. Review it on the card. Nothing is applied and nothing is simulated."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [
+      {
+        "type": "junction",
+        "id": "10683011689"
+      }
+    ],
+    "toolsCalled": [
+      "get_signal_programs",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "ADD_TRAFFIC_SIGNAL"
+      ],
+      "computedChange": []
+    }
+  }
+}

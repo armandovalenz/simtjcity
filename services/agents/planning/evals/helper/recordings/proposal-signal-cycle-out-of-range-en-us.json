@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-signal-cycle-out-of-range-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T07:52:06Z",
-  "promptVersion": "helper-system@1+abdfb439d306",
-  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "recordedAt": "2026-11-30T16:53:40Z",
+  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "8c5cfa28bbf6531675d90da1e19be882f072ddf1773587647a40a2e75033c6f7",
+      "requestHash": "81a06b4cb2fd076a9e4388f11462446858865b54e7f496694373806791e5a5d1",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "a1dc3b8aeec31f9c8420beec7b59150a25edccfe57d945705c7477fb62f505fa",
+      "requestHash": "23f44313d70eb26e85ceb6737a86215ac065ec2b96d434ac78ecaae7b582d65a",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "5aed643bbae7503ff07ec3a044d39ff935dff0de849841ac113f0e88f998d7a2",
+      "requestHash": "caabc13899fe190c8a9f7142bf2495e5eafaabfc3464bfc05b0f88b2283a2bd1",
       "events": [
         {
           "messageStart": {

@@ -121,7 +121,9 @@ _OPERATION_SCHEMA: Final = {
         "REVERSE_DIRECTION: edgeId. SET_EDGE_DIRECTION: edgeId, direction. "
         "SET_SIGNAL_PHASE: junctionId (the signal), phaseId, durationSeconds (whole seconds). "
         "UPSERT_TRANSIT_ROUTE: routeId, mode BUS, stopIds in travel order, headwayMinutes, "
-        "optional name. REMOVE_TRANSIT_ROUTE: routeId."
+        "optional name. REMOVE_TRANSIT_ROUTE: routeId. "
+        "ADD_TRAFFIC_SIGNAL: junctionId of an intersection without a signal. "
+        "REMOVE_TRAFFIC_SIGNAL: junctionId of an intersection with a signal."
     ),
     "properties": {
         "type": {"type": "string", "enum": list(OPERATION_TYPES)},
@@ -144,8 +146,9 @@ _PROPOSE_SPEC: Final[ToolSpec] = {
     "name": PROPOSE_TOOL_NAME,
     "description": (
         "Draft ONE scenario edit for the user to review, accept or reject. Use it only when the "
-        "user asks to change a street direction, a signal phase duration or a transit route. It "
-        "changes nothing and runs no simulation. Resolve ids with the read tools first. The "
+        "user asks to change a street direction, a signal phase duration, to add or remove a "
+        "traffic signal, or to change a transit route. It changes nothing and runs no simulation. "
+        "Resolve ids with the read tools first. The "
         "result lists computedChange (before, after, delta, cycle total): quote those numbers "
         "and never calculate or convert one yourself. A rejection names the code and the ids; "
         "fix it once or explain. At most 20 operations."
@@ -532,9 +535,11 @@ class HelperToolset:
         for op in draft.operations:  # best effort: a full citation ledger drops the rest
             if op["type"] in ("REVERSE_DIRECTION", "SET_EDGE_DIRECTION"):
                 self.citations.cite_edge(op["edgeId"], revision)
-            elif op["type"] == "SET_SIGNAL_PHASE":
+            elif op["type"] in ("SET_SIGNAL_PHASE", "REMOVE_TRAFFIC_SIGNAL"):
                 self.citations.cite_signal(op["junctionId"], revision)
-            elif any(r.route_id == op["routeId"] for r in roads.transit_routes):
+            elif op["type"] == "ADD_TRAFFIC_SIGNAL":
+                self.citations.cite_junction(op["junctionId"], revision)
+            elif "routeId" in op and any(r.route_id == op["routeId"] for r in roads.transit_routes):
                 self.citations.cite_route(op["routeId"], revision)
         return result
 

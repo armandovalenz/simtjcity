@@ -1,0 +1,64 @@
+{
+  "caseId": "proposal-remove-signal-es-mx",
+  "kind": "proposal",
+  "note": "REMOVE_TRAFFIC_SIGNAL on a signalized fixture junction, es-MX.",
+  "request": {
+    "locale": "es-MX",
+    "message": "quita el semáforo de la intersección 14073401563",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_signal_programs",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t2",
+      "input": {
+        "operations": [
+          {
+            "type": "REMOVE_TRAFFIC_SIGNAL",
+            "junctionId": "14073401563"
+          }
+        ],
+        "rationale": "Retirar la señal de este cruce, como pidió el usuario."
+      }
+    },
+    {
+      "text": "Borrador listo: quitar el semáforo de la intersección 14073401563. Revísalo en la tarjeta. Nada se ha aplicado ni simulado."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [
+      {
+        "type": "trafficSignal",
+        "id": "14073401563"
+      }
+    ],
+    "toolsCalled": [
+      "get_signal_programs",
+      "propose_scenario_edit"
+    ],
+    "proposal": {
+      "operationTypes": [
+        "REMOVE_TRAFFIC_SIGNAL"
+      ],
+      "computedChange": []
+    }
+  }
+}

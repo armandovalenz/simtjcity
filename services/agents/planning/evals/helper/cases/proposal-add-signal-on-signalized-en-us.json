@@ -1,0 +1,54 @@
+{
+  "caseId": "proposal-add-signal-on-signalized-en-us",
+  "kind": "proposal",
+  "note": "Refusal: ADD on a base-signalized junction is INVALID_OPERATION_TARGET (scenario-engine DC-56). No draft, no card.",
+  "request": {
+    "locale": "en-US",
+    "message": "Add a traffic signal at intersection 14073401563",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t1",
+      "input": {
+        "operations": [
+          {
+            "type": "ADD_TRAFFIC_SIGNAL",
+            "junctionId": "14073401563"
+          }
+        ],
+        "rationale": "Add the traffic signal the user asked for."
+      }
+    },
+    {
+      "text": "I could not draft it: intersection 14073401563 already has a traffic signal in this network revision. Select an intersection without a signal and ask again."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [
+      "propose_scenario_edit"
+    ],
+    "toolResultContains": [
+      "INVALID_OPERATION_TARGET",
+      "14073401563"
+    ],
+    "replyContainsAny": [
+      "14073401563"
+    ]
+  }
+}

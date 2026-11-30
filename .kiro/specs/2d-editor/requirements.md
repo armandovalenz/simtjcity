@@ -1006,6 +1006,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 - **A-30 Amended (2026-11-29, product owner, option B): out-of-range base cycles stay editable.** Requirement 3 criterion 4 no longer rejects every edit at a junction whose network revision already has a cycle outside `MIN_SIGNAL_CYCLE_SECONDS` to `MAX_SIGNAL_CYCLE_SECONDS`. Reason: the real Zona Río network has such junctions (junction 682887788: 20 phases, 10 x 31 s + 10 x 6 s = 370 s), so with the strict bound every phase edit there, even +4 s, was rejected. A cycle at or below an already-too-long base (or at or above an already-too-short base) is a `WARNING` (`SIGNAL_CYCLE_STILL_OUT_OF_RANGE`); any other out-of-range cycle, including making an out-of-range base worse or crossing to the other side, stays an `ERROR`. The new code is an editor-side `WARNING` like `TRIPS_MAY_REROUTE`; it is not an `ERROR` and so does not reach `fieldErrors` of a rejected save, and no `contracts-agent` change is requested. The warning text uses the new feature-local key `editor.issue.SIGNAL_CYCLE_STILL_OUT_OF_RANGE`; the shell key `editor.issue.SIGNAL_CYCLE_OUT_OF_RANGE` wording is unchanged.
 - **A-31 Amended (2026-11-30, product decision): the "AI suggestions" panel is hidden.** The Proposal_Review_Panel (Requirement 17) is not mounted by `EditorView`, behind the constant `SHOW_PLANNING_PROPOSAL_PANEL = false` in `features/editor/proposals/panel-visibility.ts`. Reason: it does not work in dev, and the Helper's proposal card replaces it. The component, the planning and approval state and the reducer paths stay, and the panel's own tests mount it directly (`renderEditor({ proposalPanel: true })`). The Helper_Proposal_Port and the Proposal_Preview it opens keep working. Requirement 17 criteria that describe the panel's UI apply again when the constant is set to `true`. No shortcut, skip link or focus target pointed at the panel, so none needed hiding.
 - **A-32 Amended (2026-11-30, bug fix): a successful save never opens the unsaved-changes prompt.** The save and approve reducers clear the dirty state and emit a `navigate` effect (versionId in the URL) in the same dispatch, before React re-renders. The data-router blocker was given the last rendered dirty flag, so it still read the old edits and blocked the save's own navigation with "Leave without saving?". `UnsavedGuard` now reads the store at navigation time. The prompt stays for real unsaved edits, including after a failed save, and Requirement 11 criteria 6 and 7 are unchanged. Covered by `session/unsaved-guard.test.tsx` (save, failed save, Helper accept).
+- **A-33 Added (2026-11-30, product owner): context menus on the map (Requirement 32).** Editor only. Three choices the owner left open: (1) a bus stop has no name in the roads artifact, so "bus stop <name>" is the stop ID; a road segment without a name is called by its ID in Spín prompts (the "Unnamed road segment" fallback is for labels, not for a question Spín must resolve); (2) right-clicking a zone does not select it until an action runs, because selecting a zone moves the camera to fit it and the menu closes when the map moves; (3) "Make one-way" on a two-way road segment sets the baseline one-way direction when the baseline is one-way, else forward, and "Reverse direction" then flips it. Spín receives the selected road segment or intersection through the Helper context; the Helper contract has no field for a bus stop, zone or trip line, so for those the prepared question names the item and the selection stays local. No shared-code change was needed: `useHelperCompose` is read from `shared/helper`.
 
 ### Requirement 31: Add and remove a traffic signal (REQ-2D-EDITOR-31, P0)
 
@@ -1024,3 +1025,82 @@ Added 2026-11-29 for contracts DC-56 (`ADD_TRAFFIC_SIGNAL`, `REMOVE_TRAFFIC_SIGN
 7. FOR ALL edit sequences, THE Effective_Network `signalized` set SHALL equal the base signals plus the added junctions minus the removed junctions, computed independently from the operations. FOR ALL accepted edits, undo SHALL restore the previous Working_Patch_Set exactly, including `SET_SIGNAL_PHASE` operations dropped by a removal, which SHALL apply and validate again.
 8. No new issue code and no new Message_Catalog key is needed for the engine: the existing codes `INVALID_OPERATION_TARGET`, `UNKNOWN_REFERENCE` and `CONFLICTING_OPERATIONS` cover every case. The editor shows the existing `editor.issue.INVALID_OPERATION_TARGET` and `editor.issue.CONFLICTING_OPERATIONS` copy.
 9. OPEN (editor UI task, not part of this change): the Inspector_Panel controls "Add traffic signal" and "Remove traffic signal", their Message_Catalog keys (en-US and es-MX), the map overlay state for an added or removed signal, the mapping of the new `EditRejection` reasons to copy, keyboard and screen-reader access (Requirement 7), and the `product.md` scope line "traffic-signal phase timing", which needs a human-approved update. Until then the engine accepts and validates both operations and no UI creates them.
+
+### Requirement 32: Context menus on the map (REQ-2D-EDITOR-32, P0)
+
+**User Story:** As a planner, I want to right-click a road segment, intersection, bus stop, zone or trip line and see what I can do with it, including ready-made questions for Spín, so that I reach the common actions without hunting through the side panels.
+
+Added 2026-11-30 by product-owner decision. Editor only. Requirements 1 to 31 keep their numbers. The menu is the Context_Menu; the item it acts on is the Menu_Target. Copy says "road segment", "intersection", "traffic signal" and "bus stop", never edge or junction.
+
+#### Acceptance Criteria
+
+1. WHEN the user presses and releases the right mouse button on the map within 4 px of movement, over a bus stop marker, a road segment or intersection (the hit rule of a left click), a trip line or a zone outline or hatch, in that priority, THE Editor_Module SHALL open the Context_Menu at the pointer for the Menu_Target and SHALL stop the browser's own menu. A road segment, intersection, bus stop or trip line SHALL be selected first through the session's `select` or `desireLineHighlighted` event. A zone SHALL be selected by the action chosen, not by the click.
+2. IF the pointer moves 4 px or more between press and release, THEN THE Editor_Module SHALL NOT open the menu, so right-drag rotate and pitch of the map keep working.
+3. WHEN the user right-clicks empty map, THE Editor_Module SHALL close any open menu and open none, and SHALL leave the browser menu alone. THE Editor_Module SHALL open no menu while the study area box tool is active or a zone is being drawn.
+4. THE Context_Menu SHALL list, in this order, only the actions that exist for the Menu_Target: a road segment: "Reverse direction", "Make one-way" (when two-way) or "Make two-way" (when one-way), "Ask Spín", "Zoom to"; an intersection without a traffic signal: "Add traffic signal" ("Restore traffic signal" when the signal was removed in this draft), "Ask Spín", "Zoom to"; an intersection with a traffic signal: "Edit timing", "Remove traffic signal", "Ask Spín", "Zoom to", and for a signal added in this draft "Undo add" in place of the first two; a bus stop: "Edit stop", "Remove from route", "Ask Spín"; a zone: "Edit", "Show trips", "Ask Spín"; a trip line: "Edit", "Show trips", "Ask Spín".
+5. THE Context_Menu SHALL show an action that cannot run now as disabled, with the first applicable reason from this order: permission, no scenario version open, AI proposal preview open, save in flight, outside the study area, then the rule of the engine or the editor (a two-way road segment cannot be reversed; a signal shared with other intersections cannot be removed on its own; a saved route keeps at least 2 bus stops; the bus stop is not on the route being edited; the zones or trips are not loaded). A disabled item SHALL carry `aria-disabled="true"`, stay focusable, name its reason through `aria-describedby`, and run nothing when activated.
+6. EVERY edit action SHALL go through the session's `edit` event (`setDirection`, `addSignal`, `removeSignal`, or the route editor's `upsertRoute`), so validation, the live-region announcement, undo and redo and the unsaved-changes guard apply exactly as for the Inspector. "Reverse direction" SHALL set the opposite one-way direction of the Effective_Network. "Make one-way" SHALL set the baseline one-way direction, or forward when the baseline is two-way. "Make two-way" SHALL set `TWO_WAY`. "Remove traffic signal" SHALL follow the joined-signal rule of `map/signal-sharing.ts`; a signal that cannot be verified (no SUMO geometry) stays removable, as in the Inspector.
+7. "Edit timing" SHALL select the intersection and move focus into the Inspector's signal controls. "Edit stop" SHALL select the bus stop, switch to the Stops tool when the active tool hides the route editor, and move focus into the route editor. "Edit" on a zone SHALL open the Places dialog on that zone and, on a trip line, the trips dialog. "Show trips" SHALL open the trips dialog from a zone and the trips-on-the-map dialog on the line from a trip line. "Zoom to" SHALL fit the camera to the item (maximum zoom 18) and announce it.
+8. WHEN an item is selected and the user presses the menu key or Shift+F10 outside a text field, THE Editor_Module SHALL open the same menu anchored to the item when it is on screen, else under the Inspector heading, and SHALL focus its first enabled item.
+9. THE Context_Menu SHALL follow the ARIA menu pattern: `role="menu"` and `role="menuitem"`, "Ask Spín" with `aria-haspopup="menu"` and `aria-expanded`; Up and Down move with wrap, Home and End jump, Right opens the Spín submenu and focuses its first item, Left and Escape in the submenu close only the submenu, Escape in the menu and Tab close it and return focus to where it was, Enter and Space run the item. THE Context_Menu SHALL stay inside the viewport and the submenu SHALL flip when it would leave it.
+10. THE "Ask Spín" submenu SHALL offer 3 to 5 prepared questions per kind of item, in the interface language (en-US or es-MX), each naming the item as "road segment {street name or ID}", "intersection {ID}", "bus stop {ID}", "zone {name}" or "trip line {origin} to {destination}", with no number other than an ID or label and no request for a predicted outcome. Choosing one SHALL select the item and then call the shell's `useHelperCompose` function with the text, which fills Spín's message box and never sends it. WHEN the function is `null` (no Helper bridge), THE Context_Menu SHALL NOT show "Ask Spín".
+11. THE Context_Menu SHALL close on Escape, on a press outside it, on a map move or zoom, on a change of tool, on a change of selection, on a window resize, and when the editor unmounts. Map cursor rules (`map/tool-cursor.ts`) SHALL be unchanged.
+12. THE Message_Catalog keys of this requirement are in the table below; no value says edge or junction. The existing keys `editor.direction.reverse`, `editor.signal.add`, `editor.signal.restore` and `editor.signal.remove` are reused for those labels.
+13. FOR ALL generated menu inputs (target kind, permissions, scenario gate, preview, save in flight, study-area membership, direction, signal state, route, loaded data, Spín bridge), THE `deriveMenuItems` function SHALL return the items and disabled reasons of a reference model written as an ordered decision list per action (Property 60).
+14. OPEN: bus stop names (the roads artifact has none), and a Helper context field for a selected bus stop, zone or trip line, are requests outside this spec.
+
+##### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.menu.label` | Actions for the selected item | Acciones del elemento seleccionado |
+| `editor.menu.makeOneWay` | Make one-way | Hacer de un solo sentido |
+| `editor.menu.makeTwoWay` | Make two-way | Hacer de doble sentido |
+| `editor.menu.editTiming` | Edit timing | Editar tiempos |
+| `editor.menu.undoAdd` | Undo add | Deshacer la adición |
+| `editor.menu.editStop` | Edit stop | Editar parada |
+| `editor.menu.removeFromRoute` | Remove from route | Quitar de la ruta |
+| `editor.menu.edit` | Edit | Editar |
+| `editor.menu.showTrips` | Show trips | Mostrar viajes |
+| `editor.menu.askSpin` | Ask Spín | Preguntar a Spín |
+| `editor.menu.spinLabel` | Questions for Spín | Preguntas para Spín |
+| `editor.menu.zoomTo` | Zoom to | Acercar a |
+| `editor.menu.item.edge` | road segment | tramo de calle |
+| `editor.menu.item.junction` | intersection | intersección |
+| `editor.menu.item.stop` | bus stop | parada de autobús |
+| `editor.menu.item.phrase` | {word} {label} | {word} {label} |
+| `editor.menu.item.zone` | zone | zona |
+| `editor.menu.item.desireLine` | trip line | línea de viajes |
+| `editor.menu.reason.permission` | Your role can't make this change. | Tu rol no puede hacer este cambio. |
+| `editor.menu.reason.noScenario` | Open a scenario version to make changes. | Abre una versión del escenario para hacer cambios. |
+| `editor.menu.reason.previewOpen` | Close the AI proposal preview to make changes. | Cierra la vista previa de la propuesta de IA para hacer cambios. |
+| `editor.menu.reason.saveInFlight` | Wait for the save to finish. | Espera a que termine el guardado. |
+| `editor.menu.reason.outsideStudyArea` | This is outside the study area, so it cannot be edited. | Está fuera del área de estudio, por lo que no se puede editar. |
+| `editor.menu.reason.twoWay` | A two-way road segment has no direction to reverse. Make it one-way first. | Un tramo de doble sentido no tiene un sentido que invertir. Hazlo de un solo sentido primero. |
+| `editor.menu.reason.joinedSignal` | This traffic signal is shared with other intersections, so it can't be removed on its own. | Este semáforo se comparte con otras intersecciones, por lo que no se puede quitar por separado. |
+| `editor.menu.reason.tooFewStops` | A route needs at least 2 bus stops. | Una ruta necesita al menos 2 paradas de autobús. |
+| `editor.menu.reason.notOnRoute` | The route you are editing doesn't include this bus stop. | La ruta que estás editando no incluye esta parada de autobús. |
+| `editor.menu.reason.zonesUnavailable` | The zones are not loaded. | Las zonas no están cargadas. |
+| `editor.menu.reason.demandUnavailable` | The trips are not loaded. | Los viajes no están cargados. |
+| `editor.menu.announce.zoomed` | Zoomed to {item}. | Acercado a {item}. |
+| `editor.menu.announce.spin` | Question written in Spín’s message box. Nothing was sent. | Pregunta escrita en el cuadro de mensaje de Spín. No se envió nada. |
+| `editor.menu.prompt.edge.explain` | Explain {item}: lanes, speed limit and direction. | Explica el {item}: carriles, límite de velocidad y sentido. |
+| `editor.menu.prompt.edge.reverse` | Propose making {item} one-way in the opposite direction. | Propón hacer de un solo sentido el {item}, en el sentido contrario. |
+| `editor.menu.prompt.edge.routes` | Which transit routes use {item}? | ¿Qué rutas de transporte usan el {item}? |
+| `editor.menu.prompt.edge.delay` | What edits could reduce delay around {item}? Propose options I can review. | ¿Qué cambios podrían reducir la demora alrededor del {item}? Propón opciones que pueda revisar. |
+| `editor.menu.prompt.junction.explain` | Explain how {item} works today. | Explica cómo funciona hoy la {item}. |
+| `editor.menu.prompt.junction.addSignal` | Propose adding a traffic signal at {item}. | Propón agregar un semáforo en la {item}. |
+| `editor.menu.prompt.junction.delay` | What edits could reduce delay around {item}? Propose options I can review. | ¿Qué cambios podrían reducir la demora alrededor de la {item}? Propón opciones que pueda revisar. |
+| `editor.menu.prompt.signal.explain` | Explain the signal timing at {item}. | Explica los tiempos del semáforo en la {item}. |
+| `editor.menu.prompt.signal.green` | Propose a new green time for the main phases at {item} within the allowed cycle. | Propón un nuevo tiempo en verde para las fases principales de la {item}, dentro del ciclo permitido. |
+| `editor.menu.prompt.signal.remove` | Propose removing the traffic signal at {item}. | Propón quitar el semáforo de la {item}. |
+| `editor.menu.prompt.signal.delay` | What edits could reduce delay around {item}? Propose options I can review. | ¿Qué cambios podrían reducir la demora alrededor de la {item}? Propón opciones que pueda revisar. |
+| `editor.menu.prompt.stop.routes` | Which routes stop at {item}? | ¿Qué rutas se detienen en la {item}? |
+| `editor.menu.prompt.stop.headway` | Propose changing the headway of the routes at {item}. | Propón cambiar la frecuencia de las rutas de la {item}. |
+| `editor.menu.prompt.stop.explain` | Explain {item}: which road segment it is on and which routes serve it. | Explica la {item}: en qué tramo de calle está y qué rutas la sirven. |
+| `editor.menu.prompt.zone.demand` | Explain the synthetic demand for {item}. | Explica la demanda sintética de la {item}. |
+| `editor.menu.prompt.zone.lines` | Which trip lines start or end at {item}? | ¿Qué líneas de viajes empiezan o terminan en la {item}? |
+| `editor.menu.prompt.zone.represents` | What does {item} represent in this study area? | ¿Qué representa la {item} en esta área de estudio? |
+| `editor.menu.prompt.line.represents` | What does {item} represent? | ¿Qué representa la {item}? |
+| `editor.menu.prompt.line.volumes` | Explain the synthetic volumes on {item}. | Explica los volúmenes sintéticos de la {item}. |
+| `editor.menu.prompt.line.zones` | Which zones does {item} connect? | ¿Qué zonas conecta la {item}? |

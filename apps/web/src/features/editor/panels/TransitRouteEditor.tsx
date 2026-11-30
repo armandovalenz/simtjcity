@@ -2,6 +2,7 @@
 // route stays a local draft until it has 2 stops, then it becomes an UPSERT_TRANSIT_ROUTE operation.
 // There is no control that creates a stop.
 import { BODY_TEXT, LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
+import { TRANSIT_EDITOR_ID } from '../context-menu/focus-ids';
 import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
 import { MapLink } from '../shared-ui/MapLink';
 import { MAX_HEADWAY_MINUTES } from '@simtj/contracts';
@@ -126,7 +127,11 @@ export function TransitRouteEditor(): ReactElement | null {
   };
 
   return (
-    <section className={PANEL_SECTION} aria-labelledby={`${routeSelectId}-h`}>
+    <section
+      id={TRANSIT_EDITOR_ID}
+      className={PANEL_SECTION}
+      aria-labelledby={`${routeSelectId}-h`}
+    >
       <h3 className={PANEL_HEADING} id={`${routeSelectId}-h`}>
         {t('editor.transit.heading')}
       </h3>

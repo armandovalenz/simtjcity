@@ -6,6 +6,8 @@ import { ALERT_BOX, BODY_TEXT } from './styles';
 import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { ErrorMessage, MapProvider } from '../../shared';
 import { PickerHome } from './home/PickerHome';
+import { ContextMenuHost } from './context-menu/ContextMenuHost';
+import { ContextMenuProvider, isMenuKey, useContextMenu } from './context-menu/menu-store';
 import { ModeIndicator } from './panels/ModeIndicator';
 import { DesireFilterProvider } from './demand/desire-filter';
 import { useEditorT } from './i18n/editor-messages';
@@ -70,6 +72,14 @@ const MAP_FRAME =
 /** Zona Río; the overlay replaces it with the study area bounds or the stored camera. */
 const INITIAL_VIEW = { center: [-117.0, 32.53] as [number, number], zoom: 13 };
 
+/** Text entry keeps Shift+F10 and the menu key for the browser (a field's own menu). */
+function isTextEntry(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') !==
+      null
+  );
+}
 function isTextTarget(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
@@ -88,9 +98,11 @@ export function EditorView(props: EditorViewProps = {}): ReactElement {
   return (
     <ToolProvider>
       <RouteHighlightProvider>
-        <EditorHelperBridge />
-        <EditorHelperProposalPort />
-        <EditorViewBody {...props} />
+        <ContextMenuProvider>
+          <EditorHelperBridge />
+          <EditorHelperProposalPort />
+          <EditorViewBody {...props} />
+        </ContextMenuProvider>
       </RouteHighlightProvider>
     </ToolProvider>
   );
@@ -102,9 +114,15 @@ function EditorViewBody(props: EditorViewProps): ReactElement {
   const [startedRunId, setStartedRunId] = useState<string | null>(null);
   const dispatch = useDispatch();
   const shortcut = useEditorShortcuts();
+  const contextMenu = useContextMenu();
   const load = state.load;
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    // The menu key or Shift+F10 opens the actions of the selected item (Requirement 32.8).
+    if (isMenuKey(event) && !isTextEntry(event.target) && contextMenu.openFromKeyboard()) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape' && !event.defaultPrevented && state.selection !== null) {
       dispatch({ type: 'selectionCleared' });
       document.getElementById(FEATURE_LIST_ID)?.focus();
@@ -233,6 +251,7 @@ function EditorViewBody(props: EditorViewProps): ReactElement {
           <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
             <MapProvider initialView={INITIAL_VIEW}>
               <NetworkOverlay />
+              <ContextMenuHost />
               <EditorHelperFocus />
               <MapChrome />
               <ZoneLayer />

@@ -743,6 +743,17 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7, 31.8_
   - [x] 27.2 Editor UI (open, separate task): Inspector controls, catalog keys, overlay state, rejection copy, keyboard and screen-reader path, Playwright check
     - _Requirements: 31.9, 7_
+- [x] 28. Context menus on the map (Requirement 32, product owner 2026-11-30)
+  - [x] 28.1 Pure model, prompts, hit test and action runner: `deriveMenuItems`, `buildMenuInput`, `promptsFor`, `hitTestTarget`, `runAction`, Property 60
+    - Tests: `menu-model.test.ts`, `menu-model.property-60.test.ts` (**Validates: Requirements 32.4, 32.5, 32.13**), `menu-target.test.ts`, `prompts.test.ts`, `actions.test.ts`.
+    - _Requirements: 32.1, 32.4, 32.5, 32.6, 32.7, 32.10, 32.13_
+  - [x] 28.2 Menu view, host, store and wiring: ARIA menu with the Spín submenu, mouse and keyboard open, closing rules, `useEditorCompose`, focus ids on the signal controls and the route editor, catalog keys in en-US and es-MX
+    - Tests: `ContextMenu.test.tsx` (mouse open and drag, keyboard, every edit action and its undo, Spín submenu and compose, no bridge, es-MX).
+    - _Requirements: 32.1, 32.2, 32.3, 32.6, 32.7, 32.8, 32.9, 32.10, 32.11, 32.12_
+  - [x] 28.3 Browser test on a real MapLibre map: a real right-click opens the menu and stops the browser menu, a real right-drag still rotates and opens none, a wheel zoom closes it
+    - `context-menu.browser.test.tsx`.
+    - _Requirements: 32.1, 32.2, 32.11_
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -783,7 +794,10 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 23, "tasks": ["23.3", "23.5", "23.6", "23.7"] },
     { "id": 24, "tasks": ["26.1", "26.2", "26.3", "26.4"] },
     { "id": 25, "tasks": ["27.1"] },
-    { "id": 26, "tasks": ["27.2"] }
+    { "id": 26, "tasks": ["27.2"] },
+    { "id": 27, "tasks": ["28.1"] },
+    { "id": 28, "tasks": ["28.2"] },
+    { "id": 29, "tasks": ["28.3"] }
   ]
 }
 ```

@@ -9,6 +9,7 @@ import {
   useHelperUiActions as useShellUiActions,
   type HelperContextValue,
 } from '../../../shared';
+import { useHelperCompose } from '../../../shared/helper';
 import { useTool } from '../panels/tool-context';
 import { useEditorState } from '../session/store';
 import type { MapPort } from '../map/map-port';
@@ -156,4 +157,12 @@ export function EditorHelperFocus(): ReactElement | null {
   const focus = useMapFocus(networkRevisionId !== undefined);
   useHelperContext(toFocusShellContext(networkRevisionId, focus));
   return null;
+}
+
+/**
+ * Prepares a message in Spín's message box (opens the panel, fills the box, never sends), or `null`
+ * when the editor runs without the shell's Helper bridge. The context menu hides its Spín items then.
+ */
+export function useEditorCompose(): ((request: { text: string }) => void) | null {
+  return useHelperCompose();
 }

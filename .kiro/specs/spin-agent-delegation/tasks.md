@@ -9,15 +9,15 @@ Order matters: contracts first, then the API, agent and UI.
   - [x] 1.4 `targets[]` (kind, id, networkRevisionId, displayName, crossStreets)
     on the recommendation, planning candidate rationale and `Recommendation`
     record, with caps. Announce in the `ai-evaluation-agent` Request Register.
-- [ ] 2. Helper API (`geo-agent`)
-  - [ ] 2.0 Shared target validator: resolves ids in `networkRevisionId`, checks
+- [x] 2. Helper API (`geo-agent`)
+  - [x] 2.0 Shared target validator: resolves ids in `networkRevisionId`, checks
     `displayName` against network data and that each name appears in the text
-  - [ ] 2.1 `domain/helper-delegation.ts` with validation and permission checks
-  - [ ] 2.1a Server-side stage check that rejects a delegation invalid for the
+  - [x] 2.1 `domain/helper-delegation.ts` with validation and permission checks
+  - [x] 2.1a Server-side stage check that rejects a delegation invalid for the
     scenario's stage
-  - [ ] 2.2 Wire into `handlers/helper.ts` and attach the response object
-  - [ ] 2.3 Add `helper_delegation.*` and `helper_agent.failed` to `LOG_MESSAGES`
-  - [ ] 2.4 Unit tests with the in-memory adapters
+  - [x] 2.2 Wire into `handlers/helper.ts` and attach the response object
+  - [x] 2.3 Add `helper_delegation.*` and `helper_agent.failed` to `LOG_MESSAGES`
+  - [x] 2.4 Unit tests with the in-memory adapters
 - [ ] 3. Planning runtime (`planning-agent`)
   - [ ] 3.1 `delegate_planning` and `delegate_evaluation` tools
   - [ ] 3.2 Prompt section and context flag `Delegation: AVAILABLE`

@@ -23,6 +23,8 @@ import {
   chatRuntimeSessionId,
   memoryRuntimeSessionId,
 } from '../domain/helper-chat.js';
+import { startHelperDelegation, type HelperDelegationAction } from '../domain/helper-delegation.js';
+import { delegationFailureMessage } from '../domain/helper-delegation-messages.js';
 import { persistHelperProposal } from '../domain/helper-proposals.js';
 import { proposalFailureMessage } from '../domain/helper-proposal-messages.js';
 import { enginePatchSetValidator, type PatchSetValidator } from '../domain/patch-set-validation.js';
@@ -32,6 +34,7 @@ import { DomainError } from '../http/errors.js';
 import { route, type RequestContext } from '../http/pipeline.js';
 import { createHelperComponentDeps } from '../runtime/deps.js';
 import { HelperAgentError, type HelperAgent, type HelperAgentCall } from '../ports/helper-agent.js';
+import type { HelperDelegationGateway } from '../ports/helper-delegation.js';
 
 /** Route keys follow the DC-49 contract header (`…/ai/helper/…`). One place to change. */
 export const HELPER_CHAT_ROUTE = 'POST /projects/{projectId}/ai/helper/chat';
@@ -101,6 +104,23 @@ async function callAgent<T>(
   }
 }
 
+/**
+ * Delegation settings of the chat route (spin-agent-delegation). With `enabled` false, which
+ * is the default, a delegation request from the agent is dropped and nothing is started. With
+ * it true and no `gateway`, the request is refused as unavailable.
+ */
+export interface HelperDelegationConfig {
+  readonly enabled: () => boolean;
+  readonly gateway?: HelperDelegationGateway;
+}
+
+/** The environment flag, read on each request. Anything but the string `true` is off. */
+export const delegationEnabledFromEnv = (
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean => env['SPIN_DELEGATION_ENABLED'] === 'true';
+
+const DEFAULT_DELEGATION: HelperDelegationConfig = { enabled: () => delegationEnabledFromEnv() };
+
 /** `failureCategory` of a refused proposal in the log line: the key without its prefix. */
 const refusalCategory = (failure: string): string =>
   failure === 'PROPOSAL_RATE_LIMITED' ? 'RATE_LIMITED' : failure.replace(/^PROPOSAL_/, '');
@@ -114,18 +134,19 @@ async function publicReply(
   ctx: RequestContext<HelperChatRequest, unknown, ProjectPath>,
   reply: HelperAgentChatResponse,
   validator: PatchSetValidator,
+  delegationConfig: HelperDelegationConfig,
 ): Promise<HelperChatResponse> {
   const { projectId } = ctx.path;
   const others: HelperChatResponse['uiActions'] = [];
   let draft:
     | Extract<HelperAgentChatResponse['uiActions'][number], { type: 'proposeScenarioEdit' }>
     | undefined;
+  let delegationRequest: HelperDelegationAction | undefined;
   for (const action of reply.uiActions) {
     if (action.type === 'proposeScenarioEdit') draft = action;
-    // A delegation request is not executed yet (spin-agent-delegation task 2.2), and the
-    // public reply has no such member, so it is dropped here rather than forwarded.
+    // The public reply has no delegation request member: it is executed below, or dropped.
     else if (action.type === 'delegateToPlanning' || action.type === 'delegateToEvaluation')
-      continue;
+      delegationRequest = action;
     else others.push(action);
   }
   const rest = {
@@ -136,6 +157,11 @@ async function publicReply(
     correlationId: reply.correlationId,
     ...(reply.usage === undefined ? {} : { usage: reply.usage }),
   };
+  // One delegation per turn, and never next to a scenario edit draft: the draft wins and
+  // the delegation request is dropped, so one turn starts at most one thing.
+  if (draft === undefined && delegationRequest !== undefined && delegationConfig.enabled()) {
+    return delegate(ctx, rest, others, delegationRequest, delegationConfig);
+  }
   if (draft === undefined) return { ...rest, uiActions: others };
   const fields = {
     requestId: ctx.requestId,
@@ -184,10 +210,65 @@ async function publicReply(
   };
 }
 
+type PublicReplyBase = Omit<HelperChatResponse, 'uiActions' | 'delegation'>;
+
+/**
+ * Executes the agent's delegation request and builds the public reply: a `showDelegation`
+ * action plus the `delegation` object, or the fixed refusal message and no card.
+ */
+async function delegate(
+  ctx: RequestContext<HelperChatRequest, unknown, ProjectPath>,
+  rest: PublicReplyBase,
+  others: HelperChatResponse['uiActions'],
+  action: HelperDelegationAction,
+  config: HelperDelegationConfig,
+): Promise<HelperChatResponse> {
+  const refused = (
+    failure: Parameters<typeof delegationFailureMessage>[1],
+  ): HelperChatResponse => ({
+    ...rest,
+    reply: delegationFailureMessage(ctx.body.locale, failure),
+    citations: [],
+    uiActions: others,
+  });
+  const { gateway } = config;
+  if (gateway === undefined) {
+    ctx.deps.logger.log('warn', 'helper_delegation.failed', {
+      requestId: ctx.requestId,
+      correlationId: ctx.correlationId,
+      projectId: ctx.path.projectId,
+      delegationTarget: action.type === 'delegateToPlanning' ? 'planning' : 'evaluation',
+      failureCategory: 'UNAVAILABLE',
+    });
+    return refused('DELEGATION_UNAVAILABLE');
+  }
+  const outcome = await startHelperDelegation(
+    {
+      db: ctx.deps.db,
+      params: ctx.deps.params,
+      clock: ctx.deps.clock,
+      logger: ctx.deps.logger,
+      gateway,
+    },
+    {
+      projectId: ctx.path.projectId,
+      sub: ctx.caller.sub,
+      role: ctx.caller.role,
+      request: ctx.body,
+      action,
+      correlationId: ctx.correlationId,
+      requestId: ctx.requestId,
+    },
+  );
+  if (outcome.kind === 'REFUSED') return refused(outcome.failure);
+  return { ...rest, uiActions: [...others, outcome.action], delegation: outcome.delegation };
+}
+
 /** `POST …/ai/helper/chat`: one user turn. The agent's reply is validated before it returns. */
 export function makeHelperChatRoute(
   agent: HelperAgent,
   validator: PatchSetValidator = enginePatchSetValidator,
+  delegation: HelperDelegationConfig = DEFAULT_DELEGATION,
 ) {
   return route<HelperChatRequest, undefined, ProjectPath>(
     {
@@ -210,7 +291,7 @@ export function makeHelperChatRoute(
           sessionId: body.sessionId,
         }),
       );
-      return { status: 200, body: await publicReply(ctx, agentReply, validator) };
+      return { status: 200, body: await publicReply(ctx, agentReply, validator, delegation) };
     },
   );
 }

@@ -125,6 +125,37 @@ Spín, with the existing safeguards unchanged.
     the user acts on it. It stays listed, and the user can create several
     scenarios from the same one.
 
+23. **Recommendations name streets and intersections, with ids.** Every
+    recommendation, from either agent and on every surface (Delegation card,
+    chat text, memory entry, durable record), names the places it refers to.
+    - Each place is a structured target: `kind` (`ROAD_SEGMENT`, `INTERSECTION`
+      or `TRAFFIC_SIGNAL`), `id`, `networkRevisionId` and `displayName`.
+    - A road segment is shown by its street name, and by the cross streets at
+      its ends when the street name alone is ambiguous. An intersection is shown
+      by the names of the streets that meet there, for example "Av. Revolución y
+      Calle Sexta".
+    - The id is always shown next to the name, as secondary text, so the user can
+      find the exact feature. The UI label is "ID", and the UI never writes "edge"
+      or "junction".
+    - A recommendation that names no place is allowed only when it is about the
+      whole scenario. The card says so.
+    - If a feature has no street name in the network data, the card shows the id
+      and "unnamed road segment" and never invents a name.
+24. **Names and ids come from tools, not the model.** The agent takes names and
+    ids from tool results. It never writes a name or an id from memory or
+    guesses one. The existing `find_streets` and network read tools resolve them.
+    The Helper API validates every target against its `networkRevisionId` before
+    it stores or shows the recommendation. An unresolvable target rejects the
+    recommendation, as with planning candidates. The evaluation guard gains the
+    same check, with a new rejection reason.
+25. **Names in both locales.** The street names come from the network data. The
+    surrounding sentence is localised in `en-US` and `es-MX`. Names are never
+    translated.
+26. **Targets drive the map.** Selecting a target on the card highlights it on the
+    map when the editor is open, using the Helper UI action mechanism that
+    `highlightTransitRoutes` uses. When the map is closed, the target still shows
+    its name and id.
+
 ## Out of scope
 
 - Spín starting, cancelling or comparing simulation runs itself.

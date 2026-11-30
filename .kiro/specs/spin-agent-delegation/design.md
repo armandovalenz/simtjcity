@@ -126,6 +126,37 @@ Later turn: "create a scenario from that"
   "Create scenario from this" action. The action sends a new user message, so the
   one-delegation-per-turn rule holds.
 
+## Place references in recommendations
+
+- **Structured targets.** A recommendation carries `targets[]` next to its text:
+  `{ kind, id, networkRevisionId, displayName, crossStreets? }`. `kind` is
+  `ROAD_SEGMENT`, `INTERSECTION` or `TRAFFIC_SIGNAL`. Wire ids stay `edgeId`,
+  `junctionId` and `tlsId` underneath. The UI and the localised text say road
+  segment and intersection, per `glossary.md`.
+- **Resolution.** The agent calls `find_streets` and the network read tools
+  (`get_network_facts`, `get_focus_area`, `get_signal_programs`) and copies names
+  and ids from the results. For evaluation, per-segment results already carry the
+  ids, so the agent resolves their names from the network revision.
+- **Naming rules.** Segment: street name, plus the cross streets at its ends if
+  the name matches more than one segment in the focus area. Intersection: the
+  names of the streets that meet there. No name in the data: show the id with
+  "unnamed road segment".
+- **Validation.** A shared function in the Helper API checks every target resolves
+  in its `networkRevisionId`, and that `displayName` equals the network data. The
+  evaluation guard gets a matching rule and a new reason code, `UNRESOLVED_TARGET`.
+  A mismatch rejects the recommendation and is not repaired.
+- **Text.** The "Next step to test: ..." sentence must mention each target by
+  display name. The Helper API checks that the `displayName` of every target
+  appears in the text, so the sentence and the structured list agree.
+- **Contracts.** `targets[]` is optional and additive on the evaluation report's
+  `recommendation`, on planning candidate rationale, and on the `Recommendation`
+  record. This touches the `ai-evaluation-agent` contract, so it ships under the
+  MINOR rule and is announced in that spec's Request Register.
+- **Card.** Each target renders as a chip: name, with the ID as secondary text.
+  Selecting it sends a `highlight` UI action, and the chip works without the map.
+- **Storage.** Targets are part of the capped record. Limit the number of targets
+  per recommendation and the length of each `displayName`.
+
 ## Risks
 
 - A wrong routing decision wastes an AI request. Mitigation: evals, and show the

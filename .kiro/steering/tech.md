@@ -49,8 +49,12 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 **AI**
 
 - Two separate Python Strands agents on Amazon Bedrock AgentCore Runtime:
-  planning and evaluation. They reach data through least-privilege, read-only
-  tools and a separate explicit approval endpoint for applying changes.
+  planning and evaluation. They reach data through least-privilege API tools.
+  Planning requests and evaluation are read-only, with a separate explicit
+  approval endpoint for applying changes.
+- Spín, the AI Helper chat, runs on the planning runtime and is not read-only.
+  It can edit scenarios and traffic signal cycles through validated, user-approved
+  API writes.
 - These are product runtime agents, distinct from Kiro development agents.
 - Grounding, approval and comparability rules are in `ai-agents.md`, which loads
   under `services/agents/`.

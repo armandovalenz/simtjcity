@@ -118,6 +118,7 @@ describe('Feature: scenario-comparison', () => {
       expect(within(panel).getByText(/Consider repeating the comparison/u)).toBeTruthy();
       // A 3D Player holds evaluation.view but not evaluation.request: no request control.
       expect(screen.queryByRole('button', { name: 'Request evaluation' })).toBeNull();
+      expect(document.querySelector('[data-in-progress]')).toBeNull();
     });
 
     it('an evidence link moves focus to the run column header of the Comparison_Table (17.18, SC-14)', async () => {
@@ -216,6 +217,11 @@ describe('Feature: scenario-comparison', () => {
       });
       // The body shows the same text as plain text, not a second live region.
       expect(document.querySelectorAll('[aria-live]').length).toBe(1);
+      // The heartbeat sits beside the text; it is decorative and the text stays the status.
+      const body = await screen.findByText('Evaluation in progress', { selector: 'p' });
+      const icon = body.querySelector('[data-in-progress]');
+      expect(icon).not.toBeNull();
+      expect(icon?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('shows the Evaluation_API message and correlation ID for FAILED and INSUFFICIENT_DATA, with no narrative (17.11)', async () => {
@@ -233,6 +239,7 @@ describe('Feature: scenario-comparison', () => {
         const alert = await screen.findByText(text);
         const box = alert.closest('[role="alert"]');
         expect(box?.textContent).toContain('Reference: 11111111-2222-3333-4444-555555555555');
+        expect(document.querySelector('[data-in-progress]')).toBeNull();
         expect(box?.textContent).toContain(view.message ?? view.failure?.message ?? '?');
         expect(screen.queryByRole('article', { name: 'Interpretation' })).toBeNull();
         // The comparison stays rendered.

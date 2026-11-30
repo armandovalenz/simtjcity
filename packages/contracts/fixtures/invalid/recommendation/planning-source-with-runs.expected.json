@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/runIds"
+  ],
+  "fieldCodes": {
+    "/runIds": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/runIds/1"
+  ],
+  "fieldCodes": {
+    "/runIds/1": "DUPLICATE"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

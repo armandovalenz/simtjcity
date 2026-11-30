@@ -115,6 +115,17 @@ export const MAX_HELPER_FOCUS_SPAN_DEGREES = 0.2;
 // At most MAX_OPERATIONS_PER_PATCH_SET. Also the most Computed_Change entries (one per
 // operation).
 export const MAX_HELPER_PROPOSAL_OPERATIONS = 20;
+// Recommendations (spin-agent-delegation). A place a recommendation refers to carries a
+// display name of at most 100 characters and at most 2 cross streets; a recommendation
+// names at most 4 places and one durable record holds at most 4 recommendations of at most
+// 600 characters each. Sized so a worst-case Recommendation record (3 bytes per
+// non-ASCII character) stays under MAX_METADATA_ITEM_BYTES: DynamoDB holds it, with no S3
+// overflow.
+export const MAX_RECOMMENDATION_TARGET_NAME_LENGTH = 100;
+export const MAX_RECOMMENDATION_CROSS_STREETS = 2;
+export const MAX_RECOMMENDATION_TARGETS = 4;
+export const MAX_RECOMMENDATION_TEXT_LENGTH = 600;
+export const MAX_RECOMMENDATIONS_PER_RECORD = 4;
 // scenario-comparison CR-04 / DC-31: the largest |deltaPercent| a delta carries. A
 // larger (or non-finite) percentage is not representable and is declared with
 // `deltaPercentReason: "OUT_OF_RANGE"` and `deltaPercent: null`, never clamped.
@@ -351,6 +362,11 @@ export const BOUNDS = Object.freeze({
   MAX_HELPER_FOCUS_PITCH,
   MAX_HELPER_FOCUS_SPAN_DEGREES,
   MAX_HELPER_PROPOSAL_OPERATIONS,
+  MAX_RECOMMENDATION_TARGET_NAME_LENGTH,
+  MAX_RECOMMENDATION_CROSS_STREETS,
+  MAX_RECOMMENDATION_TARGETS,
+  MAX_RECOMMENDATION_TEXT_LENGTH,
+  MAX_RECOMMENDATIONS_PER_RECORD,
   MAX_DELTA_PERCENT,
   MAX_OCCUPANCY_PERCENT,
   PROJECT_DELETION_RECORD_RETENTION_SECONDS,

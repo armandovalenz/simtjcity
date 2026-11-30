@@ -266,6 +266,80 @@ const SYNTHETIC_LIMITATION =
   'Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.';
 
 /**
+ * A recommendation target (spin-agent-delegation) with every optional field set, so a
+ * seed reaches the id, display name and cross street bounds. A road segment, because
+ * only a road segment may carry cross streets.
+ */
+const RECOMMENDATION_TARGET_DOCUMENT: JsonValue = {
+  kind: 'ROAD_SEGMENT',
+  id: 'e1',
+  networkRevisionId: 'net-001',
+  displayName: 'Avenida Revolucion',
+  crossStreets: ['Calle Sexta', 'Calle Septima'],
+};
+/** A recommendation item with its targets, a truncation flag and a candidate ID. */
+const RECOMMENDATION_ITEM_DOCUMENT: JsonValue = {
+  text: 'Next step to test: Avenida Revolucion with a longer green phase.',
+  targets: [RECOMMENDATION_TARGET_DOCUMENT],
+  truncated: false,
+  candidateId: 'cand-001',
+};
+/** A durable Recommendation record (evaluation source, two distinct runs). */
+const RECOMMENDATION_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  recommendationId: 'rec-001',
+  projectId: 'prj-001',
+  sourceAgent: 'evaluation',
+  sourceRequestId: 'req-001',
+  scenarioId: 'scn-001',
+  scenarioVersionId: 'v000001',
+  runIds: ['run-base', 'run-cand0'],
+  recommendations: [RECOMMENDATION_ITEM_DOCUMENT],
+  createdAt: ADDED_AT,
+  createdBy: USER_SUB,
+};
+/** The Delegation card payload of a planning delegation, with its recommendations section. */
+const HELPER_PLANNING_DELEGATION_DOCUMENT: JsonValue = {
+  target: 'planning',
+  requestId: 'req-001',
+  recommendationId: 'rec-001',
+  recommendations: [RECOMMENDATION_ITEM_DOCUMENT],
+  scenarioId: 'scn-001',
+  scenarioVersionId: 'v000001',
+  goal: 'reduce_travel_time',
+  note: 'Focus on the eastbound corridor.',
+};
+/** The Delegation card payload of an evaluation delegation (the run pair form). */
+const HELPER_EVALUATION_DELEGATION_DOCUMENT: JsonValue = {
+  target: 'evaluation',
+  requestId: 'req-002',
+  recommendationId: 'rec-001',
+  recommendations: [RECOMMENDATION_ITEM_DOCUMENT],
+  baselineRunId: 'run-base',
+  comparisonRunIds: ['run-cand0'],
+  goal: 'reduce_travel_time',
+};
+const HELPER_DELEGATE_PLANNING_ACTION_DOCUMENT: JsonValue = {
+  type: 'delegateToPlanning',
+  goal: 'reduce_travel_time',
+  scenarioVersionId: 'v000001',
+  note: 'Focus on the eastbound corridor.',
+};
+const HELPER_DELEGATE_EVALUATION_ACTION_DOCUMENT: JsonValue = {
+  type: 'delegateToEvaluation',
+  baselineRunId: 'run-base',
+  comparisonRunIds: ['run-cand0'],
+  goal: 'reduce_travel_time',
+};
+/** Grown run lists need distinct IDs; other arrays copy the last item. */
+function recommendationArrayItem(pointer: string, index: number, template: JsonValue): JsonValue {
+  if (pointer.endsWith('/runIds') || pointer.endsWith('/comparisonRunIds')) {
+    return `run-g${String(index)}`;
+  }
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
+}
+
+/**
  * A valid EvaluationReport (DC-33) with every optional addition set, so a seed
  * reaches the bounds of `scenarioVersionIds`, `comparabilityNotes`, `caveats`,
  * `recommendation` and the three version strings. The finding's `outcome`
@@ -307,6 +381,7 @@ const EVALUATION_REPORT_EXTRAS_DOCUMENT: JsonValue = {
   comparabilityNotes: ['The runs share a network revision.'],
   caveats: ['One seed only.'],
   recommendation: 'Run more seeds before relying on the meanTravelTimeSeconds change.',
+  recommendationTargets: [RECOMMENDATION_TARGET_DOCUMENT],
   modelId: 'model-1',
   promptVersion: 'prompt-1',
   toolSetVersion: 'tools-1',
@@ -362,6 +437,7 @@ const PLANNING_PROPOSAL_VIEW_CANDIDATE: JsonValue = {
   validated: false,
   risks: ['Queues may move to the next junction.'],
   expectedDirection: { metric: 'meanTravelTimeSeconds', direction: 'DECREASE' },
+  targets: [RECOMMENDATION_TARGET_DOCUMENT],
 };
 
 /** A one-operation PlanningProposal for the PlanningRequestView seed (DC-33 extras set). */
@@ -3158,6 +3234,32 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
         arrayItem: helperProposalArrayItem,
       },
+      // spin-agent-delegation: a `showDelegation` action and a `delegation` object, for each
+      // target, reach the card payload bounds.
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'I started a planning request. You can follow it on the card.',
+          citations: [],
+          uiActions: [{ type: 'showDelegation', target: 'planning', requestId: 'req-001' }],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+          delegation: HELPER_PLANNING_DELEGATION_DOCUMENT,
+        },
+        arrayItem: recommendationArrayItem,
+      },
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'I started an evaluation. You can follow it on the card.',
+          citations: [],
+          uiActions: [{ type: 'showDelegation', target: 'evaluation', requestId: 'req-002' }],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+          delegation: HELPER_EVALUATION_DELEGATION_DOCUMENT,
+        },
+        arrayItem: recommendationArrayItem,
+      },
     ],
     // DC-55: the agent-to-API reply with a `proposeScenarioEdit` draft.
     HelperAgentChatResponse: [
@@ -3192,7 +3294,40 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
         arrayItem: helperProposalArrayItem,
       },
+      // spin-agent-delegation: the two delegation requests.
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'I will start a planning request.',
+          citations: [],
+          uiActions: [HELPER_DELEGATE_PLANNING_ACTION_DOCUMENT],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+        },
+      },
+      {
+        document: {
+          sessionId: 'session-0123456789abcdef',
+          reply: 'I will start an evaluation.',
+          citations: [],
+          uiActions: [HELPER_DELEGATE_EVALUATION_ACTION_DOCUMENT],
+          disclosure: 'AI',
+          correlationId: CORRELATION_ID,
+        },
+        arrayItem: recommendationArrayItem,
+      },
     ],
+    HelperDelegateToPlanningAction: [{ document: HELPER_DELEGATE_PLANNING_ACTION_DOCUMENT }],
+    HelperDelegateToEvaluationAction: [
+      { document: HELPER_DELEGATE_EVALUATION_ACTION_DOCUMENT, arrayItem: recommendationArrayItem },
+    ],
+    HelperDelegation: [
+      { document: HELPER_PLANNING_DELEGATION_DOCUMENT, arrayItem: recommendationArrayItem },
+      { document: HELPER_EVALUATION_DELEGATION_DOCUMENT, arrayItem: recommendationArrayItem },
+    ],
+    RecommendationTarget: [{ document: RECOMMENDATION_TARGET_DOCUMENT }],
+    RecommendationItem: [{ document: RECOMMENDATION_ITEM_DOCUMENT }],
+    Recommendation: [{ document: RECOMMENDATION_DOCUMENT, arrayItem: recommendationArrayItem }],
     HelperReviewScenarioProposalAction: [
       { document: HELPER_REVIEW_ACTION_DOCUMENT, arrayItem: helperProposalArrayItem },
     ],

@@ -1,0 +1,17 @@
+{
+  "text": "Next step to test: Avenida Revolucion with a longer green phase.",
+  "targets": [
+    {
+      "kind": "ROAD_SEGMENT",
+      "id": "e1",
+      "networkRevisionId": "net-001",
+      "displayName": "Avenida Revolucionnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "crossStreets": [
+        "Calle Sexta",
+        "Calle Septima"
+      ]
+    }
+  ],
+  "truncated": false,
+  "candidateId": "cand-001"
+}

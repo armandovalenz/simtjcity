@@ -122,6 +122,10 @@ async function publicReply(
     | undefined;
   for (const action of reply.uiActions) {
     if (action.type === 'proposeScenarioEdit') draft = action;
+    // A delegation request is not executed yet (spin-agent-delegation task 2.2), and the
+    // public reply has no such member, so it is dropped here rather than forwarded.
+    else if (action.type === 'delegateToPlanning' || action.type === 'delegateToEvaluation')
+      continue;
     else others.push(action);
   }
   const rest = {

@@ -2,11 +2,11 @@
 
 Order matters: contracts first, then the API, agent and UI.
 
-- [ ] 1. Contracts (`contracts-agent`)
-  - [ ] 1.1 Add `delegateToPlanning` and `delegateToEvaluation` agent actions
-  - [ ] 1.2 Add `showDelegation` UI action and optional `delegation` response field
-  - [ ] 1.3 Contract tests, including an older-client parse case
-  - [ ] 1.4 `targets[]` (kind, id, networkRevisionId, displayName, crossStreets)
+- [x] 1. Contracts (`contracts-agent`)
+  - [x] 1.1 Add `delegateToPlanning` and `delegateToEvaluation` agent actions
+  - [x] 1.2 Add `showDelegation` UI action and optional `delegation` response field
+  - [x] 1.3 Contract tests, including an older-client parse case
+  - [x] 1.4 `targets[]` (kind, id, networkRevisionId, displayName, crossStreets)
     on the recommendation, planning candidate rationale and `Recommendation`
     record, with caps. Announce in the `ai-evaluation-agent` Request Register.
 - [ ] 2. Helper API (`geo-agent`)
@@ -39,7 +39,7 @@ Order matters: contracts first, then the API, agent and UI.
   - [ ] 4.3 Editor adapter for planning proposals
   - [ ] 4.4 i18n strings in en-US and es-MX
 - [ ] 4a. Recommendations and memory
-  - [ ] 4a.1 Contracts: `DELEGATION_RECOMMENDATION` memory kind and the
+  - [x] 4a.1 Contracts: `DELEGATION_RECOMMENDATION` memory kind and the
     recommendations section of the Delegation card payload
   - [ ] 4a.1a Contracts: `Recommendation` record, text length cap, and the three
     routes

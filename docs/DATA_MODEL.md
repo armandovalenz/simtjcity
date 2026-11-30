@@ -60,7 +60,7 @@ The `transit/catalogs/` keys are citywide reference data, not project data: they
 All versioned keys immutable; S3 Versioning is recovery, **not** scenario branching. Keys hold no `latest`, date or other mutable segment, and are built and parsed by the Key_Builder in `packages/contracts`.
 
 ## ID prefixes
-Generated IDs carry a fixed prefix: `prj-` (project), `area-` (study area), `net-` (network revision), `demand-` (demand revision), `scn-` (scenario), `run-` (run), `op-` (operation), `prop-` (planning proposal), `rep-` (evaluation report), `cmp-` (comparison), `ev-` (run event), `req-` (AI request), `zones-` (zone set revision) and `dbuild-` (demand build). A scenario version ID is `v` followed by exactly 6 digits, starting at `v000001`. A `candidateId` carries no prefix; it is scoped to its proposal.
+Generated IDs carry a fixed prefix: `prj-` (project), `area-` (study area), `net-` (network revision), `demand-` (demand revision), `scn-` (scenario), `run-` (run), `op-` (operation), `prop-` (planning proposal), `rep-` (evaluation report), `cmp-` (comparison), `ev-` (run event), `req-` (AI request), `zones-` (zone set revision) and `dbuild-` (demand build) and `rec-` (recommendation record). A scenario version ID is `v` followed by exactly 6 digits, starting at `v000001`. A `candidateId` carries no prefix; it is scoped to its proposal.
 
 ## Minimal models (schematic)
 ```json

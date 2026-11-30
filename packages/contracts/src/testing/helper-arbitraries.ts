@@ -49,6 +49,12 @@ import {
   planningLocaleArbitrary,
 } from './arbitraries.js';
 import { aiUsageArbitrary } from './ai-arbitraries.js';
+import {
+  helperDelegateToEvaluationActionArbitrary,
+  helperDelegateToPlanningActionArbitrary,
+  helperDelegationArbitrary,
+  helperShowDelegationActionArbitrary,
+} from './recommendation-arbitraries.js';
 
 const MAX_LIST = 4;
 
@@ -386,15 +392,23 @@ export const helperChatResponseArbitrary = fc
     responseEnvelopeArbitrary,
     fc.array(helperUiActionArbitrary, { maxLength: 2 }),
     fc.option(helperReviewScenarioProposalActionArbitrary, { nil: undefined }),
+    fc.option(fc.tuple(helperShowDelegationActionArbitrary, helperDelegationArbitrary), {
+      nil: undefined,
+    }),
   )
-  .map(([[sessionId, reply, citations, correlationId, usage], highlights, review]) => ({
+  .map(([[sessionId, reply, citations, correlationId, usage], highlights, review, delegated]) => ({
     sessionId,
     reply,
     citations,
-    uiActions: review === undefined ? highlights : [...highlights, review],
+    uiActions: [
+      ...highlights,
+      ...(review === undefined ? [] : [review]),
+      ...(delegated === undefined ? [] : [delegated[0]]),
+    ],
     disclosure: 'AI' as const,
     correlationId,
     ...(usage === undefined ? {} : { usage }),
+    ...(delegated === undefined ? {} : { delegation: delegated[1] }),
   }));
 
 /** `HelperAgentChatResponse` (DC-55): highlights plus at most one `proposeScenarioEdit`. */
@@ -403,12 +417,20 @@ export const helperAgentChatResponseArbitrary = fc
     responseEnvelopeArbitrary,
     fc.array(helperUiActionArbitrary, { maxLength: 2 }),
     fc.option(helperProposeScenarioEditActionArbitrary, { nil: undefined }),
+    fc.option(
+      fc.oneof(helperDelegateToPlanningActionArbitrary, helperDelegateToEvaluationActionArbitrary),
+      { nil: undefined },
+    ),
   )
-  .map(([[sessionId, reply, citations, correlationId, usage], highlights, draft]) => ({
+  .map(([[sessionId, reply, citations, correlationId, usage], highlights, draft, delegate]) => ({
     sessionId,
     reply,
     citations,
-    uiActions: draft === undefined ? highlights : [...highlights, draft],
+    uiActions: [
+      ...highlights,
+      ...(draft === undefined ? [] : [draft]),
+      ...(delegate === undefined ? [] : [delegate]),
+    ],
     disclosure: 'AI' as const,
     correlationId,
     ...(usage === undefined ? {} : { usage }),

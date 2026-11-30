@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/used"
+  ],
+  "fieldCodes": {
+    "/used": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

@@ -445,3 +445,42 @@ Only `PlanningProposal` moves to `1.1.0` (above). `HelperChatResponse` is a view
   `HELPER_PROPOSAL_FAILURES` (five keys, incl. `PROPOSAL_RATE_LIMITED`),
   `HELPER_COMPUTED_CHANGE_FIELDS`, `PROPOSAL_ORIGINS`, `PROPOSAL_DECISIONS`,
   `MAX_HELPER_PROPOSAL_OPERATIONS` (20).
+
+## 1.2.0
+
+### Spín agent delegation and recommendations (spin-agent-delegation, DC-57)
+Additive MINOR. `PlanningProposal` moves to `1.2.0` (above `1.1.0` from DC-55). `EvaluationReport`
+moves to `1.1.0`. `Recommendation` is a new document Contract that starts at `1.0.0`. The Helper
+chat contracts are views and carry no `schemaVersion` (DC-9).
+- **PlanningProposal** — each candidate gains optional `targets` (1 to `MAX_RECOMMENDATION_TARGETS`
+  `RecommendationTarget`s). MINOR: a 1.1.x proposal still parses. A reader built before this change
+  rejects a stored `targets` as undeclared, so the Helper_API must not write a candidate with
+  `targets` until its readers are rebuilt.
+- **EvaluationReport** — optional `recommendationTargets` (same shape and cap), the places the
+  `recommendation` text names. `recommendation` stays a string. MINOR: a 1.0.x report still parses.
+  Same reader rule as above. Announced in the `ai-evaluation-agent` Request Register.
+- **Recommendation** (document, new) — the durable, immutable record of the recommendations of one
+  completed delegated request: `recommendationId` (`rec-`), `projectId`, `sourceAgent`
+  (`planning` or `evaluation`), `sourceRequestId`, `scenarioId`, `scenarioVersionId`, `runIds`
+  (none for `planning`), 1 to `MAX_RECOMMENDATIONS_PER_RECORD` items, `createdAt`, `createdBy`. Each
+  item has `text` (1 to `MAX_RECOMMENDATION_TEXT_LENGTH`), optional `targets`, optional `truncated`
+  and optional `candidateId`. The worst case fits `MAX_METADATA_ITEM_BYTES`.
+- **RecommendationTarget** (embedded, new) — `kind` (`ROAD_SEGMENT`, `INTERSECTION`,
+  `TRAFFIC_SIGNAL`), `id`, `networkRevisionId`, optional `displayName` (absent for an unnamed
+  feature), optional `crossStreets` (road segments only). **RecommendationItem** (embedded, new).
+- **HelperChatResponse** — `uiActions` gains `showDelegation` (`target`, `requestId`), at most one
+  per reply (`INVARIANT_VIOLATED` at `/uiActions/{i}` of the second). New optional `delegation`
+  object (`HelperDelegation`, discriminated on `target`: `planning` or `evaluation`, with the
+  request inputs and, once complete, optional `recommendationId` and `recommendations`). A reply
+  without them parses as before. A client built before this change rejects the unknown action
+  `type` and the unknown `delegation` field, so ship the schema before the agent change.
+- **HelperAgentChatResponse** — `uiActions` gains `delegateToPlanning` (`goal`,
+  `scenarioVersionId`, optional `note`) and `delegateToEvaluation` (one of `comparisonId` or
+  `baselineRunId` with `comparisonRunIds`, optional `goal`), at most one of the two per reply. The
+  public schema rejects both and the agent schema rejects `showDelegation`.
+- **Helper memory** — `HELPER_MEMORY_KINDS` gains `DELEGATION_RECOMMENDATION`. A client that
+  rejects an unknown `kind` must be rebuilt before the Helper_API lists such an entry.
+- **Constants** `HELPER_DELEGATION_TARGETS`, `HELPER_DELEGATION_FAILURES`,
+  `RECOMMENDATION_TARGET_KINDS`, `MAX_RECOMMENDATION_TARGET_NAME_LENGTH` (100),
+  `MAX_RECOMMENDATION_CROSS_STREETS` (2), `MAX_RECOMMENDATION_TARGETS` (4),
+  `MAX_RECOMMENDATION_TEXT_LENGTH` (600), `MAX_RECOMMENDATIONS_PER_RECORD` (4); ID prefix `rec`.

@@ -95,8 +95,17 @@ const PLANNING_PROPOSAL = (): Doc => ({
 });
 describe('constants and registration (DC-55)', () => {
   it('lists the public and the agent-internal action types', () => {
-    expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'reviewScenarioProposal']);
-    expect(HELPER_AGENT_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'proposeScenarioEdit']);
+    expect(HELPER_UI_ACTION_TYPES).toEqual([
+      'highlightTransitRoutes',
+      'reviewScenarioProposal',
+      'showDelegation',
+    ]);
+    expect(HELPER_AGENT_UI_ACTION_TYPES).toEqual([
+      'highlightTransitRoutes',
+      'proposeScenarioEdit',
+      'delegateToPlanning',
+      'delegateToEvaluation',
+    ]);
   });
   it('has the proposal failure keys, origins, decisions and bound', () => {
     expect(HELPER_PROPOSAL_FAILURES).toEqual([
@@ -121,7 +130,7 @@ describe('constants and registration (DC-55)', () => {
     expect(CONTRACTS.HelperComputedChange.kind).toBe('embedded');
     expect(CONTRACTS.RejectCandidateRequest.kind).toBe('request');
     expect(CONTRACTS.CandidateDecision.kind).toBe('view');
-    expect(CONTRACTS.PlanningProposal.currentVersion).toBe('1.1.0');
+    expect(CONTRACTS.PlanningProposal.currentVersion).toBe('1.2.0');
   });
 });
 

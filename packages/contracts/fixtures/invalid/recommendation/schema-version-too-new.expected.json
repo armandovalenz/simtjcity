@@ -1,0 +1,13 @@
+{
+  "code": "UNSUPPORTED_SCHEMA_VERSION",
+  "paths": [
+    "/schemaVersion"
+  ],
+  "fieldCodes": {
+    "/schemaVersion": "UNSUPPORTED_SCHEMA_VERSION"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

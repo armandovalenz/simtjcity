@@ -419,6 +419,280 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "type": "string"
     },
+    "delegation": {
+      "discriminator": {
+        "propertyName": "target"
+      },
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "goal": {
+              "enum": [
+                "reduce_travel_time",
+                "reduce_waiting_time",
+                "reduce_total_delay",
+                "increase_throughput",
+                "reduce_stops"
+              ],
+              "type": "string"
+            },
+            "note": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string",
+              "x-simtj-bound": "MAX_PLANNING_NOTE_LENGTH"
+            },
+            "recommendationId": {
+              "pattern": "^rec-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "recommendations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "targets": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "crossStreets": {
+                          "items": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string",
+                            "x-simtj-bound": "MAX_RECOMMENDATION_TARGET_NAME_LENGTH"
+                          },
+                          "maxItems": 2,
+                          "minItems": 1,
+                          "type": "array",
+                          "x-simtj-bound": "MAX_RECOMMENDATION_CROSS_STREETS"
+                        },
+                        "displayName": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string",
+                          "x-simtj-bound": "MAX_RECOMMENDATION_TARGET_NAME_LENGTH"
+                        },
+                        "id": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "kind": {
+                          "enum": [
+                            "ROAD_SEGMENT",
+                            "INTERSECTION",
+                            "TRAFFIC_SIGNAL"
+                          ],
+                          "type": "string"
+                        },
+                        "networkRevisionId": {
+                          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "networkRevisionId"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_RECOMMENDATION_TARGETS"
+                  },
+                  "text": {
+                    "maxLength": 600,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_RECOMMENDATION_TEXT_LENGTH"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "title": "RecommendationItem",
+                "type": "object"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array",
+              "x-simtj-bound": "MAX_RECOMMENDATIONS_PER_RECORD"
+            },
+            "requestId": {
+              "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "scenarioId": {
+              "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "scenarioVersionId": {
+              "pattern": "^v[0-9]{6}$",
+              "type": "string"
+            },
+            "target": {
+              "const": "planning",
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "requestId",
+            "scenarioId",
+            "scenarioVersionId",
+            "goal"
+          ],
+          "title": "HelperPlanningDelegation",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "baselineRunId": {
+              "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "comparisonId": {
+              "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "comparisonRunIds": {
+              "items": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array",
+              "x-simtj-bound": "MAX_COMPARISON_RUNS"
+            },
+            "goal": {
+              "enum": [
+                "reduce_travel_time",
+                "reduce_waiting_time",
+                "reduce_total_delay",
+                "increase_throughput",
+                "reduce_stops"
+              ],
+              "type": "string"
+            },
+            "recommendationId": {
+              "pattern": "^rec-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "recommendations": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "targets": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "crossStreets": {
+                          "items": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string",
+                            "x-simtj-bound": "MAX_RECOMMENDATION_TARGET_NAME_LENGTH"
+                          },
+                          "maxItems": 2,
+                          "minItems": 1,
+                          "type": "array",
+                          "x-simtj-bound": "MAX_RECOMMENDATION_CROSS_STREETS"
+                        },
+                        "displayName": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string",
+                          "x-simtj-bound": "MAX_RECOMMENDATION_TARGET_NAME_LENGTH"
+                        },
+                        "id": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "kind": {
+                          "enum": [
+                            "ROAD_SEGMENT",
+                            "INTERSECTION",
+                            "TRAFFIC_SIGNAL"
+                          ],
+                          "type": "string"
+                        },
+                        "networkRevisionId": {
+                          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "networkRevisionId"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_RECOMMENDATION_TARGETS"
+                  },
+                  "text": {
+                    "maxLength": 600,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_RECOMMENDATION_TEXT_LENGTH"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "title": "RecommendationItem",
+                "type": "object"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array",
+              "x-simtj-bound": "MAX_RECOMMENDATIONS_PER_RECORD"
+            },
+            "requestId": {
+              "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "target": {
+              "const": "evaluation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "requestId"
+          ],
+          "title": "HelperEvaluationDelegation",
+          "type": "object"
+        }
+      ]
+    },
     "disclosure": {
       "const": "AI",
       "type": "string"
@@ -859,6 +1133,33 @@
               "simulated"
             ],
             "title": "HelperReviewScenarioProposalAction",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "requestId": {
+                "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "target": {
+                "enum": [
+                  "planning",
+                  "evaluation"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "showDelegation",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "target",
+              "requestId"
+            ],
+            "title": "HelperShowDelegationAction",
             "type": "object"
           }
         ]

@@ -1,0 +1,6 @@
+{
+  "kind": "TRAFFIC_SIGNAL",
+  "id": "tls-12",
+  "networkRevisionId": "net-osm001",
+  "displayName": "Avenida Revolucion y Calle Sexta"
+}

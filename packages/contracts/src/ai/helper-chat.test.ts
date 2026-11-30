@@ -132,7 +132,11 @@ describe('registration (DC-49)', () => {
   });
 
   it('has the highlight action and the proposal review action (DC-55)', () => {
-    expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'reviewScenarioProposal']);
+    expect(HELPER_UI_ACTION_TYPES).toEqual([
+      'highlightTransitRoutes',
+      'reviewScenarioProposal',
+      'showDelegation',
+    ]);
   });
 
   it('memory is not a citation source', () => {

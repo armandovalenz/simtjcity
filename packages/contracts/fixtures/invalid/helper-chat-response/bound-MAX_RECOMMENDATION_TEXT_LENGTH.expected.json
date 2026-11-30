@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/delegation/recommendations/0/text"
+  ],
+  "fieldCodes": {
+    "/delegation/recommendations/0/text": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

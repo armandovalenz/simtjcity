@@ -1,0 +1,8 @@
+{
+  "type": "delegateToEvaluation",
+  "comparisonId": "cmp-001",
+  "baselineRunId": "run-001",
+  "comparisonRunIds": [
+    "run-002"
+  ]
+}

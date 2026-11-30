@@ -848,6 +848,84 @@
             ],
             "title": "HelperProposeScenarioEditAction",
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "goal": {
+                "enum": [
+                  "reduce_travel_time",
+                  "reduce_waiting_time",
+                  "reduce_total_delay",
+                  "increase_throughput",
+                  "reduce_stops"
+                ],
+                "type": "string"
+              },
+              "note": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_PLANNING_NOTE_LENGTH"
+              },
+              "scenarioVersionId": {
+                "pattern": "^v[0-9]{6}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "delegateToPlanning",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "goal",
+              "scenarioVersionId"
+            ],
+            "title": "HelperDelegateToPlanningAction",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "baselineRunId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "comparisonId": {
+                "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "comparisonRunIds": {
+                "items": {
+                  "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array",
+                "x-simtj-bound": "MAX_COMPARISON_RUNS"
+              },
+              "goal": {
+                "enum": [
+                  "reduce_travel_time",
+                  "reduce_waiting_time",
+                  "reduce_total_delay",
+                  "increase_throughput",
+                  "reduce_stops"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "delegateToEvaluation",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "title": "HelperDelegateToEvaluationAction",
+            "type": "object"
           }
         ]
       },

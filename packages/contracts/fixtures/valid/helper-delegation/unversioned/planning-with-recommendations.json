@@ -1,0 +1,27 @@
+{
+  "target": "planning",
+  "requestId": "req-001",
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000001",
+  "goal": "reduce_travel_time",
+  "note": "Focus on the eastbound corridor.",
+  "recommendationId": "rec-002",
+  "recommendations": [
+    {
+      "text": "Reverse Avenida Revolucion between Calle Sexta and Calle Septima.",
+      "targets": [
+        {
+          "kind": "ROAD_SEGMENT",
+          "id": "edge-105",
+          "networkRevisionId": "net-osm001",
+          "displayName": "Avenida Revolucion",
+          "crossStreets": [
+            "Calle Sexta",
+            "Calle Septima"
+          ]
+        }
+      ],
+      "candidateId": "cand-a"
+    }
+  ]
+}

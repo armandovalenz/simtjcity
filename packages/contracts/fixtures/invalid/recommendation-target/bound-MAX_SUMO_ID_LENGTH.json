@@ -1,0 +1,10 @@
+{
+  "kind": "ROAD_SEGMENT",
+  "id": "e11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+  "networkRevisionId": "net-001",
+  "displayName": "Avenida Revolucion",
+  "crossStreets": [
+    "Calle Sexta",
+    "Calle Septima"
+  ]
+}

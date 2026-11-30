@@ -109,6 +109,15 @@ import {
   helperMemoryClearRequestArbitrary,
   helperMemoryClearResponseArbitrary,
 } from '../testing/helper-arbitraries.js';
+import {
+  helperDelegateToEvaluationActionArbitrary,
+  helperDelegateToPlanningActionArbitrary,
+  helperDelegationArbitrary,
+  helperShowDelegationActionArbitrary,
+  recommendationArbitrary,
+  recommendationItemArbitrary,
+  recommendationTargetArbitrary,
+} from '../testing/recommendation-arbitraries.js';
 import { parseContract, type ContractName } from '../validate.js';
 import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
 import { RECIPE_SUFFIX, recipeDocument } from './growth-rules.js';
@@ -934,6 +943,14 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   HelperAgentChatResponse: helperAgentChatResponseArbitrary,
   RejectCandidateRequest: rejectCandidateRequestArbitrary,
   CandidateDecision: candidateDecisionArbitrary,
+  // Spín agent delegation and recommendations, appended last.
+  HelperDelegateToPlanningAction: helperDelegateToPlanningActionArbitrary,
+  HelperDelegateToEvaluationAction: helperDelegateToEvaluationActionArbitrary,
+  HelperShowDelegationAction: helperShowDelegationActionArbitrary,
+  HelperDelegation: helperDelegationArbitrary,
+  RecommendationTarget: recommendationTargetArbitrary,
+  RecommendationItem: recommendationItemArbitrary,
+  Recommendation: recommendationArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

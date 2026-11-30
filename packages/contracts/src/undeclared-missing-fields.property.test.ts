@@ -148,6 +148,15 @@ import {
   helperMemoryClearResponseArbitrary,
 } from './testing/helper-arbitraries.js';
 import {
+  helperDelegateToEvaluationActionArbitrary,
+  helperDelegateToPlanningActionArbitrary,
+  helperDelegationArbitrary,
+  helperShowDelegationActionArbitrary,
+  recommendationArbitrary,
+  recommendationItemArbitrary,
+  recommendationTargetArbitrary,
+} from './testing/recommendation-arbitraries.js';
+import {
   createEvaluationRequestArbitrary,
   evaluationReportWithExtrasArbitrary,
   evaluationRequestAcceptedArbitrary,
@@ -313,6 +322,14 @@ const CONTRACT_ARBITRARIES: Record<ContractName, fc.Arbitrary<unknown>> = {
   HelperAgentChatResponse: helperAgentChatResponseArbitrary,
   RejectCandidateRequest: rejectCandidateRequestArbitrary,
   CandidateDecision: candidateDecisionArbitrary,
+  // Spín agent delegation and recommendations, appended last.
+  HelperDelegateToPlanningAction: helperDelegateToPlanningActionArbitrary,
+  HelperDelegateToEvaluationAction: helperDelegateToEvaluationActionArbitrary,
+  HelperShowDelegationAction: helperShowDelegationActionArbitrary,
+  HelperDelegation: helperDelegationArbitrary,
+  RecommendationTarget: recommendationTargetArbitrary,
+  RecommendationItem: recommendationItemArbitrary,
+  Recommendation: recommendationArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

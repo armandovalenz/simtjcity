@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/recommendations/0/targets/0/crossStreets"
+  ],
+  "fieldCodes": {
+    "/recommendations/0/targets/0/crossStreets": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

@@ -66,8 +66,17 @@ def _pairs(contract: str, doc: object) -> set[tuple[str, str]]:
 
 
 def test_constants_match_the_contract_vocabulary() -> None:
-    assert tuple(HELPER_UI_ACTION_TYPES) == ("highlightTransitRoutes", "reviewScenarioProposal")
-    assert tuple(HELPER_AGENT_UI_ACTION_TYPES) == ("highlightTransitRoutes", "proposeScenarioEdit")
+    assert tuple(HELPER_UI_ACTION_TYPES) == (
+        "highlightTransitRoutes",
+        "reviewScenarioProposal",
+        "showDelegation",
+    )
+    assert tuple(HELPER_AGENT_UI_ACTION_TYPES) == (
+        "highlightTransitRoutes",
+        "proposeScenarioEdit",
+        "delegateToPlanning",
+        "delegateToEvaluation",
+    )
     assert tuple(HELPER_PROPOSAL_FAILURES) == (
         "PROPOSAL_NOT_ALLOWED",
         "PROPOSAL_STALE",

@@ -9,15 +9,25 @@ import { useContext, useEffect, useRef, type ReactElement } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
 import { ConfirmDialog, useT } from '../../../shared';
 import { demandDraftDirty, hasUnsavedChanges, zoneDraftDirty } from './editor-state';
-import { useAvailability, useEditorState } from './store';
+import { useAvailability, useEditorStore } from './store';
 export { setBeforeUnloadListener } from './before-unload';
 
 function BlockerDialog(): ReactElement {
   const t = useT();
-  const state = useEditorState();
+  const store = useEditorStore();
   const availability = useAvailability();
-  const dirty = guardDirty(state, availability['zones.save'], availability['od.cells']);
-  const blocker = useBlocker(dirty);
+  const availabilityRef = useRef(availability);
+  availabilityRef.current = availability;
+  // The blocker reads the store at navigation time, not the last rendered flag. A successful save
+  // clears the dirty state and navigates to the new versionId in the same dispatch, before React
+  // re-renders; a render-time boolean would still say "dirty" and block the save's own navigation.
+  const blocker = useBlocker(() =>
+    guardDirty(
+      store.getState(),
+      availabilityRef.current['zones.save'],
+      availabilityRef.current['od.cells'],
+    ),
+  );
   const stayRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (blocker.state === 'blocked') stayRef.current?.focus();

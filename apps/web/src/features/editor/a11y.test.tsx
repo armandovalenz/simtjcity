@@ -161,7 +161,7 @@ describe('Feature: 2d-editor axe in jsdom, serious and critical (task 19.3)', ()
 
   it('the Proposal_Review_Panel with a candidate listed', async () => {
     const user = userEvent.setup();
-    renderEditor({ scene: planningScene([ADDING]) }, capture.spoken);
+    renderEditor({ proposalPanel: true, scene: planningScene([ADDING]) }, capture.spoken);
     await user.click(await screen.findByRole('button', { name: 'Ask for AI suggestions' }));
     await screen.findByRole('button', { name: 'Preview' });
     await expectNoSeriousViolations();

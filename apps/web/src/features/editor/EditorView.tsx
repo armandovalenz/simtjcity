@@ -31,6 +31,7 @@ import { NetworkViewPanel } from './panels/NetworkViewPanel';
 import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
 import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
+import { SHOW_PLANNING_PROPOSAL_PANEL } from './proposals/panel-visibility';
 import { ResultsPlaceholder } from './panels/ResultsPlaceholder';
 import { LatestRunChip } from './run/LatestRunChip';
 import { SimulateControl } from './run/SimulateControl';
@@ -77,8 +78,13 @@ function isTextTarget(target: EventTarget | null): boolean {
     ) !== null
   );
 }
-/** `mapChildren` lets a test mount a probe inside the Map_Provider; production passes nothing. */
-export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): ReactElement {
+interface EditorViewProps {
+  /** Lets a test mount a probe inside the Map_Provider; production passes nothing. */
+  readonly mapChildren?: ReactNode;
+  /** Tests of the Proposal_Review_Panel mount it; production uses `SHOW_PLANNING_PROPOSAL_PANEL`. */
+  readonly showPlanningProposalPanel?: boolean;
+}
+export function EditorView(props: EditorViewProps = {}): ReactElement {
   return (
     <ToolProvider>
       <RouteHighlightProvider>
@@ -89,7 +95,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     </ToolProvider>
   );
 }
-function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactElement {
+function EditorViewBody(props: EditorViewProps): ReactElement {
   const { tool, setTool } = useTool();
   const t = useEditorT();
   const state = useEditorState();
@@ -213,7 +219,10 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
             <Inspector />
             {showTransit ? <TransitRouteEditor /> : null}
             <IssueList />
-            {state.mode === 'version' ? <ProposalReviewPanel /> : null}
+            {state.mode === 'version' &&
+            (props.showPlanningProposalPanel ?? SHOW_PLANNING_PROPOSAL_PANEL) ? (
+              <ProposalReviewPanel />
+            ) : null}
             <RunGateNotice />
             <ConflictDialog />
             <DisclosureLabels />

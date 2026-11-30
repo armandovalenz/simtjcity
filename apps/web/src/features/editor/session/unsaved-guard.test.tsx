@@ -7,6 +7,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  HelperBridgeProvider,
+  createHelperBridge,
+  type HelperBridge,
+} from '../../../shared/helper';
 import { registerLiveRegion } from '../../../shared/a11y/announce';
 import { ApiClientProvider } from '../../../shared/api/use-api-client';
 import { RuntimeConfigProvider } from '../../../shared/config/runtime-config';
@@ -18,9 +23,19 @@ import { LoggerProvider } from '../../../shared/logging/use-logger';
 import { installSessionReader } from '../../../shared/session/active-session';
 import { createSessionStore } from '../../../shared/session/session-store';
 import { EditorView } from '../EditorView';
-import { PROJECT_ID, SCENARIO_ID, USER_SUB, emptyPatchSet } from '../testing/fixtures';
+import {
+  NET_ID,
+  PROJECT_ID,
+  SCENARIO_ID,
+  USER_SUB,
+  emptyPatchSet,
+  must,
+  scenarioVersion,
+} from '../testing/fixtures';
 import {
   captureAnnouncements,
+  errorResult,
+  okResult,
   polyfillDialog,
   scriptedApi,
   stubArtifactFetch,
@@ -53,14 +68,18 @@ const CONFIG = {
   emailSandbox: false,
 } as const;
 
-function mount(role: Role, query: string) {
+function mount(
+  role: Role,
+  query: string,
+  extra: { bridge?: HelperBridge; override?: Scenery['override'] } = {},
+) {
   polyfillDialog();
   const scene: Scenery = {
     patchSet: emptyPatchSet(),
     head: 'v000001',
     versionId: 'v000001',
     saveResponse: null,
-    override: {},
+    override: extra.override ?? {},
   };
   const { reader, writer } = createSessionStore();
   installSessionReader(reader);
@@ -79,7 +98,13 @@ function mount(role: Role, query: string) {
         element: (
           <EditorStoreProvider projectId={PROJECT_ID} route={route}>
             <Link to="/elsewhere">Leave the editor</Link>
-            <EditorView />
+            {extra.bridge === undefined ? (
+              <EditorView />
+            ) : (
+              <HelperBridgeProvider bridge={extra.bridge}>
+                <EditorView />
+              </HelperBridgeProvider>
+            )}
           </EditorStoreProvider>
         ),
       },
@@ -101,7 +126,7 @@ function mount(role: Role, query: string) {
       </RuntimeConfigProvider>
     </I18nProvider>,
   );
-  return { router };
+  return { router, api };
 }
 
 async function editPhase(): Promise<void> {
@@ -164,5 +189,74 @@ describe('Feature: 2d-editor unsaved-changes guard under a data router (11.6, 20
     expect(screen.getByText('Unsaved zone changes')).toBeTruthy();
     await user.click(screen.getByRole('link', { name: 'Leave the editor' }));
     expect(await screen.findByRole('alertdialog', { name: 'Unsaved changes' })).toBeTruthy();
+  });
+  it('a successful save navigates to the new version without a prompt (save, then URL change)', async () => {
+    const user = userEvent.setup();
+    const { router } = mount('simtj-scenario-admin', `scenarioId=${SCENARIO_ID}`);
+    await editPhase();
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('versionId=v000002');
+    });
+    expect(screen.queryByRole('alertdialog', { name: 'Unsaved changes' })).toBeNull();
+    expect(router.state.location.pathname).toBe('/editor');
+    // The save cleared the dirty state: leaving now does not ask either.
+    await user.click(screen.getByRole('link', { name: 'Leave the editor' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/elsewhere');
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+  it('a failed save keeps the prompt for the unsaved edit', async () => {
+    const user = userEvent.setup();
+    const { router } = mount('simtj-scenario-admin', `scenarioId=${SCENARIO_ID}`, {
+      override: { 'versions.create': () => errorResult('INTERNAL_ERROR', { status: 500 }) },
+    });
+    await editPhase();
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    await waitFor(() => {
+      expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
+    });
+    expect(router.state.location.search).not.toContain('versionId=v000002');
+    await user.click(screen.getByRole('link', { name: 'Leave the editor' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Unsaved changes' })).toBeTruthy();
+  });
+  it('a Helper accept (adoptApprovedVersion) navigates to the new head without a prompt', async () => {
+    const bridge = createHelperBridge();
+    const { router } = mount('simtj-scenario-admin', `scenarioId=${SCENARIO_ID}`, {
+      bridge,
+      override: {
+        'proposals.approve': () => okResult(scenarioVersion('v000002', 1), 201),
+      },
+    });
+    await screen.findByRole('option', { name: 'Intersection: b' });
+    const port = must(bridge.proposalPort());
+    const outcome = await port.accept({
+      type: 'reviewScenarioProposal',
+      proposalId: 'prop-test0001',
+      candidateId: 'c1',
+      scenarioId: SCENARIO_ID,
+      sourceScenarioVersionId: 'v000001',
+      networkRevisionId: NET_ID,
+      operations: [
+        {
+          opId: 'op-h1',
+          type: 'SET_SIGNAL_PHASE',
+          junctionId: 'b',
+          phaseId: 'phase-0',
+          durationSeconds: 25,
+        },
+      ],
+      rationale: 'A longer green phase.',
+      assumptions: ['Demand is synthetic.'],
+      requiresUserApproval: true,
+      validated: true,
+      simulated: false,
+    });
+    expect(outcome.kind).toBe('ACCEPTED');
+    await waitFor(() => {
+      expect(router.state.location.search).toContain('versionId=v000002');
+    });
+    expect(screen.queryByRole('alertdialog', { name: 'Unsaved changes' })).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import {
   useT,
 } from '../../../shared';
 import type { ClientError } from '../../../shared';
+import { InProgressIcon } from '../../../shared/icons/InProgressIcon';
 import type { Locale } from '../../../shared/i18n/locale';
 import { evaluationCreate, evaluationGet, evaluationList } from './endpoints';
 import {
@@ -193,7 +194,12 @@ function Panel(props: ReportPanelProps): ReactElement {
           {t('evaluation.requestNotAllowed')}
         </p>
       ) : null}
-      {body.kind === 'inProgress' ? <p className="m-0">{t('evaluation.inProgress')}</p> : null}
+      {body.kind === 'inProgress' ? (
+        <p className="m-0 inline-flex items-center gap-2">
+          <InProgressIcon />
+          {t('evaluation.inProgress')}
+        </p>
+      ) : null}
       {body.kind === 'failed' ? (
         <div
           role="alert"

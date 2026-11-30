@@ -6,6 +6,7 @@
 @import '../a11y/tokens.css';
 @import '../a11y/base.css' layer(base);
 @import '../a11y/spin-panel.css' layer(components);
+@import '../a11y/in-progress.css' layer(components);
 
 @theme inline {
   --color-surface: var(--surface);

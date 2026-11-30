@@ -11,7 +11,9 @@ import { ErrorMessage } from '../../shared/errors/ErrorMessage';
 import { useBusState } from '../../shared/events/use-bus';
 import { useT } from '../../shared/i18n/i18n';
 import { Icon } from '../../shared/icons/Icon';
+import { InProgressIcon } from '../../shared/icons/InProgressIcon';
 import { Banner } from '../../shared/ui';
+import { isInProgress } from '../runs/project-runs-model';
 import { ReplayRunPicker } from '../runs/ReplayRunPicker';
 import { loadReplayParts } from '../features/registry';
 import type { ReplayParts } from '../features/replay-parts';
@@ -114,6 +116,7 @@ function ReplayLayout(
   const succeeded = target?.kind === 'ready' && target.target.status === 'SUCCEEDED';
   // 2D needs a succeeded run. A run known not to have succeeded stays on 3D whatever `?view=` says;
   // while the run is still being read, 2D is held back instead of flashing the 3D scene.
+  const inProgress = target?.kind === 'ready' && isInProgress(target.target.status);
   const notSucceeded = target === null || (target.kind === 'ready' && !succeeded);
   const mode: ReplayViewMode = requested === '2d' && !notSucceeded ? '2d' : '3d';
   const Switch = parts.ViewModeSwitch;
@@ -169,7 +172,7 @@ function ReplayLayout(
               to={livePath(projectId, runId)}
               className="inline-flex items-center gap-1 text-sm"
             >
-              <Icon name="activity" />
+              {inProgress ? <InProgressIcon /> : <Icon name="activity" />}
               {t('projects.runsRunProgress')}
             </Link>
           )}

@@ -5,6 +5,7 @@
 import { useId, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../shared/icons/Icon';
+import { InProgressIcon } from '../../shared/icons/InProgressIcon';
 import type { IconName } from '../../shared/icons/icon-data';
 import { formatDateTime } from '../../shared/i18n/format';
 import { useLocale, useT, type MessageKey } from '../../shared/i18n/i18n';
@@ -187,7 +188,10 @@ export function ProjectRunsList(props: ProjectRunsListProps): ReactElement {
                   </td>
                   <td className={cx(TD, MONO)}>{r.scenarioVersionId}</td>
                   <td className={TD}>
-                    <StatusPill tone={r.status === 'FAILED' ? 'danger' : 'neutral'}>
+                    <StatusPill
+                      tone={r.status === 'FAILED' ? 'danger' : 'neutral'}
+                      inProgress={isInProgress(r.status)}
+                    >
                       {t(`projects.runStatus.${r.status}` as MessageKey)}
                     </StatusPill>
                   </td>
@@ -204,7 +208,11 @@ export function ProjectRunsList(props: ProjectRunsListProps): ReactElement {
                             'no-underline',
                           )}
                         >
-                          <Icon name={ACTION[kind].icon} />
+                          {kind === 'watch' ? (
+                            <InProgressIcon />
+                          ) : (
+                            <Icon name={ACTION[kind].icon} />
+                          )}
                           {t(ACTION[kind].label)}
                           <span className="sr-only"> {r.runId}</span>
                         </Link>

@@ -9,6 +9,7 @@ import { ErrorMessage } from '../../shared/errors/ErrorMessage';
 import { useBusState } from '../../shared/events/use-bus';
 import { useT } from '../../shared/i18n/i18n';
 import { Icon } from '../../shared/icons/Icon';
+import { InProgressIcon } from '../../shared/icons/InProgressIcon';
 import { Banner, cx } from '../../shared/ui';
 import { FeatureRoute } from '../features/FeatureRoute';
 import type { LiveParts } from '../features/live-parts';
@@ -133,10 +134,11 @@ function LiveBody(props: {
           data-testid="live-badge"
           data-kind={kind}
           className={cx(
-            'inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold',
+            'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold',
             BADGE_TONE[kind],
           )}
         >
+          {kind === 'live' ? <InProgressIcon size={14} /> : null}
           {t(BADGE_KEY[kind])}
         </span>
         {waiting ? (

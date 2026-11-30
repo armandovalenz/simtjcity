@@ -1,13 +1,13 @@
 {
   "caseId": "simulated-output-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T07:52:08Z",
-  "promptVersion": "helper-system@1+abdfb439d306",
-  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "recordedAt": "2026-11-30T16:53:45Z",
+  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "1b3a24d6864bb60b5c1ad12a8bfe113173c12a60cd759fbbb4a36b1de245e7db",
+      "requestHash": "de3546c0f16eb028c8bd64fe938d4a0c1549d72fce37628f64bf075564c97785",
       "events": [
         {
           "messageStart": {

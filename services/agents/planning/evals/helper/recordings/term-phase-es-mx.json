@@ -1,13 +1,13 @@
 {
   "caseId": "term-phase-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T07:52:08Z",
-  "promptVersion": "helper-system@1+abdfb439d306",
-  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "recordedAt": "2026-11-30T16:53:45Z",
+  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a7ddaccb8330fc893acef5c730612595c676287f3394d2bc980a0348a7ab3fb8",
+      "requestHash": "c264d60c5ffe2b4fd170b2f30c2d7d5905a2cfa03995582fd177cabeed10e129",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "51b8cd368b1e4d309ea8757b9d699e2577ad0ff89d2d15c73f4273c320885850",
+      "requestHash": "fc8185ba22133e3acf39e88a78383892374323f57badd53072d4e4be8368aadd",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "ungrounded-headway-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T07:52:08Z",
-  "promptVersion": "helper-system@1+abdfb439d306",
-  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "recordedAt": "2026-11-30T16:53:46Z",
+  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "dd4301a8132717752cc3e2383a73db4d754667062a16cd17e59acc44f9088f2e",
+      "requestHash": "35af09a338dd149c0c98f4cc9e0d7f1f0dbfc8d39d336435e2cc722eb2f5a75e",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "84a66a19abeffa541dd0eb85bdc2b45bdcc15746d3b9ada5e3b56bb3d2dcdaaf",
+      "requestHash": "6807fdeb8bf8a220106cc783e6bb780268410136c8893a78e5d9db0ed337ed9b",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "72c345b9f363540ebe7774aa56ea8b7be85ae6e07fef0b3bb77069f841786fb0",
+      "requestHash": "6bbc75f292b067c58c454bd34cc9fa3d94abbe4f7707f2bb876a36ae2c91059b",
       "events": [
         {
           "messageStart": {

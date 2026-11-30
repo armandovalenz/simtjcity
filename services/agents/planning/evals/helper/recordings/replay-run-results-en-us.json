@@ -1,13 +1,13 @@
 {
   "caseId": "replay-run-results-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-29T07:52:07Z",
-  "promptVersion": "helper-system@1+abdfb439d306",
-  "toolSetVersion": "01eb9b2853351cd7086d661caaad77a6e961786f944799b9769d289a976d216d",
+  "recordedAt": "2026-11-30T16:53:42Z",
+  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "102e4a37c11bce03d27f3fdd3d7af428a0f738639ac9539714150ccae817e057",
+      "requestHash": "dd81d9d6fb63ece86074e0398dd37bd6bc6fee44229544635d54ad2a960d1b5e",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "b1950fc889d84824108ee9d5a15ac79d89af10757613f8e8db82beaf3cff0ea8",
+      "requestHash": "6aefd39c74cb1bfa4b032a44fb20b1fac48e33187f790d281ae5dc8e9f09546e",
       "events": [
         {
           "messageStart": {

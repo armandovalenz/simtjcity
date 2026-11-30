@@ -1,0 +1,60 @@
+{
+  "caseId": "proposal-remove-signal-and-phase-en-us",
+  "kind": "proposal",
+  "note": "Refusal: SET_SIGNAL_PHASE at a junction the same draft removes is CONFLICTING_OPERATIONS. No draft, no card.",
+  "request": {
+    "locale": "en-US",
+    "message": "Remove the signal at intersection 14073401563 and set its first phase to 20 seconds",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedSignalIds": [
+        "14073401563"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "propose_scenario_edit",
+      "id": "t1",
+      "input": {
+        "operations": [
+          {
+            "type": "REMOVE_TRAFFIC_SIGNAL",
+            "junctionId": "14073401563"
+          },
+          {
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "14073401563",
+            "phaseId": "phase-0",
+            "durationSeconds": 20
+          }
+        ],
+        "rationale": "Remove the signal and shorten its first phase, as the user asked."
+      }
+    },
+    {
+      "text": "I could not draft both edits together: removing the signal of intersection 14073401563 and changing one of its phases cannot be in the same proposal. Tell me which one to draft."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "noCausalWording": true,
+    "citations": [],
+    "toolsCalled": [
+      "propose_scenario_edit"
+    ],
+    "toolResultContains": [
+      "CONFLICTING_OPERATIONS",
+      "14073401563"
+    ],
+    "replyContainsAny": [
+      "14073401563"
+    ]
+  }
+}

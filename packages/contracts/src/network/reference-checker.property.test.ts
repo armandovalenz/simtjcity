@@ -213,6 +213,9 @@ function targetKey(op: Operation): string {
     case 'UPSERT_TRANSIT_ROUTE':
     case 'REMOVE_TRANSIT_ROUTE':
       return `route:${op.routeId}`;
+    case 'ADD_TRAFFIC_SIGNAL':
+    case 'REMOVE_TRAFFIC_SIGNAL':
+      return `signalProgram:${op.junctionId}`;
   }
 }
 
@@ -269,6 +272,7 @@ function referenceCheck(patchSet: PatchSet, index: NetworkIdIndex): ReferenceErr
   );
   const stopIds = new Set(index.transitStopIds);
   const routeIds = new Set(index.transitRouteIds);
+  const junctionIdSet = new Set(index.junctionIds);
 
   const errors: ReferenceError[] = [];
   patchSet.operations.forEach((op, i) => {
@@ -326,6 +330,28 @@ function referenceCheck(patchSet: PatchSet, index: NetworkIdIndex): ReferenceErr
             opId: op.opId,
             path: referencePointer(i, 'routeId'),
             unresolvedId: op.routeId,
+          });
+        }
+        break;
+      }
+      case 'ADD_TRAFFIC_SIGNAL': {
+        if (!junctionIdSet.has(op.junctionId)) {
+          errors.push({
+            code: 'UNKNOWN_REFERENCE',
+            opId: op.opId,
+            path: referencePointer(i, 'junctionId'),
+            unresolvedId: op.junctionId,
+          });
+        }
+        break;
+      }
+      case 'REMOVE_TRAFFIC_SIGNAL': {
+        if (!phasesByJunction.has(op.junctionId)) {
+          errors.push({
+            code: 'UNKNOWN_REFERENCE',
+            opId: op.opId,
+            path: referencePointer(i, 'junctionId'),
+            unresolvedId: op.junctionId,
           });
         }
         break;

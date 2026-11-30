@@ -5,7 +5,7 @@ approval endpoint, the 2D editor and the planning agent (G1).
 
 - ``operation_target_key(operation)``: the string naming what an operation changes — the
   edge, the junction signal phase, or the transit route (25.1). The parts are joined by
-  U+0000. An operation whose ``type`` is not one of the five known types raises
+  U+0000. An operation whose ``type`` is not one of the seven known types raises
   ``ValueError`` WITHOUT including the operation in the message (so a rejected value never
   leaks), mirroring the TS ``TypeError``.
 - ``merge_candidate_operations(source_operations, candidate_operations)``: the source
@@ -33,6 +33,7 @@ def operation_target_key(operation: Operation) -> str:
     - ``REVERSE_DIRECTION``, ``SET_EDGE_DIRECTION`` → ``edge`` + ``edgeId``
     - ``SET_SIGNAL_PHASE`` → ``signal`` + ``junctionId`` + ``phaseId``
     - ``UPSERT_TRANSIT_ROUTE``, ``REMOVE_TRANSIT_ROUTE`` → ``route`` + ``routeId``
+    - ``ADD_TRAFFIC_SIGNAL``, ``REMOVE_TRAFFIC_SIGNAL`` → ``signalProgram`` + ``junctionId`` (DC-54)
 
     The parts are joined by U+0000, which cannot appear in a SUMO ID, so the join is
     unambiguous. An unknown ``type`` raises ``ValueError`` whose message names no value.
@@ -45,6 +46,8 @@ def operation_target_key(operation: Operation) -> str:
         return f"signal{sep}{operation['junctionId']}{sep}{operation['phaseId']}"
     if op_type in ("UPSERT_TRANSIT_ROUTE", "REMOVE_TRANSIT_ROUTE"):
         return f"route{sep}{operation['routeId']}"
+    if op_type in ("ADD_TRAFFIC_SIGNAL", "REMOVE_TRAFFIC_SIGNAL"):
+        return f"signalProgram{sep}{operation['junctionId']}"
     raise ValueError("unknown operation type")
 
 

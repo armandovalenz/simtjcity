@@ -22,9 +22,10 @@ describe('Feature: 2d-editor', () => {
         ),
         ({ ctx, patchSet, invalid }) => {
           // Reversing needs an edge that is two-way in the Effective_Network; an earlier edit may
-          // have made it one-way, so that rejection is checked from the base state.
-          const current =
-            invalid.reason === 'TWO_WAY_NOT_REVERSIBLE' ? emptyPatchSetFor(ctx) : patchSet;
+          // have made it one-way, so that rejection is checked from the base state. So are the
+          // signal rejections: a pending add or remove would cancel instead of reject.
+          const fromBase = ['TWO_WAY_NOT_REVERSIBLE', 'ALREADY_SIGNALIZED', 'NO_SIGNAL'];
+          const current = fromBase.includes(invalid.reason) ? emptyPatchSetFor(ctx) : patchSet;
           const before = canonicalJson(current);
           const result = applyEdit(ctx, current, invalid.action, counterOpIds());
           expect(result).toEqual({ ok: false, reason: invalid.reason });

@@ -23,7 +23,7 @@ from simtj_contracts.validation import load_json
 
 VALID_DIR = FIXTURES_DIR / "valid"
 
-# The five operation discriminator values (4.7) and the five RunEvent members (11.1),
+# The seven operation discriminator values (4.7, DC-54) and the five RunEvent members (11.1),
 # transcribed from `src/scenario/operations.ts` and `src/run/run-event.ts`. Kept as literals
 # here because the generated Python constants do not export these two tuples.
 OPERATION_TYPES = (
@@ -32,6 +32,8 @@ OPERATION_TYPES = (
     "SET_SIGNAL_PHASE",
     "UPSERT_TRANSIT_ROUTE",
     "REMOVE_TRANSIT_ROUTE",
+    "ADD_TRAFFIC_SIGNAL",
+    "REMOVE_TRAFFIC_SIGNAL",
 )
 RUN_EVENT_TYPES = (
     "run.progress",

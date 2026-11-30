@@ -396,6 +396,9 @@ function refTargetKey(op: Operation): string {
     case 'UPSERT_TRANSIT_ROUTE':
     case 'REMOVE_TRANSIT_ROUTE':
       return `route:${op.routeId}`;
+    case 'ADD_TRAFFIC_SIGNAL':
+    case 'REMOVE_TRAFFIC_SIGNAL':
+      return `signalProgram:${op.junctionId}`;
   }
 }
 

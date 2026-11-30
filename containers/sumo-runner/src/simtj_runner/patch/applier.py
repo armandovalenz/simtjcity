@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET  # noqa: S405 - reading SUMO's own network output
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -20,7 +20,7 @@ import sumolib
 from pydantic import ValidationError
 from simtj_geoprep.roads_model import BaseTransitRoute, StopFeature
 
-from simtj_runner.errors import sumo_failure
+from simtj_runner.errors import sumo_failure, validation_failure
 from simtj_runner.outputs import strip_generated_comment
 from simtj_runner.patch.direction import (
     DIRECTION_OP_TYPES,
@@ -36,6 +36,14 @@ from simtj_runner.patch.id_map import (
 )
 from simtj_runner.patch.plain import PlainFiles, parse_plain, write_plain
 from simtj_runner.patch.signals import tls_programs_for_ops, write_tls_additional
+from simtj_runner.patch.traffic_signals import (
+    SIGNAL_TOPOLOGY_OP_TYPES,
+    apply_signal_topology_ops,
+    check_phase_conflicts,
+    check_signal_topology_ops,
+    read_generated_programs,
+    signal_state_problems,
+)
 from simtj_runner.patch.transit import (
     BusGraph,
     effective_routes,
@@ -76,6 +84,14 @@ REBUILD_OPTIONS: Final[tuple[str, ...]] = (
     "false",
 )
 SIGNAL_OP_TYPE: Final[str] = "SET_SIGNAL_PHASE"
+TRANSIT_OP_TYPES: Final[frozenset[str]] = frozenset(
+    {"UPSERT_TRANSIT_ROUTE", "REMOVE_TRANSIT_ROUTE"}
+)
+# Every operation type the runner implements. Anything else exits 3 (SL-12): an operation that is
+# silently ignored would let a run SUCCEED on a network that lacks the change.
+IMPLEMENTED_OP_TYPES: Final[frozenset[str]] = (
+    DIRECTION_OP_TYPES | SIGNAL_TOPOLOGY_OP_TYPES | TRANSIT_OP_TYPES | {SIGNAL_OP_TYPE}
+)
 _NON_NORMAL_FUNCTIONS: Final[frozenset[str]] = frozenset({"internal", "crossing", "walkingarea"})
 
 
@@ -112,6 +128,8 @@ class NetSummary:
     proj_parameter: str
     edge_ends: Mapping[str, tuple[str, str]]  # non-internal edge id -> (from, to)
     junction_ids: frozenset[str]
+    signalized_junction_ids: frozenset[str] = frozenset()  # non-internal, type traffic_light*
+    program_ids: frozenset[str] = frozenset()  # ids of the tlLogic elements
 
 
 def summarize_net(path: Path) -> NetSummary:
@@ -119,6 +137,8 @@ def summarize_net(path: Path) -> NetSummary:
     offset = proj = ""
     edges: dict[str, tuple[str, str]] = {}
     junctions: set[str] = set()
+    signalized: set[str] = set()
+    programs: set[str] = set()
     for _event, element in ET.iterparse(path, events=("end",)):  # noqa: S314
         tag = element.tag
         if tag == "location":
@@ -134,8 +154,15 @@ def summarize_net(path: Path) -> NetSummary:
         elif tag == "junction":
             if element.attrib.get("type") != "internal":
                 junctions.add(element.attrib["id"])
+                if element.attrib.get("type", "").startswith("traffic_light"):
+                    signalized.add(element.attrib["id"])
             element.clear()
-    return NetSummary(offset, proj, edges, frozenset(junctions))
+        elif tag == "tlLogic":
+            programs.add(element.attrib["id"])
+            element.clear()
+    return NetSummary(
+        offset, proj, edges, frozenset(junctions), frozenset(signalized), frozenset(programs)
+    )
 
 
 @dataclass(frozen=True)
@@ -177,6 +204,8 @@ def _check_candidate(
     base: NetSummary,
     candidate: NetSummary,
     changes: Sequence[IdChange],
+    added_signals: frozenset[str] = frozenset(),
+    removed_signals: frozenset[str] = frozenset(),
 ) -> None:
     """Post-checks of step 4; each failure exits 4 (3.5, 3.6, R-02)."""
     if (candidate.net_offset, candidate.proj_parameter) != (base.net_offset, base.proj_parameter):
@@ -191,6 +220,13 @@ def _check_candidate(
             old_from, old_to = base.edge_ends[change.id]
             if candidate.edge_ends.get(change.id) != (old_to, old_from):
                 raise sumo_failure("CANDIDATE_ID_DRIFT")
+    if signal_state_problems(
+        candidate.signalized_junction_ids,
+        candidate.program_ids,
+        added_signals,
+        removed_signals,
+    ):
+        raise sumo_failure("CANDIDATE_SIGNAL_MISMATCH")
 
 
 def apply_patch_set(
@@ -208,9 +244,13 @@ def apply_patch_set(
     netconvert: NetconvertRunner,
 ) -> PatchResult:
     ops = list(operations)
+    for op in ops:
+        if op.type not in IMPLEMENTED_OP_TYPES:
+            raise validation_failure("OPERATION_UNSUPPORTED", opId=op.op_id)
     direction_ops = [op for op in ops if _is_topology_op(op)]
     signal_ops = [op for op in ops if op.type == SIGNAL_OP_TYPE]
-    transit_ops = [op for op in ops if op.type not in DIRECTION_OP_TYPES | {SIGNAL_OP_TYPE}]
+    topology_signal_ops = [op for op in ops if op.type in SIGNAL_TOPOLOGY_OP_TYPES]
+    transit_ops = [op for op in ops if op.type in TRANSIT_OP_TYPES]
 
     base_net = workdir / "base.net.xml"
     base_net.write_bytes(base_net_bytes)
@@ -220,7 +260,9 @@ def apply_patch_set(
     plain = None
     twins: dict[str, str] = {}
 
-    if direction_ops or signal_ops:
+    added_signals: frozenset[str] = frozenset()
+    removed_signals: frozenset[str] = frozenset()
+    if direction_ops or signal_ops or topology_signal_ops:
         plain_dir = workdir / "plain"
         plain_dir.mkdir(exist_ok=True)
         netconvert(plain_export_args(base_net, plain_dir / "base"))
@@ -235,8 +277,16 @@ def apply_patch_set(
         )
         plain = parse_plain(exported)
         twins = find_twins(plain)
+        check_phase_conflicts(topology_signal_ops, signal_ops)
         edited, direction_changes = apply_direction_ops(plain, direction_ops, twins)
-        if direction_changes:
+        signal_changes: list[IdChange] = []
+        if topology_signal_ops:
+            # Validated against the base network, applied to the direction-edited one (SL-13).
+            check_signal_topology_ops(plain, topology_signal_ops)
+            topology = apply_signal_topology_ops(edited, topology_signal_ops)
+            edited, signal_changes = topology.plain, topology.changes
+            added_signals, removed_signals = topology.added, topology.removed
+        if direction_changes or signal_changes:
             files = write_plain(edited)
             prefix = plain_dir / "cand"
             (plain_dir / "cand.nod.xml").write_bytes(files.nod)
@@ -250,10 +300,17 @@ def apply_patch_set(
             # without removing it two applications of one patch set would differ (3.8).
             candidate_net.write_bytes(strip_generated_comment(candidate_net.read_bytes()))
             changes.extend(direction_changes)
+            changes.extend(signal_changes)
             rebuilt = True
 
     if rebuilt:
-        _check_candidate(summarize_net(base_net), summarize_net(candidate_net), changes)
+        _check_candidate(
+            summarize_net(base_net),
+            summarize_net(candidate_net),
+            changes,
+            added_signals,
+            removed_signals,
+        )
     else:
         candidate_net.write_bytes(base_net_bytes)
 
@@ -261,7 +318,13 @@ def apply_patch_set(
     if signal_ops:
         assert plain is not None
         regenerated = affected_junctions(plain, direction_ops, twins) if direction_ops else {}
-        programs = tls_programs_for_ops(plain, signal_ops, regenerated)
+        lookup = plain
+        if added_signals:
+            # SL-15: phase-<i> of an added signal resolves against the program netconvert
+            # generated in the rebuild, by the same rule as for a base program (SL-11).
+            generated = read_generated_programs(candidate_net, added_signals)
+            lookup = replace(plain, tl_logics=(*plain.tl_logics, *generated))
+        programs = tls_programs_for_ops(lookup, signal_ops, regenerated)
         if programs:
             tls_path = workdir / "tls.add.xml"
             tls_path.write_bytes(write_tls_additional(programs))

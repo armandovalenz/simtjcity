@@ -1,5 +1,5 @@
 // Patch set operation schemas (Requirements 7, 8; design "Scenario, patch set,
-// version", RF-03). The five operation shapes a patch set and a planning
+// version", RF-03). The seven operation shapes a patch set and a planning
 // candidate carry, as a discriminated union on `type`:
 //
 // - `REVERSE_DIRECTION` (7.1): invert the traffic direction of `edgeId`.
@@ -8,6 +8,9 @@
 // - `SET_SIGNAL_PHASE` (7.3): set the duration of one signal phase of a junction.
 // - `UPSERT_TRANSIT_ROUTE` (8.1): create or replace a bus route.
 // - `REMOVE_TRANSIT_ROUTE` (8.5): remove a transit route.
+// - `ADD_TRAFFIC_SIGNAL` (DC-54): add a traffic signal at a junction that has none
+//   in the base network revision; it takes SUMO's default tlLogic program.
+// - `REMOVE_TRAFFIC_SIGNAL` (DC-54): remove the traffic signal of a junction.
 //
 // `expectedEdgeRevision` (7.4, where present) is a `sha256:<64 hex>` checksum.
 // Signal phase duration (7.3, 7.5) and headway (8.4) use the named bounds. The
@@ -20,13 +23,15 @@ import { Sha256ChecksumSchema } from '../primitives/checksum.js';
 import { ID_SCHEMAS, SumoIdSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 
-/** The five operation discriminator values (4.7). */
+/** The seven operation discriminator values (4.7, DC-54). */
 export const OPERATION_TYPES = [
   'REVERSE_DIRECTION',
   'SET_EDGE_DIRECTION',
   'SET_SIGNAL_PHASE',
   'UPSERT_TRANSIT_ROUTE',
   'REMOVE_TRANSIT_ROUTE',
+  'ADD_TRAFFIC_SIGNAL',
+  'REMOVE_TRAFFIC_SIGNAL',
 ] as const;
 
 export type OperationType = (typeof OPERATION_TYPES)[number];
@@ -138,6 +143,29 @@ export const RemoveTransitRouteSchema = z.strictObject({
 export type RemoveTransitRouteOperation = z.infer<typeof RemoveTransitRouteSchema>;
 
 /**
+ * `ADD_TRAFFIC_SIGNAL` (DC-54): add a traffic signal at junction `junctionId`,
+ * using SUMO's default tlLogic program for that junction. Phase durations are
+ * edited afterward with `SET_SIGNAL_PHASE`. That the junction has no signal in
+ * the base network revision is checked by scenario-engine, not by this schema.
+ */
+export const AddTrafficSignalSchema = z.strictObject({
+  opId: OpIdSchema,
+  type: z.literal('ADD_TRAFFIC_SIGNAL'),
+  junctionId: SumoIdSchema,
+});
+export type AddTrafficSignalOperation = z.infer<typeof AddTrafficSignalSchema>;
+/**
+ * `REMOVE_TRAFFIC_SIGNAL` (DC-54): remove the traffic signal (the tlLogic) of
+ * junction `junctionId`. A `SET_SIGNAL_PHASE` operation for the same junction is
+ * then invalid; scenario-engine rejects it.
+ */
+export const RemoveTrafficSignalSchema = z.strictObject({
+  opId: OpIdSchema,
+  type: z.literal('REMOVE_TRAFFIC_SIGNAL'),
+  junctionId: SumoIdSchema,
+});
+export type RemoveTrafficSignalOperation = z.infer<typeof RemoveTrafficSignalSchema>;
+/**
  * The operation union (4.7), discriminated on `type`. An unknown `type` fails the
  * discriminator and the adapter reports INVALID_ENUM at `<element>/type`, naming
  * the operation index. The generator emits `discriminator: { propertyName }`.
@@ -148,6 +176,8 @@ export const OperationSchema = z.discriminatedUnion('type', [
   SetSignalPhaseSchema,
   UpsertTransitRouteSchema,
   RemoveTransitRouteSchema,
+  AddTrafficSignalSchema,
+  RemoveTrafficSignalSchema,
 ]);
 
 export type Operation = z.infer<typeof OperationSchema>;

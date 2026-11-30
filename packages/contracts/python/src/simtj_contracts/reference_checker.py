@@ -104,6 +104,7 @@ def _check_operation(
     phase_ids_by_junction: Mapping[object, frozenset[object]],
     transit_stop_ids: frozenset[object],
     transit_route_ids: frozenset[object],
+    junction_ids: frozenset[object],
     errors: list[ReferenceError],
 ) -> None:
     """Resolves one operation's targets, appending one ``UNKNOWN_REFERENCE`` per unresolved
@@ -180,6 +181,21 @@ def _check_operation(
             )
         return
 
+    if op_type in ("ADD_TRAFFIC_SIGNAL", "REMOVE_TRAFFIC_SIGNAL"):
+        junction_id = _field(operation, "junctionId", "junction_id")
+        # ADD: the junction must exist (whether it already has a signal is a scenario-engine
+        # rule, DC-54). REMOVE: the junction must be signalized.
+        known = junction_ids if op_type == "ADD_TRAFFIC_SIGNAL" else phase_ids_by_junction
+        if junction_id not in known:
+            errors.append(
+                ReferenceError(
+                    "UNKNOWN_REFERENCE",
+                    op_id=op_id,  # type: ignore[arg-type]
+                    path=_operation_pointer(index, "junctionId"),
+                    unresolved_id=junction_id,  # type: ignore[arg-type]
+                )
+            )
+        return
     # Exhaustive: every member of the operation union is handled above. An unknown type is a
     # programmer error; the message names no value, mirroring the TS ``TypeError``.
     raise ValueError("unknown operation type")
@@ -222,6 +238,7 @@ def check_patch_set_references(patch_set: object, index: object) -> list[Referen
     transit_stop_ids = frozenset(_field(index, "transitStopIds", "transit_stop_ids"))  # type: ignore[arg-type]
     transit_route_ids = frozenset(_field(index, "transitRouteIds", "transit_route_ids"))  # type: ignore[arg-type]
 
+    junction_ids = frozenset(_field(index, "junctionIds", "junction_ids"))  # type: ignore[arg-type]
     operations = _field(patch_set, "operations", "operations")
     errors: list[ReferenceError] = []
     for operation_index, operation in enumerate(operations):  # type: ignore[arg-type]
@@ -232,6 +249,7 @@ def check_patch_set_references(patch_set: object, index: object) -> list[Referen
             phase_ids_by_junction,
             transit_stop_ids,
             transit_route_ids,
+            junction_ids,
             errors,
         )
     return errors

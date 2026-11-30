@@ -219,3 +219,11 @@ def upsert_route_op(
 
 def remove_route_op(op_id: str, route_id: str) -> dict[str, Any]:
     return {"opId": op_id, "type": "REMOVE_TRANSIT_ROUTE", "routeId": route_id}
+
+
+def signal_topology_op(op_id: str, junction_id: str, *, add: bool) -> dict[str, Any]:
+    return {
+        "opId": op_id,
+        "type": "ADD_TRAFFIC_SIGNAL" if add else "REMOVE_TRAFFIC_SIGNAL",
+        "junctionId": junction_id,
+    }

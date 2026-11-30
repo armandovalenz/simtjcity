@@ -62,6 +62,9 @@ function operationPointer(index: number, ...segments: (string | number)[]): stri
  * - `UPSERT_TRANSIT_ROUTE`: each `stopIds[k]` ∈ `transitStopIds`, in order. A new
  *   `routeId` is allowed, because this is an upsert.
  * - `REMOVE_TRANSIT_ROUTE`: `routeId` ∈ `transitRouteIds`.
+ * - `ADD_TRAFFIC_SIGNAL`: `junctionId` ∈ `junctionIds`. Whether the junction already
+ *   has a signal is a scenario-engine rule, not checked here (DC-54).
+ * - `REMOVE_TRAFFIC_SIGNAL`: `junctionId` ∈ the signalized junctions.
  */
 function checkOperation(
   operation: Operation,
@@ -70,6 +73,7 @@ function checkOperation(
   phaseIdsByJunction: ReadonlyMap<string, ReadonlySet<string>>,
   transitStopIds: ReadonlySet<string>,
   transitRouteIds: ReadonlySet<string>,
+  junctionIds: ReadonlySet<string>,
   errors: ReferenceError[],
 ): void {
   switch (operation.type) {
@@ -134,6 +138,29 @@ function checkOperation(
       }
       return;
     }
+    case 'ADD_TRAFFIC_SIGNAL': {
+      // The junction must exist. That it has no signal yet is checked by scenario-engine.
+      if (!junctionIds.has(operation.junctionId)) {
+        errors.push({
+          code: 'UNKNOWN_REFERENCE',
+          opId: operation.opId,
+          path: operationPointer(index, 'junctionId'),
+          unresolvedId: operation.junctionId,
+        });
+      }
+      return;
+    }
+    case 'REMOVE_TRAFFIC_SIGNAL': {
+      if (!phaseIdsByJunction.has(operation.junctionId)) {
+        errors.push({
+          code: 'UNKNOWN_REFERENCE',
+          opId: operation.opId,
+          path: operationPointer(index, 'junctionId'),
+          unresolvedId: operation.junctionId,
+        });
+      }
+      return;
+    }
     default: {
       // Exhaustive: every member of the operation union is handled above.
       operation satisfies never;
@@ -175,6 +202,7 @@ export function checkPatchSetReferences(
   );
   const transitStopIds = new Set(index.transitStopIds);
   const transitRouteIds = new Set(index.transitRouteIds);
+  const junctionIds = new Set(index.junctionIds);
 
   const errors: ReferenceError[] = [];
   patchSet.operations.forEach((operation, operationIndex) => {
@@ -185,6 +213,7 @@ export function checkPatchSetReferences(
       phaseIdsByJunction,
       transitStopIds,
       transitRouteIds,
+      junctionIds,
       errors,
     );
   });

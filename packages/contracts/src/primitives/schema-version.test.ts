@@ -14,8 +14,10 @@ describe('schemaVersion', () => {
     // NetworkRevisionManifest 1.1.0 adds the optional `sidewalks` artifact role (DC-46);
     // ConversionSettings and IdMapping 1.1.0 add the transit stop catalog provenance (DC-48).
     // PlanningProposal 1.1.0 adds `origin` and makes `goal` optional for Helper proposals (DC-55).
+    // PatchSet 1.1.0 adds the ADD_TRAFFIC_SIGNAL and REMOVE_TRAFFIC_SIGNAL operation types (DC-56).
     expect(raised).toEqual([
       ['NetworkRevisionManifest', '1.1.0'],
+      ['PatchSet', '1.1.0'],
       ['PlanningProposal', '1.1.0'],
       ['ConversionSettings', '1.1.0'],
       ['IdMapping', '1.1.0'],
@@ -44,8 +46,8 @@ describe('schemaVersion', () => {
   it('schemaVersionField accepts readable versions only', () => {
     const field = schemaVersionField('PatchSet');
     expect(field.safeParse('1.0.0').success).toBe(true);
-    expect(field.safeParse('1.0.7').success).toBe(true);
-    for (const bad of ['1.1.0', '2.0.0', '1.0', '1.0.01', '01.0.0']) {
+    expect(field.safeParse('1.1.0').success).toBe(true);
+    for (const bad of ['1.2.0', '2.0.0', '1.0', '1.0.01', '01.0.0']) {
       expect(field.safeParse(bad).success).toBe(false);
     }
   });

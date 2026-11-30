@@ -31,6 +31,7 @@ describe('Feature: 2d-editor', () => {
           // Model: the last value the sequence chose for each target.
           const direction = new Map<string, Direction>();
           const phase = new Map<string, number>();
+          const signalized = new Map<string, boolean>();
           for (const info of ctx.edges.values()) {
             if (info.canonicalEdgeId === info.edgeId)
               direction.set(info.edgeId, info.baseDirection);
@@ -46,6 +47,20 @@ describe('Feature: 2d-editor', () => {
             if (action.kind === 'setDirection') direction.set(action.edgeId, action.direction);
             if (action.kind === 'reverseDirection') {
               direction.set(action.edgeId, opposite(direction.get(action.edgeId) ?? 'TWO_WAY'));
+            }
+            if (action.kind === 'removeSignal') {
+              // A removal drops the junction's phase edits and its phases.
+              for (const key of [...phase.keys()]) {
+                if (key.startsWith(`${action.junctionId}\u0000`)) phase.delete(key);
+              }
+              signalized.set(action.junctionId, false);
+            }
+            if (action.kind === 'addSignal') {
+              signalized.set(action.junctionId, true);
+              // Cancelling a removal returns the base phases.
+              for (const p of ctx.junctions.get(action.junctionId)?.phases ?? []) {
+                phase.set(`${action.junctionId}\u0000${p.phaseId}`, p.durationSeconds);
+              }
             }
             if (action.kind === 'setSignalPhase') {
               phase.set(`${action.junctionId}\u0000${action.phaseId}`, action.durationSeconds);
@@ -70,6 +85,19 @@ describe('Feature: 2d-editor', () => {
                 ?.phases.find((p) => p.phaseId === op.phaseId);
               expect(op.durationSeconds).not.toBe(base?.durationSeconds);
             }
+            if (op.type === 'ADD_TRAFFIC_SIGNAL') {
+              expect(ctx.junctions.get(op.junctionId)?.signalized).toBe(false);
+            }
+            if (op.type === 'REMOVE_TRAFFIC_SIGNAL') {
+              expect(ctx.junctions.get(op.junctionId)?.signalized).toBe(true);
+              // No phase edit survives next to a removal.
+              expect(
+                current.operations.some(
+                  (other) =>
+                    other.type === 'SET_SIGNAL_PHASE' && other.junctionId === op.junctionId,
+                ),
+              ).toBe(false);
+            }
             if (op.type === 'UPSERT_TRANSIT_ROUTE') {
               const base = ctx.baseTransitRoutes.get(op.routeId);
               if (base !== undefined) {
@@ -92,6 +120,9 @@ describe('Feature: 2d-editor', () => {
           const effective = applyPatchSet(ctx, current);
           for (const [edgeId, expected] of direction) {
             expect(effective.direction.get(edgeId)).toBe(expected);
+          }
+          for (const [junctionId, expected] of signalized) {
+            expect(effective.signalized.has(junctionId)).toBe(expected);
           }
           for (const [key, expected] of phase) {
             const [junctionId = '', phaseId = ''] = key.split('\u0000');

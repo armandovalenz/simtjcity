@@ -138,6 +138,8 @@ export function featureIdsOf(operation: Operation): string[] {
     case 'REVERSE_DIRECTION':
       return [operation.edgeId];
     case 'SET_SIGNAL_PHASE':
+    case 'ADD_TRAFFIC_SIGNAL':
+    case 'REMOVE_TRAFFIC_SIGNAL':
       return [operation.junctionId];
     case 'UPSERT_TRANSIT_ROUTE':
       return [operation.routeId, ...operation.stopIds];

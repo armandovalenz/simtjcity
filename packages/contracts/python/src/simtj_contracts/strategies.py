@@ -77,6 +77,8 @@ def operations(draw: st.DrawFn, index: int = 0) -> dict[str, Any]:
                 "SET_SIGNAL_PHASE",
                 "UPSERT_TRANSIT_ROUTE",
                 "REMOVE_TRANSIT_ROUTE",
+                "ADD_TRAFFIC_SIGNAL",
+                "REMOVE_TRAFFIC_SIGNAL",
             )
         )
     )
@@ -95,6 +97,8 @@ def operations(draw: st.DrawFn, index: int = 0) -> dict[str, Any]:
             "phaseId": draw(sumo_ids(8)),
             "durationSeconds": draw(st.integers(1, 120)),
         }
+    if kind in ("ADD_TRAFFIC_SIGNAL", "REMOVE_TRAFFIC_SIGNAL"):
+        return {"opId": op_id, "type": kind, "junctionId": target}
     if kind == "REMOVE_TRANSIT_ROUTE":
         return {"opId": op_id, "type": kind, "routeId": target}
     stop_count = draw(st.integers(2, min(8, MAX_STOPS_PER_ROUTE)))

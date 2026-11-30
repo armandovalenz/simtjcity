@@ -64,6 +64,22 @@ TEMPLATES: Final[dict[str, str]] = {
     "SIGNAL_TARGET_UNKNOWN": (
         "Signal operation {opId} targets an unknown phase at intersection {junctionId}."
     ),
+    "SIGNAL_CONFLICT/REMOVED": (
+        "Signal operation {opId} targets intersection {junctionId}, whose traffic signal "
+        "is removed by operation {otherOpId}."
+    ),
+    "SIGNAL_CONFLICT/TOPOLOGY": (
+        "Signal operations {opId} and {otherOpId} both change whether intersection "
+        "{junctionId} has a traffic signal."
+    ),
+    "SIGNAL_TARGET_INVALID": (
+        "Traffic signal operation {opId} cannot be applied at intersection {junctionId}."
+    ),
+    "SIGNAL_CLUSTER_UNSUPPORTED": (
+        "Traffic signal operation {opId} targets intersection {junctionId}, which is part of "
+        "a joined signal that cannot be removed in part."
+    ),
+    "OPERATION_UNSUPPORTED": "Operation {opId} has a type that the simulation does not support.",
     "UNROUTABLE_OVER_LIMIT": (
         "Too many demand trips are unroutable: {unroutable} of {requested} requested "
         "({routed} routed)."
@@ -79,6 +95,9 @@ TEMPLATES: Final[dict[str, str]] = {
     "CANDIDATE_LOCATION_CHANGED": "The rebuilt road network changed its projection or offset.",
     "CANDIDATE_ID_DRIFT": (
         "The rebuilt road network has road segments that the patch set does not explain."
+    ),
+    "CANDIDATE_SIGNAL_MISMATCH": (
+        "The rebuilt road network does not have the traffic signals the patch set asks for."
     ),
     "SUMO_FAILED": "The simulation stopped with an error.",
     "NO_ARRIVALS": "No vehicle reached its destination before the run ended.",

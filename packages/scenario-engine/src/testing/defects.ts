@@ -134,6 +134,20 @@ function unknownReferences(ctx: NetworkContext): fc.Arbitrary<Defect>[] {
       expected: { code: 'UNKNOWN_REFERENCE', opId: 'op-d1', affectedIds: ['ghost-junction'] },
     }),
     fc.constant<Defect>({
+      kind: 'add signal at an unknown junction',
+      patchSet: patchSetOf(ctx, [
+        { opId: 'op-d1', type: 'ADD_TRAFFIC_SIGNAL', junctionId: 'ghost-junction' },
+      ]),
+      expected: { code: 'UNKNOWN_REFERENCE', opId: 'op-d1', affectedIds: ['ghost-junction'] },
+    }),
+    fc.constant<Defect>({
+      kind: 'remove signal at an unknown junction',
+      patchSet: patchSetOf(ctx, [
+        { opId: 'op-d1', type: 'REMOVE_TRAFFIC_SIGNAL', junctionId: 'ghost-junction' },
+      ]),
+      expected: { code: 'UNKNOWN_REFERENCE', opId: 'op-d1', affectedIds: ['ghost-junction'] },
+    }),
+    fc.constant<Defect>({
       kind: 'unknown route',
       patchSet: patchSetOf(ctx, [
         { opId: 'op-d1', type: 'REMOVE_TRANSIT_ROUTE', routeId: 'route-ghost000' },
@@ -173,6 +187,7 @@ function unknownReferences(ctx: NetworkContext): fc.Arbitrary<Defect>[] {
 
 function invalidTargets(ctx: NetworkContext): fc.Arbitrary<Defect>[] {
   const unsignalized = [...ctx.junctions.values()].filter((j) => !j.signalized);
+  const signalizedJunctions = [...ctx.junctions.values()].filter((j) => j.signalized);
   const twinSides = [...ctx.edges.values()].filter((e) => e.canonicalEdgeId !== e.edgeId);
   const baseTwoWay = canonicalEdges(ctx).filter((e) => e.baseDirection === 'TWO_WAY');
   const decoyed = canonicalEdges(ctx).filter(
@@ -182,6 +197,46 @@ function invalidTargets(ctx: NetworkContext): fc.Arbitrary<Defect>[] {
     ...fromPick(unsignalized, (junction) => ({
       kind: 'signal on an unsignalized junction',
       patchSet: patchSetOf(ctx, [
+        {
+          opId: 'op-d1',
+          type: 'SET_SIGNAL_PHASE',
+          junctionId: junction.junctionId,
+          phaseId: 'phase-0',
+          durationSeconds: 20,
+        },
+      ]),
+      expected: {
+        code: 'INVALID_OPERATION_TARGET' as const,
+        opId: 'op-d1',
+        affectedIds: [junction.junctionId],
+      },
+    })),
+    ...fromPick(signalizedJunctions, (junction) => ({
+      kind: 'add signal at a base signalized junction',
+      patchSet: patchSetOf(ctx, [
+        { opId: 'op-d1', type: 'ADD_TRAFFIC_SIGNAL', junctionId: junction.junctionId },
+      ]),
+      expected: {
+        code: 'INVALID_OPERATION_TARGET' as const,
+        opId: 'op-d1',
+        affectedIds: [junction.junctionId],
+      },
+    })),
+    ...fromPick(unsignalized, (junction) => ({
+      kind: 'remove signal at a base unsignalized junction',
+      patchSet: patchSetOf(ctx, [
+        { opId: 'op-d1', type: 'REMOVE_TRAFFIC_SIGNAL', junctionId: junction.junctionId },
+      ]),
+      expected: {
+        code: 'INVALID_OPERATION_TARGET' as const,
+        opId: 'op-d1',
+        affectedIds: [junction.junctionId],
+      },
+    })),
+    ...fromPick(unsignalized, (junction) => ({
+      kind: 'phase edit at a junction added in the same patch set',
+      patchSet: patchSetOf(ctx, [
+        { opId: 'op-d2', type: 'ADD_TRAFFIC_SIGNAL', junctionId: junction.junctionId },
         {
           opId: 'op-d1',
           type: 'SET_SIGNAL_PHASE',
@@ -247,26 +302,49 @@ function conflicts(ctx: NetworkContext): fc.Arbitrary<Defect>[] {
       if (phase !== undefined) pairs.push({ edge, junctionId, phaseId: phase.phaseId });
     }
   }
-  return fromPick(pairs, ({ edge, junctionId, phaseId }) => ({
-    kind: 'signal edit at an end junction of a changed edge',
+  const removable = [...ctx.junctions.values()].filter((j) => j.signalized && j.phases.length > 0);
+  const removeConflicts = fromPick(removable, (junction) => ({
+    kind: 'phase edit at a junction whose signal is removed',
     patchSet: patchSetOf(ctx, [
-      edge.baseDirection === 'ONE_WAY_FORWARD'
-        ? { opId: 'op-d2', type: 'REVERSE_DIRECTION', edgeId: edge.edgeId }
-        : {
-            opId: 'op-d2',
-            type: 'SET_EDGE_DIRECTION',
-            edgeId: edge.edgeId,
-            direction: 'ONE_WAY_FORWARD',
-          },
-      { opId: 'op-d1', type: 'SET_SIGNAL_PHASE', junctionId, phaseId, durationSeconds: 20 },
+      { opId: 'op-d2', type: 'REMOVE_TRAFFIC_SIGNAL', junctionId: junction.junctionId },
+      {
+        opId: 'op-d1',
+        type: 'SET_SIGNAL_PHASE',
+        junctionId: junction.junctionId,
+        phaseId: junction.phases[0]?.phaseId ?? 'phase-0',
+        durationSeconds: 20,
+      },
     ]),
     expected: {
       code: 'CONFLICTING_OPERATIONS' as const,
       opId: 'op-d1',
       relatedOpIds: ['op-d2'],
-      affectedIds: [junctionId, edge.edgeId],
+      affectedIds: [junction.junctionId],
     },
   }));
+  return [
+    ...removeConflicts,
+    ...fromPick(pairs, ({ edge, junctionId, phaseId }) => ({
+      kind: 'signal edit at an end junction of a changed edge',
+      patchSet: patchSetOf(ctx, [
+        edge.baseDirection === 'ONE_WAY_FORWARD'
+          ? { opId: 'op-d2', type: 'REVERSE_DIRECTION', edgeId: edge.edgeId }
+          : {
+              opId: 'op-d2',
+              type: 'SET_EDGE_DIRECTION',
+              edgeId: edge.edgeId,
+              direction: 'ONE_WAY_FORWARD',
+            },
+        { opId: 'op-d1', type: 'SET_SIGNAL_PHASE', junctionId, phaseId, durationSeconds: 20 },
+      ]),
+      expected: {
+        code: 'CONFLICTING_OPERATIONS' as const,
+        opId: 'op-d1',
+        relatedOpIds: ['op-d2'],
+        affectedIds: [junctionId, edge.edgeId],
+      },
+    })),
+  ];
 }
 
 function cycleOutOfRange(ctx: NetworkContext): fc.Arbitrary<Defect>[] {

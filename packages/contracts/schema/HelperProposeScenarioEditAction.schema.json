@@ -288,6 +288,58 @@
               "routeId"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "junctionId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "opId": {
+                "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "ADD_TRAFFIC_SIGNAL",
+                "type": "string"
+              }
+            },
+            "required": [
+              "opId",
+              "type",
+              "junctionId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "junctionId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "opId": {
+                "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "REMOVE_TRAFFIC_SIGNAL",
+                "type": "string"
+              }
+            },
+            "required": [
+              "opId",
+              "type",
+              "junctionId"
+            ],
+            "type": "object"
           }
         ]
       },

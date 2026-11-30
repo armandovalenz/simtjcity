@@ -1,0 +1,9 @@
+{
+  "code": "CONFLICTING_OPERATIONS",
+  "paths": ["/operations/1"],
+  "fieldCodes": {
+    "/operations/1": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["4.8", "25.2"],
+  "refinements": ["RF-02"]
+}

@@ -1207,13 +1207,27 @@ export const removeTransitRouteOperationArbitrary = fc.record({
   routeId: sumoIdArbitrary,
 });
 
-/** Any operation of the five-member union (4.7). */
+/** An `ADD_TRAFFIC_SIGNAL` operation (DC-54). */
+export const addTrafficSignalOperationArbitrary = fc.record({
+  opId: opIdArbitrary,
+  type: fc.constant('ADD_TRAFFIC_SIGNAL' as const),
+  junctionId: sumoIdArbitrary,
+});
+/** A `REMOVE_TRAFFIC_SIGNAL` operation (DC-54). */
+export const removeTrafficSignalOperationArbitrary = fc.record({
+  opId: opIdArbitrary,
+  type: fc.constant('REMOVE_TRAFFIC_SIGNAL' as const),
+  junctionId: sumoIdArbitrary,
+});
+/** Any operation of the seven-member union (4.7, DC-54). */
 export const operationArbitrary = fc.oneof(
   reverseDirectionOperationArbitrary,
   setEdgeDirectionOperationArbitrary,
   setSignalPhaseOperationArbitrary,
   upsertTransitRouteOperationArbitrary,
   removeTransitRouteOperationArbitrary,
+  addTrafficSignalOperationArbitrary,
+  removeTrafficSignalOperationArbitrary,
 );
 
 /**
@@ -1234,6 +1248,9 @@ const distinctOperationsArbitrary: fc.Arbitrary<unknown[]> = fc
       }
       if (type === 'SET_SIGNAL_PHASE') {
         return { ...base, junctionId: `j${String(index)}`, phaseId: `p${String(index)}` };
+      }
+      if (type === 'ADD_TRAFFIC_SIGNAL' || type === 'REMOVE_TRAFFIC_SIGNAL') {
+        return { ...base, junctionId: `j${String(index)}` };
       }
       return { ...base, routeId: `r${String(index)}` };
     }),
@@ -2220,6 +2237,9 @@ function candidateOperationsArbitrary(candidateSeed: number): fc.Arbitrary<unkno
       }
       if (type === 'SET_SIGNAL_PHASE') {
         return { ...base, junctionId: `j${tag}`, phaseId: `p${tag}` };
+      }
+      if (type === 'ADD_TRAFFIC_SIGNAL' || type === 'REMOVE_TRAFFIC_SIGNAL') {
+        return { ...base, junctionId: `j${tag}` };
       }
       return { ...base, routeId: `r${tag}` };
     }),

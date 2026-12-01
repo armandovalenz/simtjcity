@@ -894,6 +894,10 @@ class CreatePlanningRequest(ContractModel):
     locale: Literal["es-MX", "en-US"]
     note: Annotated[str | MISSING, Field(max_length=500)] = MISSING
     scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    source_request_id: Annotated[
+        str | MISSING,
+        Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]
@@ -5883,6 +5887,10 @@ class PlanningProposal(ContractModel):
             pattern="^1\\.(0|1|2)\\.(0|[1-9][0-9]*)$",
         ),
     ]
+    source_request_id: Annotated[
+        str | MISSING,
+        Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]
@@ -6180,6 +6188,10 @@ class Proposal(ContractModel):
             pattern="^1\\.(0|1|2)\\.(0|[1-9][0-9]*)$",
         ),
     ]
+    source_request_id: Annotated[
+        str | MISSING,
+        Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]

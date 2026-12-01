@@ -2053,3 +2053,11 @@ durations (`SET_SIGNAL_PHASE`) on a junction that already had a signal.
 - **Not in this change.** The three recommendation routes and their request and view schemas
   (task 4a.1a), the DynamoDB key design (4a.1b) and the `UNRESOLVED_TARGET` guard reason in the
   evaluation agent (3a.2) follow in their own tasks.
+- **`sourceRequestId` on the proposal (task 4a.4).** Requirement 17 asks for the source request id
+  on the new version. `ScenarioVersion.createdBy` already names the approved `proposalId`, so the
+  smallest change is one optional `PlanningProposal.sourceRequestId`, set by the server from the
+  stored `Recommendation` record, plus the same optional field on `CreatePlanningRequest` so the
+  Helper_API can pass it. `ScenarioVersion` stays unchanged, so no stored version or fixture
+  changes. The field joins `PlanningProposal` `1.2.0`, which is not released, so there is no
+  further version bump. The version change note and `origin` do not exist on `ScenarioVersion`, so
+  nothing existing could carry the id.

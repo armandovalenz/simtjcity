@@ -456,6 +456,11 @@ chat contracts are views and carry no `schemaVersion` (DC-9).
   `RecommendationTarget`s). MINOR: a 1.1.x proposal still parses. A reader built before this change
   rejects a stored `targets` as undeclared, so the Helper_API must not write a candidate with
   `targets` until its readers are rebuilt.
+- **PlanningProposal** — optional `sourceRequestId` (`req-`), the request a stored recommendation
+  came from (task 4a.4). Set by the server. No further bump: `1.2.0` is not released yet, so the
+  field joins it. **CreatePlanningRequest** (request, no `schemaVersion`) gains the same optional
+  field, which the Helper_API sets and the planning worker copies into the proposal. Same reader
+  rule as `targets`.
 - **EvaluationReport** — optional `recommendationTargets` (same shape and cap), the places the
   `recommendation` text names. `recommendation` stays a string. MINOR: a 1.0.x report still parses.
   Same reader rule as above. Announced in the `ai-evaluation-agent` Request Register.

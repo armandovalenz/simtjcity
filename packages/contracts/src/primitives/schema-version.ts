@@ -63,7 +63,8 @@ const INITIAL_SCHEMA_VERSION: SemVer = '1.0.0';
  * `NetworkRevisionManifest` 1.1.0 adds the optional `sidewalks` artifact role (DC-46).
  * `ConversionSettings` and `IdMapping` 1.1.0 add the transit stop catalog provenance (DC-48).
  * `PlanningProposal` 1.1.0 adds `origin` and makes `goal` optional for Helper proposals (DC-55).
- * `PlanningProposal` 1.2.0 adds optional candidate `targets` (spin-agent-delegation).
+ * `PlanningProposal` 1.2.0 adds optional candidate `targets` and optional `sourceRequestId`
+ * (spin-agent-delegation).
  * `EvaluationReport` 1.1.0 adds optional `recommendationTargets` (spin-agent-delegation).
  * `PatchSet` 1.1.0 adds the `ADD_TRAFFIC_SIGNAL` and `REMOVE_TRAFFIC_SIGNAL` operation types (DC-56).
  */

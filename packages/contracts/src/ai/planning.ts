@@ -103,6 +103,12 @@ const PlanningProposalBaseSchema = z.strictObject({
   origin: ProposalOriginSchema.optional(),
   /** DC-33: the language of the rationale, assumptions and risks. */
   locale: PlanningLocaleSchema.optional(),
+  /**
+   * spin-agent-delegation 4a.4: the request whose stored recommendation this plan was made from.
+   * Set by the server, never by the model. The approved version names the proposal in
+   * `createdBy.proposalId`, so this id reaches the version through it.
+   */
+  sourceRequestId: ID_SCHEMAS.req.optional(),
   correlationId: UuidSchema,
   createdAt: UtcTimestampSchema,
 });
@@ -207,6 +213,11 @@ export const CreatePlanningRequestSchema = z.strictObject({
   goal: PlanningGoalSchema,
   locale: PlanningLocaleSchema,
   note: boundedString('MAX_PLANNING_NOTE_LENGTH').optional(),
+  /**
+   * The request a stored recommendation came from. Sent by the Helper_API only, when it creates
+   * a scenario from a stored recommendation; the proposal carries it as `sourceRequestId`.
+   */
+  sourceRequestId: ID_SCHEMAS.req.optional(),
 });
 
 export type CreatePlanningRequest = z.infer<typeof CreatePlanningRequestSchema>;

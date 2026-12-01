@@ -170,6 +170,31 @@ describe('Helper proposal actions (17.5, 17.11, 17.18)', () => {
   });
 });
 
+describe('sourceRequestId (spin-agent-delegation 4a.4)', () => {
+  it('a proposal and a planning request accept a req- source request id, and need none', () => {
+    expect(fieldPairs('PlanningProposal', PLANNING_PROPOSAL())).toEqual([]);
+    expect(
+      fieldPairs('PlanningProposal', { ...PLANNING_PROPOSAL(), sourceRequestId: 'req-001' }),
+    ).toEqual([]);
+    const request = {
+      scenarioId: 'scn-001',
+      areaId: 'area-001',
+      sourceScenarioVersionId: 'v000001',
+      goal: 'reduce_travel_time',
+      locale: 'es-MX',
+    };
+    expect(fieldPairs('CreatePlanningRequest', request)).toEqual([]);
+    expect(fieldPairs('CreatePlanningRequest', { ...request, sourceRequestId: 'req-001' })).toEqual(
+      [],
+    );
+  });
+  it('rejects a source request id that is not a request id', () => {
+    expect(
+      fieldPairs('PlanningProposal', { ...PLANNING_PROPOSAL(), sourceRequestId: 'rec-001' }),
+    ).toEqual([['/sourceRequestId', 'INVALID_FORMAT']]);
+  });
+});
+
 describe('PlanningProposal origin (17.10, 17.55)', () => {
   it('a proposal stored before DC-55 (1.0.0, no origin, with goal) still parses', () => {
     const stored = { ...PLANNING_PROPOSAL(), schemaVersion: '1.0.0', goal: 'reduce_travel_time' };

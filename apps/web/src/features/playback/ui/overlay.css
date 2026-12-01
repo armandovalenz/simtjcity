@@ -27,3 +27,22 @@
     backdrop-filter: none;
   }
 }
+/* Horizon haze over the top of the pitched map (SceneHaze). Same colour as HAZE_COLOR in
+   terrain/atmosphere.ts; a test keeps the two equal. Static: no transition, so nothing flashes. */
+.simtj-haze {
+  --simtj-haze-color: #e3ebf3;
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--simtj-haze-color) 55%, transparent),
+    transparent
+  );
+  height: 28%;
+}
+.simtj-haze[data-haze='soft'] {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--simtj-haze-color) 32%, transparent),
+    transparent
+  );
+  height: 18%;
+}

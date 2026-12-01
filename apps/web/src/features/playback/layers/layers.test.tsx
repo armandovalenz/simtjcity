@@ -309,3 +309,66 @@ describe('CongestionSwitch', () => {
     expect(within(sw).getByText('Off')).toBeTruthy();
   });
 });
+describe('building layer with a MapTiler-style basemap', () => {
+  // Shape of MapTiler Streets: one vector source, a flat `Building` fill, a `Building 3D` extrusion
+  // that only appears from zoom 15, and labels above. Hand-written, not the paid style.
+  const MAPTILER = {
+    version: 8,
+    sources: { maptiler_planet: { type: 'vector', url: 'https://tiles.invalid/planet.json' } },
+    layers: [
+      BG,
+      {
+        id: 'Building',
+        type: 'fill',
+        source: 'maptiler_planet',
+        'source-layer': 'building',
+        minzoom: 13,
+      },
+      {
+        id: 'Building 3D',
+        type: 'fill-extrusion',
+        source: 'maptiler_planet',
+        'source-layer': 'building',
+        minzoom: 15,
+        paint: { 'fill-extrusion-height': ['get', 'render_height'] },
+      },
+      {
+        id: 'Road labels',
+        type: 'symbol',
+        source: 'maptiler_planet',
+        'source-layer': 'transportation_name',
+      },
+    ],
+  } as unknown as StyleSpecification;
+  it('finds the source, the 3D layer to hide and the first label to sit under', () => {
+    expect(findBuildingSpec(MAPTILER)).toMatchObject({
+      source: 'maptiler_planet',
+      sourceLayer: 'building',
+      heightExpr: ['get', 'render_height'],
+      beforeId: 'Road labels',
+      hideIds: ['Building 3D'],
+    });
+  });
+  it('adds an extrusion with no zoom limits, so it shows at every replay zoom', () => {
+    const map = new FakeStyleMap();
+    const spec = findBuildingSpec(MAPTILER) as NonNullable<ReturnType<typeof findBuildingSpec>>;
+    mountBuildingLayer(map, spec);
+    const added = map.layers.find((l) => l.id === LAYER_IDS.buildings);
+    expect(added?.spec).not.toHaveProperty('minzoom');
+    expect(added?.spec).not.toHaveProperty('maxzoom');
+    expect(added?.spec).toMatchObject({ paint: { 'fill-extrusion-opacity': 0.85 } });
+  });
+  it('mounts and unmounts repeatedly, as the Buildings switch does, leaving the style as found', () => {
+    const map = new FakeStyleMap();
+    map.addLayer({ id: 'Building 3D', type: 'fill-extrusion' });
+    const spec = findBuildingSpec(MAPTILER) as NonNullable<ReturnType<typeof findBuildingSpec>>;
+    for (let i = 0; i < 3; i += 1) {
+      const off = mountBuildingLayer(map, spec);
+      expect(map.layers.map((l) => l.id)).toContain(LAYER_IDS.buildings);
+      expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('none');
+      off();
+      expect(map.layers.map((l) => l.id)).toEqual(['Building 3D']);
+      expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('visible');
+    }
+  });
+});

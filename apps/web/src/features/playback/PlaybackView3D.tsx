@@ -54,6 +54,7 @@ import {
 } from './pedestrians/PedestrianLabel';
 import { PedestrianToggle } from './pedestrians/PedestrianToggle';
 import { PlaybackLoadingGate } from './loading/PlaybackLoadingGate';
+import { SceneHaze } from './terrain/SceneHaze';
 import type { ChunkProgress } from './chunks/chunk-loader';
 import { useCongestionOn } from './layers/congestion-default';
 import type { ModelsState } from './layers/vehicle-layer';
@@ -570,6 +571,7 @@ function PlaybackScene3D(): ReactElement {
   // --- Map handle, shared-view exit (1.5) and "Reload 3D view" (PB-9) ---
   const mapRef = useRef<MlMap | null>(null);
   const [mapHandle, setMapHandle] = useState<MlMap | null>(null);
+  const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'failed' | null>(null);
   const anchorHost = useMemo(
     () =>
       mapHandle === null
@@ -632,6 +634,11 @@ function PlaybackScene3D(): ReactElement {
     hidden: 0,
   });
   const [terrainOn, setTerrainOn] = useState(false);
+  // The Road_Guard counts of the last frame, for the status chip.
+  const readFrameCounts = useCallback(
+    () => ({ total: statsRef.current.total, hidden: statsRef.current.hidden }),
+    [],
+  );
   // SUMO scene facts for the summary (3d-sumo-scene 17.1), published by SceneModule.
   const [sceneFacts, setSceneFacts] = useState<SceneSummaryScene | null>(null);
   const [shownLimit, setShownLimit] = useState<number | null>(null);
@@ -867,9 +874,12 @@ function PlaybackScene3D(): ReactElement {
               loaderVersion={loaderVersion}
               chunkCount={session.results?.manifest.trajectoryKeys.length ?? 0}
               clock={clock}
-              active={replayActive && session.replay === 'ready'}
+              active={replayActive}
+              map={mapHandle}
+              mapLoading={mapStatus === 'loading'}
+              guardLoading={vm.layers.has('vehicles') && roadIndex === null && !guardBuildFailed}
+              frame={readFrameCounts}
               overlayVisible={loadingOverlayVisible}
-              reducedMotion={motion.effective}
             />
           </StatusChips>
           <FloatingPanel
@@ -945,11 +955,13 @@ function PlaybackScene3D(): ReactElement {
                 correlationId={correlationId}
                 sampleIntervalSeconds={sampleInterval}
                 waitingChunkIndex={waitingChunk}
+                onMapStatus={setMapStatus}
                 onMap={(m) => {
                   mapRef.current = m;
                   setMapHandle(m);
                 }}
                 onBuildingsAvailable={setBuildings}
+                buildingsOn={sceneSwitches.buildings}
                 onTerrainChange={setTerrainOn}
                 onFrameStats={(s) => {
                   statsRef.current = {
@@ -987,6 +999,7 @@ function PlaybackScene3D(): ReactElement {
                 statsRef={statsRef}
                 onSummary={setSceneFacts}
                 onSwitchesChange={setSceneSwitches}
+                buildingsAvailable={buildings !== false}
                 onSignals={setSignals}
                 slots={{ switches: switchesSlot, legend: legendSlot, notices: noticesSlot }}
               />
@@ -1004,6 +1017,7 @@ function PlaybackScene3D(): ReactElement {
                 />
               ) : null}
             </MapProvider>
+            <SceneHaze map={mapHandle} />
           </div>
           {showControls ? (
             <FloatingPanel

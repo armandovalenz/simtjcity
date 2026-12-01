@@ -21,6 +21,7 @@ import { ReplaySessionProvider } from '../replay/ReplaySessionProvider';
 import { Replay2DLayer } from './Replay2DLayer';
 import { ReplayDisclosure } from './ReplayDisclosure';
 import { ReplayLegend } from './ReplayLegend';
+import { ReplayStatusChip } from './ReplayStatusChip';
 import { ViewModeSwitch } from './ViewModeSwitch';
 vi.mock('../../../shared/map/maplibre', async () => {
   const { FakeMap: Fake } = await import('../testing/fake-map');
@@ -190,5 +191,44 @@ describe('ViewModeSwitch', () => {
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     expect(spy).toHaveBeenCalledTimes(2);
     expect(spy).toHaveBeenLastCalledWith(translateReplay('en-US', 'viewAnnounce3d'));
+  });
+});
+
+describe('ReplayStatusChip', () => {
+  const chipView: ViewFn = (p) => (
+    <ReplaySessionProvider projectId={p.projectId} runId={FAKE_RUN_ID} role={p.role} deps={p.deps}>
+      <MapProvider>
+        <Replay2DLayer />
+      </MapProvider>
+      <ReplayStatusChip />
+      <ReplayControls />
+    </ReplaySessionProvider>
+  );
+  it('keeps one polite status region and says why no vehicle shows, then clears on a seek', async () => {
+    renderPlayback({ role: 'simtj-admin', locale: 'en-US', view: chipView });
+    await settle();
+    const region = screen.getByTestId('vehicle-data-status');
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    // The fake run's only car exists from 25 s; the playhead starts at 0 s.
+    expect(region.textContent).toBe('No vehicles at this time');
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '50' } });
+    await settle();
+    expect(region.textContent).toBe('');
+  });
+  it('speaks Spanish in es-MX', async () => {
+    renderPlayback({ role: 'simtj-admin', locale: 'es-MX', view: chipView });
+    await settle();
+    expect(screen.getByTestId('vehicle-data-status').textContent).toBe(
+      'No hay vehículos en este momento',
+    );
+  });
+  it('says nothing for a run that cannot be replayed', async () => {
+    renderPlayback({
+      role: 'simtj-admin',
+      run: { status: 'RUNNING', resultManifestS3Key: undefined, runFingerprint: undefined },
+      view: chipView,
+    });
+    await settle();
+    expect(screen.getByTestId('vehicle-data-status').textContent).toBe('');
   });
 });

@@ -414,12 +414,14 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
   await page.getByRole('button', { name: 'Play' }).waitFor({ state: 'visible' });
   await expect.poll(() => loaded.length, { timeout: 60_000 }).toBeGreaterThan(0);
 
+  // Terrain is on by default when the source exists, so set the state the scenario wants.
+  const terrainButton = page.getByRole('button', { name: 'Terrain' });
+  const wantPressed = scenario.terrain === 'on' ? 'true' : 'false';
+  if ((await terrainButton.getAttribute('aria-pressed')) !== wantPressed) {
+    await terrainButton.click();
+  }
+  await expect(terrainButton).toHaveAttribute('aria-pressed', wantPressed);
   if (scenario.terrain === 'on') {
-    await page.getByRole('button', { name: 'Terrain' }).click();
-    await expect(page.getByRole('button', { name: 'Terrain' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
     await page.waitForTimeout(5000); // DEM tiles and the first resample
   }
 

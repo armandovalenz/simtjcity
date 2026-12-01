@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { TERRAIN_SOURCE_ID } from '../../../shared';
 import { createRecordingLogger } from '../../../shared/logging/testing';
@@ -8,6 +11,7 @@ import {
   LIGHT_SPEC,
   SKY_SPEC,
   mountAtmosphere,
+  HAZE_COLOR,
   mountHillshade,
   type AtmosphereMap,
   type HillshadeMap,
@@ -24,6 +28,26 @@ describe('mountAtmosphere', () => {
     off();
     expect(map.setSky).toHaveBeenLastCalledWith(sky);
     expect(map.setLight).toHaveBeenLastCalledWith(light);
+  });
+
+  it('applies sky and light again after a style reload, and stops listening on cleanup', () => {
+    const listeners = new Set<() => void>();
+    const map = {
+      setSky: vi.fn(),
+      getSky: () => undefined,
+      setLight: vi.fn(),
+      getLight: () => undefined,
+      on: (_t: 'style.load', l: () => void) => listeners.add(l),
+      off: (_t: 'style.load', l: () => void) => listeners.delete(l),
+    };
+    const off = mountAtmosphere(map);
+    expect(map.setSky).toHaveBeenCalledTimes(1);
+    for (const l of listeners) l();
+    expect(map.setSky).toHaveBeenCalledTimes(2);
+    expect(map.setSky).toHaveBeenLastCalledWith(SKY_SPEC);
+    expect(map.setLight).toHaveBeenLastCalledWith(LIGHT_SPEC);
+    off();
+    expect(listeners.size).toBe(0);
   });
 
   it('restores the default light when the style had none', () => {
@@ -241,5 +265,20 @@ describe('mountHillshade', () => {
     expect(() => {
       off();
     }).not.toThrow();
+  });
+});
+
+describe('fog and horizon values', () => {
+  it('uses one haze colour for horizon and fog, and a fog that starts nearer than the default', () => {
+    expect(SKY_SPEC['horizon-color']).toBe(HAZE_COLOR);
+    expect(SKY_SPEC['fog-color']).toBe(HAZE_COLOR);
+    expect(SKY_SPEC['fog-ground-blend']).toBeLessThan(0.5);
+  });
+  it('keeps the overlay stylesheet colour equal to HAZE_COLOR', () => {
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../ui/overlay.css'),
+      'utf8',
+    );
+    expect(css.toLowerCase()).toContain(`--simtj-haze-color: ${HAZE_COLOR.toLowerCase()}`);
   });
 });

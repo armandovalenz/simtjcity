@@ -85,7 +85,11 @@ export interface SceneLayersProps {
   sampleIntervalSeconds: number;
   waitingChunkIndex: number | null;
   onMap: (map: MlMap | null) => void;
+  /** The Map_Provider's status, for the status chip: the map is not ready while its style and first tiles load. */
+  onMapStatus?: (status: 'loading' | 'ready' | 'failed' | null) => void;
   onBuildingsAvailable: (available: boolean) => void;
+  /** The Buildings switch of the Scene layers list (on by default); needs `vm.layers` to have 'buildings'. */
+  buildingsOn: boolean;
   onTerrainChange: (on: boolean) => void;
   onFrameStats: (stats: FrameStats) => void;
   onShownLimit: (limit: number | null) => void;
@@ -161,6 +165,13 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const [terrainState, setTerrainState] = useState<'unavailable' | 'off' | 'on' | 'failed'>('off');
   const [attribution, setAttribution] = useState<string | null>(null);
 
+  useEffect(() => {
+    p.onMapStatus?.(status);
+    return () => {
+      latest.current.onMapStatus?.(null);
+    };
+  }, [status]);
+
   // Hand the map to the parent so the exit write (1.5) runs before the Map_Provider removes it.
   useEffect(() => {
     p.onMap(ready ? map : null);
@@ -178,20 +189,37 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     latest.current.onBuildingsAvailable(spec !== null);
   }, [ready, map]);
 
+  // `getStyle()` is undefined while a style swap is in flight; no symbol layer is known then.
   const firstSymbolId = (m: MlMap): string | undefined =>
-    m.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    (m.getStyle() as ReturnType<MlMap['getStyle']> | undefined)?.layers.find(
+      (l) => l.type === 'symbol',
+    )?.id;
 
   // Buildings.
-  const wantBuildings = p.vm.layers.has('buildings');
+  const wantBuildings = p.vm.layers.has('buildings') && p.buildingsOn;
   useEffect(() => {
     if (!ready || buildingSpec === null || !wantBuildings) return undefined;
-    return mountBuildingLayer(map, buildingSpec);
+    let unmount = mountBuildingLayer(map, buildingSpec);
+    // A style reload drops the layer; mount it again against the new style.
+    const onStyleLoad = (): void => {
+      if (map.getLayer(LAYER_IDS.buildings) !== undefined) return;
+      const next = findBuildingSpec(map.getStyle());
+      if (next !== null) unmount = mountBuildingLayer(map, next);
+    };
+    map.on('style.load', onStyleLoad);
+    return () => {
+      map.off('style.load', onStyleLoad);
+      unmount();
+    };
   }, [ready, map, buildingSpec, wantBuildings]);
 
-  // Sky and light for the pitched view (visual only, best effort).
+  // Sky, fog, light and haze for the pitched view (visual only, best effort).
   useEffect(() => {
     if (!ready) return undefined;
-    return mountAtmosphere(map, p.logger);
+    const offAtmosphere = mountAtmosphere(map, p.logger);
+    return () => {
+      offAtmosphere();
+    };
   }, [ready, map, p.logger]);
 
   // The selection ring follows the controller's selection (27.2). A function, not a hook, so the
@@ -354,6 +382,9 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       setAttribution(on ? (source?.attribution ?? null) : null);
       map.triggerRepaint();
     });
+    // Terrain and its hillshade are on by default whenever the terrain source exists; the toggle
+    // turns them off. With no source (`unavailable`) this does nothing and the toggle says so.
+    controller.setOn(true);
     const onData = (e: object): void => {
       if ('sourceId' in e && e.sourceId === TERRAIN_SOURCE_ID) {
         vehicleRef.current?.invalidate();

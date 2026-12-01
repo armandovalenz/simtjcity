@@ -116,26 +116,10 @@ describe('Feature: 3d-playback, terrain surface over the real SUMO baseline', ()
       return renderedVehicles(layer, origin);
     };
 
-    // Terrain off (default): every base height is 0 (14.11).
+    // Terrain is on by default when the source exists: the toggle is pressed and the map has it.
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
     // Bounded wait on the observable condition (the baseline chunk decoded and instances written);
     // the 1 s default is too short on a loaded CI runner.
-    await waitFor(
-      () => {
-        expect(seekAndRender(1000).length).toBeGreaterThan(20);
-      },
-      { timeout: 30_000, interval: 250 },
-    );
-    expect(seekAndRender(1000).every((v) => v.heightMeters === 0)).toBe(true);
-
-    // Terrain on.
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    await act(async () => {
-      fireEvent.click(toggle);
-      await Promise.resolve();
-    });
-    expect(screen.getByRole('button', { name: 'Terrain' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
     await waitFor(
       () => {
         expect(map.getTerrain()).not.toBeNull();

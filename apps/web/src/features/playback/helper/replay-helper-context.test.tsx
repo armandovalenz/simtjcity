@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSimulationClock, type SimulationClock } from '@simtj/playback';
 import { HELPER_PLAYBACK_LAYERS } from '@simtj/contracts';
 import { HelperChatRequestSchema } from '@simtj/contracts';
+import { DEFAULT_SWITCHES } from '../scene/SceneControls';
 import { createSelectionController } from '../selection/selection-controller';
 import { useClearSelectionOnUnmount } from '../selection/use-clear-on-unmount';
 import {
@@ -53,6 +54,23 @@ const ALL_OFF = {
   pedestrians: false,
 };
 
+describe('toHelperLayers and the Buildings switch', () => {
+  it('never reports buildings: HELPER_PLAYBACK_LAYERS is a closed set without it', () => {
+    expect((HELPER_PLAYBACK_LAYERS as readonly string[]).includes('buildings')).toBe(false);
+    // The view spreads its scene switches (buildings included) into the layer state.
+    const state = {
+      sceneEnabled: true,
+      ...DEFAULT_SWITCHES,
+      congestion: true,
+      pedestrians: true,
+    };
+    const layers = toHelperLayers(state);
+    expect(layers as string[]).not.toContain('buildings');
+    expect(layers).toEqual([...HELPER_PLAYBACK_LAYERS]);
+    const off = { ...state, buildings: false };
+    expect(toHelperLayers(off)).toEqual(layers);
+  });
+});
 describe('toHelperLayers', () => {
   it('maps the scene switches, congestion and pedestrians to DC-52 ids in contract order', () => {
     expect(toHelperLayers({ ...ALL_OFF, lanes: true, signals: true, congestion: true })).toEqual([

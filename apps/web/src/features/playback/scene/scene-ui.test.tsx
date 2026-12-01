@@ -46,11 +46,12 @@ const quiet: SceneNotesModel = {
 };
 
 describe('SceneControls', () => {
-  it('has three labeled switches, on by default, reachable by keyboard (17.2)', () => {
+  it('has four labeled switches, on by default, reachable by keyboard (17.2)', () => {
     const onChange = vi.fn();
     renderIn('en-US', <SceneControls switches={DEFAULT_SWITCHES} onChange={onChange} />);
     const switches = screen.getAllByRole('switch');
-    expect(switches.map((s) => (s as HTMLInputElement).checked)).toEqual([true, true, true]);
+    expect(switches.map((s) => (s as HTMLInputElement).checked)).toEqual([true, true, true, true]);
+    expect(screen.getByRole('switch', { name: 'Buildings' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Lanes and markings' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Direction arrows' })).toBeTruthy();
     const signals = screen.getByRole('switch', { name: 'Traffic signals' });
@@ -59,6 +60,19 @@ describe('SceneControls', () => {
     fireEvent.click(signals);
     expect(onChange).toHaveBeenCalledWith('signals', false);
     expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('switch', { name: 'Buildings' }));
+    expect(onChange).toHaveBeenLastCalledWith('buildings', false);
+  });
+  it('lists only the requested switches', () => {
+    renderIn(
+      'en-US',
+      <SceneControls switches={DEFAULT_SWITCHES} only={['buildings']} onChange={vi.fn()} />,
+    );
+    expect(
+      screen
+        .getAllByRole('switch')
+        .map((s) => s.getAttribute('aria-label') ?? s.parentElement?.textContent),
+    ).toEqual(['Buildings']);
   });
 
   it('labels the switches in es-MX and disables one with nothing to show', () => {
@@ -67,6 +81,7 @@ describe('SceneControls', () => {
       <SceneControls switches={DEFAULT_SWITCHES} disabled={{ signals: true }} onChange={vi.fn()} />,
     );
     expect(screen.getByRole('switch', { name: 'Carriles y marcas' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Edificios' })).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Semáforos' }).disabled).toBe(true);
   });
 });

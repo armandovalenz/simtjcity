@@ -26,6 +26,8 @@ export interface ReplayParts {
   readonly ReplayControls: ComponentType;
   readonly ReplayLegend: ComponentType;
   readonly ReplayDisclosure: ComponentType;
+  /** Non-blocking aria-live chip (2D only): loading vehicles, none at this time. Takes no props. */
+  readonly ReplayStatusChip: ComponentType;
   readonly ViewModeSwitch: ComponentType<ViewModeSwitchProps>;
   readonly SumoNetworkView: ComponentType<SumoNetworkViewProps & { readonly children?: ReactNode }>;
 }

@@ -1,8 +1,11 @@
-// "Loading vehicles…" pill and the "No vehicles at this time" hint (Requirement 29.1). Reads the
-// chunk loader's state at the clock time, through the pure `vehicleDataStatus`, so a seek into a
-// chunk that is not decoded yet shows a pill instead of an empty road. It covers later chunk gaps
-// only: while the Loading_Overlay (Requirement 26) is up the pill is suppressed, so the two never
-// show together. A failed load is not shown here; the replay failure path already says so.
+// The replay status chip: "Loading the 3D scene…", "Loading vehicles…", "No vehicles at this time"
+// and "Vehicles hidden: off-road or broken trajectory" (Requirement 29.1, extended). Reads the chunk
+// loader's state at the clock time, through the pure `vehicleDataStatus`, the map's own loaded state
+// and the Road_Guard counts, then asks the pure `sceneStatus` which one is true right now. A seek
+// into a chunk that is not decoded yet shows the loading chip instead of an empty road. While the
+// Loading_Overlay (Requirement 26) is up its vehicle states are suppressed, so the two never say the
+// same thing; the map-loading state stays, because the overlay does not cover tiles. A
+// failed load is not shown here; the replay failure path already says so.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   createInterpolator,
@@ -14,9 +17,12 @@ import {
   type VehicleState,
 } from '@simtj/playback';
 import type { ChunkLoader } from '../chunks/chunk-loader';
-import { Spinner } from '../loading/LoadingOverlay';
-import { useOverlayT } from './overlay-catalog';
+import type { Map as MlMap } from 'maplibre-gl';
+import { InProgressIcon } from '../../../shared/icons';
+import { useOverlayT, type OverlayKey } from './overlay-catalog';
+import { isLoadingStatus, sceneStatus, type SceneStatus } from './scene-status';
 import { useDelayedFlag } from './use-delayed-flag';
+import { useMapBusy } from './use-map-settled';
 /** The pill appears after this long in `loading`, so a quick load never flashes it. */
 export const VEHICLE_LOADING_DELAY_MS = 300;
 /** How often the status is re-read while the clock runs (a seek or a chunk change reads at once). */
@@ -31,7 +37,14 @@ export interface VehicleDataIndicatorProps {
   active: boolean;
   /** The Loading_Overlay is up: it owns the first load. */
   overlayVisible: boolean;
-  reducedMotion: boolean;
+  /** The map, to know whether its style, tiles, terrain and buildings are still loading. */
+  map?: MlMap | null;
+  /** The Map_Provider has not reported the map ready yet (its style and first tiles load). */
+  mapLoading?: boolean;
+  /** The Road_Guard index is still being built (and has not failed). */
+  guardLoading?: boolean;
+  /** Vehicles active and hidden by the Road_Guard at the last frame; `null` before the first. */
+  frame?: () => { total: number; hidden: number } | null;
   /** Test seam; defaults to `VEHICLE_LOADING_DELAY_MS`. */
   delayMs?: number;
 }
@@ -90,27 +103,74 @@ function useVehicleDataStatus(
   }, [loader, clock, active, loaderVersion, chunkCount]);
   return status;
 }
+const TEXT: Record<Exclude<SceneStatus, 'none'>, OverlayKey> = {
+  sceneLoading: 'ui.scene.loading',
+  vehiclesLoading: 'ui.vehicles.loading',
+  noVehiclesAtTime: 'ui.vehicles.empty',
+  vehiclesHiddenByGuard: 'ui.vehicles.hiddenByGuard',
+};
+const TESTID: Record<Exclude<SceneStatus, 'none'>, string> = {
+  sceneLoading: 'scene-loading-pill',
+  vehiclesLoading: 'vehicle-loading-pill',
+  noVehiclesAtTime: 'vehicle-empty-hint',
+  vehiclesHiddenByGuard: 'vehicle-hidden-hint',
+};
+
+/** The Road_Guard counts of the last frame, re-read on the status poll. */
+function useFrameCounts(
+  frame: VehicleDataIndicatorProps['frame'],
+  active: boolean,
+): { total: number; hidden: number } | null {
+  const [counts, setCounts] = useState<{ total: number; hidden: number } | null>(null);
+  useEffect(() => {
+    if (frame === undefined || !active) {
+      setCounts(null);
+      return undefined;
+    }
+    const read = (): void => {
+      const next = frame();
+      setCounts((prev) =>
+        prev?.total === next?.total && prev?.hidden === next?.hidden ? prev : next,
+      );
+    };
+    read();
+    const poll = setInterval(read, VEHICLE_STATUS_POLL_MS);
+    return () => {
+      clearInterval(poll);
+    };
+  }, [frame, active]);
+  return counts;
+}
+
 export function VehicleDataIndicator(p: VehicleDataIndicatorProps): ReactElement | null {
   const ot = useOverlayT();
-  const status = useVehicleDataStatus(p);
-  const loading = status === 'loading' && !p.overlayVisible;
-  const showLoading = useDelayedFlag(loading, p.delayMs ?? VEHICLE_LOADING_DELAY_MS);
-  const showEmpty = status === 'empty' && !p.overlayVisible;
+  const vehicleData = useVehicleDataStatus(p);
+  const mapBusy = useMapBusy(p.map ?? null);
+  const counts = useFrameCounts(p.frame, p.active);
+  const status = sceneStatus({
+    sceneLoading: mapBusy || p.mapLoading === true,
+    vehiclesExpected: p.active,
+    guardLoading: p.guardLoading === true,
+    vehicleData,
+    guardedActive: counts?.total ?? null,
+    hiddenByGuard: counts?.hidden ?? null,
+    overlayVisible: p.overlayVisible,
+  });
+  const loading = isLoadingStatus(status);
+  const delayed = useDelayedFlag(loading, p.delayMs ?? VEHICLE_LOADING_DELAY_MS);
+  const shown = status === 'none' ? null : loading && !delayed ? null : status;
   const pill =
     'simtj-map-card pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-map-overlay-line bg-map-overlay/70 px-2.5 py-1 text-xs font-medium text-on-map-overlay shadow-overlay backdrop-blur-md';
-  // One live region that is always mounted, so a screen reader hears the text when it appears.
+  // One live region that is always mounted, so a screen reader hears the text when it appears. It
+  // speaks on a change of text only, so a status that stays the same is not read again.
   return (
     <span role="status" aria-live="polite" data-testid="vehicle-data-status">
-      {showLoading ? (
-        <span data-testid="vehicle-loading-pill" className={pill}>
-          <Spinner reducedMotion={p.reducedMotion} testId="vehicle-loading-spinner" />
-          {ot('ui.vehicles.loading')}
+      {shown === null ? null : (
+        <span data-testid={TESTID[shown]} data-status={shown} className={pill}>
+          {isLoadingStatus(shown) ? <InProgressIcon size={14} /> : null}
+          {ot(TEXT[shown])}
         </span>
-      ) : showEmpty ? (
-        <span data-testid="vehicle-empty-hint" className={pill}>
-          {ot('ui.vehicles.empty')}
-        </span>
-      ) : null}
+      )}
     </span>
   );
 }

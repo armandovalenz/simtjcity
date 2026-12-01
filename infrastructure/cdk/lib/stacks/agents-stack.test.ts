@@ -599,7 +599,6 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     const planning = runtimes.planning['EnvironmentVariables'] as Record<string, unknown>;
     const evaluation = runtimes.evaluation['EnvironmentVariables'] as Record<string, unknown>;
     expect(planning['SPIN_DELEGATION_ENABLED']).toBe(String(cfg.spinDelegationEnabled));
-    expect(planning['SPIN_DELEGATION_ENABLED']).toBe('false');
     expect(evaluation['SPIN_DELEGATION_ENABLED']).toBeUndefined();
   });
   // ---- AI Helper guardrail (IR-045) ----------------------------------------

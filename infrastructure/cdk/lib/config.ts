@@ -185,7 +185,7 @@ export interface InfraConfig {
    */
   readonly requireBuiltCode: boolean;
   /**
-   * Spín delegation flag (IR-049), passed to the `helper` function as
+   * Spín delegation flag (IR-049), passed to the `helper` function and the planning runtime (Agents_Stack) as
    * `SPIN_DELEGATION_ENABLED`. Context key `spinDelegationEnabled`; default `false`.
    */
   readonly spinDelegationEnabled: boolean;

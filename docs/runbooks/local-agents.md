@@ -30,7 +30,7 @@ non-root user, no secret or model id, no `evals/` or `testing/` content, entrypo
 
 Replays the Helper delegation tests and the Helper eval cases (recorded model, Fixture_Api FAKE,
 `SPIN_DELEGATION_ENABLED` on for the delegation cases only) and the API test
-`handlers/helper-delegation.test.ts`. It shows the Helper offering a delegation, one recorded request,
+`handlers/helper-delegation.test.ts` (Node 24 and pnpm; the step is skipped otherwise). It shows the Helper offering a delegation, one recorded request,
 and the reply guard. It proves the code around the model, not model quality.
 
 ## 3. Build

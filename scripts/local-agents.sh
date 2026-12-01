@@ -143,10 +143,10 @@ cmd_offline() {
     services/agents/planning/src/simtj_planning_agent/helper/test_delegation.py \
     services/agents/planning/src/simtj_planning_agent/evals/test_helper_eval.py
   # The API side: the helper function, the gateway routes and the Recommendation records.
-  if command -v pnpm > /dev/null 2>&1; then
+  if command -v pnpm > /dev/null 2>&1 && node -e 'process.exit(+process.versions.node.split(".")[0] === 24 ? 0 : 1)' 2> /dev/null; then
     pnpm --filter @simtj/api exec vitest run src/handlers/helper-delegation.test.ts
   else
-    printf 'local-agents: pnpm not found, skipped the API delegation test.\n' >&2
+    printf 'local-agents: Node 24 and pnpm are required for the API delegation test; skipped it.\n' >&2
   fi
 }
 
@@ -232,7 +232,7 @@ PY
 )"
   curl -fsS -X POST "http://127.0.0.1:${PORT}/invocations" \
     -H 'Content-Type: application/json' \
-    -H "${TOKEN_HEADER}: ${SIMTJ_ACCESS_TOKEN}" \
+    -H @<(printf '%s: %s\n' "${TOKEN_HEADER}" "${SIMTJ_ACCESS_TOKEN}") \
     --data "${body}"
   printf '\n'
 }

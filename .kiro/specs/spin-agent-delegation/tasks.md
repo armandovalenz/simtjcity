@@ -59,7 +59,7 @@ Order matters: contracts first, then the API, agent and UI.
     shows SUCCEEDED (idempotent). Includes the production `NetworkFeatureLookup`
     (`adapters/aws/network-feature-lookup.ts`) and the `DbRecommendationStore`
   - [x] 4a.2a Helper API: list, get and delete routes, with permission checks
-  - [ ] 4a.2b Web: project recommendations list that still works after memory
+  - [x] 4a.2b Web: project recommendations list that still works after memory
     expiry
   - [x] 4a.3 Agent: `get_delegation_recommendations` read tool, sanitising on
     read-back, stale-entry handling
@@ -69,11 +69,11 @@ Order matters: contracts first, then the API, agent and UI.
     planning note from the stored text (the plan then reaches approval as any proposal does).
     Agent part done (planning runtime, `delegate_planning` with a stored `recommendationId`). Open: recording the source request id on the approved version, which
     needs a `PlanningProposal` field
-  - [ ] 4a.5 Web: recommendations section and "Create scenario from this" action
+  - [x] 4a.5 Web: recommendations section and "Create scenario from this" action
     on the card, plus memory list and clear
-  - [ ] 4a.6 Evals: card shown only with recommendations, no invented advice,
+  - [x] 4a.6 Evals: card shown only with recommendations, no invented advice,
     prompt injection inside a stored entry, stale source, expired memory
-- [ ] 5. Infra (`infra-agent`)
+- [x] 5. Infra (`infra-agent`)
   - [x] 5.1 `SPIN_DELEGATION_ENABLED` config per environment
 - [ ] 6. Docs
   - [ ] 6.1 Update `docs/runbooks/ai-helper.md`

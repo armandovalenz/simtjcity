@@ -408,6 +408,23 @@ describe('list, get and delete', () => {
     expect(second.nextCursor).toBeNull();
   });
 
+  it('lists and opens a record with the memory unavailable or expired: neither route calls it', async () => {
+    const { call, store, agent } = await setup();
+    const record = item(1);
+    await store.create(record);
+    agent.failure = 'UNAVAILABLE';
+    const listed = json(await call(RECOMMENDATION_LIST_ROUTE, asAdmin({ path: path() }))) as {
+      items: Recommendation[];
+    };
+    expect(listed.items).toEqual([record]);
+    const got = await call(
+      RECOMMENDATION_GET_ROUTE,
+      asAdmin({ path: path(record.recommendationId) }),
+    );
+    expect(got.statusCode).toBe(200);
+    expect(agent.calls).toEqual([]);
+  });
+
   it('rejects a cursor of another caller', async () => {
     const { call, store } = await setup();
     for (const n of [1, 2, 3]) await store.create(item(n));

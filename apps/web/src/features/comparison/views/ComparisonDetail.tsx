@@ -16,6 +16,7 @@ import {
 } from '../../../shared';
 import { comparisonsGet } from '../api/endpoints';
 import { loadedAnnouncement } from '../model/announce-message';
+import { ComparisonHelperAdapter } from '../helper/helper-adapter';
 import { buildMismatchLines } from '../model/not-compared';
 import { buildNotices } from '../model/notices';
 import { runSourceDetails } from '../model/source-details';
@@ -92,6 +93,7 @@ function Loaded(props: {
   );
   return (
     <article aria-labelledby="comparison-detail-heading" className="space-y-4">
+      <ComparisonHelperAdapter projectId={props.projectId} result={result} />
       <h2 id="comparison-detail-heading" className={H2_CLASS}>
         {t('comparison.detailHeading', { comparisonId: result.comparisonId })}
       </h2>

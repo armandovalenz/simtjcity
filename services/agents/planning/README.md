@@ -56,6 +56,16 @@ reply that echoes the system prompt or forges data markup, the Helper returns a 
 localized reply (`helper/safe_replies.py`, en-US / es-MX), no citations and no `uiActions`. Logs
 carry only the category (`GUARDRAIL_INTERVENED`, `PROMPT_LEAK`, `FORGED_MARKUP`), never message text.
 
+### SUMO knowledge (`knowledge/sumo/`)
+
+`lookup_sumo_term` answers from the short glossary first. For a term the glossary lacks, it also
+returns up to four short passages from `knowledge/sumo/<locale>/` (`helper/knowledge.py`), each
+tagged `SUMO`, `SimTJ City` or `both`. No match gives the old `found: false` answer. The prompt and
+tool descriptions are unchanged, so no recording needs re-recording. The Dockerfile copies the
+folder into `simtj_planning_agent/data/knowledge/sumo`. The Lambda zips (`build.py`) do not include
+the helper. Details, ranking rules and the follow-up that needs a human are in
+`knowledge/sumo/README.md`.
+
 ### Untrusted data
 
 Tool results (network, route and stop names, glossary text) and recalled memory are data. Strings

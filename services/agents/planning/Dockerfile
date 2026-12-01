@@ -20,6 +20,12 @@ COPY services/agents/planning/src services/agents/planning/src
 # before `uv sync`, so it lands in site-packages. Without it every proposal fails (gap A-14).
 COPY packages/contracts/fixtures/wording/banned-wording.json \
      services/agents/planning/src/simtj_planning_agent/data/banned-wording.json
+# The SUMO knowledge base for the AI Helper (helper/knowledge.py). One source in the repository;
+# this copies it into the package data directory so it lands in site-packages. helper/knowledge.py
+# indexes only the topic files 00 to 06 of each locale, so the README and source lists ride along
+# harmlessly. Without it `lookup_sumo_term` answers from the short glossary only.
+COPY services/agents/planning/knowledge/sumo \
+     services/agents/planning/src/simtj_planning_agent/data/knowledge/sumo
 # uv resolves the whole workspace, so the other members' manifests must exist; only their
 # pyproject.toml files are copied (the Dockerfile.dockerignore allowlist), never their code.
 COPY services/agents/evaluation/pyproject.toml services/agents/evaluation/
@@ -32,7 +38,9 @@ RUN UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-dev --no-editable \
  && find /opt/venv -name 'test_*.py' -path '*simtj_planning_agent*' -delete \
  && rm -rf /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/testing \
            /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/evals \
- && test -s /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/data/banned-wording.json
+ && test -s /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/data/banned-wording.json \
+ && test -s /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/data/knowledge/sumo/en-US/00-sumo-vs-simtj-city.md \
+ && test -s /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/data/knowledge/sumo/es-MX/00-sumo-vs-simtj-city.md
 
 FROM --platform=linux/arm64 python:3.12-slim
 RUN groupadd --system --gid 10001 planning \

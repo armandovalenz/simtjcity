@@ -9,15 +9,19 @@ import { LAYER_IDS } from '../layers/layer-ids';
 
 export const HILLSHADE_LAYER_ID = 'simtj-pb-hillshade';
 
+/** The pale cool grey-blue the distance fades to: horizon, fog and haze overlay. */
+export const HAZE_COLOR = '#E3EBF3';
+// MapLibre draws this fog only over terrain and only from pitch 60 (opacity ramps 0 to 1 over 60
+// to 70 degrees); it never shows at a lower pitch. SceneHaze (a DOM gradient) covers that range.
+// `atmosphere-blend` only matters on a globe projection, so it is left at its default.
 export const SKY_SPEC = {
   'sky-color': '#7FB2E5',
-  'horizon-color': '#DCE9F5',
-  'fog-color': '#EEF3F8',
+  'horizon-color': HAZE_COLOR,
+  'fog-color': HAZE_COLOR,
   'sky-horizon-blend': 0.6,
-  'horizon-fog-blend': 0.7,
-  'fog-ground-blend': 0.4,
+  'horizon-fog-blend': 0.6,
+  'fog-ground-blend': 0.3,
 } as const;
-
 export const LIGHT_SPEC = {
   anchor: 'map',
   position: [1.4, 210, 35],
@@ -65,6 +69,8 @@ export interface AtmosphereMap {
   getSky?(): unknown;
   setLight?(light: unknown): unknown;
   getLight?(): unknown;
+  on?(type: 'style.load', listener: () => void): unknown;
+  off?(type: 'style.load', listener: () => void): unknown;
 }
 
 /**
@@ -101,7 +107,20 @@ export function mountAtmosphere(map: AtmosphereMap, logger?: ClientLogger): () =
     // Best effort.
     report(logger, 'light');
   }
+  // A style reload resets sky and light to the style's own; apply ours again.
+  const reapply = (): void => {
+    try {
+      if (skySet) map.setSky?.(SKY_SPEC);
+      if (lightSet) map.setLight?.(LIGHT_SPEC);
+    } catch {
+      report(logger, 'reapply');
+    }
+  };
+  map.on?.('style.load', reapply);
   return () => {
+    safeCleanup(logger, 'style-load-off', () => {
+      map.off?.('style.load', reapply);
+    });
     safeCleanup(logger, 'sky-restore', () => {
       if (skySet && map.setSky !== undefined) map.setSky(previousSky);
     });

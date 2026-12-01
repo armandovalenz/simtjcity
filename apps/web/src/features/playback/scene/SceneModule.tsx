@@ -41,7 +41,13 @@ import {
   type SceneGroup,
   type SceneHandle,
 } from './scene-layers';
-import { DEFAULT_SWITCHES, SceneControls, type SceneSwitches } from './SceneControls';
+import { useOverlayT } from '../ui/overlay-catalog';
+import {
+  DEFAULT_SWITCHES,
+  SceneControls,
+  type SceneSwitches,
+  type SceneSwitchKey,
+} from './SceneControls';
 import { SceneNotes, type SceneNotesModel } from './SceneNotes';
 import { createSignalsController, type SignalsSnapshot } from './signals-controller';
 import { editorHref } from '../editor-link';
@@ -67,6 +73,8 @@ export interface SceneModuleProps {
   onSignals?: (signals: readonly SignalRef[]) => void;
   /** Called when a layer switch changes (and once at mount), for the Helper context. */
   onSwitchesChange?: (switches: SceneSwitches) => void;
+  /** Whether the map style has building footprints; without them the Buildings switch is disabled. */
+  buildingsAvailable?: boolean;
   /** Floating-panel slots (`null` until mounted). All three `undefined` keeps the original block at
    *  the top right of the map. */
   slots?: {
@@ -107,6 +115,7 @@ const roadLines = (roads: RoadsIndex): RoadLine[] =>
 
 export function SceneModule(p: SceneModuleProps): ReactElement | null {
   const t = useT();
+  const ot = useOverlayT();
   const api = useApiClient();
   const { map, status } = useMap();
   const ready = status === 'ready' && map !== null;
@@ -393,12 +402,13 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
     p.onSwitchesChange?.(switches);
   }, [switches]);
 
-  const onSwitch = (group: SceneGroup, on: boolean): void => {
+  const onSwitch = (group: SceneSwitchKey, on: boolean): void => {
     setSwitches((s) => ({ ...s, [group]: on }));
-    handle?.setGroupVisible(group, on);
+    // Buildings are a map layer owned by SceneLayers: it follows the switch through `onSwitchesChange`.
+    if (group !== 'buildings') handle?.setGroupVisible(group, on);
     announce(
       t(on ? 'playback.scene.layerShown' : 'playback.scene.layerHidden', {
-        layer: t(SWITCH_LABEL[group]),
+        layer: group === 'buildings' ? ot('ui.scene.switchBuildings') : t(SWITCH_LABEL[group]),
       }),
     );
   };
@@ -406,15 +416,20 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   if (!p.enabled || run === null || !ready) return null;
   if (geometry.kind === 'idle' || geometry.kind === 'loading') return null;
   const noSignals = mode === 'NO_SIGNALS' || mode === 'ABSENT';
+  // Without a ground scene (no geometry artifact) the Buildings switch is still useful.
+  const buildingsOnly = p.buildingsAvailable !== false;
+  const onlyKeys = hasScene ? undefined : (['buildings'] as const);
+  const switchesDisabled = { signals: noSignals, buildings: p.buildingsAvailable === false };
   const editorLink = editorHref(p.projectId, run);
   const slots = p.slots;
   if (slots === undefined) {
     return (
       <div className="absolute top-2 right-2 z-2 flex max-w-72 flex-col items-stretch gap-2">
-        {hasScene ? (
+        {hasScene || buildingsOnly ? (
           <SceneControls
+            only={onlyKeys}
             switches={switches}
-            disabled={{ signals: noSignals }}
+            disabled={switchesDisabled}
             onChange={onSwitch}
           />
         ) : null}
@@ -425,12 +440,13 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   }
   return (
     <>
-      {slots.switches !== null && hasScene
+      {slots.switches !== null && (hasScene || buildingsOnly)
         ? createPortal(
             <SceneControls
+              only={onlyKeys}
               embedded
               switches={switches}
-              disabled={{ signals: noSignals }}
+              disabled={switchesDisabled}
               onChange={onSwitch}
             />,
             slots.switches,

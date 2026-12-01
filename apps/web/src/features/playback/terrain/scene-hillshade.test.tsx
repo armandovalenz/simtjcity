@@ -12,11 +12,13 @@ vi.mock('../../../shared/map/maplibre', async () => {
   const { FakeMap: Fake } = await import('../testing/fake-map');
   return { createMap: (o: Record<string, unknown>) => new Fake(o), hasWebGl2: () => true };
 });
+const env = vi.hoisted(() => ({ terrainSource: true }));
 vi.mock('../../../shared/map/terrain', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../shared/map/terrain')>();
   return {
     ...original,
     registerTerrainSource: (map: { addSource(id: string, spec: unknown): void }) => {
+      if (!env.terrainSource) return null;
       map.addSource(original.TERRAIN_SOURCE_ID, { type: 'raster-dem' });
       return original.TERRAIN_SOURCE_ID;
     },
@@ -40,6 +42,7 @@ vi.mock('../layers/vehicle-layer', () => ({
 }));
 
 beforeEach(() => {
+  env.terrainSource = true;
   FakeMap.instances = [];
   FakeMap.styleLayers = STYLE_WITH_BUILDINGS;
 });
@@ -64,26 +67,40 @@ const map = (): FakeMap => {
 const hasHillshade = (): boolean => map().layers.some((l) => l.id === HILLSHADE_LAYER_ID);
 
 describe('SceneLayers hillshade', () => {
-  it('mounts when terrain goes on, unmounts when it goes off and on view unmount', async () => {
+  it('is on by default with the terrain source, off with the toggle, and removed on unmount', async () => {
     const h = renderPlayback({ role: 'simtj-admin' });
     await settle();
     const m = map();
     expect(m.sources.has(TERRAIN_SOURCE_ID)).toBe(true);
-    expect(hasHillshade()).toBe(false);
-
-    const toggle = await screen.findByRole('button', { name: 'Terrain' });
-    fireEvent.click(toggle);
+    // Default: terrain and hillshade are on without a click.
     expect(m.terrainCalls.at(-1)).toMatchObject({ source: TERRAIN_SOURCE_ID });
     expect(hasHillshade()).toBe(true);
     expect(m.layers.filter((l) => l.id === HILLSHADE_LAYER_ID)).toHaveLength(1);
-
+    const toggle = await screen.findByRole('button', { name: 'Terrain' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(toggle);
     expect(m.terrainCalls.at(-1)).toBeNull();
     expect(hasHillshade()).toBe(false);
-
     fireEvent.click(toggle);
     expect(hasHillshade()).toBe(true);
+    expect(m.layers.filter((l) => l.id === HILLSHADE_LAYER_ID)).toHaveLength(1);
     h.unmount();
     expect(m.layers.some((l) => l.id === HILLSHADE_LAYER_ID)).toBe(false);
+  });
+  it('keeps the hillshade subtle: exaggeration at most 0.5', async () => {
+    renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    const spec = map().layers.find((l) => l.id === HILLSHADE_LAYER_ID)?.spec as {
+      paint: Record<string, number>;
+    };
+    expect(spec.paint['hillshade-exaggeration']).toBeLessThanOrEqual(0.5);
+  });
+  it('without a terrain source: no terrain, no hillshade, the unavailable note stays', async () => {
+    env.terrainSource = false;
+    renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    expect(map().terrainCalls).toEqual([]);
+    expect(hasHillshade()).toBe(false);
+    expect(await screen.findByText('Terrain is not available in this environment.')).toBeTruthy();
   });
 });

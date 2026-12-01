@@ -28,5 +28,6 @@ export { ReplaySelectionPanel } from './selection/ReplaySelection2D';
 export { ReplayControls } from './replay/ReplayControls';
 export { ReplayLegend } from './layers2d/ReplayLegend';
 export { ReplayDisclosure } from './layers2d/ReplayDisclosure';
+export { ReplayStatusChip } from './layers2d/ReplayStatusChip';
 export { ViewModeSwitch } from './layers2d/ViewModeSwitch';
 export type { ViewModeSwitchProps } from './layers2d/ViewModeSwitch';

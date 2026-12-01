@@ -23,6 +23,7 @@ export const OVERLAY_CATALOG_EN = {
   'ui.chips.label': 'Data labels for this replay',
   'ui.chips.congestionOn': 'Congestion layer on',
   'ui.congestion.switchLabel': 'Congestion overlay',
+  'ui.scene.switchBuildings': 'Buildings',
   'ui.congestion.on': 'On',
   'ui.congestion.off': 'Off',
   'ui.congestion.level.free': 'Free-flowing',
@@ -88,6 +89,8 @@ export const OVERLAY_CATALOG_EN = {
   'ui.vehicle.selectedAnnounce': 'Selected {vehicle} #{id}.',
   'ui.vehicles.loading': 'Loading vehicles…',
   'ui.vehicles.empty': 'No vehicles at this time',
+  'ui.scene.loading': 'Loading the 3D scene…',
+  'ui.vehicles.hiddenByGuard': 'Vehicles hidden: off-road or broken trajectory',
 } as const;
 
 export type OverlayKey = keyof typeof OVERLAY_CATALOG_EN;
@@ -106,6 +109,7 @@ export const OVERLAY_CATALOG_ES: Readonly<Record<OverlayKey, string>> = {
   'ui.chips.label': 'Etiquetas de datos de esta repetición',
   'ui.chips.congestionOn': 'Capa de congestión activada',
   'ui.congestion.switchLabel': 'Capa de congestión',
+  'ui.scene.switchBuildings': 'Edificios',
   'ui.congestion.on': 'Activada',
   'ui.congestion.off': 'Desactivada',
   'ui.congestion.level.free': 'Fluido',
@@ -171,6 +175,8 @@ export const OVERLAY_CATALOG_ES: Readonly<Record<OverlayKey, string>> = {
   'ui.vehicle.selectedAnnounce': 'Seleccionado: {vehicle} #{id}.',
   'ui.vehicles.loading': 'Cargando vehículos…',
   'ui.vehicles.empty': 'No hay vehículos en este momento',
+  'ui.scene.loading': 'Cargando la escena 3D…',
+  'ui.vehicles.hiddenByGuard': 'Vehículos ocultos: fuera de la vía o trayectoria dañada',
 };
 
 const LOCAL: Readonly<Record<Locale, Record<string, Record<string, string>>>> = {

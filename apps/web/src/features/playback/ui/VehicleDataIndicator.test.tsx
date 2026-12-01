@@ -101,7 +101,6 @@ function mount(
         clock={f.clock}
         active
         overlayVisible={false}
-        reducedMotion={false}
         {...over}
         {...p}
       />
@@ -216,31 +215,48 @@ describe('vehicle data indicator (29.1)', () => {
     m.update({ overlayVisible: true });
     expect(pill()).toBeNull();
   });
-  it('shows nothing when inactive (LIVE, no run) and without a loader', () => {
+  it('shows nothing when inactive (LIVE, no run); a replay without a loader yet is loading', () => {
     const f = fakes();
     f.state.ready = false;
     const m = mount(f, { active: false });
     advance(2000);
     expect(pill()).toBeNull();
     m.update({ active: true, loader: null });
-    advance(2000);
-    expect(pill()).toBeNull();
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(pill()).not.toBeNull();
   });
-  it('uses a static spinner under Reduced_Motion and an animated one otherwise', () => {
+  it('draws the heartbeat icon as decoration; the text is the signal', () => {
     const f = fakes();
     f.state.ready = false;
-    const m = mount(f);
+    mount(f);
     advance(VEHICLE_LOADING_DELAY_MS);
-    expect(screen.getByTestId('vehicle-loading-spinner').getAttribute('data-animated')).toBe(
-      'true',
+    const icon = pill()?.querySelector('[data-in-progress]');
+    expect(icon).not.toBeNull();
+    expect(icon?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(pill()?.textContent).toBe('Loading vehicles…');
+  });
+  it('says why no vehicle is drawn when the Road_Guard hid every active one', () => {
+    const f = fakes();
+    const frame = { total: 0, hidden: 4 };
+    mount(f, { frame: () => frame });
+    expect(screen.getByTestId('vehicle-hidden-hint').textContent).toBe(
+      'Vehicles hidden: off-road or broken trajectory',
     );
-    m.update({ reducedMotion: true });
-    expect(screen.getByTestId('vehicle-loading-spinner').getAttribute('data-animated')).toBe(
-      'false',
-    );
-    expect(screen.getByTestId('vehicle-loading-spinner').getAttribute('class')).not.toMatch(
-      /animate-spin/,
-    );
+    expect(pill()).toBeNull();
+  });
+  it('does not claim a hidden fleet while some vehicles are drawn', () => {
+    const f = fakes();
+    mount(f, { frame: () => ({ total: 3, hidden: 4 }) });
+    expect(screen.queryByTestId('vehicle-hidden-hint')).toBeNull();
+  });
+  it('shows the road network loading, then nothing once it is built', () => {
+    const f = fakes();
+    const m = mount(f, { guardLoading: true });
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(pill()).not.toBeNull();
+    m.update({ guardLoading: false });
+    expect(pill()).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
   it('speaks Spanish in es-MX', () => {
     const f = fakes();
@@ -250,5 +266,92 @@ describe('vehicle data indicator (29.1)', () => {
     expect(screen.getByRole('status').textContent).toBe('Cargando vehículos…');
     expect(OVERLAY_CATALOG_ES['ui.vehicles.empty']).toBe('No hay vehículos en este momento');
     expect(OVERLAY_CATALOG_EN['ui.vehicles.empty']).toBe('No vehicles at this time');
+  });
+});
+
+describe('scene loading chip', () => {
+  /** A map double whose `loaded()` and events the test drives. */
+  function fakeMap() {
+    const handlers = new Map<string, Set<() => void>>();
+    const state = { loaded: false };
+    const map = {
+      loaded: () => state.loaded,
+      on: (e: string, fn: () => void) => {
+        handlers.set(e, (handlers.get(e) ?? new Set()).add(fn));
+      },
+      off: (e: string, fn: () => void) => {
+        handlers.get(e)?.delete(fn);
+      },
+    };
+    return {
+      map: map as unknown as NonNullable<VehicleDataIndicatorProps['map']>,
+      state,
+      emit: (e: string): void => {
+        act(() => {
+          for (const fn of [...(handlers.get(e) ?? [])]) fn();
+        });
+      },
+      listeners: (): number => [...handlers.values()].reduce((n, set) => n + set.size, 0),
+    };
+  }
+  const sceneChip = (): HTMLElement | null => screen.queryByTestId('scene-loading-pill');
+  it('shows after the delay while the map loads, and hides at idle', () => {
+    const f = fakes();
+    const m = fakeMap();
+    mount(f, { map: m.map });
+    advance(VEHICLE_LOADING_DELAY_MS - 1);
+    expect(sceneChip()).toBeNull();
+    advance(1);
+    expect(sceneChip()?.textContent).toBe('Loading the 3D scene…');
+    expect(screen.getByRole('status').contains(sceneChip())).toBe(true);
+    m.state.loaded = true;
+    m.emit('idle');
+    expect(sceneChip()).toBeNull();
+  });
+  it('never flashes for a map that settles inside the delay', () => {
+    const f = fakes();
+    const m = fakeMap();
+    mount(f, { map: m.map });
+    advance(100);
+    m.state.loaded = true;
+    m.emit('sourcedata');
+    advance(2000);
+    expect(sceneChip()).toBeNull();
+    m.state.loaded = false;
+    m.emit('dataloading');
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(sceneChip()).not.toBeNull();
+  });
+  it('is loading while the Map_Provider has not reported the map ready, even with no map yet', () => {
+    const f = fakes();
+    const view = mount(f, { mapLoading: true });
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(sceneChip()?.textContent).toBe('Loading the 3D scene…');
+    view.update({ mapLoading: false });
+    expect(sceneChip()).toBeNull();
+  });
+  it('is Spanish in es-MX and stops listening on unmount', () => {
+    const f = fakes();
+    const m = fakeMap();
+    const view = mount(f, { map: m.map }, 'es-MX');
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(sceneChip()?.textContent).toBe('Cargando la escena 3D…');
+    view.unmount();
+    expect(m.listeners()).toBe(0);
+  });
+  it('announces on transitions only: scene, vehicles, then silence', () => {
+    const f = fakes();
+    f.state.ready = false;
+    const m = fakeMap();
+    mount(f, { map: m.map });
+    const region = screen.getByRole('status');
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(region.textContent).toBe('Loading the 3D scene…');
+    m.state.loaded = true;
+    m.emit('idle');
+    expect(region.textContent).toBe('Loading vehicles…');
+    f.state.ready = true;
+    f.changed();
+    expect(region.textContent).toBe('');
   });
 });

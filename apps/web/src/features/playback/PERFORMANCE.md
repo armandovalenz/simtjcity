@@ -185,6 +185,22 @@ no benchmark has been run with them on. No fps, frame time or memory figure is c
 fps and memory rows above predate them and do not include their cost. A human measures this on the
 Benchmark_Machine with a real GPU and fills this section in.
 
+**3D buildings (not measured).** The `simtj-pb-buildings` fill-extrusion layer is now on by default
+(a Buildings switch in the Scene layers list turns it off). Extruded footprints cost GPU time per
+frame and tile memory that grows with building density and zoom. No fps, frame time or memory figure
+exists for the default-on case, and none is claimed. `fill-extrusion-opacity` stays at 0.85, which
+makes the layer translucent and so more expensive than an opaque one. Measure with the Buildings
+switch on and off on the Benchmark_Machine before calling any hypothesis met.
+
+**Terrain, fog, haze and status chip (not measured).** Terrain and its hillshade are now on by
+default whenever the terrain source exists (the Terrain button turns them off). Terrain adds a DEM
+tile fetch, per-vertex elevation and, with it on, drapes every layer through terrain tiles; the
+vehicle, pedestrian and congestion layers also sample elevation per frame. Sky fog (MapLibre draws it
+only over terrain and only from pitch 60) and the `SceneHaze` gradient overlay add a small fragment
+cost; the status chip polls `map.loaded()` twice a second. No fps, frame time or memory figure exists
+for terrain on versus off with these, and none is claimed. Measure terrain on and off with the
+benchmark's terrain modes on the Benchmark_Machine.
+
 ## Lighting and shadows (P2, not started)
 
 | Item                            | Status       | Evidence                                                                                            |

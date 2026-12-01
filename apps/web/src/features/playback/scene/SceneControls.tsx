@@ -2,11 +2,18 @@
 // changes only the visibility of its own layers.
 import type { ReactElement } from 'react';
 import { Icon, useT, type IconName, type MessageKey } from '../../../shared';
+import { useOverlayT } from '../ui/overlay-catalog';
 import type { SceneGroup } from './scene-layers';
-
-export type SceneSwitches = Readonly<Record<SceneGroup, boolean>>;
-
-export const DEFAULT_SWITCHES: SceneSwitches = { lanes: true, arrows: true, signals: true };
+/** A switch of the Scene layers list: the three ground groups plus the 3D buildings (a map layer, not a scene group). */
+export type SceneSwitchKey = SceneGroup | 'buildings';
+export type SceneSwitches = Readonly<Record<SceneSwitchKey, boolean>>;
+/** All on: the 3D buildings are shown by default when the style has building footprints. */
+export const DEFAULT_SWITCHES: SceneSwitches = {
+  lanes: true,
+  arrows: true,
+  signals: true,
+  buildings: true,
+};
 
 const LABEL: Readonly<Record<SceneGroup, MessageKey>> = {
   lanes: 'playback.scene.switchLanes',
@@ -14,18 +21,22 @@ const LABEL: Readonly<Record<SceneGroup, MessageKey>> = {
   signals: 'playback.scene.switchSignals',
 };
 
-const ICON: Readonly<Record<SceneGroup, IconName>> = {
+const SWITCH_ORDER: readonly SceneSwitchKey[] = ['lanes', 'arrows', 'signals', 'buildings'];
+const ICON: Readonly<Record<SceneSwitchKey, IconName>> = {
   lanes: 'layers',
   arrows: 'arrow-right',
   signals: 'traffic-light',
+  buildings: 'home',
 };
 export interface SceneControlsProps {
   switches: SceneSwitches;
   /** A group with nothing to show (no signals, no geometry) is disabled. */
-  disabled?: Partial<Record<SceneGroup, boolean>>;
-  onChange: (group: SceneGroup, on: boolean) => void;
+  disabled?: Partial<Record<SceneSwitchKey, boolean>>;
+  onChange: (group: SceneSwitchKey, on: boolean) => void;
   /** Inside a floating panel: no card chrome of its own. */
   embedded?: boolean;
+  /** Which switches to list (default all). Without a ground scene only the buildings switch makes sense. */
+  only?: readonly SceneSwitchKey[] | undefined;
 }
 
 export function SceneControls({
@@ -33,8 +44,12 @@ export function SceneControls({
   disabled,
   onChange,
   embedded = false,
+  only,
 }: SceneControlsProps): ReactElement {
   const t = useT();
+  const ot = useOverlayT();
+  const labelOf = (group: SceneSwitchKey): string =>
+    group === 'buildings' ? ot('ui.scene.switchBuildings') : t(LABEL[group]);
   return (
     <fieldset
       className={
@@ -46,7 +61,7 @@ export function SceneControls({
       <legend className={embedded ? 'mb-1 p-0 font-medium' : 'px-1 font-medium'}>
         {t('playback.scene.switchesTitle')}
       </legend>
-      {(Object.keys(LABEL) as SceneGroup[]).map((group) => (
+      {SWITCH_ORDER.filter((g) => only === undefined || only.includes(g)).map((group) => (
         <label key={group} className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -58,7 +73,7 @@ export function SceneControls({
             }}
           />
           <Icon name={ICON[group]} size={14} />
-          <span>{t(LABEL[group])}</span>
+          <span>{labelOf(group)}</span>
         </label>
       ))}
     </fieldset>

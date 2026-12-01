@@ -591,6 +591,19 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
   });
 });
 
+describe('Feature: infrastructure-security — dev MapTiler terrain (cdk.json)', () => {
+  it('dev cdk.json terrain URL is keyless, reaches runtime config, and adds no duplicate CSP origin', () => {
+    const system = webSystem('dev', {});
+    const url = configFor('dev').tiles.terrainSourceUrl;
+    expect(url).toBe('https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json');
+    expect(new URL(url ?? '').search).toBe('');
+    const csp = buildCsp(system.cspInputs);
+    for (const d of ['img-src', 'connect-src']) {
+      const dir = csp.split(';').find((x) => x.trim().startsWith(d + ' ')) ?? '';
+      expect(dir.split(' ').filter((t) => t === 'https://api.maptiler.com')).toHaveLength(1);
+    }
+  });
+});
 describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21.15, R21.17)', () => {
   it.each(ENVS)(
     'creates the assets deployments (catch-all + one per typed extension) and the shell in %s',

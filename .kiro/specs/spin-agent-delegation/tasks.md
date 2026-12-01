@@ -37,7 +37,7 @@ Order matters: contracts first, then the API, agent and UI.
   - [x] 3a.1 Fill `targets[]` from tool results and mention each by name in the
     recommendation
   - [x] 3a.2 Guard rule and `UNRESOLVED_TARGET` reason, with tests and evals
-- [ ] 4. Web (`web-shell-agent`, `comparison-agent`, `map-editor-agent`)
+- [x] 4. Web (`web-shell-agent`, `comparison-agent`, `map-editor-agent`)
   - [x] 4.0 Target chips (name plus ID) on the Delegation card, with highlight on
     select and a no-map fallback; copy that never says edge or junction
   - [x] 4.1 `SpinDelegationCard` and `HelperDelegationPort` in `shared/helper`
@@ -77,8 +77,8 @@ Order matters: contracts first, then the API, agent and UI.
     prompt injection inside a stored entry, stale source, expired memory
 - [x] 5. Infra (`infra-agent`)
   - [x] 5.1 `SPIN_DELEGATION_ENABLED` config per environment
-- [ ] 6. Docs
-  - [ ] 6.1 Update `docs/runbooks/ai-helper.md`
-  - [ ] 6.2 Update Requirement 17 of `ai-planning-agent`, which still lists "starting a planning request from chat" as out of scope
-- [ ] 7. Experiment review
-  - [ ] 7.1 Check routing accuracy and AI-request cost against the evals
+- [x] 6. Docs
+  - [x] 6.1 Update `docs/runbooks/ai-helper.md`
+  - [x] 6.2 Update Requirement 17 of `ai-planning-agent`, which still lists "starting a planning request from chat" as out of scope
+- [x] 7. Experiment review
+  - [x] 7.1 Check routing accuracy and AI-request cost against the evals

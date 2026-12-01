@@ -28,6 +28,7 @@ Each file exists in `en-US/` and `es-MX/` with the same name and the same struct
 | `06-simtj-ui-concepts.md` | SimTJ City | Product vocabulary, id chain, the six-step Setup flow, Edit mode, run launch, replay, comparison, map context. |
 | `07-answer-guidelines.md` | both | How Spín uses the knowledge, word choice, tool routing, model answers. |
 | `SOURCES.md` | | Official SUMO pages and repository files each file draws on. |
+| `VERIFIED_AGAINST_SUMO_1.28.0.md` | | Defaults and names checked against the pinned SUMO 1.28.0 binaries, and the differences found. |
 
 ## Where the information comes from
 
@@ -44,13 +45,13 @@ When the shipped UI catalog and a spec use different words, these files use the 
 | 2 | Spanish word for a road segment | "tramo de calle", as in the shipped UI and Spín's glossary. |
 | 3 | Run launch screen | Keep the section as written from the design brief. Spín checks the live screen before quoting exact controls. |
 | 4 | Congestion class names in Spanish replies | **Keep the tool's English names and add the Spanish gloss in parentheses**, for example `Heavy` (intenso). Never use the gloss alone. |
+| 5 | Check quoted SUMO defaults against the pinned version | Done on 1.28.0. All checked values match except three wording differences, recorded in `VERIFIED_AGAINST_SUMO_1.28.0.md`. |
 
 ## Review checklist for the owner
 
 1. Are the `[SUMO]` and `[SimTJ City]` boundaries right? The trap table in `00` is the most important part to check.
 2. Is the es-MX wording right? Terms come from the shipped catalogs (`tramo de calle`, `Preparar el tránsito`, `Número de repetibilidad`, `corrida`, `línea base`, `candidata`). The Spanish congestion-class glosses are added here and always follow the English tool name (decision 4).
-3. Open points that still need a decision:
-   - SUMO statements are from the current online documentation. The product pins SUMO 1.28.0. A version-by-version check of the defaults quoted here (for example the 90 s generated cycle, the 300 s teleport timeout, the default seed 23423) has not been done.
+3. No open decisions remain. Known limits of the version check (x86_64 only, and statements not individually verified) are listed in `VERIFIED_AGAINST_SUMO_1.28.0.md`.
 4. Ownership: the folder lives under `services/agents/planning/**` (`planning-agent`). Confirm that owner accepts it before merge.
 
 ## Licensing and attribution

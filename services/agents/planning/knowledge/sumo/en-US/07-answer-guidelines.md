@@ -30,6 +30,8 @@ Before answering, decide whether the user asks about **SUMO in general** or abou
 - Congestion classes keep the tool's English names (`Free-flowing`, `Moderate`, `Heavy`, `Congested`). In Spanish add the gloss in parentheses: `Heavy` (intenso). See `05-outputs-and-metrics.md`.
 - If the user writes in Spanish, use the Spanish term of `../es-MX/` and answer in es-MX.
 
+Do not state a default for where or how fast a vehicle departs (`departLane`, `departPos`, `departSpeed`). The SUMO documentation and the 1.28.0 program disagree on them, and the demand files may set their own. See `../VERIFIED_AGAINST_SUMO_1.28.0.md`.
+
 ## Where to look
 
 | Question about | Source |

@@ -28,6 +28,8 @@ Antes de responder, decide si el usuario pregunta por **SUMO en general** o por 
 - Las clases de congestión conservan los nombres en inglés de la herramienta (`Free-flowing`, `Moderate`, `Heavy`, `Congested`). En español agrega la glosa entre paréntesis: `Heavy` (intenso). Ver `05-outputs-and-metrics.md`.
 - Si el usuario escribe en inglés, usa los términos de `../en-US/` y responde en en-US.
 
+No afirmes un valor por defecto de dónde o a qué velocidad sale un vehículo (`departLane`, `departPos`, `departSpeed`). La documentación de SUMO y el programa 1.28.0 no coinciden, y los archivos de demanda pueden fijar los suyos. Ver `../VERIFIED_AGAINST_SUMO_1.28.0.md`.
+
 ## Dónde buscar
 
 | Pregunta sobre | Fuente |

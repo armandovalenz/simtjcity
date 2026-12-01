@@ -25,7 +25,7 @@ Loading order matters: SUMO reads the network, then the additional files, then t
 
 ## [SUMO] Time and the step loop
 
-- Simulation time is in seconds. By default one step is 1 second (`--step-length`, allowed range 0.001 to 1.0). **[SimTJ City]** SimTJ City runs with a 1 second step.
+- Simulation time is in seconds. By default one step is 1 second (`--step-length`, documented range 0.001 to 1.0; larger values work technically, but car-following models are not tested above 1). **[SimTJ City]** SimTJ City runs with a 1 second step.
 - A simulation starts at `begin` (default 0) and ends at `end`, or when all vehicles have finished if no `end` is set. **[SimTJ City]** SimTJ City sets `begin` 0 and `end` to the run's duration.
 - In each step SUMO inserts waiting vehicles, moves every vehicle with its car-following model, applies lane changes and right-of-way rules, and updates traffic lights.
 - The default integration method is Euler (speed constant within a step). The ballistic method (constant acceleration within a step) is optional.

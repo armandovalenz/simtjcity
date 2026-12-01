@@ -36,6 +36,8 @@ Atributos clave de un `vType` y los valores por defecto de SUMO para autos de pa
 
 `accel` y `decel` describen lo que el conductor elige en tránsito urbano, no lo máximo que el auto puede hacer.
 
+**[SUMO]** Los valores por defecto dependen de `vClass`. Verificado en SUMO 1.28.0: un tipo sin atributos recibe los valores de auto de pasajeros de arriba (velocidad máxima 55.56 m/s). Un tipo con solo `vClass="bus"` recibe longitud 12 m, `accel` 1.2, `decel` 4.0, velocidad máxima 27.78 m/s y desviación de velocidad 0.
+
 **[SimTJ City]** SimTJ City fija los parámetros por clase de vehículo en una tabla versionada (`VTYPE_DEFAULTS`). El usuario no puede cambiarlos al preparar el tránsito.
 
 ## [SimTJ City] Clases de vehículo

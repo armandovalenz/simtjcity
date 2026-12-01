@@ -23,7 +23,7 @@ El orden de carga importa: SUMO lee la red, luego los archivos adicionales y lue
 
 ## [SUMO] Tiempo y ciclo de pasos
 
-- El tiempo de simulación va en segundos. Por defecto un paso dura 1 segundo (`--step-length`, rango permitido de 0.001 a 1.0). **[SimTJ City]** SimTJ City corre con pasos de 1 segundo.
+- El tiempo de simulación va en segundos. Por defecto un paso dura 1 segundo (`--step-length`, rango documentado de 0.001 a 1.0; valores mayores funcionan técnicamente, pero los modelos de seguimiento no están probados por encima de 1). **[SimTJ City]** SimTJ City corre con pasos de 1 segundo.
 - La simulación empieza en `begin` (por defecto 0) y termina en `end`, o cuando todos los vehículos terminan si no hay `end`. **[SimTJ City]** SimTJ City fija `begin` en 0 y `end` en la duración de la corrida.
 - En cada paso SUMO inserta los vehículos en espera, mueve cada vehículo con su modelo de seguimiento de vehículo, aplica cambios de carril y reglas de prioridad, y actualiza los semáforos.
 - El método de integración por defecto es Euler (velocidad constante dentro del paso). El método balístico (aceleración constante dentro del paso) es opcional.

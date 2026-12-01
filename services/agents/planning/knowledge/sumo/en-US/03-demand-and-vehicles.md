@@ -36,6 +36,8 @@ Key attributes of a `vType` and the SUMO defaults for passenger cars:
 
 `accel` and `decel` describe the driver's choice in city traffic, not the best the car can do.
 
+**[SUMO]** Defaults depend on `vClass`. Checked on SUMO 1.28.0: a type with no attributes gets the passenger values above (maximum speed 55.56 m/s). A type with only `vClass="bus"` gets length 12 m, `accel` 1.2, `decel` 4.0, maximum speed 27.78 m/s and speed deviation 0.
+
 **[SimTJ City]** SimTJ City fixes the type parameters per vehicle class in a versioned table (`VTYPE_DEFAULTS`). A user cannot change them in a demand build.
 
 ## [SimTJ City] Vehicle classes

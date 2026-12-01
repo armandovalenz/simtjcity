@@ -19,6 +19,13 @@ export interface ConnectedEdge {
   name: string | null;
 }
 
+/** An intersection a signal controls, with the street names the roads artifact gives it. */
+export interface ControlledIntersection {
+  id: string;
+  /** Distinct names of its drivable road segments; empty when the data names none. */
+  streetNames: readonly string[];
+}
+
 export type InfoModel =
   | {
       kind: 'edge';
@@ -34,11 +41,15 @@ export type InfoModel =
       signalized: boolean | null;
       signalId: string | null;
       connected: readonly ConnectedEdge[];
+      /** Distinct street names of the connected road segments, in `connected` order. */
+      streetNames: readonly string[];
     }
   | {
       kind: 'signal';
       id: string;
       junctionIds: readonly string[];
+      /** One per `junctionIds` entry, same order. */
+      intersections: readonly ControlledIntersection[];
       linkCount: number | null;
     };
 
@@ -50,6 +61,19 @@ export function congestionOf(edgeId: string, metrics: EdgeMetrics | null): Conge
   const id = DEFAULT_CONGESTION_RAMP.levels[level]?.id;
   if (id === undefined) return { status: 'noData' };
   return { status: 'level', levelId: id, occupancyPercent: row.occupancyPercent };
+}
+
+/**
+ * Distinct street names of the drivable road segments at an intersection, in the index's edge
+ * order. Read from the selection index only; an intersection the roads artifact lacks has none.
+ */
+export function streetNamesAt(index: SelectionIndex, junctionId: string): string[] {
+  const names: string[] = [];
+  for (const id of index.junctions.get(junctionId)?.edgeIds ?? []) {
+    const name = index.edges.get(id)?.name?.trim();
+    if (name !== undefined && name !== '' && !names.includes(name)) names.push(name);
+  }
+  return names;
 }
 
 export function describeItem(
@@ -79,9 +103,16 @@ export function describeItem(
       signalized: j.signalized,
       signalId: j.tlsId,
       connected: j.edgeIds.map((id) => ({ id, name: index.edges.get(id)?.name ?? null })),
+      streetNames: streetNamesAt(index, j.id),
     };
   }
   const s = index.signals.get(item.id);
   if (s === undefined) return null;
-  return { kind: 'signal', id: s.tlsId, junctionIds: s.junctionIds, linkCount: s.linkCount };
+  return {
+    kind: 'signal',
+    id: s.tlsId,
+    junctionIds: s.junctionIds,
+    intersections: s.junctionIds.map((id) => ({ id, streetNames: streetNamesAt(index, id) })),
+    linkCount: s.linkCount,
+  };
 }

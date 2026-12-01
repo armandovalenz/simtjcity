@@ -5,8 +5,10 @@ import type { VehicleDataStatus } from '@simtj/playback';
 import {
   isLoadingStatus,
   sceneStatus,
+  trafficLoading,
   type SceneStatus,
   type SceneStatusInput,
+  type TrafficLoading,
 } from './scene-status';
 
 const READY: SceneStatusInput = {
@@ -142,6 +144,60 @@ describe('sceneStatus properties', () => {
           expect(i.guardedActive).toBe(0);
           expect(i.hiddenByGuard ?? 0).toBeGreaterThan(0);
         }
+      }),
+    );
+  });
+});
+
+describe('trafficLoading table (centered "Loading simulated traffic…" card)', () => {
+  const LOADING: SceneStatusInput = { ...READY, vehicleData: 'loading', guardedActive: 0 };
+  const rows: Array<[string, Partial<SceneStatusInput>, TrafficLoading]> = [
+    ['trajectory chunk loading, nothing drawn', {}, 'trajectories'],
+    ['no loader or session yet', { vehicleData: null }, 'trajectories'],
+    ['no frame stats yet', { guardedActive: null }, 'trajectories'],
+    ['map tiles loading too: not its concern', { sceneLoading: true }, 'trajectories'],
+    [
+      'trajectories ready, road network index building',
+      { vehicleData: 'ready', guardLoading: true },
+      'roads',
+    ],
+    ['first vehicles drawn', { guardedActive: 3 }, 'none'],
+    ['everything ready', { vehicleData: 'ready', guardedActive: 12 }, 'none'],
+    ['no vehicles at this time is an explanation, not a load', { vehicleData: 'empty' }, 'none'],
+    [
+      'load failed: the failure path owns it',
+      { vehicleData: 'failed', guardLoading: true },
+      'none',
+    ],
+    ['Loading_Overlay up owns the first load', { overlayVisible: true }, 'none'],
+    ['no vehicles expected (LIVE, no run)', { vehiclesExpected: false }, 'none'],
+  ];
+  it.each(rows)('%s', (_name, over, expected) => {
+    expect(trafficLoading({ ...LOADING, ...over })).toBe(expected);
+  });
+});
+
+describe('trafficLoading properties', () => {
+  it('shows only while something loads, nothing is drawn, and the load has not failed', () => {
+    fc.assert(
+      fc.property(inputArb, (i) => {
+        const t = trafficLoading(i);
+        if (t === 'none') return;
+        expect(i.vehiclesExpected).toBe(true);
+        expect(i.overlayVisible).toBe(false);
+        expect(i.vehicleData).not.toBe('failed');
+        expect(i.guardedActive ?? 0).toBe(0);
+        if (t === 'trajectories')
+          expect(i.vehicleData === null || i.vehicleData === 'loading').toBe(true);
+        if (t === 'roads') expect(i.guardLoading).toBe(true);
+      }),
+    );
+  });
+  it('agrees with the chip: whenever the card shows, the chip would say vehicles are loading', () => {
+    fc.assert(
+      fc.property(inputArb, (i) => {
+        if (trafficLoading(i) === 'none') return;
+        expect(sceneStatus({ ...i, sceneLoading: false })).toBe('vehiclesLoading');
       }),
     );
   });

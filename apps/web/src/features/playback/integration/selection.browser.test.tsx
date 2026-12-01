@@ -339,6 +339,42 @@ describe('replay selection in real MapLibre (3D)', () => {
     const card = screen.getByTestId('selection-info-card').textContent;
     expect(card).toContain('Selected traffic signal');
     expect(card).toContain('Program and phase count: not in this run’s data.');
+
+    // Real layout: the card, expanded or docked, never covers the chips or the player bar.
+    const box = (el: Element): DOMRect => el.getBoundingClientRect();
+    const apart = (a: DOMRect, b: DOMRect): boolean =>
+      a.right <= b.left + 0.5 ||
+      b.right <= a.left + 0.5 ||
+      a.bottom <= b.top + 0.5 ||
+      b.bottom <= a.top + 0.5;
+    const chips = screen.getByRole('group', { name: 'Data labels for this replay' });
+    const bar = screen.getByRole('group', { name: 'Playback controls' });
+    const expanded = screen.getByTestId('selection-info-card');
+    for (const c of [...chips.children]) expect(apart(box(expanded), box(c))).toBe(true);
+    expect(apart(box(expanded), box(bar))).toBe(true);
+    // Collapse from the keyboard: a chip in the top-right dock, focus kept on its toggle.
+    screen.getByRole('button', { name: 'Collapse the selection details' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const chip = await screen.findByRole('button', { name: 'Expand the selection details' });
+    expect(document.activeElement).toBe(chip);
+    const docked = screen.getByTestId('selection-info-card');
+    expect(docked.dataset['docked']).toBe('true');
+    expect(screen.getByTestId('selection-dock').contains(docked)).toBe(true);
+    expect(docked.textContent).toBe('Traffic signal · 1 intersection');
+    // Each chip (the row keeps room clear for the dock) and the panel toggle below stay uncovered.
+    for (const c of [...chips.children]) expect(apart(box(docked), box(c))).toBe(true);
+    expect(apart(box(docked), box(bar))).toBe(true);
+    const cameraToggle = box(screen.getByRole('button', { name: 'Camera' }));
+    const r = (b: DOMRect): string => [b.left, b.top, b.right, b.bottom].map(Math.round).join(',');
+    expect(apart(box(docked), cameraToggle), `${r(box(docked))} vs ${r(cameraToggle)}`).toBe(true);
+    // Close from the keyboard clears the selection and hands focus back to the map.
+    screen.getByRole('button', { name: 'Close and clear the selection' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(controller().snapshot().ids.signals).toEqual([]);
+    });
+    expect(screen.queryByTestId('selection-info-card')).toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('application');
   }, 240_000);
 });
 

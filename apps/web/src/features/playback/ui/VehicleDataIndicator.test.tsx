@@ -1,13 +1,16 @@
 // The vehicle data pill and the empty hint (Requirement 29.1): delay, role, text in both locales,
 // seek into an unloaded chunk, and never together with the Loading_Overlay.
 import { act, cleanup, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrackWindow } from '@simtj/playback';
 import { I18nProvider } from '../../../shared/i18n/i18n';
 import type { Locale } from '../../../shared/i18n/locale';
 import type { ChunkLoader } from '../chunks/chunk-loader';
 import { OVERLAY_CATALOG_EN, OVERLAY_CATALOG_ES } from './overlay-catalog';
+import type { ChunkProgress } from '../chunks/chunk-loader';
+import type { TrafficLoading } from './scene-status';
+import { TrafficLoadingCard } from './TrafficLoadingCard';
 import {
   VEHICLE_LOADING_DELAY_MS,
   VehicleDataIndicator,
@@ -353,5 +356,124 @@ describe('scene loading chip', () => {
     f.state.ready = true;
     f.changed();
     expect(region.textContent).toBe('');
+  });
+});
+
+describe('centered traffic loading card, fed by the chip (the 3D view wiring)', () => {
+  /** The chip and the card as PlaybackView3D composes them: one decision, two places. */
+  function Composed(
+    p: Partial<VehicleDataIndicatorProps> & {
+      f: ReturnType<typeof fakes>;
+      progress?: ChunkProgress | null;
+      reducedMotion?: boolean;
+    },
+  ): ReactElement {
+    const [traffic, setTraffic] = useState<TrafficLoading>('none');
+    const { f, progress = null, reducedMotion = false, ...rest } = p;
+    return (
+      <I18nProvider
+        environment={{
+          storage: null,
+          languages: ['en-US'],
+          document: { documentElement: document.documentElement },
+        }}
+      >
+        <VehicleDataIndicator
+          loader={f.loader}
+          loaderVersion={0}
+          chunkCount={3}
+          clock={f.clock}
+          active
+          overlayVisible={false}
+          onTrafficLoading={setTraffic}
+          {...rest}
+        />
+        <TrafficLoadingCard state={traffic} progress={progress} reducedMotion={reducedMotion} />
+      </I18nProvider>
+    );
+  }
+  const cardEl = (): HTMLElement | null => screen.queryByTestId('traffic-loading-card');
+
+  it('shows while the trajectories load and nothing is drawn, instead of the chip text', () => {
+    const f = fakes();
+    f.state.ready = false;
+    const frame = { total: 0, hidden: 0 };
+    render(
+      <Composed
+        f={f}
+        frame={() => frame}
+        progress={{ loadedBytes: 1_200_000, totalBytes: 3_400_000 }}
+      />,
+    );
+    advance(VEHICLE_LOADING_DELAY_MS - 1);
+    expect(cardEl()).toBeNull();
+    advance(1);
+    expect(cardEl()?.dataset['state']).toBe('trajectories');
+    expect(cardEl()?.textContent).toContain('Loading simulated traffic…');
+    expect(cardEl()?.textContent).toContain('1.2 of 3.4 MB of trajectories downloaded');
+    expect(cardEl()?.textContent).toContain('Simulated vehicles over synthetic demand');
+    // The chip does not say the same thing at the same time.
+    expect(pill()).toBeNull();
+    expect(screen.getByTestId('vehicle-data-status').textContent).toBe('');
+  });
+
+  it('disappears once the first vehicles are drawn', () => {
+    const f = fakes();
+    f.state.ready = false;
+    const frame = { total: 0, hidden: 0 };
+    render(<Composed f={f} frame={() => ({ ...frame })} />);
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(cardEl()).not.toBeNull();
+    // The layer drew its first vehicles (read on the status poll): the card goes at once.
+    frame.total = 5;
+    advance(250);
+    expect(cardEl()).toBeNull();
+    // And when the chunk is decoded, the vehicles are drawable: no card either.
+    frame.total = 0;
+    f.state.ready = true;
+    f.changed();
+    advance(250);
+    expect(cardEl()).toBeNull();
+    expect(screen.getByTestId('traffic-loading').getAttribute('role')).toBe('status');
+  });
+
+  it('gives way to the failure path: no card and no chip after a failed load', () => {
+    const f = fakes();
+    f.state.ready = false;
+    render(<Composed f={f} />);
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(cardEl()).not.toBeNull();
+    f.state.failure = { kind: 'replay', category: 'PLAYBACK_CHUNK_FETCH_FAILED' };
+    f.changed();
+    expect(cardEl()).toBeNull();
+    expect(pill()).toBeNull();
+  });
+
+  it('is not shown while the Loading_Overlay owns the first load, nor in LIVE', () => {
+    const f = fakes();
+    f.state.ready = false;
+    render(<Composed f={f} overlayVisible />);
+    advance(2000);
+    expect(cardEl()).toBeNull();
+    cleanup();
+    render(<Composed f={f} active={false} />);
+    advance(2000);
+    expect(cardEl()).toBeNull();
+  });
+
+  it('says the road network is being prepared when only the Road_Guard index is missing', () => {
+    const f = fakes();
+    render(<Composed f={f} guardLoading />);
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(cardEl()?.dataset['state']).toBe('roads');
+    expect(cardEl()?.textContent).toContain('Preparing the road network for the vehicles…');
+  });
+
+  it('without an onTrafficLoading consumer (2D chip) the chip keeps its own loading text', () => {
+    const f = fakes();
+    f.state.ready = false;
+    mount(f);
+    advance(VEHICLE_LOADING_DELAY_MS);
+    expect(pill()?.textContent).toBe('Loading vehicles…');
   });
 });

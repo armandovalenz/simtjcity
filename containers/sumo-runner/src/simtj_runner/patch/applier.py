@@ -210,6 +210,7 @@ def _check_candidate(
     changes: Sequence[IdChange],
     added_signals: frozenset[str] = frozenset(),
     removed_signals: frozenset[str] = frozenset(),
+    regenerated_signals: Mapping[str, frozenset[str]] | None = None,
 ) -> None:
     """Post-checks of step 4; each failure exits 4 (3.5, 3.6, R-02)."""
     if (candidate.net_offset, candidate.proj_parameter) != (base.net_offset, base.proj_parameter):
@@ -229,6 +230,7 @@ def _check_candidate(
         candidate.program_ids,
         added_signals,
         removed_signals,
+        regenerated_signals,
     ):
         raise sumo_failure("CANDIDATE_SIGNAL_MISMATCH")
 
@@ -266,6 +268,7 @@ def apply_patch_set(
 
     added_signals: frozenset[str] = frozenset()
     removed_signals: frozenset[str] = frozenset()
+    regenerated_signals: Mapping[str, frozenset[str]] = {}
     if direction_ops or signal_ops or topology_signal_ops:
         plain_dir = workdir / "plain"
         plain_dir.mkdir(exist_ok=True)
@@ -281,7 +284,7 @@ def apply_patch_set(
         )
         plain = parse_plain(exported)
         twins = find_twins(plain)
-        check_phase_conflicts(topology_signal_ops, signal_ops)
+        check_phase_conflicts(topology_signal_ops, signal_ops, plain)
         edited, direction_changes = apply_direction_ops(plain, direction_ops, twins)
         signal_changes: list[IdChange] = []
         if topology_signal_ops:
@@ -290,6 +293,7 @@ def apply_patch_set(
             topology = apply_signal_topology_ops(edited, topology_signal_ops)
             edited, signal_changes = topology.plain, topology.changes
             added_signals, removed_signals = topology.added, topology.removed
+            regenerated_signals = topology.regenerated
         if direction_changes or signal_changes:
             files = write_plain(edited)
             prefix = plain_dir / "cand"
@@ -314,6 +318,7 @@ def apply_patch_set(
             changes,
             added_signals,
             removed_signals,
+            regenerated_signals,
         )
     else:
         candidate_net.write_bytes(base_net_bytes)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import subprocess
 import xml.etree.ElementTree as ET  # noqa: S405 - netconvert's own output
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,13 @@ from simtj_contracts import PatchSet
 from simtj_runner.errors import RunnerFailure
 from simtj_runner.exit_codes import RunnerExit
 from simtj_runner.patch import applier
-from simtj_runner.patch.applier import PatchResult, apply_patch_set, summarize_net
+from simtj_runner.patch.applier import (
+    PatchResult,
+    apply_patch_set,
+    plain_export_args,
+    summarize_net,
+)
+from simtj_runner.patch.plain import PlainFiles, parse_plain
 from simtj_runner.patch.transit import parse_base_routes
 from simtj_runner.test_runner_sumo import run_case
 from simtj_runner.testing.plain_builders import signal_op, signal_topology_op
@@ -29,6 +36,7 @@ PROJECTION = "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs"
 UNSIGNALIZED = "10683011689"
 SIGNALIZED = "282877573"
 JOINED = "14073401563"
+JOINED_TLS = "joinedS_14073401563_cluster_14073401564_14073401565_285735071"
 
 
 def _ops(*raw: dict[str, Any]) -> list[Any]:
@@ -72,6 +80,51 @@ def _program(net: Path, tl_id: str) -> ET.Element | None:
         if element.tag == "tlLogic" and element.attrib["id"] == tl_id:
             return element
     return None
+
+
+@pytest.fixture(scope="module")
+def cluster(
+    sumo_binaries: dict[str, str], tmp_path_factory: pytest.TempPathFactory
+) -> frozenset[str]:
+    """Junctions of the base network that share ``JOINED_TLS`` (from its plain export)."""
+    workdir = tmp_path_factory.mktemp("plain")
+    base = workdir / "base.net.xml"
+    base.write_bytes(base_network_bytes())
+    netconvert_runner(sumo_binaries["netconvert"], workdir)(plain_export_args(base, workdir / "b"))
+    plain = parse_plain(
+        PlainFiles(
+            nod=(workdir / "b.nod.xml").read_bytes(),
+            edg=(workdir / "b.edg.xml").read_bytes(),
+            con=(workdir / "b.con.xml").read_bytes(),
+            tll=(workdir / "b.tll.xml").read_bytes(),
+            typ=None,
+        )
+    )
+    return frozenset(n.id for n in plain.nodes if n.tl_id == JOINED_TLS)
+
+
+def _sumo_accepts(binaries: dict[str, str], net: Path, workdir: Path) -> None:
+    """Real SUMO loads the network and runs a few steps (no vehicles needed)."""
+    done = subprocess.run(  # noqa: S603
+        [
+            binaries["sumo"],
+            "-n",
+            str(net),
+            "--begin",
+            "0",
+            "--end",
+            "5",
+            "--no-step-log",
+            "--no-warnings",
+            "true",
+        ],
+        cwd=workdir,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr[-400:]
 
 
 @pytest.fixture(scope="module")
@@ -212,13 +265,89 @@ def test_set_signal_phase_on_a_removed_junction_exits_3_before_netconvert(
 
 
 @pytest.mark.sumo
-def test_remove_on_a_joined_signal_junction_exits_3(
-    sumo_binaries: dict[str, str], tmp_path: Path
+def test_remove_on_a_joined_signal_member_regenerates_the_program_of_the_rest(
+    sumo_binaries: dict[str, str], tmp_path: Path, base_summary: Any, cluster: frozenset[str]
 ) -> None:
+    """SL-14: the removed member is unsignalized; the other members of its joined signal stay
+    ``traffic_light`` under the same TLS ID with a netconvert-generated program, and the
+    rebuilt network loads in real SUMO."""
+    result = _apply(sumo_binaries, tmp_path, signal_topology_op("op-1", JOINED, add=False))
+    assert result.rebuilt
+    summary = summarize_net(result.candidate_net)
+    members = cluster
+    assert len(members) > 1 and JOINED in members
+    assert JOINED not in summary.signalized_junction_ids
+    rest = members - {JOINED}
+    assert rest <= summary.signalized_junction_ids
+    assert JOINED_TLS in summary.program_ids
+    program = _program(result.candidate_net, JOINED_TLS)
+    assert program is not None and program.attrib.get("programID") == "0"
+    # Nothing else lost its signal.
+    assert summary.signalized_junction_ids == base_summary.signalized_junction_ids - {JOINED}
+    changes = {
+        (c["kind"], c["change"], c["id"], tuple(c["opIds"]))
+        for c in json.loads(result.id_map_bytes)["changes"]
+    }
+    assert {
+        ("TLS_PROGRAM", "REMOVED", JOINED, ("op-1",)),
+        ("TLS_PROGRAM", "REGENERATED", JOINED_TLS, ("op-1",)),
+    } <= changes
+    _sumo_accepts(sumo_binaries, result.candidate_net, tmp_path)
+
+
+@pytest.mark.sumo
+def test_remove_until_one_member_is_left_keeps_the_tls_id(
+    sumo_binaries: dict[str, str], tmp_path: Path, cluster: frozenset[str]
+) -> None:
+    members = sorted(cluster)
+    keep = members[0]
+    result = _apply(
+        sumo_binaries,
+        tmp_path,
+        *[
+            signal_topology_op(f"op-{i}", junction, add=False)
+            for i, junction in enumerate(members[1:], start=1)
+        ],
+    )
+    summary = summarize_net(result.candidate_net)
+    assert summary.signalized_junction_ids >= {keep}
+    assert not (summary.signalized_junction_ids & set(members[1:]))
+    assert JOINED_TLS in summary.program_ids
+    _sumo_accepts(sumo_binaries, result.candidate_net, tmp_path)
+
+
+@pytest.mark.sumo
+def test_removing_every_member_of_a_joined_signal_drops_its_program(
+    sumo_binaries: dict[str, str], tmp_path: Path, cluster: frozenset[str]
+) -> None:
+    members = sorted(cluster)
+    result = _apply(
+        sumo_binaries,
+        tmp_path,
+        *[signal_topology_op(f"op-{i}", j, add=False) for i, j in enumerate(members, start=1)],
+    )
+    summary = summarize_net(result.candidate_net)
+    assert not (summary.signalized_junction_ids & set(members))
+    assert JOINED_TLS not in summary.program_ids
+    _sumo_accepts(sumo_binaries, result.candidate_net, tmp_path)
+
+
+@pytest.mark.sumo
+def test_set_signal_phase_on_a_remaining_cluster_member_exits_3(
+    sumo_binaries: dict[str, str], tmp_path: Path, cluster: frozenset[str]
+) -> None:
+    other = sorted(cluster - {JOINED})[0]
     with pytest.raises(RunnerFailure) as caught:
-        _apply(sumo_binaries, tmp_path, signal_topology_op("op-1", JOINED, add=False))
-    assert caught.value.detail_code == "SIGNAL_CLUSTER_UNSUPPORTED"
-    assert caught.value.exit_code is RunnerExit.VALIDATION_FAILED
+        _apply(
+            sumo_binaries,
+            tmp_path,
+            signal_topology_op("op-1", JOINED, add=False),
+            signal_op("op-2", other, "phase-0", 20),
+        )
+    failure = caught.value
+    assert failure.exit_code is RunnerExit.VALIDATION_FAILED
+    assert failure.detail_code == "SIGNAL_CONFLICT" and failure.code == "CONFLICTING_OPERATIONS"
+    assert failure.op_id == "op-2" and "op-1" in failure.message
 
 
 @pytest.mark.sumo
@@ -250,9 +379,6 @@ def test_a_full_run_with_an_added_and_a_removed_signal_simulates_the_candidate_n
         for c in json.loads(run.text("candidate-id-map.json"))["changes"]
     }
     assert {("TLS_PROGRAM", "ADDED", UNSIGNALIZED), ("TLS_PROGRAM", "REMOVED", SIGNALIZED)} <= kinds
-
-
-JOINED_TLS = "joinedS_14073401563_cluster_14073401564_14073401565_285735071"
 
 
 def _write_patch(tmp_path: Path, *raw: dict[str, Any]) -> str:

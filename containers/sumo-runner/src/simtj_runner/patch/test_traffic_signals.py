@@ -234,24 +234,107 @@ def test_remove_on_an_unsignalized_junction_exits_3() -> None:
     assert failure.detail_code == "SIGNAL_TARGET_INVALID" and failure.op_id == "op-1"
 
 
-def test_remove_on_a_junction_of_a_joined_signal_is_rejected() -> None:
-    """SL-14: a joined signal (several nodes, one program) is never removed in part."""
-    joined = network(
-        nodes=[
-            node("A", 0, 0),
-            node("B1", 100, 0, "traffic_light", tl="joined_B1_B2"),
-            node("B2", 120, 0, "traffic_light", tl="joined_B1_B2"),
-            node("C", 200, 0),
-        ],
-        edges=[edge("e1", "A", "B1"), edge("e2", "B2", "C")],
-        tl_logics=[tl_logic("joined_B1_B2", [("40", "GG")])],
+def _joined(tl_id: str = "joined_B1_B2", members: tuple[str, ...] = ("B1", "B2")) -> PlainNetwork:
+    """``A -> B1`` and ``B2 -> C``: each member controls one link of the shared program."""
+    nodes = [node("A", 0, 0), node("C", 300, 0)]
+    nodes += [node(m, 100 + 20 * i, 0, "traffic_light", tl=tl_id) for i, m in enumerate(members)]
+    edges = [edge(f"in{i}", "A", m) for i, m in enumerate(members)]
+    edges += [edge(f"out{i}", m, "C") for i, m in enumerate(members)]
+
+    def linked(i: int) -> Any:
+        return tl_connection(f"in{i}", f"out{i}", tl_id, i)
+
+    return network(
+        nodes=nodes,
+        edges=edges,
+        connections=[linked(i) for i in range(len(members))],
+        tl_logics=[tl_logic(tl_id, [("40", "G" * len(members)), ("5", "y" * len(members))])],
+        tl_connections=[linked(i) for i in range(len(members))],
     )
-    failure = _failure(
-        lambda: apply_signal_topology_ops(joined, _ops(signal_topology_op("op-1", "B2", add=False)))
+
+
+def test_remove_on_a_joined_signal_member_regenerates_the_program_of_the_rest() -> None:
+    """SL-14: the removed member loses its signal; the shared program and its link indices are
+    dropped so netconvert regenerates one for the members that remain, under the same TLS ID."""
+    base = _joined()
+    result = apply_signal_topology_ops(base, _ops(signal_topology_op("op-1", "B2", add=False)))
+    nodes = result.plain.node_by_id()
+    assert nodes["B2"].tl_id is None and nodes["B2"].get("type") is None
+    assert nodes["B1"] == base.node_by_id()["B1"]  # still traffic_light with the same tl ID
+    assert result.plain.tl_logics == () and result.plain.tl_connections == ()
+    by_edge = {c.from_edge: c for c in result.plain.connections}
+    assert by_edge["in1"].get("tl") is None and by_edge["in1"].get("linkIndex") is None
+    assert by_edge["in0"].get("tl") == "joined_B1_B2" and by_edge["in0"].get("linkIndex") is None
+    assert result.removed == {"B2"} and result.regenerated == {"joined_B1_B2": {"B1"}}
+    assert [(c.kind, c.id, c.change, c.op_ids) for c in result.changes] == [
+        ("TLS_PROGRAM", "B2", "REMOVED", ("op-1",)),
+        ("TLS_PROGRAM", "joined_B1_B2", "REGENERATED", ("op-1",)),
+    ]
+
+
+def test_removing_every_member_of_a_joined_signal_reports_one_removed_program() -> None:
+    result = apply_signal_topology_ops(
+        _joined(),
+        _ops(
+            signal_topology_op("op-1", "B1", add=False), signal_topology_op("op-2", "B2", add=False)
+        ),
     )
+    assert result.regenerated == {} and result.plain.tl_logics == ()
+    assert all(c.get("tl") is None for c in result.plain.connections)
+    assert [(c.id, c.change, c.op_ids) for c in result.changes] == [
+        ("joined_B1_B2", "REMOVED", ("op-1",)),
+        ("joined_B1_B2", "REMOVED", ("op-2",)),
+    ]
+
+
+def test_removing_the_node_that_names_the_tls_keeps_the_tls_id_for_the_rest() -> None:
+    """The removed node's own ID is the TLS ID the others reference through ``tl``."""
+    base = _joined(tl_id="B1")
+    result = apply_signal_topology_ops(base, _ops(signal_topology_op("op-1", "B1", add=False)))
+    assert result.plain.node_by_id()["B2"].tl_id == "B1" and result.plain.tl_logics == ()
+    assert result.regenerated == {"B1": {"B2"}}
+
+
+def test_set_signal_phase_on_a_remaining_member_names_both_operations() -> None:
+    base = _joined()
+    ops = _ops(signal_topology_op("op-1", "B2", add=False), signal_op("op-2", "B1", "phase-0", 20))
+    failure = _failure(lambda: check_phase_conflicts(ops[:1], ops[1:], base))
     assert failure.exit_code is RunnerExit.VALIDATION_FAILED
-    assert failure.detail_code == "SIGNAL_CLUSTER_UNSUPPORTED"
-    assert failure.op_id == "op-1" and "B2" in failure.message
+    assert (failure.detail_code, failure.code) == ("SIGNAL_CONFLICT", "CONFLICTING_OPERATIONS")
+    assert failure.op_id == "op-2" and "op-1" in failure.message and "B1" in failure.message
+
+
+def test_set_signal_phase_on_another_signal_is_not_a_cluster_conflict() -> None:
+    base = _joined()
+    other = replace(base, nodes=(*base.nodes, node("Z", 900, 0, "traffic_light")))
+    ops = _ops(signal_topology_op("op-1", "B2", add=False), signal_op("op-2", "Z", "phase-0", 20))
+    check_phase_conflicts(ops[:1], ops[1:], other)
+
+
+def test_the_regenerated_members_must_stay_signalized_with_their_program() -> None:
+    regenerated = {"T": frozenset({"B1"})}
+    removed = frozenset({"B2"})
+    ok = signal_state_problems(
+        frozenset({"B1"}), frozenset({"T"}), frozenset(), removed, regenerated
+    )
+    assert not ok
+    assert signal_state_problems(
+        frozenset(), frozenset({"T"}), frozenset(), removed, regenerated
+    ) == {"B1": "REGENERATE"}
+    assert signal_state_problems(
+        frozenset({"B1"}), frozenset(), frozenset(), removed, regenerated
+    ) == {"B1": "REGENERATE"}
+    assert signal_state_problems(
+        frozenset({"B1", "B2"}), frozenset({"T"}), frozenset(), removed, regenerated
+    ) == {"B2": "REMOVE"}
+    # A removed junction whose ID is the TLS ID is fine while the program lives on.
+    assert not signal_state_problems(
+        frozenset({"B2"}),
+        frozenset({"B1"}),
+        frozenset(),
+        frozenset({"B1"}),
+        {"B1": frozenset({"B2"})},
+    )
 
 
 # --- conflicts ---------------------------------------------------------------------------
@@ -343,3 +426,27 @@ def test_property_add_and_remove_flip_exactly_the_named_junctions(
     kept = {t.id for t in after.tl_logics}
     assert kept == {t.id for t in plain.tl_logics} - set(removes)
     assert {c.id for c in result.changes} == set(adds) | set(removes)
+
+
+@given(st.integers(2, 6), st.data())
+def test_property_removing_joined_members_leaves_a_consistent_cluster(
+    count: int, data: st.DataObject
+) -> None:
+    """Property: after removing any subset of a joined signal's members, no program or link
+    index of that signal survives; members that remain keep their node and ``tl`` ID untouched;
+    removed members carry no signal attribute; ``regenerated`` lists exactly the remaining ones.
+    Validates: SL-14."""
+    members = tuple(f"B{i}" for i in range(count))
+    chosen = data.draw(st.lists(st.sampled_from(members), min_size=1, unique=True))
+    base = _joined(members=members)
+    ops = [signal_topology_op(f"op-{i}", m, add=False) for i, m in enumerate(chosen)]
+    result = apply_signal_topology_ops(base, _ops(*ops))
+    kept = [m for m in members if m not in chosen]
+    assert result.plain.tl_logics == () and result.plain.tl_connections == ()
+    assert all(c.get("linkIndex") is None for c in result.plain.connections)
+    for m in kept:
+        assert result.plain.node_by_id()[m] == base.node_by_id()[m]
+    for m in chosen:
+        assert result.plain.node_by_id()[m].tl_id is None
+    assert dict(result.regenerated) == ({"joined_B1_B2": frozenset(kept)} if kept else {})
+    assert result.removed == frozenset(chosen)

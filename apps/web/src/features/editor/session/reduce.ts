@@ -17,13 +17,17 @@ import {
   normalizePatchSet,
   record,
   redo,
+  resetSignalJunctionIds,
   undo,
   validatePatchSet,
+  withSignalPrograms,
   type EditRejection,
   type NetworkContext,
   type OpIdSource,
 } from '@simtj/scenario-engine';
 import type { ApiResult, ClientError } from '../../../shared';
+import { indexGeometry } from '../map/network-geometry';
+import { signalProgramIds } from '../map/signal-sharing';
 import { newAttempt, type Attempt } from './attempts';
 import {
   approveControlState,
@@ -673,7 +677,10 @@ function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEn
       ? failMismatch(state)
       : failInvalid(state);
   }
-  const context = built.context;
+  const context =
+    geometry === null || geometry === undefined
+      ? built.context
+      : withSignalPrograms(built.context, signalProgramIds(indexGeometry(geometry)));
   const areaContext = { area, roads, index, featureIndex, context, geometry: geometry ?? null };
   const readOnly = !env.availability.save;
   const effects: Effect[] = [
@@ -878,6 +885,7 @@ function onEdit(
         key: 'editor.announce.edited',
         params: { count: String(result.patchSet.operations.length) },
       },
+      ...groupResetAnnouncement(ctx, working, result.patchSet, action),
       issueAnnouncement(next),
       {
         kind: 'log',
@@ -892,6 +900,25 @@ function onEdit(
   };
 }
 
+/** Removing a signal of a joined group resets the others' program: say so, with the count. */
+function groupResetAnnouncement(
+  ctx: NetworkContext,
+  before: PatchSet,
+  after: PatchSet,
+  action: import('@simtj/scenario-engine').EditAction,
+): Effect[] {
+  if (action.kind !== 'removeSignal') return [];
+  const count = resetSignalJunctionIds(ctx, after).size - resetSignalJunctionIds(ctx, before).size;
+  return count > 0
+    ? [
+        {
+          kind: 'announce',
+          key: 'editor.announce.signalGroupReset',
+          params: { count: String(count) },
+        },
+      ]
+    : [];
+}
 function rejectionKey(reason: EditRejection): import('./effects').MessageEffect['key'] {
   return `editor.edit.rejected.${reason}`;
 }

@@ -38,6 +38,12 @@ export interface NetworkContext {
   readonly junctions: ReadonlyMap<string, JunctionInfo>;
   readonly stops: ReadonlyMap<string, { readonly stopId: string; readonly edgeId: string }>;
   readonly baseTransitRoutes: ReadonlyMap<string, TransitRouteDef>;
+  /**
+   * Optional: the signal program (`tlsId`) of each signalized junction, from `NetworkGeometry`.
+   * Junctions sharing a program form a joined signal. Absent when the revision has no geometry;
+   * the engine then knows no groups and never guesses one (`signal-groups.ts`).
+   */
+  readonly signalProgramIds?: ReadonlyMap<string, string>;
 }
 
 export type NetworkContextErrorDetail =
@@ -254,4 +260,12 @@ export function buildNetworkContext(
       baseTransitRoutes: new Map(roads.transitRoutes.map((route) => [route.routeId, route])),
     },
   };
+}
+
+/** The same context with the signal program of each junction attached (`signal-groups.ts`). */
+export function withSignalPrograms(
+  context: NetworkContext,
+  signalProgramIds: ReadonlyMap<string, string>,
+): NetworkContext {
+  return { ...context, signalProgramIds };
 }

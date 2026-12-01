@@ -36,6 +36,18 @@ describe('Feature: 2d-editor signal overlay data (Requirement 31)', () => {
     expect(byId['b']).toMatchObject({ change: 'removed', mark: '\u2212', label: 'user' });
     expect(data.features.map((f) => f.geometry.type)).toEqual(['Point', 'Point']);
   });
+  it('a junction whose shared program is reset gets a reset mark, once, without an operation', () => {
+    const data = signalChangeSourceData(
+      roads,
+      patchSetOf([REMOVE]),
+      new Set(),
+      new Set(['c', 'b', 'zz']),
+    );
+    const byId = Object.fromEntries(data.features.map((f) => [f.id, f.properties]));
+    expect(Object.keys(byId).sort()).toEqual(['b', 'c']);
+    expect(byId['b']).toMatchObject({ change: 'removed' });
+    expect(byId['c']).toMatchObject({ change: 'reset', mark: '~', opId: null });
+  });
   it('other operations draw nothing, and an unknown intersection is skipped', () => {
     const none = signalChangeSourceData(
       roads,

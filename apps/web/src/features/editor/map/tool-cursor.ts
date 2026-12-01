@@ -9,8 +9,8 @@ export type HoverTarget =
       readonly kind: 'junction';
       readonly signalized: boolean;
       readonly inStudyArea: boolean;
-      /** The signal is joined with another intersection, so it cannot be removed. */
-      readonly joined: boolean;
+      /** Another intersection of the joined signal has timing edits, so removal is blocked. */
+      readonly removalBlocked: boolean;
     }
   | {
       readonly kind: 'edge';
@@ -34,7 +34,7 @@ export function cursorFor(
     if (target.kind !== 'junction') return '';
     if (!target.inStudyArea) return 'not-allowed';
     if (!target.signalized) return can.addSignal ? 'copy' : 'not-allowed';
-    return target.joined ? 'not-allowed' : 'pointer';
+    return target.removalBlocked ? 'not-allowed' : 'pointer';
   }
   if (target.kind !== 'edge') return '';
   if (tool === 'directions') return target.inStudyArea ? 'pointer' : 'not-allowed';

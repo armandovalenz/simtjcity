@@ -286,7 +286,12 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         paint: {
           'circle-radius': 13,
           'circle-color': MAP_COLOR.textHalo,
-          'circle-opacity': ['case', ['==', ['get', 'change'], 'added'], 0.35, 0.85],
+          'circle-opacity': [
+            'case',
+            ['in', ['get', 'change'], ['literal', ['added', 'reset']]],
+            0.35,
+            0.85,
+          ],
           'circle-stroke-color': [
             'case',
             ['==', ['get', 'label'], 'proposal'],

@@ -106,12 +106,15 @@ export function junctionSourceData(
 /**
  * One point per intersection whose signal this patch set adds or removes (Requirement 31).
  * `change` is `added` or `removed`, `mark` the "+" or "−" drawn on it, and `label` is `proposal`
- * when the operation's `opId` is in `proposalOpIds`, else `user`.
+ * when the operation's `opId` is in `proposalOpIds`, else `user`. A junction in `resetJunctionIds`
+ * keeps its signal but its shared program is reset because another member of its group is
+ * removed: `change` is `reset` and `mark` is `~`.
  */
 export function signalChangeSourceData(
   roads: RoadsFeatureCollection,
   patch: PatchSet,
   proposalOpIds: ReadonlySet<string> = new Set(),
+  resetJunctionIds: ReadonlySet<string> = new Set(),
 ): OverlayCollection {
   const positions = new Map<string, Position>();
   for (const f of roads.features) {
@@ -138,6 +141,24 @@ export function signalChangeSourceData(
         mark: added ? '+' : '\u2212',
         label: proposalOpIds.has(op.opId) ? 'proposal' : 'user',
         opId: op.opId,
+      },
+    });
+  }
+  for (const junctionId of [...resetJunctionIds].sort()) {
+    const position = positions.get(junctionId);
+    if (position === undefined || seen.has(junctionId)) continue;
+    seen.add(junctionId);
+    features.push({
+      type: 'Feature',
+      id: junctionId,
+      geometry: { type: 'Point', coordinates: position },
+      properties: {
+        fid: junctionId,
+        kind: 'signalChange',
+        change: 'reset',
+        mark: '~',
+        label: 'user',
+        opId: null,
       },
     });
   }

@@ -756,8 +756,8 @@
   "editor.signal.cannotAddNotice": "No se puede agregar un semáforo en este momento.",
   "editor.signal.addedNote": "Este semáforo es nuevo en este borrador. Usa los tiempos predeterminados del simulador. Sus fases no se pueden editar en esta versión; se podrán editar en una versión posterior, cuando la red ya contenga el semáforo.",
   "editor.signal.removedNote": "Este semáforo se quitó en este borrador. Restáuralo para deshacer la eliminación.",
-  "editor.signal.joinedNote": "Este semáforo comparte programa con otras intersecciones, así que no se puede quitar. Aún puedes cambiar sus tiempos.",
-  "editor.signal.joinedUnknownNote": "Esta red no tiene geometría de carriles, así que el editor no puede saber si este semáforo comparte programa con otras intersecciones. La simulación rechaza quitar un semáforo compartido.",
+  "editor.signal.joinedNote": "Advertencia: este semáforo se comparte con otras intersecciones. Al quitarlo, los tiempos compartidos de las demás intersecciones del grupo se restablecen al programa predeterminado y después ya no se pueden editar.",
+  "editor.signal.joinedUnknownNote": "Esta red no tiene geometría de carriles, así que el editor no puede saber si este semáforo comparte programa con otras intersecciones. Si lo hace, al quitarlo los tiempos compartidos de las demás se restablecen al programa predeterminado.",
   "editor.signal.stateAdded": "Con semáforo, agregado en este borrador",
   "editor.signal.stateRemoved": "Sin semáforo, quitado en este borrador",
   "editor.menu.label": "Acciones del elemento seleccionado",
@@ -783,7 +783,7 @@
   "editor.menu.reason.saveInFlight": "Espera a que termine el guardado.",
   "editor.menu.reason.outsideStudyArea": "Está fuera del área de estudio, por lo que no se puede editar.",
   "editor.menu.reason.twoWay": "Un tramo de doble sentido no tiene un sentido que invertir. Hazlo de un solo sentido primero.",
-  "editor.menu.reason.joinedSignal": "Este semáforo se comparte con otras intersecciones, por lo que no se puede quitar por separado.",
+  "editor.menu.reason.joinedSignal": "Otras intersecciones que comparten este semáforo tienen cambios de tiempos. Deshazlos primero.",
   "editor.menu.reason.tooFewStops": "Una ruta necesita al menos 2 paradas de autobús.",
   "editor.menu.reason.notOnRoute": "La ruta que estás editando no incluye esta parada de autobús.",
   "editor.menu.reason.zonesUnavailable": "Las zonas no están cargadas.",
@@ -810,5 +810,12 @@
   "editor.menu.prompt.line.represents": "¿Qué representa la {item}?",
   "editor.menu.prompt.line.volumes": "Explica los volúmenes sintéticos de la {item}.",
   "editor.menu.prompt.line.zones": "¿Qué zonas conecta la {item}?",
-  "editor.menu.item.phrase": "{word} {label}"
+  "editor.menu.item.phrase": "{word} {label}",
+  "editor.edit.rejected.SIGNAL_PROGRAM_RESET": "Los tiempos de este semáforo se restablecen porque se quitó otra intersección de su grupo. Deshaz esa eliminación para editarlos.",
+  "editor.edit.rejected.GROUP_PHASES_PENDING": "Otras intersecciones que comparten este semáforo tienen cambios de tiempos. Deshazlos primero y luego quita el semáforo.",
+  "editor.signal.joinedBlockedNote": "Este semáforo se comparte con otras intersecciones que tienen cambios de tiempos. Quitarlo restablecería sus tiempos al programa predeterminado, así que deshaz primero esos cambios.",
+  "editor.signal.resetNote": "Los tiempos de este semáforo se restablecerán. Se quitó un semáforo que compartía programa con él, así que el simulador generará un programa predeterminado para el resto del grupo. Las fases nuevas no se conocen hasta la ejecución y no se pueden editar aquí. Restaura el semáforo quitado para deshacerlo.",
+  "editor.announce.signalGroupReset": "{count} intersecciones más que compartían este semáforo recibirán el programa de tiempos predeterminado. Sus tiempos ya no se pueden editar en este borrador.",
+  "editor.menu.reason.signalReset": "Los tiempos de este semáforo se restablecerán porque se quitó un semáforo que compartía programa con él.",
+  "editor.map.signalReset": "Tiempos por restablecer"
 }

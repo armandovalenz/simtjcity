@@ -19,7 +19,7 @@ const junction = (over: Partial<Extract<HoverTarget, { kind: 'junction' }>> = {}
   kind: 'junction',
   signalized: false,
   inStudyArea: true,
-  joined: false,
+  removalBlocked: false,
   ...over,
 });
 const edge = (over: Partial<Extract<HoverTarget, { kind: 'edge' }>> = {}): HoverTarget => ({
@@ -43,8 +43,9 @@ describe('Feature: 2d-editor map cursor (Requirement 31)', () => {
       'not-allowed',
     );
   });
-  it('Signals tool: not-allowed over a joined signal, which cannot be removed', () => {
-    expect(cursorFor('signals', junction({ signalized: true, joined: true }), CAN)).toBe(
+  it('Signals tool: a joined signal can be removed, unless its group has timing edits', () => {
+    expect(cursorFor('signals', junction({ signalized: true }), CAN)).toBe('pointer');
+    expect(cursorFor('signals', junction({ signalized: true, removalBlocked: true }), CAN)).toBe(
       'not-allowed',
     );
   });
@@ -107,7 +108,7 @@ const arbTarget: fc.Arbitrary<HoverTarget> = fc.oneof(
     kind: fc.constant('junction' as const),
     signalized: fc.boolean(),
     inStudyArea: fc.boolean(),
-    joined: fc.boolean(),
+    removalBlocked: fc.boolean(),
   }),
   fc.record({
     kind: fc.constant('edge' as const),

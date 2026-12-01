@@ -436,6 +436,10 @@ function PlaybackScene3D(): ReactElement {
   const [loadingOverlayVisible, setLoadingOverlayVisible] = useState(false);
   // What the centered "Loading simulated traffic…" card says, decided by the vehicle data chip.
   const [traffic, setTraffic] = useState<TrafficLoading>('none');
+  // Set only on a change: an unchanged report must not re-render the view.
+  const onTrafficLoading = useCallback((next: TrafficLoading) => {
+    setTraffic((prev) => (prev === next ? prev : next));
+  }, []);
   useEffect(() => {
     if (loader === null) {
       setChunkBytes(null);
@@ -898,7 +902,7 @@ function PlaybackScene3D(): ReactElement {
               guardLoading={vm.layers.has('vehicles') && roadIndex === null && !guardBuildFailed}
               frame={readFrameCounts}
               overlayVisible={loadingOverlayVisible}
-              onTrafficLoading={setTraffic}
+              onTrafficLoading={onTrafficLoading}
             />
           </StatusChips>
           <FloatingPanel

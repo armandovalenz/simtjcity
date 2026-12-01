@@ -178,7 +178,12 @@ export function VehicleDataIndicator(p: VehicleDataIndicatorProps): ReactElement
   const trafficDelayed = useDelayedFlag(traffic !== 'none', delayMs);
   const trafficShown: TrafficLoading = trafficDelayed ? traffic : 'none';
   const { onTrafficLoading } = p;
+  // Reported only when the value changes, so the parent re-renders once per change, never per frame.
+  const reported = useRef<{ to: typeof onTrafficLoading; value: TrafficLoading } | null>(null);
   useEffect(() => {
+    const last = reported.current;
+    if (last !== null && last.to === onTrafficLoading && last.value === trafficShown) return;
+    reported.current = { to: onTrafficLoading, value: trafficShown };
     onTrafficLoading?.(trafficShown);
   }, [trafficShown, onTrafficLoading]);
   const centered = onTrafficLoading !== undefined && trafficShown !== 'none';

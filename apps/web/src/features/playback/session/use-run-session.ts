@@ -1,6 +1,6 @@
 // Run session (Requirements 9.1 to 9.5, 13.3, 13.12, 15.7). `GET /runs/{runId}` runs first; the
 // Chunk_Loader is opened by the view only for a SUCCEEDED run with `resultManifestS3Key` (9.1).
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useApiClient } from '../../../shared';
 import type { ApiClient } from '../../../shared/api/api-client';
 import type { ClientError } from '../../../shared/api/types';
@@ -100,8 +100,14 @@ export function useRunSession(
   const api = useApiClient();
   const logger = useLogger();
   const [session, dispatch] = useReducer(playbackSessionReducer, undefined, initialSession);
-  const deps = useRef<LoadRunDeps>({ api, logger, correlationId, canReplay });
-  deps.current = { api, logger, correlationId, canReplay };
+  // One object per distinct input: consumers list `deps` in hook dependencies, so a fresh object on
+  // every render would restart their effects (the roads load did, and never finished).
+  const stable = useMemo<LoadRunDeps>(
+    () => ({ api, logger, correlationId, canReplay }),
+    [api, logger, correlationId, canReplay],
+  );
+  const deps = useRef<LoadRunDeps>(stable);
+  deps.current = stable;
 
   useEffect(() => {
     if (runId === null || !canReplay) return undefined;

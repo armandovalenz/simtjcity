@@ -402,6 +402,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
                   proposals: chat.proposals,
                   onDecide: chat.decideProposal,
                   onPreview: chat.previewProposal,
+                  delegation: { client, projectId },
                 }}
               />
               <div className="px-4">

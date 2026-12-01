@@ -68,3 +68,32 @@ export function buildMemoryListQuery(input: HelperMemoryListRequest): MemoryList
   if (parsed.value.cursor !== undefined) query['cursor'] = parsed.value.cursor;
   return { ok: true, query };
 }
+
+// The Delegation card reads the requests the Helper_API started (spin-agent-delegation). These are
+// the same routes the planning and comparison features use; `shared` declares its own copies
+// because it cannot import a feature.
+type DelegationPlanningView = ContractOf<'PlanningRequestView'>;
+type DelegationEvaluationView = ContractOf<'EvaluationRequestView'>;
+const requestParams = { projectId: ID_SCHEMAS.prj, requestId: ID_SCHEMAS.req } as const;
+
+/** `GET /projects/{projectId}/ai/planning-requests/{requestId}`. Never cached: it is polled. */
+export const helperPlanningRequestGet = defineEndpoint<undefined, DelegationPlanningView>({
+  id: 'helper.delegation.planning.get',
+  method: 'GET',
+  path: '/projects/{projectId}/ai/planning-requests/{requestId}',
+  params: requestParams,
+  response: 'PlanningRequestView',
+  success: [200],
+  cache: false,
+});
+
+/** `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`. Never cached: it is polled. */
+export const helperEvaluationRequestGet = defineEndpoint<undefined, DelegationEvaluationView>({
+  id: 'helper.delegation.evaluation.get',
+  method: 'GET',
+  path: '/projects/{projectId}/ai/evaluation-requests/{requestId}',
+  params: requestParams,
+  response: 'EvaluationRequestView',
+  success: [200],
+  cache: false,
+});

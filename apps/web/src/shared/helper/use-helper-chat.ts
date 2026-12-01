@@ -25,6 +25,7 @@ import type {
 import {
   helperChat,
   type HelperChatRequest,
+  type HelperChatResponse,
   type HelperCitation,
   type HelperUiAction,
 } from './helper-endpoints';
@@ -35,6 +36,8 @@ export interface HelperMessage {
   readonly text: string;
   readonly citations?: readonly HelperCitation[];
   readonly uiActions?: readonly HelperUiAction[];
+  /** The Delegation card payload (spin-agent-delegation). Present only when the API sent one. */
+  readonly delegation?: HelperChatResponse['delegation'];
 }
 
 interface Turn {
@@ -399,6 +402,7 @@ export function useHelperChat(args: {
         text: reply.reply,
         citations: reply.citations,
         uiActions: reply.uiActions,
+        ...(reply.delegation === undefined ? {} : { delegation: reply.delegation }),
       },
     ]);
     if (reply.uiActions.length > 0) b?.dispatchUiActions(reply.uiActions);

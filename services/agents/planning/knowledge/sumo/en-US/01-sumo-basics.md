@@ -37,7 +37,7 @@ Loading order matters: SUMO reads the network, then the additional files, then t
 - With the same SUMO version, the same inputs and the same seed, SUMO is expected to give the same result, also across platforms. Known exceptions: the `--random` option (new seed each time) and differences between versions of the Proj library when coordinates are converted.
 - Sources of randomness in a run: driver imperfection (`sigma` of the car-following model), the speed factor of each vehicle, random depart attributes, and random flows. They all follow the seed.
 - **[SimTJ City]** Consequence: two runs are comparable only if network revision, demand revision, seed, duration and SUMO version match. A single seed is a limitation to state; it does not show the spread between seeds.
-- **[SimTJ City]** In the UI the seed is called "repeatability number" in the Setup flow and "random seed" in comparison.
+- **[SimTJ City]** In the UI the seed is called "repeatability number" in the Setup flow and "random seed" in the Advanced trips table and in comparison.
 
 ## [SUMO] Programs in the SUMO package that matter here (right column: [SimTJ City])
 

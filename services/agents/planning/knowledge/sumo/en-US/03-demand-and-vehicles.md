@@ -80,4 +80,4 @@ Rules to repeat to users:
 
 ## [SimTJ City] From demand revision to a run
 
-The runner takes the demand revision's trips and routes, applies the scenario version's patch set to the network, **re-routes** the trips on the candidate network, and drops unroutable trips with a count. Departure times of the demand window are shifted so the run clock starts at 0 (a demand window starting at 07:00 becomes second 0 of the run). The demand revision itself is never modified.
+The runner takes the demand revision's trips and routes, applies the scenario version's patch set to the network, **re-routes** the trips on the candidate network, and drops unroutable trips with a count. Departure times of the demand window are shifted so the run clock starts at 0 (a demand window starting at 07:00 becomes second 0 of the run). The demand revision itself is never modified. The departure shift is a runner design deviation that is still to be ratified (`containers/sumo-runner/README.md`, D-1), so describe it as the current behavior, not as a settled rule.

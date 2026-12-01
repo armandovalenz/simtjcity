@@ -6,7 +6,7 @@ Destinatario: Spín. Idioma: es-MX. Gemelo en inglés: `../en-US/04-signals-and-
 
 ## [SUMO] Semáforos
 
-### Estructura del programa
+### [SUMO] Estructura del programa
 
 Un programa de semáforo (`tlLogic`) tiene un `id` (normalmente el id de la intersección), un `type`, un `programID` y un `offset`, seguidos de elementos `phase` en orden. El programa se repite como **ciclo**.
 
@@ -17,7 +17,7 @@ Un programa de semáforo (`tlLogic`) tiene un `id` (normalmente el id de la inte
 
 En SUMO el tiempo corre "hacia abajo": cada fase es un estado fijo durante una duración fija. Se necesita una fase nueva cada vez que cambia una sola señal. Es distinto de los diagramas de ingeniería, donde el tiempo corre en horizontal.
 
-### Caracteres de estado de la señal
+### [SUMO] Caracteres de estado de la señal
 
 | Carácter | Significado |
 |---|---|
@@ -32,11 +32,11 @@ En SUMO el tiempo corre "hacia abajo": cada fase es un estado fijo durante una d
 
 Una señal controla **enlaces** (de un carril de entrada a uno de salida), no carriles. Un carril puede llevar varias señales, por ejemplo una para recto y otra para izquierda.
 
-### Índice de una señal
+### [SUMO] Índice de una señal
 
 Para una intersección, los índices de enlace corren en el sentido de las manecillas del reloj desde las 12 en punto, con las vueltas a la derecha antes que recto e izquierda. Los cruces peatonales van al final. Cuando un semáforo está **unido** entre varias intersecciones, los índices continúan intersección tras intersección en el orden del archivo. El atributo `linkIndex` de una conexión en la red indica qué señal la controla.
 
-### Programas generados (valores por defecto de netconvert)
+### [SUMO] Programas generados (valores por defecto de netconvert)
 
 - Ciclo fijo de 90 s (`--tls.cycle.time`), con el verde repartido por igual entre las fases principales, lo que da unos 31 s por verde principal.
 - A cada verde le sigue un amarillo cuya duración depende de la velocidad de las vías de entrada (`--tls.yellow.time` para cambiarla).
@@ -47,7 +47,7 @@ Para una intersección, los índices de enlace corren en el sentido de las manec
 
 Los semáforos reales de la ciudad pueden ser distintos de los generados. Di que un programa de semáforo es "como está modelado" y cita la revisión de red.
 
-### Semáforos unidos
+### [SUMO] Semáforos unidos
 
 OSM no puede decir que intersecciones cercanas comparten un semáforo. `--tls.join` crea un solo controlador para ellas, de modo que un semáforo puede abarcar varias intersecciones. **[SimTJ City]** En la red de la muestra de Zona Río, 63 intersecciones con semáforo son controladas por 40 semáforos por esta razón. Di "semáforo" para el controlador e "intersección" para el lugar.
 
@@ -59,14 +59,14 @@ Las operaciones que Spín puede explicar o redactar: fijar la duración de una f
 
 ## [SUMO] Transporte público
 
-### Paradas y líneas
+### [SUMO] Paradas y líneas
 
 - Una **parada de autobús** (`busStop`) es un área en un carril: `lane`, `startPos`, `endPos` en metros, y opcionalmente `lines` y `name`. Las paradas se cargan como archivos adicionales. `trainStop` funciona igual.
 - Se indica a un vehículo que se detenga con `<stop busStop="..." duration="20"/>`. El orden de las paradas en la ruta es el orden en que se detiene. `duration` es el tiempo en la parada en segundos. `until` es una hora absoluta antes de la cual el vehículo no puede salir, lo que da un horario. Con ambos, `duration` es el tiempo mínimo de parada.
 - El atributo `line` de un vehículo identifica la línea de transporte público para viajes de personas.
 - Una ruta incompleta (un `trip` con `from`/`to` y paradas) deja que SUMO encuentre la ruta más rápida que visita todas las paradas en orden. Con `departPos="stop"` el autobús se inserta en su primera parada.
 
-### Frecuencia y flujos
+### [SUMO] Frecuencia y flujos
 
 La **frecuencia** (headway) de una línea es el tiempo entre dos vehículos consecutivos. En SUMO es un `flow` de autobuses con `period` en segundos; por ejemplo `period="900"` es un autobús cada 15 minutos. **[SimTJ City]** SimTJ City edita la frecuencia en minutos (`headwayMinutes`, minutos enteros) y el runner escribe el flujo con `begin` 0. Ojo: "headway" en SUMO también significa el intervalo con el vehículo de adelante (`tau`); ver `00-sumo-vs-simtj-city.md`.
 

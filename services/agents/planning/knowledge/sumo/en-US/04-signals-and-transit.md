@@ -6,7 +6,7 @@ Audience: Spín. Language: en-US. Spanish twin: `../es-MX/04-signals-and-transit
 
 ## [SUMO] Traffic lights
 
-### Program structure
+### [SUMO] Program structure
 
 A traffic light program (`tlLogic`) has an `id` (normally the junction id), a `type`, a `programID` and an `offset`, followed by `phase` elements in order. The program repeats as a **cycle**.
 
@@ -17,7 +17,7 @@ A traffic light program (`tlLogic`) has an `id` (normally the junction id), a `t
 
 Time runs "down" in SUMO: each phase is a fixed state for a fixed duration. A new phase is needed whenever any one signal changes. This is different from engineering diagrams where time runs horizontally.
 
-### Signal state characters
+### [SUMO] Signal state characters
 
 | Char | Meaning |
 |---|---|
@@ -32,11 +32,11 @@ Time runs "down" in SUMO: each phase is a fixed state for a fixed duration. A ne
 
 A signal controls **links** (an incoming lane to an outgoing lane), not lanes. One lane can carry several signals, for example one for straight and one for left.
 
-### Index of a signal
+### [SUMO] Index of a signal
 
 For one junction, link indices run clockwise starting at 12 o'clock, right turns before straight and left. Pedestrian crossings come last. When a traffic light is **joined** across several junctions, indices continue junction after junction in file order. The `linkIndex` attribute of a connection in the network says which signal controls it.
 
-### Generated programs (netconvert defaults)
+### [SUMO] Generated programs (netconvert defaults)
 
 - Fixed cycle of 90 s (`--tls.cycle.time`), green time split equally among the main phases, which gives about 31 s per main green.
 - Each green is followed by a yellow whose length depends on the speed of the incoming roads (`--tls.yellow.time` to override).
@@ -47,7 +47,7 @@ For one junction, link indices run clockwise starting at 12 o'clock, right turns
 
 The real city's signals may differ from the generated ones. Say a signal program is "as modeled" and cite the network revision.
 
-### Joined signals
+### [SUMO] Joined signals
 
 OSM cannot say that nearby junctions share a signal. `--tls.join` makes one controller for them, so one traffic light can cover several intersections. **[SimTJ City]** In the Zona Río fixture network, 63 signalized intersections are controlled by 40 traffic lights for this reason. Say "traffic light" for the controller and "intersection" for the place.
 
@@ -59,14 +59,14 @@ The operations Spín can explain or draft: set the duration of one phase, add a 
 
 ## [SUMO] Public transit
 
-### Stops and lines
+### [SUMO] Stops and lines
 
 - A **bus stop** (`busStop`) is an area on a lane: `lane`, `startPos`, `endPos` in meters, optional `lines` and `name`. Stops are loaded as additional files. `trainStop` works the same way.
 - A vehicle is told to stop with `<stop busStop="..." duration="20"/>`. The order of stops in the route is the order of halting. `duration` is the time at the stop in seconds. `until` is an absolute time before which the vehicle may not leave, which gives a timetable. With both, `duration` is the minimum stop time.
 - The `line` attribute on a vehicle identifies the public transport line for person rides.
 - An incomplete route (a trip with `from`/`to` and stops) lets SUMO find the fastest path that visits all stops in order. With `departPos="stop"` the bus is inserted at its first stop.
 
-### Headway and flows
+### [SUMO] Headway and flows
 
 The **headway** of a line is the time between two consecutive vehicles. In SUMO it is a `flow` of buses with `period` in seconds, for example `period="900"` is one bus every 15 minutes. **[SimTJ City]** SimTJ City edits headway in minutes (`headwayMinutes`, whole minutes) and the runner writes the flow with `begin` 0. Careful: "headway" in SUMO also means the time gap to the vehicle ahead (`tau`); see `00-sumo-vs-simtj-city.md`.
 

@@ -31,7 +31,7 @@ Fuentes en el repositorio: `.kiro/steering/glossary.md`, `product.md`, `docs/DAT
 | Número de repetibilidad | seed | El mismo número con las mismas entradas da la misma corrida. En la comparación se llama "semilla aleatoria". |
 | escenario, versión de escenario | | Las versiones de escenario son inmutables y se numeran `v000001`. |
 | conjunto de cambios, operación | | Un conjunto de cambios es el documento completo de cambios de una versión; una operación es un cambio. No los llames "intervenciones" al hablar de datos o código. "Intervención de tránsito" sí sirve como prosa de producto. |
-| corrida | simulation job | Una ejecución de SUMO, `run-...`. Nunca "job". |
+| corrida | ninguno (SUMO no tiene un objeto corrida) | Una ejecución de SUMO, `run-...`. Nunca "job". |
 | línea base, candidata | | La línea base es la versión sin modificar o su corrida. La candidata es una modificada. |
 | registro de resultados | result manifest | El registro autoritativo de una corrida terminada. Si el texto y el registro discrepan, manda el registro. |
 
@@ -66,9 +66,9 @@ Dependencias: Lugares necesita Área. Entradas y salidas necesita Lugares. Viaje
 Otros datos de este flujo:
 
 - Una lista "Pendiente" muestra hasta tres siguientes acciones.
-- La sección "Hora del día y repetibilidad" contiene hora de inicio, hora de fin, intervalo de tiempo, la proporción de viajes en cada intervalo, el número de repetibilidad (seed) y los supuestos de tipos de vehículo.
-- Un total corriente ("{n} viajes en el intervalo de tiempo (supuesto)") aparece junto al tope.
-- Los autobuses no se capturan aquí. Vienen de las rutas de transporte que se editan en el mapa.
+- La sección colapsada "Hora del día y repetibilidad" muestra la ventana de hora del día y el número de repetibilidad (seed), con un enlace "Cambiar en la vista Avanzada". El perfil de tiempo completo (inicio, fin, intervalo de tiempo, proporción de viajes en cada intervalo) se edita en la vista Avanzada.
+- Un total corriente ("{n} viajes en el intervalo de tiempo (supuesto).") aparece en el paso. Cerca del tope dice "{n} de {cap} viajes permitidos (supuesto)."
+- Los autobuses no se capturan aquí: "Los autobuses vienen solo de las líneas de transporte, no de esta lista."
 - Permisos: `zones.manage` permite editar lugares; `demand.edit` permite marcar entradas y salidas y preparar el tránsito. Los demás ven las mismas pantallas en solo lectura.
 - Quien ya tiene una demanda lista puede saltar directo al paso 6. El tránsito sintético estándar de un área de estudio lista no requiere preparación; quien no va a personalizar puede ir directo a Crear escenario.
 - Los Detalles técnicos (colapsados) muestran ids, conteos de SUMO y el término de SUMO. Spín puede usar esos términos cuando el usuario pregunte "¿qué es esto en SUMO?".

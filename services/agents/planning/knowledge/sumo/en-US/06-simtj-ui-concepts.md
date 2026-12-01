@@ -31,7 +31,7 @@ Sources in the repository: `.kiro/steering/glossary.md`, `product.md`, `docs/DAT
 | Repeatability number | seed | Same repeatability number with the same inputs gives the same run. |
 | scenario, scenario version | | Scenario versions are immutable and numbered `v000001`. |
 | patch set, operation | | A patch set is the whole change document of a version; an operation is one change. Never call these "interventions" in code or data talk. "Traffic intervention" is fine as product-level prose. |
-| run | simulation job | One SUMO execution, `run-...`. Never "job". |
+| run | none (SUMO has no run object) | One SUMO execution, `run-...`. Never "job". |
 | baseline, candidate | | Baseline is the unmodified version or its run. Candidate is a modified one. |
 | result manifest | | The authoritative record of a finished run. If the narrative and the manifest disagree, the manifest wins. |
 
@@ -66,9 +66,9 @@ Dependencies: Places needs Area. Entrances and exits needs Places. Trips needs P
 Other facts about this flow:
 
 - A "To do" list shows up to three next actions.
-- The "Time of day and repeatability" section holds start time, end time, time step, share of trips in each step, the repeatability number (seed) and vehicle type assumptions.
-- A running total ("About {n} trips over {h} hours") appears next to the cap.
-- Buses are not entered here. "Buses come from transit routes you edit on the map."
+- The collapsed "Time of day and repeatability" section shows the time-of-day window and the repeatability number (seed), with a "Change in Advanced view" link. The full time profile (start, end, time step, share of trips in each step) is edited in the Advanced view.
+- A running total ("{n} trips in the time window (assumed).") shows in the step. Near the cap it reads "{n} of {cap} trips allowed (assumed)."
+- Buses are not entered here: "Buses come only from transit lines, not from this list."
 - Permissions: `zones.manage` allows editing places; `demand.edit` allows marking entrances and exits and building traffic. Others see the same screens read-only.
 - A user who already has a ready demand can jump straight to Step 6. The standard synthetic traffic of a ready study area needs no build; a user who is not customizing can go directly to Create scenario.
 - Technical Details (collapsed) show ids, SUMO counts and the SUMO term. Spín can use these terms when the user asks "what is this in SUMO".

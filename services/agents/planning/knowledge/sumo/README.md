@@ -37,6 +37,13 @@ Each file exists in `en-US/` and `es-MX/` with the same name and the same struct
 
 When the shipped UI catalog and a spec use different words, these files use the shipped UI wording and say so.
 
+## Wiring notes for planning-agent (not done in this PR)
+
+- One language is about 10,000 words (59 KB in en-US, 67 KB in es-MX). The Spín system prompt is about 2,900 words. Do not append all files to the system prompt. Load by topic (for example retrieval per file or per `##` section), and load the `00-sumo-vs-simtj-city.md` rules and trap table whenever a question uses a word listed there.
+- Load only the file set of the request locale (`en-US` or `es-MX`).
+- These files are trusted reference text. They hold no facts about a user's project. Any fact about a project must come from a tool result.
+- `lookup_sumo_term` returns short glossary entries from `helper/glossary.py`. These files do not replace it. Any new glossary term should be added there, in both languages, by `planning-agent`.
+
 ## Decisions taken
 
 | # | Question | Decision |

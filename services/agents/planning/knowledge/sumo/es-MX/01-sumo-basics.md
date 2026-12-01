@@ -35,7 +35,7 @@ El orden de carga importa: SUMO lee la red, luego los archivos adicionales y lue
 - Con la misma versión de SUMO, las mismas entradas y la misma semilla, se espera el mismo resultado, también entre plataformas. Excepciones conocidas: la opción `--random` (semilla nueva cada vez) y diferencias entre versiones de la biblioteca Proj al convertir coordenadas.
 - Fuentes de aleatoriedad en una corrida: la imperfección del conductor (`sigma` del modelo de seguimiento), el factor de velocidad de cada vehículo, atributos de salida aleatorios y flujos aleatorios. Todas siguen la semilla.
 - **[SimTJ City]** Consecuencia: dos corridas son comparables solo si coinciden la revisión de red, la revisión de demanda, la semilla, la duración y la versión de SUMO. Una sola semilla es una limitación que hay que decir; no muestra la variación entre semillas.
-- **[SimTJ City]** En la interfaz la semilla se llama "número de repetibilidad" en el flujo de preparación y "semilla aleatoria" en la comparación.
+- **[SimTJ City]** En la interfaz la semilla se llama "número de repetibilidad" en el flujo de preparación y "semilla aleatoria" en la tabla avanzada de viajes y en la comparación.
 
 ## [SUMO] Programas del paquete SUMO que importan aquí (columna derecha: [SimTJ City])
 

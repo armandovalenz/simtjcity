@@ -75,9 +75,9 @@ TEMPLATES: Final[dict[str, str]] = {
     "SIGNAL_TARGET_INVALID": (
         "Traffic signal operation {opId} cannot be applied at intersection {junctionId}."
     ),
-    "SIGNAL_CLUSTER_UNSUPPORTED": (
-        "Traffic signal operation {opId} targets intersection {junctionId}, which is part of "
-        "a joined signal that cannot be removed in part."
+    "SIGNAL_CONFLICT/CLUSTER": (
+        "Signal operation {opId} targets intersection {junctionId}, which shares a joined "
+        "traffic signal that operation {otherOpId} changes, so its signal timing is rebuilt."
     ),
     "OPERATION_UNSUPPORTED": "Operation {opId} has a type that the simulation does not support.",
     "UNROUTABLE_OVER_LIMIT": (

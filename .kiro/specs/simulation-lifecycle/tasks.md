@@ -510,10 +510,10 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `IMPLEMENTED_OP_TYPES` in `patch/applier.py`; any other type exits 3 `OPERATION_UNSUPPORTED` naming the `opId`, before netconvert. A test iterates all seven contract `OPERATION_TYPES` and checks the transcription against the `PatchSet` union.
     - _Requirements: 3.1, 3.2_
   - [x] 24.2 Implement `patch/traffic_signals.py` and wire it into the applier
-    - `ADD_TRAFFIC_SIGNAL` / `REMOVE_TRAFFIC_SIGNAL` on the plain XML, joined-signal rejection (SL-14), `SET_SIGNAL_PHASE` conflict on a REMOVEd junction and phase resolution on an ADDed junction (SL-15), candidate signal check (exit 4), `TLS_PROGRAM` `ADDED` / `REMOVED` ID-map entries.
+    - `ADD_TRAFFIC_SIGNAL` / `REMOVE_TRAFFIC_SIGNAL` on the plain XML, joined-signal removal with regeneration of the remaining members' program (SL-14, changed 2026-12-01), `SET_SIGNAL_PHASE` conflict on a REMOVEd junction and phase resolution on an ADDed junction (SL-15), candidate signal check (exit 4), `TLS_PROGRAM` `ADDED` / `REMOVED` ID-map entries.
     - _Requirements: 3.1, 3.2, 3.6_
   - [x] 24.3 Write unit and property tests
-    - `patch/test_traffic_signals.py`: happy path, invalid input with the documented code, conflicts, joined signal, and the property that ADD and REMOVE flip exactly the named junctions (**Validates: Requirements 3.1, 3.2**).
+    - `patch/test_traffic_signals.py`: happy path, invalid input with the documented code, conflicts, joined signal (regeneration, phase conflict, property), and the property that ADD and REMOVE flip exactly the named junctions (**Validates: Requirements 3.1, 3.2**).
   - [x] 24.4 Write the real-SUMO integration test
     - `patch/test_traffic_signals_sumo.py` (`sumo` marker) on `fixtures/zona-rio`: add at an unsignalized junction, remove at a signalized one, combined, `SET_SIGNAL_PHASE` on an ADDed junction (byte-identical twice), the exit-3 cases, and a full local run that SUCCEEDS on the edited network.
     - _Requirements: 3.1, 3.2, 16.3_

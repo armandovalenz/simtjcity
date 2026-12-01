@@ -38,12 +38,12 @@ Order matters: contracts first, then the API, agent and UI.
     recommendation
   - [x] 3a.2 Guard rule and `UNRESOLVED_TARGET` reason, with tests and evals
 - [ ] 4. Web (`web-shell-agent`, `comparison-agent`, `map-editor-agent`)
-  - [ ] 4.0 Target chips (name plus ID) on the Delegation card, with highlight on
+  - [x] 4.0 Target chips (name plus ID) on the Delegation card, with highlight on
     select and a no-map fallback; copy that never says edge or junction
-  - [ ] 4.1 `SpinDelegationCard` and `HelperDelegationPort` in `shared/helper`
-  - [ ] 4.2 Comparison adapter and Helper context registration
-  - [ ] 4.3 Editor adapter for planning proposals
-  - [ ] 4.4 i18n strings in en-US and es-MX
+  - [x] 4.1 `SpinDelegationCard` and `HelperDelegationPort` in `shared/helper`
+  - [x] 4.2 Comparison adapter and Helper context registration
+  - [x] 4.3 Editor adapter for planning proposals
+  - [x] 4.4 i18n strings in en-US and es-MX
 - [ ] 4a. Recommendations and memory
   - [x] 4a.1 Contracts: `DELEGATION_RECOMMENDATION` memory kind and the
     recommendations section of the Delegation card payload

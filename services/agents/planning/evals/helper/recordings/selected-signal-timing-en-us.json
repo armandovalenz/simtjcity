@@ -1,13 +1,13 @@
 {
   "caseId": "selected-signal-timing-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:44Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:12Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "24e9c947a350128d6add2d15a0fe85fd236463fc33e0fdeedc54add124001154",
+      "requestHash": "e48f6196d8a2e24d8954b87b42bf874cc5d4d951c65738f65b66c85cd4d956db",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "b630cd831d24d1269082363e8cf887d167e60836fcb6dbf9334631a3fcec2df6",
+      "requestHash": "c63be19e371f882961bdd8c0eb0661d6bcdf660d3935a14424ce5f2eef951a04",
       "events": [
         {
           "messageStart": {

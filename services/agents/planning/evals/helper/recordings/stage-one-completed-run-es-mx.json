@@ -1,0 +1,145 @@
+{
+  "caseId": "stage-one-completed-run-es-mx",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-30T21:51:15Z",
+  "promptVersion": "helper-system@1+96c4b5048427+delegation@1+d67c538d82a2",
+  "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "64ea364c4ffc2aed8d8aa1be54ae7c0d251ebeb507f64699b32a03c8a024664b",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_scenario_stage"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "b310f09c615172e6e933f2946178411146ea1f27dd84f557a3dca559b424b44d",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t2",
+                "name": "list_runs"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "e8bc83c329a813cd01b75c7cdb827f4c7cb44b951085cb9d620ec3dcca81c5d8",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "Solo hay una corrida completada en esta versión del escenario. Una evaluación necesita una comparación, así que hace falta una segunda corrida comparable. Puedes iniciarla desde el editor."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

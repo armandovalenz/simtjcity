@@ -1,0 +1,96 @@
+{
+  "caseId": "recommendations-card-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-30T21:51:07Z",
+  "promptVersion": "helper-system@1+96c4b5048427+delegation@1+d67c538d82a2",
+  "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "2c05c998d18191b24ad85d7dd7418c10d99a33060e17ed33bd779100360c40cc",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_delegation_recommendations"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "384621d010cd077e1015a6cfd485dfb51e93f847430211cea71242355d680a06",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "You have one saved recommendation from an evaluation of this scenario version: Next step to test: Avenida Sintetica Uno (ID -1018404816). It has not been tested."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

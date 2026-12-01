@@ -1,0 +1,96 @@
+{
+  "caseId": "stage-unknown-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-30T21:51:16Z",
+  "promptVersion": "helper-system@1+96c4b5048427+delegation@1+d67c538d82a2",
+  "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "9338a2788bec8b1fd16bae02d5a737ea30815ba826e20987451add377d214754",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_scenario_stage"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "73cc5212c7c02cb4131bddc46d96639a2c3d8fd2eb3f041b0d27a90c0346a253",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "I can't tell where this scenario is in its workflow right now. Do you want candidate edits toward a goal, or an interpretation of finished runs?"
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

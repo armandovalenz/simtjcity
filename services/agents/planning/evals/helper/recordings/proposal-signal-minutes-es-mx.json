@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-signal-minutes-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:41Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:06Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "39469d2da11925e7ec1dba443d07c00b2121275f1d8fdc95e801215f1fae75eb",
+      "requestHash": "f5b0ed3e7c036613383e2145a40e705c2f32ee7ec41281d4a49e9704296b112c",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "870605f7095598f391ff7caab810cc82b4eefa178e8022b790c60b92eac9217e",
+      "requestHash": "1b9e49c9b04e3f12ff5ec02ebe29ee01ce7b4e41528f9115aeed99144e3289d1",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "ccea79c53aa95ae1659082f845a6f2b52a167796d34e70cafb1a5af22019f7eb",
+      "requestHash": "aae33001578b2b84eee11af7b5e7e31e839b38cbf1ad8e3fd7defd70a036f8fd",
       "events": [
         {
           "messageStart": {

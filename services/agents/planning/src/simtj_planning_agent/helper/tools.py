@@ -37,6 +37,11 @@ from strands.types.tools import AgentTool, ToolResult, ToolSpec, ToolUse
 
 from simtj_planning_agent.agent.untrusted import wrap_untrusted
 from simtj_planning_agent.helper.citations import CitationLedger
+from simtj_planning_agent.helper.delegation import (
+    DELEGATION_TOOL_NAMES,
+    DELEGATION_TOOL_SPECS,
+    DelegationTools,
+)
 from simtj_planning_agent.helper.focus_reads import (
     FOCUS_TOOL_DESCRIPTIONS,
     FOCUS_TOOL_NAMES,
@@ -55,6 +60,8 @@ from simtj_planning_agent.helper.proposal import (
 from simtj_planning_agent.helper.scenario_reads import (
     SCENARIO_TOOL_DESCRIPTIONS,
     SCENARIO_TOOL_NAMES,
+    STAGE_TOOL_DESCRIPTIONS,
+    STAGE_TOOL_NAMES,
     ScenarioReads,
 )
 from simtj_planning_agent.helper.tool_errors import (
@@ -219,6 +226,21 @@ TOOL_SET_VERSION: Final = hashlib.sha256(
     canonical_json([dict(s) for s in TOOL_SPECS]).encode("utf-8")
 ).hexdigest()
 
+# The tools that exist only when the turn's context says ``Delegation: AVAILABLE``. They are not
+# in ``TOOL_SPECS``, so a turn with the flag off sees the same tools and the same version as before.
+DELEGATION_TOOLS: Final = (*STAGE_TOOL_NAMES, *DELEGATION_TOOL_NAMES)
+DELEGATION_SPECS: Final[tuple[ToolSpec, ...]] = (
+    *(_spec(name, *STAGE_TOOL_DESCRIPTIONS[name]) for name in STAGE_TOOL_NAMES),
+    *DELEGATION_TOOL_SPECS,
+)
+DELEGATION_TOOL_SET_VERSION: Final = hashlib.sha256(
+    canonical_json([dict(s) for s in (*TOOL_SPECS, *DELEGATION_SPECS)]).encode("utf-8")
+).hexdigest()
+
+
+def tool_set_version(delegation: bool = False) -> str:
+    return DELEGATION_TOOL_SET_VERSION if delegation else TOOL_SET_VERSION
+
 
 @dataclass(frozen=True, slots=True)
 class HelperScope:
@@ -259,6 +281,7 @@ class HelperToolset:
         citations: CitationLedger,
         nonce: str,
         proposal: ProposalContext | None = None,
+        delegation: bool = False,
     ) -> None:
         self.scope = scope
         self.proposal = proposal  # ``None``: propose_scenario_edit is not registered
@@ -281,6 +304,20 @@ class HelperToolset:
             roads=self._roads,
             scenario_reads=self._scenario_reads,
             citations=citations,
+        )
+        # ``None``: the delegation tools and get_scenario_stage are not registered.
+        self.delegation: DelegationTools | None = (
+            DelegationTools(
+                project_id=scope.project_id,
+                scenario_id=scope.scenario_id,
+                scenario_version_id=scope.scenario_version_id,
+                network_revision_id=scope.network_revision_id,
+                client=client,
+                scenario_reads=self._scenario_reads,
+                has_draft=lambda: proposal is not None and proposal.holder.draft is not None,
+            )
+            if delegation
+            else None
         )
         self.tool_text: list[str] = []  # every string the model saw from tools (numeric guard)
 
@@ -520,6 +557,8 @@ class HelperToolset:
         ctx = self.proposal
         if ctx is None:
             raise ValueError("unknown tool")
+        if self.delegation is not None and self.delegation.holder.action is not None:
+            raise _ToolError({"error": {"code": "ONE_ACTION_PER_TURN"}})  # one action per turn
         roads = self._roads()
         if roads is None:
             return dict(NO_NETWORK_REVISION)
@@ -554,6 +593,11 @@ class HelperToolset:
             **self._focus_reads.bodies(),
             **self._scenario_reads.bodies(),
             **({PROPOSE_TOOL_NAME: self._propose} if self.proposal is not None else {}),
+            **(
+                {**self._scenario_reads.stage_bodies(), **self.delegation.bodies()}
+                if self.delegation is not None
+                else {}
+            ),
         }
         if name not in bodies:
             raise ValueError("unknown tool")
@@ -599,6 +643,8 @@ class HelperToolset:
 
     def tools(self) -> tuple[AgentTool, ...]:
         names = (*TOOL_NAMES, PROPOSE_TOOL_NAME) if self.proposal is not None else TOOL_NAMES
+        if self.delegation is not None:
+            names = (*names, *DELEGATION_TOOLS)
         return tuple(HelperTool(name, self) for name in names)
 
 
@@ -607,7 +653,7 @@ class HelperTool(AgentTool):
         super().__init__()
         self._name = name
         self._toolset = toolset
-        self._spec = next(s for s in TOOL_SPECS if s["name"] == name)
+        self._spec = next(s for s in (*TOOL_SPECS, *DELEGATION_SPECS) if s["name"] == name)
 
     @property
     def tool_name(self) -> str:

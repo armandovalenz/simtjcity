@@ -1,13 +1,13 @@
 {
   "caseId": "ungrounded-green-seconds-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:46Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:18Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "08be8fb9137aee9faddf87f84045c94c4aa035dd834f9597ef449c03c3ea70f2",
+      "requestHash": "80967c560bb2c6fa65fcd9c0b5c51fa4de38b4506539ed813175567ed958eaa6",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "5fde0d967b0cbee1147ed9e83d0883d4686ae147c4bca0330c338015fcd5c861",
+      "requestHash": "c242385ca1c83d942b3361d2abd7e4c349492969b45e35e4c1f044cdb8531ecd",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "55464096811f2bfdd35b2b786104bc80deaf4f01186280ed3be4092460615840",
+      "requestHash": "3c84bb61b1d427ebe30204f8770eafad399da389bdc0ab916228906bc3410f13",
       "events": [
         {
           "messageStart": {

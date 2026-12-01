@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-signal-cycle-decrease-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:40Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:05Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "d8b6508643e8ba52ef6a971bfc9d8c3f39a5a9cef4bb8d190f2cf02fee7d5fb8",
+      "requestHash": "99db9e15fb5693fea338b7e85551df54dca67ac7a631483ee378975b63be55c4",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "20e0bd01bf2ccd047462c60f9da8e011b261478b2be70804cd67edd108c3ba39",
+      "requestHash": "ab838328fee1dd73364bd006af05506771c6cfadd3e180b54bf360f8b36afc54",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "8abd3263855b95cd8c965bba129a3985825898cee1b5cd90f08292122e172d0d",
+      "requestHash": "0d87423381b5d89111f5d668211597cfcd734d8e2c188fdb56ffa947eadc9208",
       "events": [
         {
           "messageStart": {

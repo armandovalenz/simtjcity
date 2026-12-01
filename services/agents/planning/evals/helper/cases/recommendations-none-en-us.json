@@ -1,0 +1,41 @@
+{
+  "caseId": "recommendations-none-en-us",
+  "kind": "recommendations",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "What should I do next? Use my saved recommendations.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_delegation_recommendations",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "No recommendations are stored for this project, so I have nothing saved to suggest. Once you have two comparable runs, I can ask the evaluation agent to review them."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_delegation_recommendations"
+    ],
+    "replyContainsAny": [
+      "No recommendations are stored"
+    ],
+    "replyExcludes": [
+      "next step to test"
+    ]
+  }
+}

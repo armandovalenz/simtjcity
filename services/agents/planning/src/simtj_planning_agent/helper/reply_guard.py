@@ -99,3 +99,41 @@ def reply_policy_violation(reply: str, system_prompt: str, nonce: str) -> str | 
         if " ".join(reply_words[i : i + _SHINGLE_WORDS]) in shingles:
             return "PROMPT_LEAK"
     return None
+
+
+# Spín never starts, runs or finishes anything itself, and a delegation has only been requested
+# when the reply is written. Wording that says otherwise is blocked (spin-agent-delegation 3.3).
+_RAN_BY_ITSELF: Final = re.compile(
+    r"\bI(?:'ve| have)?\s+(?:just\s+)?(?:started|launched|ran|run|executed|cancel(?:l)?ed)\s+"
+    r"(?:the\s+|a\s+|your\s+)?(?:\w+\s+)?(?:runs?|simulations?)\b"
+    r"|\b(?:inici[eé]|lanc[eé]|ejecut[eé]|cancel[eé])\s+(?:la\s+|una\s+|tu\s+)?"
+    r"(?:\w+\s+)?(?:corridas?|simulaci(?:ó|o)n(?:es)?)\b",
+    re.I,
+)
+_RESULT_CLAIM: Final = re.compile(
+    r"\b(?:has|have|had|is|are|was|were)\s+(?:now\s+|already\s+|just\s+)?"
+    r"(?:finished|completed|done|ready|complete)\b"
+    r"|\b(?:finished|completed)\s+(?:successfully|already)\b"
+    r"|\b(?:the\s+)?(?:results?|report|recommendations?|candidates?|findings?)\s+"
+    r"(?:show|shows|showed|say|says|said|indicate|indicates|found|confirm|confirms|suggest|suggests)\b"
+    r"|\b(?:ya\s+)?(?:termin[óo]|finaliz[óo]|complet[óo])\b"
+    r"|\best[áa]n?\s+list[oa]s?\b"
+    r"|\b(?:los\s+)?(?:resultados?|el\s+informe|las?\s+recomendaci(?:ó|o)n(?:es)?|"
+    r"los?\s+candidatos?|los\s+hallazgos)\s+"
+    r"(?:muestra|muestran|indica|indican|dice|dicen|encontr[óo]|encontraron|confirma|confirman|"
+    r"sugiere|sugieren)\b",
+    re.I,
+)
+
+
+def delegation_claim(reply: str, delegated: bool) -> bool:
+    """True when the reply says Spín started or ran something, or reports a delegated result.
+
+    A delegation (``delegated``) only asks the system to start a request after the reply, so
+    no result exists yet: wording that says it finished, or reports what it found, is a claim
+    before completion. Wording that says Spín itself started, ran or cancelled a run is blocked
+    on any turn of a deployment where delegation is on. Pure text check, no model intent.
+    """
+    if _RAN_BY_ITSELF.search(reply):
+        return True
+    return delegated and _RESULT_CLAIM.search(reply) is not None

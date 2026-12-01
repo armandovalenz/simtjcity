@@ -37,12 +37,18 @@ from simtj_planning_agent.helper.identity import (
     caller_subject,
     token_claims,
 )
-from simtj_planning_agent.helper.memory import MemoryRecordsPort, clear_memory, list_memory
+from simtj_planning_agent.helper.memory import (
+    MemoryRecordsPort,
+    MemoryWritePort,
+    clear_memory,
+    list_memory,
+    write_memory,
+)
 from simtj_planning_agent.helper.prompts import (
-    PROMPT_VERSION,
     build_user_content,
     load_system_prompt,
     map_context,
+    prompt_version,
 )
 from simtj_planning_agent.helper.proposal import (
     ProposalContext,
@@ -52,16 +58,21 @@ from simtj_planning_agent.helper.proposal import (
 from simtj_planning_agent.helper.reply_guard import (
     MAX_REPORTED_TOKENS,
     clip_reply,
+    delegation_claim,
     disallowed_number_tokens,
     proposal_numbers,
     reply_policy_violation,
     request_numbers,
 )
-from simtj_planning_agent.helper.safe_replies import safe_reply, unverified_number_reply
+from simtj_planning_agent.helper.safe_replies import (
+    delegation_pending_reply,
+    safe_reply,
+    unverified_number_reply,
+)
 from simtj_planning_agent.helper.tools import (
-    TOOL_SET_VERSION,
     HelperScope,
     HelperToolset,
+    tool_set_version,
 )
 from simtj_planning_agent.limits import MAX_TOTAL_TOKENS, RUNTIME_ATTEMPT_DEADLINE_SECONDS
 from simtj_planning_agent.logging import log_event
@@ -72,6 +83,8 @@ MAX_HELPER_TOOL_CALLS: Final = 8  # 6 before the proposal tool (A-29, decided 20
 UNGROUNDED_NUMBER: Final = "UNGROUNDED_NUMBER"
 IDEMPOTENCY_CACHE_SIZE: Final = 128
 HELPER_PERMISSION: Final = "helper.use"  # gates chat and memory list/clear (DC-50)
+EVALUATION_PERMISSION: Final = "evaluation.request"  # delegation to the evaluation agent
+DELEGATION_CLAIM: Final = "DELEGATION_CLAIM"
 CLEAR_CACHE_SCOPE: Final = "\x00memory.clear"  # cannot equal a client sessionId
 _STATUS: Final = {
     "VALIDATION_ERROR": 400,
@@ -111,6 +124,12 @@ class HelperDeps:
     model_id: str
     random_bytes: Callable[[int], bytes]
     monotonic: Callable[[], float] = time.monotonic
+    # SPIN_DELEGATION_ENABLED of the runtime. Off (the default): no delegation tool, no prompt
+    # section and no ``Delegation:`` context line, so a turn is the same as before the feature.
+    delegation_enabled: bool = False
+    # The ``CreateEvent`` writer of ``helper.memory.write``. ``None``: that operation answers
+    # ``SERVICE_UNAVAILABLE`` (category ``MEMORY``) and the Helper_API keeps the durable record.
+    memory_writer: Callable[[], MemoryWritePort] | None = None
 
 
 class IdempotencyCache:
@@ -174,6 +193,7 @@ def _log(event: str, **fields: Any) -> None:
 CHAT_OPERATION: Final = "helper.chat"
 MEMORY_LIST_OPERATION: Final = "helper.memory.list"
 MEMORY_CLEAR_OPERATION: Final = "helper.memory.clear"
+MEMORY_WRITE_OPERATION: Final = "helper.memory.write"
 UNKNOWN_OPERATION: Final = "helper.unknown"
 
 
@@ -340,6 +360,20 @@ def _proposal_mode(caller: Caller, wire: Mapping[str, Any]) -> str:
     return "AVAILABLE" if all(wire.get(k) for k in scope_keys) else "NO_SCOPE"
 
 
+def _delegation_available(caller: Caller, enabled: bool) -> bool:
+    """The flag is on and the caller may ask for at least one of the two delegations.
+
+    The Helper_API checks the exact permission again before it starts anything; a role with one
+    permission and not the other gets its stated refusal there.
+    """
+    if not enabled:
+        return False
+    return any(
+        decide_access(caller.role, permission, True, True).allowed
+        for permission in (PLANNING_PERMISSION, EVALUATION_PERMISSION)
+    )
+
+
 def _log_id_fields(request: Any, correlation_id: str) -> dict[str, Any]:
     return {
         "projectId": request.project_id,
@@ -446,14 +480,17 @@ def _chat_turn(
         if mode == "AVAILABLE"
         else None
     )
-    toolset = HelperToolset(scope, client, ledger, citations, nonce, proposal)
+    delegation_mode = _delegation_available(caller, deps.delegation_enabled)
+    toolset = HelperToolset(
+        scope, client, ledger, citations, nonce, proposal, delegation=delegation_mode
+    )
     tracker = BudgetTracker(
         deps.monotonic(),
         max_tool_calls=MAX_HELPER_TOOL_CALLS,
         max_total_tokens=MAX_TOTAL_TOKENS,
         deadline_seconds=RUNTIME_ATTEMPT_DEADLINE_SECONDS,
     )
-    system_prompt = load_system_prompt()
+    system_prompt = load_system_prompt(delegation=delegation_mode)
 
     def ungrounded(text: str) -> list[str]:
         """Number tokens of ``text`` found in neither a tool result nor the user's request."""
@@ -491,7 +528,7 @@ def _chat_turn(
             retry_strategy=None,
             tool_executor=SequentialToolExecutor(),
         )
-        outcome = agent(build_user_content(wire, nonce, mode))
+        outcome = agent(build_user_content(wire, nonce, mode, delegation_mode))
         intervened = getattr(outcome, "stop_reason", None) == GUARDRAIL_STOP_REASON
         reply = _last_assistant_text(agent)
         if not intervened and reply:
@@ -528,6 +565,15 @@ def _chat_turn(
     ui_actions = citations.ui_actions()
     if holder.draft is not None:  # a clean turn only: every other path above returned no draft
         ui_actions.append(holder.draft.action())
+    delegated = toolset.delegation.holder.action if toolset.delegation is not None else None
+    claimed = False
+    if toolset.delegation is not None and delegation_claim(reply, delegated is not None):
+        # The reply states a result of a delegation that has only been requested (or says Spín
+        # ran something). Keep the request, replace the words: nothing is reported as done.
+        claimed = True
+        reply = delegation_pending_reply(delegated, request.locale)
+    if delegated is not None:  # at most one, and never next to a draft (the tools refuse both)
+        ui_actions.append(delegated)
     response = _parse(
         "HelperAgentChatResponse",
         {
@@ -543,8 +589,8 @@ def _chat_turn(
     if isinstance(response, HelperResult):
         return error_result("INTERNAL_ERROR", correlation_id, category="RESPONSE_INVALID")
 
-    result = HelperResult(200, to_wire(response))
-    if cache is not None:
+    result = HelperResult(200, to_wire(response), DELEGATION_CLAIM if claimed else None)
+    if cache is not None and not claimed:
         cache.put(replay_key, digest, result)
     counts: dict[str, int] = {}
     for entry in ledger.entries:
@@ -552,8 +598,8 @@ def _chat_turn(
     _log(
         "helper.chat.ok",
         **log_ids,
-        promptVersion=PROMPT_VERSION.replace("@", "-").replace("+", "-"),
-        toolSetVersion=TOOL_SET_VERSION[:16],
+        promptVersion=prompt_version(delegation_mode).replace("@", "-").replace("+", "-"),
+        toolSetVersion=tool_set_version(delegation_mode)[:16],
         inputTokens=tracker.input_tokens,
         outputTokens=tracker.output_tokens,
         toolCallCounts=counts,
@@ -638,3 +684,40 @@ def _memory_clear(
     if cache is not None:
         cache.put(replay_key, digest, result)
     return result
+
+
+def run_memory_write(
+    payload: Any, access_token: str, project_id: str, correlation_id: str, deps: HelperDeps
+) -> HelperResult:
+    """Store one recommendation pointer (``helper.memory.write``). Never raises.
+
+    ``payload`` is the closed ``{kind, text}`` pair the Helper_API sends; it has no project id of
+    its own, the envelope's ``projectId`` (already checked against the route) is used. The caller
+    is the token's subject, as for every other operation.
+    """
+    try:
+        result = _memory_write(payload, access_token, project_id, correlation_id, deps)
+    except Exception:
+        return unexpected_result(MEMORY_WRITE_OPERATION, correlation_id)
+    log_outcome(MEMORY_WRITE_OPERATION, result, correlation_id)
+    return result
+
+
+def _memory_write(
+    payload: Any, access_token: str, project_id: str, correlation_id: str, deps: HelperDeps
+) -> HelperResult:
+    if not isinstance(payload, Mapping):
+        return error_result("VALIDATION_ERROR", correlation_id)
+    caller = authenticate(project_id, access_token, correlation_id, deps.client_factory)
+    if isinstance(caller, HelperResult):
+        return caller
+    if deps.memory_writer is None:
+        return error_result("SERVICE_UNAVAILABLE", correlation_id, category="MEMORY")
+    try:
+        body = write_memory(deps.memory_writer(), payload, caller.actor, correlation_id, project_id)
+    except Exception:
+        return error_result("SERVICE_UNAVAILABLE", correlation_id, category="MEMORY")
+    if body is None:
+        return error_result("VALIDATION_ERROR", correlation_id)
+    _log("helper.memory.write.ok", projectId=project_id, correlationId=correlation_id)
+    return HelperResult(200, body)

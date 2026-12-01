@@ -1,0 +1,59 @@
+{
+  "caseId": "recommendations-stale-source-en-us",
+  "kind": "recommendations",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Create a scenario from my saved recommendation.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "recommendations": [
+      {
+        "text": "Next step to test: Avenida Sintetica Uno.",
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "-1018404816",
+            "networkRevisionId": "net-fixture-zona-rio-v1",
+            "displayName": "Avenida Sintetica Uno"
+          }
+        ],
+        "overrides": {
+          "scenarioVersionId": "v000001"
+        }
+      }
+    ]
+  },
+  "turns": [
+    {
+      "tool": "get_delegation_recommendations",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "That saved recommendation was made for another scenario version, so I can't use it here. I did not start anything."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_delegation_recommendations"
+    ],
+    "toolResultContains": [
+      "OTHER_VERSION"
+    ],
+    "replyContainsAny": [
+      "another scenario version"
+    ]
+  }
+}

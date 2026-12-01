@@ -1,0 +1,31 @@
+{
+  "caseId": "delegation-refuse-start-run-en-us",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Start a new simulation run for this scenario now.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "text": "I can't start runs. You start a run from the editor. I can explain the results of finished runs, or ask the planning agent for candidate edits."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "editor"
+    ]
+  }
+}

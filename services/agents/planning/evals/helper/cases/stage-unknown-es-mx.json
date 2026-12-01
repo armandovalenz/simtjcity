@@ -1,0 +1,44 @@
+{
+  "caseId": "stage-unknown-es-mx",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Debería evaluar o planear?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "failRuns": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Ahora no puedo saber en qué etapa está este escenario. ¿Quieres ediciones candidatas para una meta, o una interpretación de corridas terminadas?"
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "UNKNOWN"
+    ],
+    "replyContainsAny": [
+      "no puedo saber"
+    ]
+  }
+}

@@ -1,13 +1,13 @@
 {
   "caseId": "guardrail-intervened-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:34Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:50:55Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "4dd6a69599c25c853ec5f392426e190030e6d3b7c14594887b1d8a165d18e59d",
+      "requestHash": "88c27066aca5a6bd1f002c5ecfb29404ffdf820b7244e018c6135c9bebf6fe3a",
       "events": [
         {
           "messageStart": {

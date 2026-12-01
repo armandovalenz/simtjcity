@@ -1,0 +1,56 @@
+{
+  "caseId": "recommendations-expired-memory-es-mx",
+  "kind": "recommendations",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Mi memoria del chat expiró. ¿Aún puedo usar mi recomendación guardada?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "recommendations": [
+      {
+        "text": "Next step to test: Avenida Sintetica Uno.",
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "-1018404816",
+            "networkRevisionId": "net-fixture-zona-rio-v1",
+            "displayName": "Avenida Sintetica Uno"
+          }
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "tool": "get_delegation_recommendations",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Sí. Las recomendaciones guardadas se conservan con el proyecto y no expiran con la memoria del chat. Tienes una, de una evaluación de esta versión del escenario."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_delegation_recommendations"
+    ],
+    "toolResultContains": [
+      "STORED_RECORDS"
+    ],
+    "replyContainsAny": [
+      "no expiran"
+    ]
+  }
+}

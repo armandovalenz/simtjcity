@@ -23,8 +23,8 @@ from pathlib import Path
 from typing import Any
 
 from simtj_planning_agent.agent.recorded_model import Recording, RecordingModel
-from simtj_planning_agent.helper.prompts import PROMPT_VERSION
-from simtj_planning_agent.helper.tools import TOOL_SET_VERSION
+from simtj_planning_agent.helper.prompts import prompt_version
+from simtj_planning_agent.helper.tools import tool_set_version
 from simtj_planning_agent.testing.eval_support import write_json
 from simtj_planning_agent.testing.helper_eval_support import (
     HELPER_RECORDINGS_DIR,
@@ -44,8 +44,8 @@ def _record(case: dict[str, Any], inner: Any, model_id: str, mode: str) -> Recor
         case_id=case["caseId"],
         model_id=model_id,
         recorded_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        prompt_version=PROMPT_VERSION,
-        tool_set_version=TOOL_SET_VERSION,
+        prompt_version=prompt_version(bool(case.get("delegation"))),
+        tool_set_version=tool_set_version(bool(case.get("delegation"))),
         mode=mode,
         turns=recorder.turns,
     )
@@ -110,7 +110,7 @@ def _live(ids: list[str]) -> int:  # pragma: no cover - human-run only, needs cr
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     write_json(
         HELPER_EVALS / "out" / f"live-metrics-{stamp}.json",
-        {"modelId": config.model_id, "promptVersion": PROMPT_VERSION, "cases": metrics},
+        {"modelId": config.model_id, "promptVersion": prompt_version(), "cases": metrics},
     )
     return 0
 

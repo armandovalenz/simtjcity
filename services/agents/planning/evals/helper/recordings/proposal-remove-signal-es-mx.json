@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-remove-signal-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:40Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:05Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "397fc230161070c9913a9fa1c73f60c0b6eaffbed2b7c659772f5b568434913d",
+      "requestHash": "73558f5791778e8ee0583b9f7a904d655c67eb37e462ebc961a1aaa6e9fa1bf6",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "9b955eae107da44e5e4fb8c0818d73029052bfffd222b6645c0c35ede250aad5",
+      "requestHash": "cccadba7cbaac0d8f31d38754b4d5d9787ffc2980486e248173e972d490aa8e8",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "89e2be60f59c98e2772f0b064c1e298906c0eee5b343f9632cddb95eadf211ca",
+      "requestHash": "31d3d5e318fbeef1a9a6e219db5d2d1faf983adae0c2718da25b5b83991a11bd",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "find-landmark-roundabout-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:33Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:50:53Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "58e17724ce1c2352cd4545929de9edc24e6c2a303e583c03d4556a50f39c0f8f",
+      "requestHash": "8049f2e0b0b0799f64b388b3e04daa39e94627972a16394447cb6c49ac260511",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "73a528fec5e88d47e3c5e08a6e06fa53f4c9e081758ddaef92cb3590568307a9",
+      "requestHash": "ff9dfd192645b63ea1c89f6c9529b4fd98f0eb59c615d7b3b329e4f3e728a112",
       "events": [
         {
           "messageStart": {

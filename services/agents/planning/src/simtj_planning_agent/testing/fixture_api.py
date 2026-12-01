@@ -128,7 +128,7 @@ class FixtureApi:
             if not self._visible(request, parts[1]):
                 return not_found
             return _json(200, {"projectId": parts[1]})
-        if len(parts) >= 4 and parts[0] == "projects":
+        if len(parts) >= 3 and parts[0] == "projects":
             routed = self.world.handle(self, request, parts)  # scenario, demand, zone set
             if routed is not None:
                 return routed

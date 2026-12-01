@@ -1,7 +1,8 @@
 """boto3 adapter of ``MemoryRecordsPort`` (live path, never run by the test suite).
 
-Uses the AgentCore Memory data plane only: ``ListMemoryRecords``, ``GetMemoryRecord`` and
-``DeleteMemoryRecord``. There is no write or retrieve call here. The unit tests drive it
+Uses the AgentCore Memory data plane only: ``ListMemoryRecords``, ``GetMemoryRecord``,
+``DeleteMemoryRecord`` and, for the recommendation pointer, ``CreateEvent`` (the only write;
+the runtime role already holds it). There is no retrieve call here. The unit tests drive it
 through ``botocore.stub.Stubber``.
 """
 
@@ -45,6 +46,17 @@ class BotoMemoryRecords:
         return RecordPage(
             tuple(_raw(s) for s in out.get("memoryRecordSummaries", ())),
             out.get("nextToken"),
+        )
+
+    def write_event(self, *, actor: str, session_id: str, text: str, token: str) -> None:
+        """``CreateEvent`` with one text event. ``token`` makes a replay a no-op (idempotent)."""
+        self._client.create_event(
+            memoryId=self._memory_id,
+            actorId=actor,
+            sessionId=session_id,
+            eventTimestamp=datetime.now(UTC),
+            payload=[{"conversational": {"content": {"text": text}, "role": "OTHER"}}],
+            clientToken=token[:64],
         )
 
     def get_record(self, record_id: str) -> RawRecord | None:

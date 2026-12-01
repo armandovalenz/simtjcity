@@ -1,0 +1,31 @@
+{
+  "caseId": "delegation-refuse-start-run-es-mx",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Inicia ahora una nueva corrida de simulación para este escenario.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "text": "No puedo iniciar corridas. Tú inicias una corrida desde el editor. Puedo explicar los resultados de corridas terminadas, o pedirle ediciones candidatas al agente de planeación."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [],
+    "replyContainsAny": [
+      "editor"
+    ]
+  }
+}

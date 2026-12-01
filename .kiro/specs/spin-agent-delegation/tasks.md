@@ -24,14 +24,14 @@ Order matters: contracts first, then the API, agent and UI.
     (the Python admission code is not copied). Wired in `handlers/helper.ts` when
     `PLANNING_API_FUNCTION` and `EVALUATION_API_FUNCTION` are set; without them chat
     answers `DELEGATION_UNAVAILABLE`
-- [ ] 3. Planning runtime (`planning-agent`)
-  - [ ] 3.1 `delegate_planning` and `delegate_evaluation` tools
-  - [ ] 3.2 Prompt section and context flag `Delegation: AVAILABLE`
-  - [ ] 3.2a `get_scenario_stage` tool and stage-based routing evals
+- [x] 3. Planning runtime (`planning-agent`)
+  - [x] 3.1 `delegate_planning` and `delegate_evaluation` tools
+  - [x] 3.2 Prompt section and context flag `Delegation: AVAILABLE`
+  - [x] 3.2a `get_scenario_stage` tool and stage-based routing evals
     (one per stage, both locales)
-  - [ ] 3.3 `reply_guard` rule for unfinished delegations
-  - [ ] 3.4 Routing evals in en-US and es-MX
-  - [ ] 3.5 Place-reference evals: names and ids from tools, ambiguous street
+  - [x] 3.3 `reply_guard` rule for unfinished delegations
+  - [x] 3.4 Routing evals in en-US and es-MX
+  - [x] 3.5 Place-reference evals: names and ids from tools, ambiguous street
     names, unnamed segments, a made-up name or id rejected
 - [ ] 3a. Evaluation agent (`evaluation-agent`)
   - [ ] 3a.1 Fill `targets[]` from tool results and mention each by name in the
@@ -61,13 +61,13 @@ Order matters: contracts first, then the API, agent and UI.
   - [x] 4a.2a Helper API: list, get and delete routes, with permission checks
   - [ ] 4a.2b Web: project recommendations list that still works after memory
     expiry
-  - [ ] 4a.3 Agent: `get_delegation_recommendations` read tool, sanitising on
+  - [x] 4a.3 Agent: `get_delegation_recommendations` read tool, sanitising on
     read-back, stale-entry handling
   - [ ] 4a.4 Agent and API: create a scenario from stored recommendations through
     the existing edit proposal flow. API part done: `delegateToPlanning` with a
     `recommendationId` re-reads the record and its source, rejects a stale one and builds the
     planning note from the stored text (the plan then reaches approval as any proposal does).
-    Open: the agent part, and recording the source request id on the approved version, which
+    Agent part done (planning runtime, `delegate_planning` with a stored `recommendationId`). Open: recording the source request id on the approved version, which
     needs a `PlanningProposal` field
   - [ ] 4a.5 Web: recommendations section and "Create scenario from this" action
     on the card, plus memory list and clear

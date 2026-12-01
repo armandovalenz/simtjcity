@@ -1,13 +1,13 @@
 {
   "caseId": "transit-headway-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:46Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:18Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "153ce65202b911d4fc3bfdabc303d10846f5bf79705a6d1c21bfba962ae18a30",
+      "requestHash": "9e7a029bf2b97f679a5a3604cdd9f612cd39f034aad6ef2e7d4874a55643d2d2",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "3df357ae549c50bbf60ecb52c89adc24a80afce9b6833b70388bd33e292e24dd",
+      "requestHash": "4da1fddb079d30aa1b074d5c5d1d9bb798aac4168403497a37d61285c7631218",
       "events": [
         {
           "messageStart": {

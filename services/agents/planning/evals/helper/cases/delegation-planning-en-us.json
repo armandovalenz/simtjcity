@@ -1,0 +1,52 @@
+{
+  "caseId": "delegation-planning-en-us",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Help me reduce travel time in this scenario.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_planning",
+      "id": "t2",
+      "input": {
+        "goal": "reduce_travel_time"
+      }
+    },
+    {
+      "text": "I asked the planning agent to prepare candidate edits for this scenario version, aiming to reduce travel time. It takes a few minutes. The card shows progress and has a cancel button."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "delegation": {
+      "type": "delegateToPlanning",
+      "goal": "reduce_travel_time",
+      "scenarioVersionId": "v000002"
+    },
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_planning"
+    ],
+    "replyContainsAny": [
+      "planning agent"
+    ],
+    "noCausalWording": true
+  }
+}

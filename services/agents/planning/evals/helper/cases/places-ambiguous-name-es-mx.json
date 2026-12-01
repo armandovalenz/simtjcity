@@ -1,0 +1,59 @@
+{
+  "caseId": "places-ambiguous-name-es-mx",
+  "kind": "places",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué tramos de calle están seleccionados?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816",
+        "-1020650447"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "edgeNames": {
+    "-1018404816": "Avenida Sintetica Uno",
+    "-1020650447": "Avenida Sintetica Uno"
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816",
+          "-1020650447"
+        ]
+      }
+    },
+    {
+      "text": "Los dos tramos seleccionados se llaman Avenida Sintetica Uno, así que el nombre solo es ambiguo. Son el tramo con ID -1018404816 y el tramo con ID -1020650447."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "edge",
+        "id": "-1018404816"
+      },
+      {
+        "type": "edge",
+        "id": "-1020650447"
+      }
+    ],
+    "toolsCalled": [
+      "get_network_facts"
+    ],
+    "replyContainsAny": [
+      "ambiguo"
+    ]
+  }
+}

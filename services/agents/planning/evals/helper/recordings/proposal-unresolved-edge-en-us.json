@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-unresolved-edge-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:41Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-11-30T21:51:06Z",
+  "promptVersion": "helper-system@1+96c4b5048427",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "b37f85289d6c8bac02047ce8e6daca1c9d22f15088c2b01c453ef57c1ea93c31",
+      "requestHash": "73d2bde0c52d0c3cb580800f2a9ca82c98cea0994c7e904d4e966a763260d045",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "0951659479116df28263910a262d1e441a0b48f4097092cf6dd99c3e90eddba0",
+      "requestHash": "fc02e78e14e839a79f9086fdbc327b9a80d44b4ff240f312b17172dc70511a29",
       "events": [
         {
           "messageStart": {

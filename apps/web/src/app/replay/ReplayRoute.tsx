@@ -2,7 +2,7 @@
 // opens it). One Replay_Session wraps the page, so a 2D/3D switch keeps the loaded chunks, clock,
 // speed, Repeat and selection (19.3): the switch only changes which view renders inside the session.
 // `view=2d` draws the editor's `SumoNetworkView` with the playback `Replay2DLayer` as its child; the
-// controls, legend, disclosure and switch render OUTSIDE it, because the map wrapper is `role="img"`.
+// controls, legend, disclosure, status chip and switch render OUTSIDE it, because the map wrapper is `role="img"`.
 // Features may not import each other, so both are reached through `loadReplayParts` (X-12).
 import { ID_PATTERNS } from '@simtj/contracts';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
@@ -123,6 +123,7 @@ function ReplayLayout(
   const Controls = parts.ReplayControls;
   const Legend = parts.ReplayLegend;
   const Disclosure = parts.ReplayDisclosure;
+  const StatusChip = parts.ReplayStatusChip;
   const Net = parts.SumoNetworkView;
   const Layer = parts.Replay2DLayer;
   const View3D = parts.PlaybackView3D;
@@ -165,7 +166,12 @@ function ReplayLayout(
           disabledReason={notSucceeded ? 'notSucceeded' : 'none'}
           onChange={onChange}
         />
-        {mode === '2d' ? <Disclosure /> : null}
+        {mode === '2d' ? (
+          <>
+            <Disclosure />
+            <StatusChip />
+          </>
+        ) : null}
         <nav aria-label={t('projects.runsNavLabel')} className="flex flex-wrap items-center gap-4">
           {runId === null ? null : (
             <Link

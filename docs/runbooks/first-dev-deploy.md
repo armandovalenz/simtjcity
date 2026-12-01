@@ -281,6 +281,10 @@ before redeploying, and clean those up the same way.
    account, restrict it to `https://dev.simtjcity.forkork.com` and
    `http://localhost:5173` (the origins in `dev.webOrigins`). The key is public in
    `/config.json` by design (ADR-010); the restriction is the protection.
+   Dev also sets `terrainSourceUrl` (MapTiler `terrain-rgb-v2` TileJSON, no key in the
+   URL; the web app appends the key). Terrain tiles for 3D relief and hillshade count
+   against the same MapTiler quota as the map style, so watch usage in the MapTiler
+   account.
 2. **First Admin.** Operator terminal, interactive TTY required:
    ```bash
    scripts/create-first-admin.sh --env dev <admin-email>

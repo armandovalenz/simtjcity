@@ -16,6 +16,7 @@ import {
   candidateReviewAction,
   isPlanningView,
   placeChips,
+  recommendationsFromStored,
   recommendationsOf,
   type DelegationCardState,
   type HelperDelegation,
@@ -26,6 +27,7 @@ import {
 import type { HelperBridge, HelperReviewAction } from './helper-bridge';
 import { SpinProposalCard } from './SpinProposalCard';
 import { useDelegationRequest } from './use-delegation-request';
+import { useRecommendationCapture, type CaptureState } from './use-recommendation-capture';
 import { proposalKey, type ProposalIntent, type ProposalRecord } from './use-helper-chat';
 
 type Translate = ReturnType<typeof useT>;
@@ -66,7 +68,7 @@ function useCanShowPlaces(bridge: HelperBridge | null): boolean {
   );
 }
 
-function PlaceChips({
+export function PlaceChips({
   targets,
   bridge,
 }: {
@@ -167,7 +169,10 @@ function RecommendationItem({
   const t = useT();
   return (
     <li data-recommendation="" className="mb-2 last:mb-0">
-      <p className="m-0">{item.text}</p>
+      <p className="m-0 break-words">{item.text}</p>
+      {item.truncated === true ? (
+        <p className="m-0 mt-1 text-xs text-muted">{t('helper.recommendations.truncated')}</p>
+      ) : null}
       {item.targets.length > 0 ? (
         <PlaceChips targets={item.targets} bridge={bridge} />
       ) : (
@@ -175,6 +180,51 @@ function RecommendationItem({
       )}
       {children}
     </li>
+  );
+}
+
+/** Save state of the recommendations and the "Create scenario from this" action. */
+function RecommendationActions({
+  capture,
+  recommendationId,
+  busy,
+  onCreateScenario,
+  onRetry,
+}: {
+  readonly capture: CaptureState;
+  readonly recommendationId: string | undefined;
+  readonly busy: boolean;
+  readonly onCreateScenario: ((recommendationId: string) => void) | undefined;
+  readonly onRetry: () => void;
+}): ReactElement {
+  const t = useT();
+  return (
+    <div className="mb-2" data-recommendation-actions="">
+      {capture === 'SAVING' ? (
+        <p role="status" className="m-0 mb-1 text-xs text-muted">
+          {t('helper.recommendations.saving')}
+        </p>
+      ) : null}
+      {capture === 'FAILED' && recommendationId === undefined ? (
+        <p role="status" className="m-0 mb-1 text-xs text-muted">
+          {t('helper.recommendations.notSaved')}{' '}
+          <button type="button" className="underline" onClick={onRetry}>
+            {t('helper.recommendations.retrySave')}
+          </button>
+        </p>
+      ) : null}
+      {recommendationId !== undefined && onCreateScenario !== undefined ? (
+        <Button
+          className="min-h-9 px-3"
+          disabled={busy}
+          onClick={() => {
+            onCreateScenario(recommendationId);
+          }}
+        >
+          {t('helper.recommendations.create')}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -243,6 +293,10 @@ export interface SpinDelegationCardProps {
   readonly proposals?: ReadonlyMap<string, ProposalRecord> | undefined;
   readonly onDecide?: ((action: HelperReviewAction, intent: ProposalIntent) => void) | undefined;
   readonly onPreview?: ((action: HelperReviewAction) => void) | undefined;
+  /** Sends "create a scenario from this" for a stored recommendation as a new chat message. */
+  readonly onCreateScenario?: ((recommendationId: string) => void) | undefined;
+  /** True while Spín is answering, so the action cannot start a second message. */
+  readonly busy?: boolean | undefined;
   /** Test seam for the poll interval. */
   readonly intervalMs?: number | undefined;
 }
@@ -259,6 +313,8 @@ export function SpinDelegationCard({
   proposals,
   onDecide = noop,
   onPreview = noop,
+  onCreateScenario,
+  busy = false,
   intervalMs,
 }: SpinDelegationCardProps): ReactElement {
   const t = useT();
@@ -272,7 +328,24 @@ export function SpinDelegationCard({
   });
   const { state, view } = request;
   const succeeded = state === 'SUCCEEDED' ? view : null;
-  const items = recommendationsOf(succeeded);
+  const viewItems = recommendationsOf(succeeded);
+  // A result with recommendations is stored once (idempotent). A card that already carries the
+  // record id (reopened from the chat reply) does not store it again.
+  const capture = useRecommendationCapture({
+    client,
+    projectId,
+    target,
+    requestId,
+    enabled: viewItems.length > 0 && delegation?.recommendationId === undefined,
+  });
+  const recommendationId = capture.record?.recommendationId ?? delegation?.recommendationId;
+  const stored = recommendationsFromStored(
+    capture.record?.recommendations ?? delegation?.recommendations,
+  );
+  // An evaluation shows the stored text when there is one; planning keeps the candidates, which
+  // carry the operations the Proposal_Card needs.
+  const items =
+    succeeded !== null && !isPlanningView(succeeded) && stored.length > 0 ? stored : viewItems;
   const planning = succeeded !== null && isPlanningView(succeeded) ? succeeded : null;
   const evaluation = succeeded !== null && !isPlanningView(succeeded) ? succeeded : null;
   const comparisonId =
@@ -344,6 +417,15 @@ export function SpinDelegationCard({
             ))}
           </ul>
         </>
+      ) : null}
+      {viewItems.length > 0 ? (
+        <RecommendationActions
+          capture={capture.state}
+          recommendationId={recommendationId}
+          busy={busy}
+          onCreateScenario={onCreateScenario}
+          onRetry={capture.retry}
+        />
       ) : null}
       {evaluation?.report !== undefined && (evaluation.report.caveats ?? []).length > 0 ? (
         <>

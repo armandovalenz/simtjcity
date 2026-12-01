@@ -11,6 +11,7 @@ import {
   isPolling,
   isTerminalStatus,
   placeChips,
+  recommendationsFromStored,
   recommendationsOf,
 } from './delegation-model';
 import {
@@ -174,5 +175,24 @@ describe('delegationRefOf', () => {
       }),
     ).toEqual({ target: 'planning', requestId: 'req-1' });
     expect(delegationRefOf({ uiActions: [] })).toBeUndefined();
+  });
+});
+
+describe('recommendationsFromStored', () => {
+  it('maps stored items, keeps the truncated flag and drops empty text', () => {
+    const views = recommendationsFromStored([
+      { text: 'Try a longer green phase.', targets: [INTERSECTION], truncated: true },
+      { text: '   ' },
+      { text: 'Check the detour.', candidateId: 'cand-1' },
+    ]);
+    expect(views.map((v) => v.text)).toEqual(['Try a longer green phase.', 'Check the detour.']);
+    expect(views[0]).toMatchObject({ truncated: true, targets: [INTERSECTION] });
+    expect(views[1]).toMatchObject({ key: 'cand-1', candidateId: 'cand-1', targets: [] });
+    expect(views[1]?.truncated).toBeUndefined();
+  });
+
+  it('has nothing to show when nothing is stored', () => {
+    expect(recommendationsFromStored(undefined)).toEqual([]);
+    expect(recommendationsFromStored([])).toEqual([]);
   });
 });

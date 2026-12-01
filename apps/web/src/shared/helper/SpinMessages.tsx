@@ -40,7 +40,13 @@ export interface SpinProposalWiring {
   readonly onDecide: (action: HelperReviewAction, intent: ProposalIntent) => void;
   readonly onPreview: (action: HelperReviewAction) => void;
   /** Lets a Delegation card read its request. Without it the card is not drawn. */
-  readonly delegation?: { readonly client: ApiClient; readonly projectId: string };
+  readonly delegation?: {
+    readonly client: ApiClient;
+    readonly projectId: string;
+    /** Sends "create a scenario from this" for a stored recommendation as a chat message. */
+    readonly onCreateScenario?: (recommendationId: string) => void;
+    readonly busy?: boolean;
+  };
 }
 function AssistantMessage({
   message,
@@ -102,6 +108,8 @@ function AssistantMessage({
             proposals={wiring.proposals}
             onDecide={wiring.onDecide}
             onPreview={wiring.onPreview}
+            onCreateScenario={wiring.delegation.onCreateScenario}
+            busy={wiring.delegation.busy}
           />
         )}
         {(message.citations ?? []).length > 0 ? (

@@ -1,7 +1,14 @@
 // AI Helper endpoints (DC-49, slice 1, read-only). Shapes are `ContractOf<…>` from
 // `@simtj/contracts`; the Api_Client validates the request body and the response against the
 // `Helper*` schemas. The caller is the authenticated identity: no request carries a user ID.
-import { ID_SCHEMAS, parseContract, type ContractIssues, type ContractOf } from '@simtj/contracts';
+import {
+  ID_SCHEMAS,
+  RecommendationSchema,
+  pageResponseSchema,
+  parseContract,
+  type ContractIssues,
+  type ContractOf,
+} from '@simtj/contracts';
 import { defineEndpoint } from '../api/define-endpoint';
 
 export type HelperChatRequest = ContractOf<'HelperChatRequest'>;
@@ -96,4 +103,61 @@ export const helperEvaluationRequestGet = defineEndpoint<undefined, DelegationEv
   response: 'EvaluationRequestView',
   success: [200],
   cache: false,
+});
+
+// Durable recommendations (spin-agent-delegation 4a). The list keeps working after the Helper
+// Memory entry expires, because it reads the project's `Recommendation` records.
+export type StoredRecommendation = ContractOf<'Recommendation'>;
+export type StoredRecommendationPage = {
+  readonly items: StoredRecommendation[];
+  readonly nextCursor: string | null;
+};
+const recommendationParams = {
+  projectId: ID_SCHEMAS.prj,
+  recommendationId: ID_SCHEMAS.rec,
+} as const;
+
+/** `GET /projects/{projectId}/ai/recommendations`, newest first. Never cached. */
+export const helperRecommendationList = defineEndpoint<undefined, StoredRecommendationPage>({
+  id: 'helper.recommendations.list',
+  method: 'GET',
+  path: '/projects/{projectId}/ai/recommendations',
+  params: projectParams,
+  response: null,
+  responseSchema: pageResponseSchema(RecommendationSchema),
+  success: [200],
+  cache: false,
+});
+
+/** `DELETE /projects/{projectId}/ai/recommendations/{recommendationId}`: the creator or an owner. */
+export const helperRecommendationDelete = defineEndpoint<undefined, null>({
+  id: 'helper.recommendations.delete',
+  method: 'DELETE',
+  path: '/projects/{projectId}/ai/recommendations/{recommendationId}',
+  params: recommendationParams,
+  response: null,
+  success: [204],
+});
+
+/** `PUT …/planning-requests/{requestId}/recommendation`: stores the result's recommendations once. */
+export const helperPlanningRecommendationCapture = defineEndpoint<undefined, StoredRecommendation>({
+  id: 'helper.recommendations.capture.planning',
+  method: 'PUT',
+  path: '/projects/{projectId}/ai/planning-requests/{requestId}/recommendation',
+  params: requestParams,
+  response: 'Recommendation',
+  success: [201, 200],
+});
+
+/** `PUT …/evaluation-requests/{requestId}/recommendation`: stores the report's recommendations once. */
+export const helperEvaluationRecommendationCapture = defineEndpoint<
+  undefined,
+  StoredRecommendation
+>({
+  id: 'helper.recommendations.capture.evaluation',
+  method: 'PUT',
+  path: '/projects/{projectId}/ai/evaluation-requests/{requestId}/recommendation',
+  params: requestParams,
+  response: 'Recommendation',
+  success: [201, 200],
 });

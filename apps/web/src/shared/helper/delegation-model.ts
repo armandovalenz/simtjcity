@@ -5,6 +5,7 @@ import {
   MAX_HELPER_PROPOSAL_OPERATIONS,
   type ContractOf,
   type HelperDelegationTarget,
+  type RecommendationItem,
   type RecommendationTarget,
 } from '@simtj/contracts';
 import type { HelperReviewAction } from './helper-bridge';
@@ -110,6 +111,26 @@ export interface RecommendationView {
   readonly text: string;
   readonly targets: readonly RecommendationTarget[];
   readonly candidateId?: string;
+  /** True when the stored text was cut; the full text stays in the source request. */
+  readonly truncated?: boolean;
+}
+
+/**
+ * The views of stored recommendation items (the record, or the `recommendations` of the card
+ * payload). Empty text is dropped, so a stored entry never draws an empty row.
+ */
+export function recommendationsFromStored(
+  items: readonly RecommendationItem[] | undefined,
+): RecommendationView[] {
+  return (items ?? [])
+    .filter((item) => item.text.trim() !== '')
+    .map((item, i) => ({
+      key: item.candidateId ?? `rec-${String(i)}`,
+      text: item.text,
+      targets: item.targets ?? [],
+      ...(item.candidateId === undefined ? {} : { candidateId: item.candidateId }),
+      ...(item.truncated === true ? { truncated: true } : {}),
+    }));
 }
 
 /** A planning view names a scenario version; an evaluation view names a comparison. */
@@ -131,7 +152,7 @@ export function recommendationsOf(view: DelegationView | null): RecommendationVi
       ? []
       : [
           {
-            key: 'report',
+            key: 'rec-0',
             text,
             targets: evaluation.report?.recommendationTargets ?? [],
           },

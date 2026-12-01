@@ -13,8 +13,13 @@ export interface EndpointDef<Req, Res> {
   params?: Readonly<Record<string, z.ZodString>>;
   /** Validated before send (5.8). */
   request?: ContractName;
-  /** `null` only for a 204. */
+  /** `null` for a 204, or when `responseSchema` validates the body. */
   response: ContractName | null;
+  /**
+   * Validates the body when the shape has no registered contract name, for example a page of
+   * `Recommendation` documents (the route uses the shared page envelope). Needs `response: null`.
+   */
+  responseSchema?: z.ZodType<Res>;
   /** Success statuses, for example `[201, 200]`. */
   success: readonly number[];
   /** GET only; never for `/admin/**` or `/members` paths. */

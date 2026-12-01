@@ -356,6 +356,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
                   'HELPER_GUARDRAIL_VERSION',
                   'HELPER_MEMORY_ID',
                   'HELPER_MODEL_ID',
+                  'SPIN_DELEGATION_ENABLED',
                 ]
               : []),
           ].sort(),
@@ -592,6 +593,15 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
       expect(evaluation['HELPER_GUARDRAIL_VERSION']).toBeUndefined();
     },
   );
+  it.each(ENVS)('passes SPIN_DELEGATION_ENABLED from config to planning only in %s', (env) => {
+    const cfg = configFor(env);
+    const runtimes = runtimeProps(templateFor(env));
+    const planning = runtimes.planning['EnvironmentVariables'] as Record<string, unknown>;
+    const evaluation = runtimes.evaluation['EnvironmentVariables'] as Record<string, unknown>;
+    expect(planning['SPIN_DELEGATION_ENABLED']).toBe(String(cfg.spinDelegationEnabled));
+    expect(planning['SPIN_DELEGATION_ENABLED']).toBe('false');
+    expect(evaluation['SPIN_DELEGATION_ENABLED']).toBeUndefined();
+  });
   // ---- AI Helper guardrail (IR-045) ----------------------------------------
   it.each(ENVS)('creates the Helper guardrail with the required filters in %s', (env) => {
     const template = templateFor(env);

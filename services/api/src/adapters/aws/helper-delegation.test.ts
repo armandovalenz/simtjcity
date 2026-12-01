@@ -233,6 +233,16 @@ describe('AwsHelperDelegationGateway planning request', () => {
     });
   });
 
+  it('sends the source request id only when the plan comes from a stored recommendation', async () => {
+    const { gateway, routes } = setup();
+    await gateway.createPlanningRequest(planning);
+    await gateway.createPlanningRequest({ ...planning, sourceRequestId: 'req-01source' });
+    expect(JSON.parse(routes.calls[0]?.event.body ?? '')).not.toHaveProperty('sourceRequestId');
+    expect(JSON.parse(routes.calls[1]?.event.body ?? '')).toMatchObject({
+      sourceRequestId: 'req-01source',
+    });
+  });
+
   it('omits an absent note and says the planning Lambda counts the daily limit', async () => {
     const { gateway, routes } = setup();
     const rest = { ...planning };

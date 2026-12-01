@@ -68,6 +68,15 @@ def test_202_body_and_stored_queued_item() -> None:
     assert world.counts() == before  # 5.2
 
 
+def test_source_request_id_goes_to_the_worker_event_but_not_the_stored_item() -> None:
+    world = seeded_world()
+    status, _ = call(world, post_event(body(sourceRequestId="req-01source")))
+    assert status == 202
+    assert world.worker.events[0]["sourceRequestId"] == "req-01source"
+    item = world.store.get("PLANREQ#req-" + "1".zfill(26), "META")
+    assert item is not None and "sourceRequestId" not in item
+
+
 def test_scenario_of_another_area_is_400_at_scenario_id() -> None:
     world = seeded_world()
     seed_scenario(world.store, scenario_id="scn-other", area_id="area-other")

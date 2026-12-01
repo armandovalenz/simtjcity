@@ -39,6 +39,8 @@ export interface CreatePlanningDelegation {
   readonly goal: PlanningGoal;
   readonly locale: PlanningLocale;
   readonly note?: string;
+  /** The request a stored recommendation came from; set only for a plan made from one. */
+  readonly sourceRequestId?: string;
   readonly correlationId: string;
   /** The caller's role and bearer token, forwarded to the request code that acts as the caller. */
   readonly callerRole: Role;

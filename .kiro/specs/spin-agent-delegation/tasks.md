@@ -44,7 +44,7 @@ Order matters: contracts first, then the API, agent and UI.
   - [x] 4.2 Comparison adapter and Helper context registration
   - [x] 4.3 Editor adapter for planning proposals
   - [x] 4.4 i18n strings in en-US and es-MX
-- [ ] 4a. Recommendations and memory
+- [x] 4a. Recommendations and memory
   - [x] 4a.1 Contracts: `DELEGATION_RECOMMENDATION` memory kind and the
     recommendations section of the Delegation card payload
   - [x] 4a.1a Contracts: `Recommendation` record, text length cap, and the three
@@ -63,12 +63,14 @@ Order matters: contracts first, then the API, agent and UI.
     expiry
   - [x] 4a.3 Agent: `get_delegation_recommendations` read tool, sanitising on
     read-back, stale-entry handling
-  - [ ] 4a.4 Agent and API: create a scenario from stored recommendations through
+  - [x] 4a.4 Agent and API: create a scenario from stored recommendations through
     the existing edit proposal flow. API part done: `delegateToPlanning` with a
     `recommendationId` re-reads the record and its source, rejects a stale one and builds the
     planning note from the stored text (the plan then reaches approval as any proposal does).
-    Agent part done (planning runtime, `delegate_planning` with a stored `recommendationId`). Open: recording the source request id on the approved version, which
-    needs a `PlanningProposal` field
+    Agent part done (planning runtime, `delegate_planning` with a stored `recommendationId`).
+    Source request id: the API sends it as `CreatePlanningRequest.sourceRequestId`, the planning
+    worker copies it into `PlanningProposal.sourceRequestId`, and the approved version reaches it
+    through `createdBy.proposalId`
   - [x] 4a.5 Web: recommendations section and "Create scenario from this" action
     on the card, plus memory list and clear
   - [x] 4a.6 Evals: card shown only with recommendations, no invented advice,

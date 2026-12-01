@@ -41,6 +41,7 @@ class WorkerEvent(_Strict):
     project_id: str = Field(alias="projectId")
     access_token: str = Field(alias="accessToken", repr=False)
     note: str | None = None
+    source_request_id: str | None = Field(alias="sourceRequestId", default=None)
 
 
 class AgentInvocationPayload(_Strict):

@@ -273,6 +273,9 @@ export class AwsHelperDelegationGateway implements HelperDelegationGateway {
           goal: input.goal,
           locale: input.locale,
           ...(input.note === undefined ? {} : { note: input.note }),
+          ...(input.sourceRequestId === undefined
+            ? {}
+            : { sourceRequestId: input.sourceRequestId }),
         },
       }),
     );

@@ -366,6 +366,9 @@ async function startPlanning(
       goal: action.goal,
       locale: input.request.locale,
       ...(note === undefined ? {} : { note }),
+      ...(fromRecommendation === undefined
+        ? {}
+        : { sourceRequestId: fromRecommendation.sourceRequestId }),
       correlationId: input.correlationId,
       callerRole: input.role,
       accessToken: input.accessToken,

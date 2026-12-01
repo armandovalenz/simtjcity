@@ -121,6 +121,7 @@ describe('delegation through POST …/ai/helper/chat', () => {
         locale: 'en-US',
         note: 'Focus on the centre.',
       });
+      expect(created).not.toHaveProperty('sourceRequestId');
       expect(out['delegation']).toEqual({
         target: 'planning',
         requestId: created?.requestId,
@@ -715,6 +716,7 @@ describe('a plan from a stored recommendation (requirement 17, task 4a.4)', () =
       scenarioId: SCENARIO,
       scenarioVersionId: SOURCE_VERSION,
       note: TEXT,
+      sourceRequestId: SRC,
     });
     expect(out['delegation']).toMatchObject({
       target: 'planning',

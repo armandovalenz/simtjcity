@@ -63,6 +63,7 @@ class GuardContext:
     correlation_id: str
     created_at: str
     note: str | None = None  # in memory only, for the NOTE_ECHO check
+    source_request_id: str | None = None  # the stored recommendation's request (4a.4)
 
 
 class Rejection(NamedTuple):
@@ -94,6 +95,11 @@ def _overlay(doc: dict[str, Any], ctx: GuardContext) -> dict[str, Any]:
             "createdAt": ctx.created_at,
         }
     )
+    # Server-set like the rest: a value the model wrote is dropped when there is none.
+    if ctx.source_request_id is None:
+        out.pop("sourceRequestId", None)
+    else:
+        out["sourceRequestId"] = ctx.source_request_id
     return out
 
 

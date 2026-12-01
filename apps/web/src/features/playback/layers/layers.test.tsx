@@ -349,12 +349,12 @@ describe('building layer with a MapTiler-style basemap', () => {
       hideIds: ['Building 3D'],
     });
   });
-  it('adds an extrusion with no zoom limits, so it shows at every replay zoom', () => {
+  it('adds an extrusion from zoom 14 with no maximum, so it shows at every replay zoom', () => {
     const map = new FakeStyleMap();
     const spec = findBuildingSpec(MAPTILER) as NonNullable<ReturnType<typeof findBuildingSpec>>;
     mountBuildingLayer(map, spec);
     const added = map.layers.find((l) => l.id === LAYER_IDS.buildings);
-    expect(added?.spec).not.toHaveProperty('minzoom');
+    expect(added?.spec).toHaveProperty('minzoom', 14);
     expect(added?.spec).not.toHaveProperty('maxzoom');
     expect(added?.spec).toMatchObject({ paint: { 'fill-extrusion-opacity': 0.85 } });
   });

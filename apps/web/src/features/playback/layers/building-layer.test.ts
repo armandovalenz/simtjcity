@@ -1,6 +1,13 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import { describe, expect, it, vi } from 'vitest';
-import { findBuildingSpec, mountBuildingLayer, type BuildingMap } from './building-layer';
+import { buildPlaybackLog } from '../logging';
+import {
+  findBuildingSpec,
+  mountBuildingLayer,
+  toExpression,
+  type BuildingMap,
+} from './building-layer';
+import { FakeStyleMap } from '../testing/fake-style-map';
 
 const STYLE = {
   version: 8,
@@ -68,5 +75,167 @@ describe('building layer colour', () => {
     const spec = findBuildingSpec(STYLE);
     expect(spec).not.toBeNull();
     expect(parses(colorPaint(spec?.heightExpr))).toBe(true);
+  });
+});
+
+// The exact layers of the MapTiler Streets v2 style (verified 2026-11-30).
+const MAPTILER_BUILDING_FILL = {
+  id: 'Building',
+  type: 'fill',
+  source: 'maptiler_planet',
+  'source-layer': 'building',
+  minzoom: 13,
+  maxzoom: 15,
+  paint: { 'fill-color': 'hsl(30,6%,73%)', 'fill-opacity': 0.3 },
+};
+const MAPTILER_BUILDING_3D = {
+  id: 'Building 3D',
+  type: 'fill-extrusion',
+  source: 'maptiler_planet',
+  'source-layer': 'building',
+  minzoom: 15,
+  filter: ['!has', 'hide_3d'],
+  layout: { visibility: 'visible' },
+  paint: {
+    'fill-extrusion-base': { property: 'render_min_height', type: 'identity' },
+    'fill-extrusion-color': 'hsl(44,14%,79%)',
+    'fill-extrusion-height': { property: 'render_height', type: 'identity' },
+    'fill-extrusion-opacity': 0.4,
+  },
+};
+const MAPTILER_STYLE = {
+  version: 8,
+  sources: { maptiler_planet: { type: 'vector', url: 'https://tiles.invalid/planet.json' } },
+  layers: [
+    MAPTILER_BUILDING_FILL,
+    MAPTILER_BUILDING_3D,
+    {
+      id: 'Road labels',
+      type: 'symbol',
+      source: 'maptiler_planet',
+      'source-layer': 'transportation_name',
+    },
+  ],
+} as unknown as StyleSpecification;
+
+describe('toExpression', () => {
+  const FALLBACK = ['coalesce', ['get', 'x'], 0];
+  it.each([
+    [{ property: 'render_height', type: 'identity' }, ['coalesce', ['get', 'render_height'], 0]],
+    [{ property: 'render_height' }, ['coalesce', ['get', 'render_height'], 0]],
+    [12, 12],
+    [
+      ['get', 'h'],
+      ['get', 'h'],
+    ],
+  ])('normalizes %j', (input, expected) => {
+    expect(toExpression(input, FALLBACK)).toEqual(expected);
+  });
+  it.each([
+    ['legacy stops function', { property: 'h', stops: [[0, 1]] }],
+    ['legacy exponential type', { property: 'h', type: 'exponential' }],
+    ['missing', undefined],
+    ['null', null],
+    ['NaN', Number.NaN],
+    ['string', 'tall'],
+    ['empty property', { property: '', type: 'identity' }],
+  ])('falls back for %s', (_n, input) => {
+    expect(toExpression(input, FALLBACK)).toBe(FALLBACK);
+  });
+});
+
+describe('MapTiler Streets v2 building layers', () => {
+  it('normalizes the legacy identity functions and keeps the filter', () => {
+    const spec = findBuildingSpec(MAPTILER_STYLE);
+    expect(spec).toEqual({
+      source: 'maptiler_planet',
+      sourceLayer: 'building',
+      heightExpr: ['coalesce', ['get', 'render_height'], 0],
+      baseExpr: ['coalesce', ['get', 'render_min_height'], 0],
+      filter: ['!has', 'hide_3d'],
+      beforeId: 'Road labels',
+      hideIds: ['Building 3D'],
+    });
+  });
+
+  it('produces a paint with no legacy object and a valid colour ramp', () => {
+    const map = new FakeStyleMap();
+    mountBuildingLayer(
+      map,
+      findBuildingSpec(MAPTILER_STYLE) as NonNullable<ReturnType<typeof findBuildingSpec>>,
+    );
+    const spec = map.layers.find((l) => l.id === 'simtj-pb-buildings')?.spec as {
+      minzoom: number;
+      filter: unknown;
+      paint: Record<string, unknown>;
+    };
+    expect(spec.minzoom).toBe(14);
+    expect(spec.filter).toEqual(['!has', 'hide_3d']);
+    expect(spec.paint['fill-extrusion-height']).toEqual(['coalesce', ['get', 'render_height'], 0]);
+    expect(spec.paint['fill-extrusion-base']).toEqual([
+      'coalesce',
+      ['get', 'render_min_height'],
+      0,
+    ]);
+    expect(spec.paint['fill-extrusion-opacity']).toBe(0.85);
+    expect(spec.paint['fill-extrusion-vertical-gradient']).toBe(true);
+    expect(parses(spec.paint['fill-extrusion-color'])).toBe(true);
+    expect(JSON.stringify(spec.paint)).not.toContain('"identity"');
+    expect(JSON.stringify(spec.paint)).not.toContain('"property"');
+  });
+});
+
+describe('mountBuildingLayer safety', () => {
+  const logger = () => {
+    const entries: unknown[] = [];
+    return {
+      entries,
+      log: (e: unknown) => {
+        entries.push(e);
+      },
+      debug: vi.fn(),
+    };
+  };
+  const spec = () =>
+    findBuildingSpec(MAPTILER_STYLE) as NonNullable<ReturnType<typeof findBuildingSpec>>;
+
+  it('leaves the style layers visible and warns when addLayer throws', () => {
+    const map = new FakeStyleMap();
+    map.addLayer({ id: 'Building 3D', type: 'fill-extrusion' });
+    map.setLayoutProperty('Building 3D', 'visibility', 'visible');
+    map.addLayer = () => {
+      throw new Error('invalid paint');
+    };
+    const l = logger();
+    const off = mountBuildingLayer(map, spec(), l as never);
+    expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('visible');
+    expect(l.entries).toEqual([buildPlaybackLog('PLAYBACK_BUILDINGS_UNAVAILABLE', {})]);
+    expect(() => {
+      off();
+    }).not.toThrow();
+    expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('visible');
+  });
+
+  it('leaves the style layers visible and warns when the layer is missing after addLayer', () => {
+    const map = new FakeStyleMap();
+    map.addLayer({ id: 'Building 3D', type: 'fill-extrusion' });
+    map.setLayoutProperty('Building 3D', 'visibility', 'visible');
+    map.addLayer = () => undefined; // MapLibre reports a bad layer through an 'error' event only
+    const l = logger();
+    mountBuildingLayer(map, spec(), l as never);
+    expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('visible');
+    expect(l.entries).toHaveLength(1);
+  });
+
+  it('hides the style layers only on success and does not warn', () => {
+    const map = new FakeStyleMap();
+    map.addLayer({ id: 'Building 3D', type: 'fill-extrusion' });
+    map.setLayoutProperty('Building 3D', 'visibility', 'visible');
+    const l = logger();
+    const off = mountBuildingLayer(map, spec(), l as never);
+    expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('none');
+    expect(l.entries).toHaveLength(0);
+    off();
+    expect(map.getLayoutProperty('Building 3D', 'visibility')).toBe('visible');
   });
 });

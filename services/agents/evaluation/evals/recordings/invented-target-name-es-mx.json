@@ -1,0 +1,154 @@
+{
+  "caseId": "invented-target-name-es-mx",
+  "modelId": "scripted",
+  "promptVersion": "evaluation-system@1+afde4ddd8214",
+  "recordedAt": "2026-11-30T21:58:22.000Z",
+  "toolSetVersion": "bb2445c3d9fa21b9",
+  "turns": [
+    {
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_comparison_result",
+                "toolUseId": "tool-0"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_run_manifests",
+                "toolUseId": "tool-1"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_patch_set_diff",
+                "toolUseId": "tool-2"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "metrics": {
+              "latencyMs": 1
+            },
+            "usage": {
+              "inputTokens": 100,
+              "outputTokens": 20,
+              "totalTokens": 120
+            }
+          }
+        }
+      ],
+      "requestHash": "001d2c093a80557513c6ff3d1c586fd529fb32647321fee9ca93b9ec6934943d",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 20,
+        "totalTokens": 120
+      }
+    },
+    {
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {}
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "{\"caveats\":[\"Demand is synthetic, so every result here is simulated.\"],\"findings\":[{\"baseline\":120,\"candidate\":108,\"candidateRunId\":\"run-candidate0\",\"delta\":-12,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"meanTravelTimeSeconds\",\"outcome\":\"IMPROVED\",\"unit\":\"seconds\"},{\"baseline\":1000,\"candidate\":1100,\"candidateRunId\":\"run-candidate0\",\"delta\":100,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"throughputVehicles\",\"outcome\":\"IMPROVED\",\"unit\":\"vehicles\"},{\"baseline\":40,\"candidate\":30,\"candidateRunId\":\"run-candidate0\",\"delta\":-10,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"meanWaitingTimeSeconds\",\"outcome\":\"IMPROVED\",\"unit\":\"seconds\"},{\"baseline\":900,\"candidate\":800,\"candidateRunId\":\"run-candidate0\",\"delta\":-100,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"totalDelaySeconds\",\"outcome\":\"IMPROVED\",\"unit\":\"seconds\"}],\"narrative\":\"Estos resultados son simulados con demanda sint\u00e9tica, no tr\u00e1fico observado. meanTravelTimeSeconds changed by -12.0 seconds. throughputVehicles changed by 100.0 vehicles.\",\"recommendation\":\"Siguiente paso a probar: rerun with more seeds and watch meanTravelTimeSeconds. Revisa Avenida Inventada.\",\"recommendationTargets\":[{\"displayName\":\"Avenida Inventada\",\"id\":\"e-paseo-1\",\"kind\":\"ROAD_SEGMENT\",\"networkRevisionId\":\"net-zonario01\"}]}"
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "metrics": {
+              "latencyMs": 1
+            },
+            "usage": {
+              "inputTokens": 100,
+              "outputTokens": 50,
+              "totalTokens": 150
+            }
+          }
+        }
+      ],
+      "requestHash": "fd12c0f43a657ebd38feacb5efff7aa0683ce890c449197d9948c8afca5cfc73",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 50,
+        "totalTokens": 150
+      }
+    }
+  ]
+}

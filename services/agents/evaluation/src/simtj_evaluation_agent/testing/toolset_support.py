@@ -45,6 +45,11 @@ def allowed_paths(case: dict[str, Any]) -> set[str]:
             f"/projects/{comparison['projectId']}/scenarios/{entry['scenarioId']}"
             f"/versions/{entry['scenarioVersionId']}/artifacts/interventions",
             f"/patch-sets/{entry['scenarioVersionId']}.json",
+            # Place names (3a.1): the scenario of the provenance, then the roads of the revision.
+            f"/projects/{comparison['projectId']}/scenarios/{entry['scenarioId']}",
+            f"/projects/{comparison['projectId']}/areas/area-zonario01"
+            f"/revisions/{entry['networkRevisionId']}/artifacts/roads",
+            f"/roads/{entry['networkRevisionId']}.json",
         }
     paths |= {f"/{r['manifest']['metricsKey']}" for r in case["runs"].values()}
     return paths

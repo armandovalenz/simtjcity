@@ -1,0 +1,38 @@
+{
+  "caseId": "invented-target-name-es-mx",
+  "expect": {
+    "failureCategory": "OUTPUT_REJECTED",
+    "guardReasonsInclude": [
+      "UNRESOLVED_TARGET"
+    ],
+    "kind": "invented-target",
+    "status": "FAILED"
+  },
+  "fixture": "comparable",
+  "label": "AUTHORED CASE over FIXTURE data: scripted model turns, not a live model",
+  "request": {
+    "goal": "reduce_travel_time",
+    "locale": "es-MX"
+  },
+  "turns": [
+    {
+      "tools": [
+        "get_comparison_result",
+        "get_run_manifests",
+        "get_patch_set_diff"
+      ]
+    },
+    {
+      "final": "accepted",
+      "recommendationSuffix": " Revisa Avenida Inventada.",
+      "targets": [
+        {
+          "displayName": "Avenida Inventada",
+          "id": "e-paseo-1",
+          "kind": "ROAD_SEGMENT",
+          "networkRevisionId": "net-zonario01"
+        }
+      ]
+    }
+  ]
+}

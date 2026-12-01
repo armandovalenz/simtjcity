@@ -80,6 +80,9 @@ def authored_final(case: dict[str, Any], turn: dict[str, Any]) -> str:
         document["narrative"] = "The candidate is the clear winner."
     elif mutation is not None:
         raise ValueError(f"unknown mutation {mutation}")
+    if "targets" in turn:  # the places the recommendation names, copied from the tool result
+        document["recommendationTargets"] = turn["targets"]
+        document["recommendation"] = document["recommendation"] + turn["recommendationSuffix"]
     return canonical_json(document)
 
 

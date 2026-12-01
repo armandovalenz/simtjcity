@@ -33,10 +33,10 @@ Order matters: contracts first, then the API, agent and UI.
   - [x] 3.4 Routing evals in en-US and es-MX
   - [x] 3.5 Place-reference evals: names and ids from tools, ambiguous street
     names, unnamed segments, a made-up name or id rejected
-- [ ] 3a. Evaluation agent (`evaluation-agent`)
-  - [ ] 3a.1 Fill `targets[]` from tool results and mention each by name in the
+- [x] 3a. Evaluation agent (`evaluation-agent`)
+  - [x] 3a.1 Fill `targets[]` from tool results and mention each by name in the
     recommendation
-  - [ ] 3a.2 Guard rule and `UNRESOLVED_TARGET` reason, with tests and evals
+  - [x] 3a.2 Guard rule and `UNRESOLVED_TARGET` reason, with tests and evals
 - [ ] 4. Web (`web-shell-agent`, `comparison-agent`, `map-editor-agent`)
   - [ ] 4.0 Target chips (name plus ID) on the Delegation card, with highlight on
     select and a no-map fallback; copy that never says edge or junction

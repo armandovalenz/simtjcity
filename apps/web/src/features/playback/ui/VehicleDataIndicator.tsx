@@ -6,6 +6,10 @@
 // Loading_Overlay (Requirement 26) is up its vehicle states are suppressed, so the two never say the
 // same thing; the map-loading state stays, because the overlay does not cover tiles. A
 // failed load is not shown here; the replay failure path already says so.
+//
+// The same facts also drive the centered "Loading simulated traffic…" card of the 3D view
+// (`onTrafficLoading`, after the same delay). While that card is up, this chip leaves the
+// "Loading vehicles…" text to it, so the two never say the same thing at once.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   createInterpolator,
@@ -20,7 +24,13 @@ import type { ChunkLoader } from '../chunks/chunk-loader';
 import type { Map as MlMap } from 'maplibre-gl';
 import { InProgressIcon } from '../../../shared/icons';
 import { useOverlayT, type OverlayKey } from './overlay-catalog';
-import { isLoadingStatus, sceneStatus, type SceneStatus } from './scene-status';
+import {
+  isLoadingStatus,
+  sceneStatus,
+  trafficLoading,
+  type SceneStatus,
+  type TrafficLoading,
+} from './scene-status';
 import { useDelayedFlag } from './use-delayed-flag';
 import { useMapBusy } from './use-map-settled';
 /** The pill appears after this long in `loading`, so a quick load never flashes it. */
@@ -47,6 +57,11 @@ export interface VehicleDataIndicatorProps {
   frame?: () => { total: number; hidden: number } | null;
   /** Test seam; defaults to `VEHICLE_LOADING_DELAY_MS`. */
   delayMs?: number;
+  /**
+   * Receives what the centered traffic card should say (`trafficLoading`, after the loading delay).
+   * When given, the chip leaves "Loading vehicles…" to that card while it is up.
+   */
+  onTrafficLoading?: (state: TrafficLoading) => void;
 }
 /** The status at the clock time, or `null` while there is nothing to judge. */
 function useVehicleDataStatus(
@@ -147,18 +162,34 @@ export function VehicleDataIndicator(p: VehicleDataIndicatorProps): ReactElement
   const vehicleData = useVehicleDataStatus(p);
   const mapBusy = useMapBusy(p.map ?? null);
   const counts = useFrameCounts(p.frame, p.active);
-  const status = sceneStatus({
-    sceneLoading: mapBusy || p.mapLoading === true,
+  const facts = {
     vehiclesExpected: p.active,
     guardLoading: p.guardLoading === true,
     vehicleData,
     guardedActive: counts?.total ?? null,
     hiddenByGuard: counts?.hidden ?? null,
     overlayVisible: p.overlayVisible,
-  });
+  };
+  const status = sceneStatus({ ...facts, sceneLoading: mapBusy || p.mapLoading === true });
   const loading = isLoadingStatus(status);
-  const delayed = useDelayedFlag(loading, p.delayMs ?? VEHICLE_LOADING_DELAY_MS);
-  const shown = status === 'none' ? null : loading && !delayed ? null : status;
+  const delayMs = p.delayMs ?? VEHICLE_LOADING_DELAY_MS;
+  const delayed = useDelayedFlag(loading, delayMs);
+  const traffic = trafficLoading(facts);
+  const trafficDelayed = useDelayedFlag(traffic !== 'none', delayMs);
+  const trafficShown: TrafficLoading = trafficDelayed ? traffic : 'none';
+  const { onTrafficLoading } = p;
+  useEffect(() => {
+    onTrafficLoading?.(trafficShown);
+  }, [trafficShown, onTrafficLoading]);
+  const centered = onTrafficLoading !== undefined && trafficShown !== 'none';
+  const shown =
+    status === 'none'
+      ? null
+      : loading && !delayed
+        ? null
+        : centered && status === 'vehiclesLoading'
+          ? null
+          : status;
   const pill =
     'simtj-map-card pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-map-overlay-line bg-map-overlay/70 px-2.5 py-1 text-xs font-medium text-on-map-overlay shadow-overlay backdrop-blur-md';
   // One live region that is always mounted, so a screen reader hears the text when it appears. It

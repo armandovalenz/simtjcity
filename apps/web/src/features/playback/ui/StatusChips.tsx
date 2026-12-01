@@ -2,7 +2,7 @@
 // congestion layer badge when it is on. They sit inside the map frame so they stay visible in
 // fullscreen, where the shell's label bar is not on screen. Each chip spells its label as text.
 import type { ReactElement, ReactNode } from 'react';
-import { DataChip, useT } from '../../../shared';
+import { DataChip, cx, useT } from '../../../shared';
 import { useOverlayT } from './overlay-catalog';
 
 export interface StatusChipsProps {
@@ -12,6 +12,8 @@ export interface StatusChipsProps {
   congestionOn: boolean;
   /** Extra items on the chip row, such as the vehicle data indicator (Requirement 29.1). */
   children?: ReactNode;
+  /** Extra classes for the row, such as room kept clear for the docked selection card. */
+  className?: string;
 }
 
 export function StatusChips({
@@ -19,6 +21,7 @@ export function StatusChips({
   simulated,
   congestionOn,
   children,
+  className,
 }: StatusChipsProps): ReactElement {
   const t = useT();
   const ot = useOverlayT();
@@ -29,7 +32,10 @@ export function StatusChips({
       aria-label={ot('ui.chips.label')}
       data-testid="status-chips"
       data-card-avoid="top"
-      className="pointer-events-none absolute top-3 right-3 left-3 z-50 flex flex-wrap items-center gap-2"
+      className={cx(
+        'pointer-events-none absolute top-3 right-3 left-3 z-50 flex flex-wrap items-center gap-2',
+        className,
+      )}
     >
       {mode === 'NO_RUN' ? null : (
         <span title={t(mode === 'LIVE' ? 'labels.liveText' : 'labels.replayText')}>

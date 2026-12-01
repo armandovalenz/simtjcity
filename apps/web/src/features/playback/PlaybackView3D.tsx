@@ -100,6 +100,8 @@ import { SelectionCard } from './ui/SelectionCard';
 import { ShortcutsCard } from './ui/ShortcutsCard';
 import { SnackbarHost, useSnackbars } from './ui/Snackbar';
 import { StatusChips } from './ui/StatusChips';
+import type { TrafficLoading } from './ui/scene-status';
+import { TrafficLoadingCard } from './ui/TrafficLoadingCard';
 import { VehicleDataIndicator } from './ui/VehicleDataIndicator';
 import { useFullscreen } from './ui/use-fullscreen';
 
@@ -141,6 +143,8 @@ function PlaybackScene3D(): ReactElement {
   const [switchesSlot, setSwitchesSlot] = useState<HTMLElement | null>(null);
   const [legendSlot, setLegendSlot] = useState<HTMLElement | null>(null);
   const [noticesSlot, setNoticesSlot] = useState<HTMLElement | null>(null);
+  // Top-right corner where the docked selection card goes (beside the status chips, never over them).
+  const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
   const api = useApiClient();
   const logger = useLogger();
   const mapView = useBusState('map.view');
@@ -430,6 +434,8 @@ function PlaybackScene3D(): ReactElement {
   const [chunkBytes, setChunkBytes] = useState<ChunkProgress | null>(null);
   // Whether the Loading_Overlay is up; the vehicle data pill stays hidden while it is (29.1).
   const [loadingOverlayVisible, setLoadingOverlayVisible] = useState(false);
+  // What the centered "Loading simulated traffic…" card says, decided by the vehicle data chip.
+  const [traffic, setTraffic] = useState<TrafficLoading>('none');
   useEffect(() => {
     if (loader === null) {
       setChunkBytes(null);
@@ -868,7 +874,19 @@ function PlaybackScene3D(): ReactElement {
           data-fullscreen={fullscreen.active}
           className="relative min-h-[240px] min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-sunken"
         >
-          <StatusChips mode={vm.dataMode} simulated={showsRun} congestionOn={congestionOn}>
+          {/* The dock comes first so the chip row (its `peer` sibling) can keep clear of it. */}
+          <div
+            ref={setDockSlot}
+            data-testid="selection-dock"
+            data-card-avoid="top"
+            className="peer pointer-events-none absolute top-3 right-3 z-50 flex max-w-[min(18rem,45%)] justify-end empty:hidden"
+          />
+          <StatusChips
+            mode={vm.dataMode}
+            simulated={showsRun}
+            congestionOn={congestionOn}
+            className="peer-[:not(:empty)]:pe-[min(19rem,50%)]"
+          >
             <VehicleDataIndicator
               loader={loader}
               loaderVersion={loaderVersion}
@@ -880,6 +898,7 @@ function PlaybackScene3D(): ReactElement {
               guardLoading={vm.layers.has('vehicles') && roadIndex === null && !guardBuildFailed}
               frame={readFrameCounts}
               overlayVisible={loadingOverlayVisible}
+              onTrafficLoading={setTraffic}
             />
           </StatusChips>
           <FloatingPanel
@@ -1035,7 +1054,8 @@ function PlaybackScene3D(): ReactElement {
           ) : null}
           <div
             data-testid="map-notices"
-            className="pointer-events-none absolute top-12 left-1/2 z-10 flex w-80 max-w-[40%] -translate-x-1/2 flex-col gap-2"
+            // Bounded above the player bar (like the floating panels): a long card scrolls inside.
+            className="pointer-events-none absolute top-12 bottom-28 left-1/2 z-10 flex w-80 max-w-[40%] -translate-x-1/2 flex-col gap-2"
           >
             <div
               ref={setNoticesSlot}
@@ -1064,7 +1084,14 @@ function PlaybackScene3D(): ReactElement {
               />
             ) : null}
             {showControls ? (
-              <SelectionInfoCard controller={selection} edgeMetrics={edgeMetrics} />
+              <SelectionInfoCard
+                controller={selection}
+                edgeMetrics={edgeMetrics}
+                dockSlot={dockSlot}
+                onClosed={() => {
+                  mapContainerRef.current?.focus();
+                }}
+              />
             ) : null}
             {pedestriansMounted ? (
               <div className={cx(MAP_CARD, 'pointer-events-auto px-3 py-2 text-sm')}>
@@ -1108,6 +1135,11 @@ function PlaybackScene3D(): ReactElement {
               }
             />
           ) : null}
+          <TrafficLoadingCard
+            state={traffic}
+            progress={chunkBytes}
+            reducedMotion={motion.effective}
+          />
           <PlaybackLoadingGate
             runId={runId}
             replayActive={replayActive}

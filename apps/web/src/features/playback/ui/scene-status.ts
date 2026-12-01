@@ -55,3 +55,24 @@ export function sceneStatus(i: SceneStatusInput): SceneStatus {
 export function isLoadingStatus(s: SceneStatus): boolean {
   return s === 'sceneLoading' || s === 'vehiclesLoading';
 }
+
+/**
+ * The centered "Loading simulated traffic…" card of the 3D view: what is still loading before the
+ * first vehicles are drawn. Read from the same facts as `sceneStatus`, so the two never disagree.
+ * `trajectories`: the trajectory chunk the playhead needs is being fetched or decoded (or the
+ * loader has not reached the replay yet). `roads`: the trajectories are there, but the Road_Guard
+ * index the layer needs to draw them is still being built. `none` once a vehicle is drawn, while
+ * the Loading_Overlay owns the first load, when no vehicles are expected, and when the load failed
+ * (the failure path says that; this card never stands in for it). Map tiles are not its concern:
+ * "Loading the 3D scene…" stays on the chip row.
+ */
+export type TrafficLoading = 'none' | 'trajectories' | 'roads';
+
+export function trafficLoading(i: Omit<SceneStatusInput, 'sceneLoading'>): TrafficLoading {
+  if (i.overlayVisible || !i.vehiclesExpected) return 'none';
+  if (i.vehicleData === 'failed') return 'none';
+  if ((i.guardedActive ?? 0) > 0) return 'none';
+  if (i.vehicleData === null || i.vehicleData === 'loading') return 'trajectories';
+  if (i.guardLoading) return 'roads';
+  return 'none';
+}

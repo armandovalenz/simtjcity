@@ -91,6 +91,12 @@ export const OVERLAY_CATALOG_EN = {
   'ui.vehicles.empty': 'No vehicles at this time',
   'ui.scene.loading': 'Loading the 3D scene…',
   'ui.vehicles.hiddenByGuard': 'Vehicles hidden: off-road or broken trajectory',
+  'ui.traffic.title': 'Loading simulated traffic…',
+  'ui.traffic.bytes': '{loaded} of {total} MB of trajectories downloaded',
+  'ui.traffic.bytesUnknown': '{loaded} MB of trajectories downloaded',
+  'ui.traffic.decoding': 'Trajectories downloaded ({total} MB), decoding…',
+  'ui.traffic.roads': 'Preparing the road network for the vehicles…',
+  'ui.traffic.note': 'Simulated vehicles over synthetic demand, not observed traffic.',
 } as const;
 
 export type OverlayKey = keyof typeof OVERLAY_CATALOG_EN;
@@ -177,6 +183,12 @@ export const OVERLAY_CATALOG_ES: Readonly<Record<OverlayKey, string>> = {
   'ui.vehicles.empty': 'No hay vehículos en este momento',
   'ui.scene.loading': 'Cargando la escena 3D…',
   'ui.vehicles.hiddenByGuard': 'Vehículos ocultos: fuera de la vía o trayectoria dañada',
+  'ui.traffic.title': 'Cargando el tráfico simulado…',
+  'ui.traffic.bytes': '{loaded} de {total} MB de trayectorias descargados',
+  'ui.traffic.bytesUnknown': '{loaded} MB de trayectorias descargados',
+  'ui.traffic.decoding': 'Trayectorias descargadas ({total} MB), decodificando…',
+  'ui.traffic.roads': 'Preparando la red vial para los vehículos…',
+  'ui.traffic.note': 'Vehículos simulados con demanda sintética, no tráfico observado.',
 };
 
 const LOCAL: Readonly<Record<Locale, Record<string, Record<string, string>>>> = {

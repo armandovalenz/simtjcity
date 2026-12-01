@@ -86,6 +86,8 @@ from .transit import OsmRouteRelation, derive_transit_routes
 from .transit_catalog.stop_catalog import read_stop_catalog
 
 DEFAULT_FIXTURE_DIR = "/opt/simtj/fixtures/zona-rio/"
+FIXTURE_S3_PREFIX_ENV = "SIMTJ_FIXTURE_S3_PREFIX"
+FIXTURE_SUMS_SHA256_ENV = "SIMTJ_FIXTURE_SUMS_SHA256"
 DEADLINE_MARGIN_SECONDS = 30
 DEFAULT_MAX_NETWORK_EDGES = 20_000  # Limits_Parameter default (A-04)
 DEFAULT_MAX_PREPARATION_SECONDS = 900  # Limits_Parameter default (A-04)
@@ -132,6 +134,10 @@ class PrepJob:
     input_key: str
     fixture_dir: Path
     work_dir: Path
+    # Optional remote fixture (S3 prefix + pinned SHA-256 of its SHA256SUMS file). When set, the
+    # files are downloaded into ``work_dir/fixture`` and verified there; ``fixture_dir`` is unused.
+    fixture_s3_prefix: str | None = None
+    fixture_sums_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -206,6 +212,60 @@ def parse_input_key(job: PrepJob) -> str:
 
 def _sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+_FIXTURE_PREFIX_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*/$")
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def fetch_fixture(blob: BlobPort, prefix: str, sums_sha256: str, dest: Path) -> Path:
+    """Download a remote fixture into ``dest`` and return it, ready for ``verify_fixture``.
+
+    ``prefix`` is an S3 key prefix ending in ``/``. ``SHA256SUMS`` is read first and must hash to
+    ``sums_sha256`` (the pin kept in the repository or CDK context); it then names every other file
+    to download. Names that are absolute or leave ``dest`` are refused before anything is written.
+    Per-file hashes are checked afterwards by ``verify_fixture``, so a swapped object fails there.
+    """
+    if _FIXTURE_PREFIX_RE.match(prefix) is None or ".." in prefix.split("/"):
+        raise PrepFailure(SOURCE_UNAVAILABLE, "fixture prefix is invalid")
+    if _SHA256_RE.match(sums_sha256) is None:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "fixture checksum pin is invalid")
+
+    def read(name: str) -> bytes:
+        try:
+            data = blob.get(prefix + name)
+        except Exception as error:
+            raise PrepFailure(
+                SOURCE_UNAVAILABLE, f"fixture object cannot be read: {name}"
+            ) from error
+        if data is None:
+            raise PrepFailure(SOURCE_UNAVAILABLE, f"fixture object is missing: {name}")
+        return data
+
+    sums = read(SUMS_FILE)
+    if _sha256_hex(sums) != sums_sha256:
+        raise PrepFailure(SOURCE_CHECKSUM_MISMATCH, "fixture checksum list differs from its pin")
+    names: list[str] = []
+    for line in sums.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        match = _SUMS_LINE_RE.match(line)
+        if match is None:
+            raise PrepFailure(SOURCE_UNAVAILABLE, "fixture checksum list is malformed")
+        names.append(match.group(2))
+    root = dest.resolve()
+    targets: dict[str, Path] = {}
+    for name in names:
+        target = (dest / name).resolve()
+        if name.startswith("/") or not target.is_relative_to(root) or target == root:
+            raise PrepFailure(SOURCE_UNAVAILABLE, f"fixture file name is not allowed: {name}")
+        targets[name] = target
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / SUMS_FILE).write_bytes(sums)
+    for name, target in targets.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(read(name))
+    return dest
 
 
 def verify_fixture(fixture_dir: Path) -> tuple[bytes, str]:
@@ -526,7 +586,15 @@ def _prepare(
 
     # Step 3: fixture checksums.
     with run.step("verify-fixture"):
-        source_bytes, extract_date = verify_fixture(job.fixture_dir)
+        fixture_dir = job.fixture_dir
+        if job.fixture_s3_prefix is not None:
+            fixture_dir = fetch_fixture(
+                ports.blob,
+                job.fixture_s3_prefix,
+                job.fixture_sums_sha256 or "",
+                job.work_dir / "fixture",
+            )
+        source_bytes, extract_date = verify_fixture(fixture_dir)
 
     # Step 4: Buffered_Boundary.
     with run.step("buffer"):
@@ -818,6 +886,17 @@ def main(
             return EXIT_FAILED
         ports = PrepPorts(blob, db, params)
     fixture_dir = Path(env.get("SIMTJ_FIXTURE_DIR", DEFAULT_FIXTURE_DIR))
+    fixture_s3_prefix = (env.get(FIXTURE_S3_PREFIX_ENV) or "").strip() or None
+    fixture_sums_sha256 = (env.get(FIXTURE_SUMS_SHA256_ENV) or "").strip() or None
+    if (fixture_s3_prefix is None) != (fixture_sums_sha256 is None):
+        # One alone is a configuration error, never a silent fall back to the baked fixture.
+        log(
+            level="error",
+            message="remote fixture configuration is incomplete",
+            correlationId=job_fields["CORRELATION_ID"],
+            errorCode=PREPARATION_TASK_FAILED,
+        )
+        return EXIT_FAILED
     prefix = env.get(LIMITS_PREFIX_ENV)
     # DC-48: both unset (or blank) = no catalog routes. Both set = inject them. One alone is a
     # configuration error, not a silent downgrade.
@@ -848,6 +927,8 @@ def main(
             input_key=job_fields["INPUT_KEY"],
             fixture_dir=fixture_dir,
             work_dir=directory,
+            fixture_s3_prefix=fixture_s3_prefix,
+            fixture_sums_sha256=fixture_sums_sha256,
         )
         outcome = prepare_network(
             job, ports, settings, clock or SystemClock(), limits_prefix=prefix

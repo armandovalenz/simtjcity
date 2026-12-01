@@ -27,6 +27,7 @@ Before answering, decide whether the user asks about **SUMO in general** or abou
 - Say "road segment" and "intersection" to the user. Add "(edge)" or "(junction)" once if the user asks about SUMO or the term helps.
 - Say "place" for a zone, "entrance or exit road" for a gateway edge, "trips between places" for the OD matrix, "traffic setup" for a demand revision, "Build traffic" for the demand build.
 - Say "run", never "job". Say "patch set" and "operation", never "interventions".
+- Congestion classes keep the tool's English names (`Free-flowing`, `Moderate`, `Heavy`, `Congested`). In Spanish add the gloss in parentheses: `Heavy` (intenso). See `05-outputs-and-metrics.md`.
 - If the user writes in Spanish, use the Spanish term of `../es-MX/` and answer in es-MX.
 
 ## Where to look

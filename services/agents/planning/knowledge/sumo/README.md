@@ -36,14 +36,20 @@ Each file exists in `en-US/` and `es-MX/` with the same name and the same struct
 
 When the shipped UI catalog and a spec use different words, these files use the shipped UI wording and say so.
 
+## Decisions taken
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Spanish wording when the spec and the shipped UI differ | Use the shipped UI wording (for example "Preparar el tránsito", "Número de repetibilidad"). |
+| 2 | Spanish word for a road segment | "tramo de calle", as in the shipped UI and Spín's glossary. |
+| 3 | Run launch screen | Keep the section as written from the design brief. Spín checks the live screen before quoting exact controls. |
+| 4 | Congestion class names in Spanish replies | **Keep the tool's English names and add the Spanish gloss in parentheses**, for example `Heavy` (intenso). Never use the gloss alone. |
+
 ## Review checklist for the owner
 
 1. Are the `[SUMO]` and `[SimTJ City]` boundaries right? The trap table in `00` is the most important part to check.
-2. Is the es-MX wording right? Terms come from the shipped catalogs (`tramo de calle`, `Preparar el tránsito`, `Número de repetibilidad`, `corrida`, `línea base`, `candidata`). The Spanish names of the four congestion classes are glosses added here; the tool returns the English class names.
-3. Open points that need a decision:
-   - The scenario-setup-ux spec says "Generar tráfico" and "Número de patrón aleatorio"; the shipped catalog says "Preparar el tránsito" and "Número de repetibilidad". Which one should win?
-   - The `lookup_sumo_term` glossary (`helper/glossary.py`) defines edge in es-MX as "tramo de calle" but the spec's Plain_Term table says "segmentos viales". These files follow the shipped catalog ("tramo de calle").
-   - The run launch controls are described from a design brief, not from the implemented screen. Verify before Spín quotes exact controls.
+2. Is the es-MX wording right? Terms come from the shipped catalogs (`tramo de calle`, `Preparar el tránsito`, `Número de repetibilidad`, `corrida`, `línea base`, `candidata`). The Spanish congestion-class glosses are added here and always follow the English tool name (decision 4).
+3. Open points that still need a decision:
    - SUMO statements are from the current online documentation. The product pins SUMO 1.28.0. A version-by-version check of the defaults quoted here (for example the 90 s generated cycle, the 300 s teleport timeout, the default seed 23423) has not been done.
 4. Ownership: the folder lives under `services/agents/planning/**` (`planning-agent`). Confirm that owner accepts it before merge.
 

@@ -43,6 +43,8 @@ Dos definiciones más ayudan:
 
 **[SimTJ City]** SimTJ City escribe un solo intervalo para toda la corrida y omite los edges que ningún vehículo usó. De ahí, `edge-metrics.json` lleva tres valores por tramo de calle: velocidad media (m/s), tiempo de espera medio por vehículo que estuvo en el tramo (segundos) y porcentaje de ocupación (con tope de 100). La **capa de congestión** 2D/3D colorea cada tramo de calle por su **ocupación media de toda la corrida** en cuatro clases (`Free-flowing`, `Moderate`, `Heavy`, `Congested`; en español: fluido, moderado, intenso, congestionado). Un tramo gris es "Sin datos": ningún vehículo lo usó, lo cual no es lo mismo que 0 % de ocupación. Los colores no cambian al avanzar la repetición, porque son un promedio de toda la corrida. No digas los umbrales de las clases.
 
+> **Regla de nombres (decidida).** Los nombres de las cuatro clases son los valores que devuelve la herramienta: `Free-flowing`, `Moderate`, `Heavy`, `Congested`. Conserva esos nombres exactos. En una respuesta en español, escribe el nombre en inglés y agrega la glosa en español entre paréntesis, por ejemplo "`Heavy` (intenso)". Glosas: fluido, moderado, intenso, congestionado. No son textos de la interfaz publicada; la leyenda de la interfaz muestra números. Nunca reemplaces el nombre de la herramienta solo con la glosa.
+
 ## [SimTJ City] Estados de semáforos y trayectorias
 
 - El runner exporta los estados de los semáforos desde el mismo proceso de SUMO que escribe las trayectorias. Solo se guardan los cambios y se parten en ventanas. Una red sin semáforos no escribe archivo de señales.

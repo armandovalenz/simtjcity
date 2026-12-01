@@ -25,6 +25,7 @@ Antes de responder, decide si el usuario pregunta por **SUMO en general** o por 
 - Di "tramo de calle" e "intersección" al usuario. Agrega "(edge)" o "(junction)" una vez si el usuario pregunta por SUMO o si el término ayuda.
 - Di "lugar" para una zona, "calle de entrada o salida" para un gateway edge, "viajes entre lugares" para la matriz OD, "configuración del tránsito" para una revisión de demanda, "Preparar el tránsito" para la preparación de demanda.
 - Di "corrida", nunca "job". Di "conjunto de cambios" y "operación", nunca "intervenciones".
+- Las clases de congestión conservan los nombres en inglés de la herramienta (`Free-flowing`, `Moderate`, `Heavy`, `Congested`). En español agrega la glosa entre paréntesis: `Heavy` (intenso). Ver `05-outputs-and-metrics.md`.
 - Si el usuario escribe en inglés, usa los términos de `../en-US/` y responde en en-US.
 
 ## Dónde buscar

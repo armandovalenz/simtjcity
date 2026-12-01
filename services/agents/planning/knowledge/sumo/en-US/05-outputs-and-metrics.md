@@ -43,6 +43,8 @@ Two other definitions help:
 
 **[SimTJ City]** SimTJ City writes one interval for the whole run and leaves out edges that no vehicle used. From it, `edge-metrics.json` carries three values per road segment: mean speed (m/s), mean waiting time per vehicle that was on the segment (seconds), and occupancy percent (capped at 100). The 2D/3D **congestion layer** colors each road segment by its **whole-run mean occupancy** in four classes: Free-flowing, Moderate, Heavy, Congested. A gray road segment is "No data": no vehicle used it, which is not the same as 0 percent occupied. Colors do not change as the replay moves, because they are a whole-run average. Do not state class thresholds.
 
+> **Naming rule (decided).** The four class names are the values the tool returns: `Free-flowing`, `Moderate`, `Heavy`, `Congested`. Keep these exact names. In a Spanish reply, write the English name and add the Spanish gloss in parentheses, for example "`Heavy` (intenso)". Glosses: fluido, moderado, intenso, congestionado. They are not shipped UI strings; the UI legend shows numbers. Never replace the tool name with the gloss alone.
+
 ## [SimTJ City] Signal states and trajectories
 
 - The runner exports signal states from the same SUMO process that writes the trajectories. Only changes are kept and they are cut into windows. A network with no traffic light writes no signal file.

@@ -80,6 +80,7 @@ function parts(): ReplayParts {
     ReplayControls: Stub('controls'),
     ReplayLegend: Stub('legend'),
     ReplayDisclosure: Stub('disclosure'),
+    ReplayStatusChip: Stub('status-chip'),
     ViewModeSwitch: (p: ViewModeSwitchProps) => {
       mocks.switchProps(p);
       return (
@@ -162,6 +163,7 @@ describe('ReplayRoute', () => {
     expect(await screen.findByTestId('view-3d')).toBeTruthy();
     expect(screen.queryByTestId('map')).toBeNull();
     expect(screen.queryByTestId('layer-2d')).toBeNull();
+    expect(screen.queryByTestId('status-chip')).toBeNull();
     expect(lastSwitch().mode).toBe('3d');
   });
 
@@ -182,7 +184,7 @@ describe('ReplayRoute', () => {
     const map = await screen.findByTestId('map');
     expect(map.getAttribute('role')).toBe('img');
     expect(within(map).getByTestId('layer-2d')).toBeTruthy();
-    for (const id of ['controls', 'legend', 'disclosure', 'switch']) {
+    for (const id of ['controls', 'legend', 'disclosure', 'status-chip', 'switch']) {
       const el = screen.getByTestId(id);
       expect(map.contains(el), id).toBe(false);
       expect(screen.getByTestId('session').contains(el), `${id} in session`).toBe(true);

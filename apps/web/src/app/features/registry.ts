@@ -79,6 +79,7 @@ export function createFeatureRegistry(loaders: FeatureLoaders): {
         [playback, 'ReplayControls'],
         [playback, 'ReplayLegend'],
         [playback, 'ReplayDisclosure'],
+        [playback, 'ReplayStatusChip'],
         [playback, 'ViewModeSwitch'],
         [editor, 'SumoNetworkView'],
       ] as const) {

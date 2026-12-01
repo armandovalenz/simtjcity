@@ -1300,6 +1300,10 @@ Targets `applyPatchSet`, `applyEdit` and `undo`.
 *For all* generated `MenuInput` values, `deriveMenuItems` returns the same ordered actions, and for each disabled action the same first reason, as a reference model written as a decision list per action (`menu-model.property-60.test.ts`). Every item has a reason exactly when it is disabled.
 Targets `deriveMenuItems`.
 **Validates: Requirements 32.4, 32.5, 32.13**
+### Property 61: A phase edit conflicts exactly when its junction or a group mate is removed
+*For all* generated signal programs (`tlsId` or none per junction), removal sets and phase-edit sets, `validatePatchSet` returns `CONFLICTING_OPERATIONS` for a `SET_SIGNAL_PHASE` exactly when its junction has a `REMOVE_TRAFFIC_SIGNAL` or shares a known `tlsId` with a junction that has one, and is valid otherwise.
+Targets `validatePatchSet` with `NetworkContext.signalProgramIds` (`signal-groups.test.ts`).
+**Validates: Requirements 31.13**
 ## Error Handling
 
 ### Rules

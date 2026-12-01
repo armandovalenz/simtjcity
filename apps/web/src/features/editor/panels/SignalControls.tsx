@@ -10,7 +10,7 @@ import {
   MIN_SIGNAL_CYCLE_SECONDS,
   MIN_SIGNAL_PHASE_SECONDS,
 } from '@simtj/contracts';
-import { isGrandfatheredCycle } from '@simtj/scenario-engine';
+import { isGrandfatheredCycle, resetSignalJunctionIds } from '@simtj/scenario-engine';
 import { useId, useState, type ReactElement } from 'react';
 import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { SIGNAL_CONTROLS_ID } from '../context-menu/focus-ids';
@@ -187,6 +187,19 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
   );
   const info = state.area?.context.junctions.get(props.junctionId);
   if (info === undefined || eff === null) return null;
+  // A removed group mate resets this signal's program: the old phases would be shown as if they
+  // were the new ones, and the runner rejects a phase edit here. Show why instead of the phases.
+  const programReset =
+    state.area !== null &&
+    state.working !== null &&
+    resetSignalJunctionIds(state.area.context, state.working).has(props.junctionId);
+  if (programReset) {
+    return (
+      <p role="note" className={BODY_TEXT} data-testid="signal-reset-note">
+        {te('editor.signal.resetNote')}
+      </p>
+    );
+  }
   const effective = eff.phaseDurations.get(props.junctionId);
   const busy = state.save.kind === 'inFlight';
   const durationOf = (phaseId: string, fallback: number): number =>

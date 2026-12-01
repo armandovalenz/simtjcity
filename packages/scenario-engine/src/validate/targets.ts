@@ -1,10 +1,11 @@
 // Step 3: target rules (10.2, 10.3, 10.10, 10.11, ED-1, ED-6, ED-18). Unresolved references
 // become UNKNOWN_REFERENCE, except a signal operation on a junction that exists without a signal
 // program, which is INVALID_OPERATION_TARGET (as is REMOVE_TRAFFIC_SIGNAL there, and ADD_TRAFFIC_SIGNAL
-// on a base signal, DC-56). A phase edit next to a removal of its signal conflicts. Conflicts are target-stage errors, so the
+// on a base signal, DC-56). A phase edit next to a removal of its signal, or of a signal it shares a program with, conflicts. Conflicts are target-stage errors, so the
 // semantic steps are skipped when any issue exists here (10.12).
 import type { Operation, PatchSet } from '@simtj/contracts';
 import { directionAfter } from '../effective-network.js';
+import { signalGroupMates } from '../signal-groups.js';
 import type { EdgeInfo, NetworkContext } from '../network-context.js';
 import { makeIssue, type ValidationIssue } from './issue.js';
 import type { ReferenceStep } from './references.js';
@@ -148,6 +149,29 @@ export function targetStep(
         { opId: operation.opId, relatedOpIds: [removal], affectedIds: [operation.junctionId] },
       ),
     );
+  }
+  // A phase edit at a remaining member of a joined signal whose other member this patch set
+  // removes: the runner regenerates the group's program and rejects the edit (SIGNAL_CONFLICT).
+  // Needs `ctx.signalProgramIds`; without it no group is known and nothing is flagged.
+  for (const operation of patchSet.operations) {
+    if (!isSignalOperation(operation) || badOpIds.has(operation.opId)) continue;
+    for (const mate of signalGroupMates(ctx, operation.junctionId)) {
+      const removal = removedHere.get(mate);
+      if (removal === undefined) continue;
+      badOpIds.add(operation.opId);
+      issues.push(
+        makeIssue(
+          'CONFLICTING_OPERATIONS',
+          `Signal operation ${operation.opId} edits junction ${operation.junctionId}, which shares its signal program with junction ${mate}, whose traffic signal operation ${removal} removes. The program of the remaining junctions is regenerated.`,
+          {
+            opId: operation.opId,
+            relatedOpIds: [removal],
+            affectedIds: [operation.junctionId, mate],
+          },
+        ),
+      );
+      break;
+    }
   }
   const validDirection: Array<{ operation: DirectionOperation; info: EdgeInfo }> = [];
   for (const operation of patchSet.operations) {

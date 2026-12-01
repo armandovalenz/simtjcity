@@ -63,7 +63,16 @@ a signal, and `phaseDurations` holds phases only for signals whose phases are kn
   do not relate the two, so this is the only guard.
 - `applyEdit` actions `addSignal` and `removeSignal` cancel a pending opposite operation, and
   `removeSignal` drops that junction's phase edits. Undo restores them exactly. New
-  `EditRejection` reasons: `ALREADY_SIGNALIZED`, `NO_SIGNAL`, `SIGNAL_REMOVED`.
+  `EditRejection` reasons: `ALREADY_SIGNALIZED`, `NO_SIGNAL`, `SIGNAL_REMOVED`, `SIGNAL_PROGRAM_RESET`, `GROUP_PHASES_PENDING`.
+- **Joined signals.** `NetworkContext.signalProgramIds` (optional, `withSignalPrograms`) maps each
+  signalized junction to its `tlsId` from `NetworkGeometry`. Junctions sharing a `tlsId` form a
+  group (`signalGroupMates`). `REMOVE_TRAFFIC_SIGNAL` on one member is valid; the remaining members
+  get a regenerated default program, so their phases are unknown until the run
+  (`resetSignalJunctionIds`). A `SET_SIGNAL_PHASE` at such a member in the same patch set is
+  `CONFLICTING_OPERATIONS` (runner: `SIGNAL_CONFLICT`), with both junctions in `affectedIds` and
+  the removal in `relatedOpIds`. Without `signalProgramIds` no group is known and nothing is
+  flagged. `applyEdit` mirrors this: `removeSignal` is rejected with `GROUP_PHASES_PENDING` while
+  a group mate has phase edits, and `setSignalPhase` at a reset member with `SIGNAL_PROGRAM_RESET`.
 - No new issue code: the editor and the contracts error table share the existing ten.
 
 ## Issue codes

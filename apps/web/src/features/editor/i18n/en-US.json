@@ -756,8 +756,8 @@
   "editor.signal.cannotAddNotice": "A traffic signal cannot be added right now.",
   "editor.signal.addedNote": "This traffic signal is new in this draft. It uses the simulator's default timing. Its phases cannot be edited in this version; they become editable in a later version, once the network contains the signal.",
   "editor.signal.removedNote": "This traffic signal is removed in this draft. Restore it to undo the removal.",
-  "editor.signal.joinedNote": "This traffic signal is shared with other intersections, so it cannot be removed. You can still change its timing.",
-  "editor.signal.joinedUnknownNote": "This network has no lane geometry, so the editor cannot tell whether this traffic signal is shared with other intersections. The simulation rejects the removal of a shared signal.",
+  "editor.signal.joinedNote": "Warning: this traffic signal is shared with other intersections. Removing it resets the shared timing of the other intersections in the group to the default program, and their timing cannot be edited afterwards.",
+  "editor.signal.joinedUnknownNote": "This network has no lane geometry, so the editor cannot tell whether this traffic signal is shared with other intersections. If it is, removing it resets the shared timing of the others to the default program.",
   "editor.signal.stateAdded": "Traffic signal, added in this draft",
   "editor.signal.stateRemoved": "No traffic signal, removed in this draft",
   "editor.menu.label": "Actions for the selected item",
@@ -783,7 +783,7 @@
   "editor.menu.reason.saveInFlight": "Wait for the save to finish.",
   "editor.menu.reason.outsideStudyArea": "This is outside the study area, so it cannot be edited.",
   "editor.menu.reason.twoWay": "A two-way road segment has no direction to reverse. Make it one-way first.",
-  "editor.menu.reason.joinedSignal": "This traffic signal is shared with other intersections, so it can't be removed on its own.",
+  "editor.menu.reason.joinedSignal": "Other intersections that share this traffic signal have timing edits. Undo those edits first.",
   "editor.menu.reason.tooFewStops": "A route needs at least 2 bus stops.",
   "editor.menu.reason.notOnRoute": "The route you are editing doesn't include this bus stop.",
   "editor.menu.reason.zonesUnavailable": "The zones are not loaded.",
@@ -810,5 +810,12 @@
   "editor.menu.prompt.line.represents": "What does {item} represent?",
   "editor.menu.prompt.line.volumes": "Explain the synthetic volumes on {item}.",
   "editor.menu.prompt.line.zones": "Which zones does {item} connect?",
-  "editor.menu.item.phrase": "{word} {label}"
+  "editor.menu.item.phrase": "{word} {label}",
+  "editor.edit.rejected.SIGNAL_PROGRAM_RESET": "The timing of this traffic signal is reset because another intersection in its group was removed. Undo that removal to edit it.",
+  "editor.edit.rejected.GROUP_PHASES_PENDING": "Other intersections that share this traffic signal have timing edits. Undo those edits first, then remove it.",
+  "editor.signal.joinedBlockedNote": "This traffic signal is shared with other intersections that have timing edits. Removing it would reset their timing to the default program, so undo those timing edits first.",
+  "editor.signal.resetNote": "The timing of this traffic signal will be reset. A traffic signal shared with it was removed, so the simulator will generate a default program for the rest of the group. The new phases are not known until the run, and they cannot be edited here. Restore the removed traffic signal to undo this.",
+  "editor.announce.signalGroupReset": "{count} other intersections that shared this traffic signal will get the default timing program. Their timing can no longer be edited in this draft.",
+  "editor.menu.reason.signalReset": "The timing of this traffic signal will be reset because a traffic signal shared with it was removed.",
+  "editor.map.signalReset": "Timing will be reset"
 }

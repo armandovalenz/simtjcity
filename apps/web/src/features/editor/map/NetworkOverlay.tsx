@@ -1,7 +1,7 @@
 // NetworkOverlay (task 10.5): connects the OverlayController to the shell's map and to the editor
 // store. It renders nothing. Base sources are set once per load, the derived ones (changes, routes)
 // on every change of the Working_Patch_Set, and feature state follows selection and highlight.
-import { applyPatchSet } from '@simtj/scenario-engine';
+import { applyPatchSet, resetSignalJunctionIds } from '@simtj/scenario-engine';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useLogger, useMap, useT } from '../../../shared';
 import { useTool } from '../panels/tool-context';
@@ -25,7 +25,7 @@ import { clickToEvent, hitToleranceMeters, junctionAt, nearestEdge } from './int
 import { boundsOfRouteLines } from '../helper/route-highlight';
 import { useRouteHighlight } from '../helper/route-highlight-store';
 import { SRC } from './layer-ids';
-import { joinedSignalJunctionIds } from './signal-sharing';
+import { removalBlockedJunctionIds } from './signal-sharing';
 import { createCursorWriter, cursorFor, type HoverTarget } from './tool-cursor';
 import { useAuxLanesVisible } from './lane-visibility';
 import { LaneTooltip } from './LaneTooltip';
@@ -104,9 +104,12 @@ export function NetworkOverlay(): ReactElement | null {
     () => (geometry === null ? null : indexGeometry(geometry)),
     [geometry],
   );
-  const joined = useMemo(
-    () => (geometryIndex === null ? null : joinedSignalJunctionIds(geometryIndex)),
-    [geometryIndex],
+  const blockedRemovals = useMemo(
+    () =>
+      area === null || state.working === null
+        ? new Set<string>()
+        : removalBlockedJunctionIds(area.context, state.working),
+    [area, state.working],
   );
   const studyJunctions = useMemo(
     () => (area === null ? new Set<string>() : studyAreaJunctions(area.context)),
@@ -116,7 +119,7 @@ export function NetworkOverlay(): ReactElement | null {
   // What the pointer handlers read: refs, so the map listeners stay registered across edits.
   const hoverEnv = useRef({
     signalized: effective?.signalized ?? null,
-    joined,
+    blockedRemovals,
     studyJunctions,
     canAddSignal: false,
     canEditTransit: false,
@@ -124,7 +127,7 @@ export function NetworkOverlay(): ReactElement | null {
   });
   hoverEnv.current = {
     signalized: effective?.signalized ?? null,
-    joined,
+    blockedRemovals,
     studyJunctions,
     canAddSignal: editing && availability['signal.add'],
     canEditTransit:
@@ -200,6 +203,7 @@ export function NetworkOverlay(): ReactElement | null {
         area.roads,
         shown,
         preview === null ? new Set<string>() : preview.candidateOpIds,
+        resetSignalJunctionIds(area.context, shown),
       ),
       [SRC.changes]: changes,
       [SRC.routes]: routes,
@@ -350,7 +354,7 @@ export function NetworkOverlay(): ReactElement | null {
             kind: 'junction',
             signalized,
             inStudyArea: env.studyJunctions.has(junctionId),
-            joined: signalized && info.signalized && (env.joined?.has(junctionId) ?? false),
+            removalBlocked: signalized && info.signalized && env.blockedRemovals.has(junctionId),
           };
         }
       } else {
@@ -421,7 +425,7 @@ export function NetworkOverlay(): ReactElement | null {
   // that has not moved: recompute the cursor, and reset it when no pointer is over the map.
   useEffect(() => {
     reevaluateHover.current?.();
-  }, [tool, effective, editing, availability, routeActions.active, joined]);
+  }, [tool, effective, editing, availability, routeActions.active, blockedRemovals]);
 
   // "Show on map" and the first camera (1.6, 1.7).
   useEffect(() => {

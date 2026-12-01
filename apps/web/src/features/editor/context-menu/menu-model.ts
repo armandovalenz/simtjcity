@@ -35,6 +35,7 @@ export type DisabledReason =
   | 'outsideStudyArea'
   | 'twoWay'
   | 'joinedSignal'
+  | 'signalReset'
   | 'tooFewStops'
   | 'notOnRoute'
   | 'zonesUnavailable'
@@ -66,6 +67,10 @@ export interface JunctionFacts {
   readonly baseSignalized: boolean;
   /** `removalCheck` of `map/signal-sharing.ts` for the base signal. */
   readonly removal: 'ok' | 'joined' | 'unknown';
+  /** Another intersection that shares this signal's program is removed: the program is reset. */
+  readonly programReset: boolean;
+  /** An intersection that shares this signal's program has timing edits: removal would conflict. */
+  readonly groupPhaseEdits: boolean;
 }
 export interface StopFacts {
   /** The route the Routes and Stops tools edit, or null. */
@@ -133,10 +138,10 @@ function junctionItems(input: MenuInput, facts: JunctionFacts): MenuItem[] {
   // A signal added in this draft has no program yet: removing it only cancels the addition.
   if (!facts.baseSignalized) return [result('undoAddSignal', area('signal.remove'))];
   return [
-    result('editTiming', area('signal.setPhase')),
+    result('editTiming', area('signal.setPhase') ?? (facts.programReset ? 'signalReset' : null)),
     result(
       'removeSignal',
-      area('signal.remove') ?? (facts.removal === 'joined' ? 'joinedSignal' : null),
+      area('signal.remove') ?? (facts.groupPhaseEdits ? 'joinedSignal' : null),
     ),
   ];
 }

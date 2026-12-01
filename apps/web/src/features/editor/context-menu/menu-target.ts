@@ -1,6 +1,10 @@
 // From the editor session to the context menu: which item is selected, what the user calls it, and
 // the plain snapshot `deriveMenuItems` reads. Pure: the caller passes what hooks supplied.
-import type { EffectiveNetwork } from '@simtj/scenario-engine';
+import {
+  groupPhaseEditJunctionIds,
+  resetSignalJunctionIds,
+  type EffectiveNetwork,
+} from '@simtj/scenario-engine';
 import type { EditorState } from '../session/editor-state';
 import { studyAreaJunctions } from '../session/editor-state';
 import { zoneCentroid } from '../demand/logic/desire-lines';
@@ -114,6 +118,11 @@ export function buildMenuInput(target: MenuTarget, src: MenuInputSources): MenuI
             signalized: effective?.signalized.has(target.id) ?? junctionInfo.signalized,
             baseSignalized: junctionInfo.signalized,
             removal: removalCheck(target.id, junctionInfo.signalized, src.joined),
+            programReset:
+              state.working !== null && resetSignalJunctionIds(ctx, state.working).has(target.id),
+            groupPhaseEdits:
+              state.working !== null &&
+              groupPhaseEditJunctionIds(ctx, state.working, target.id).length > 0,
           },
     stop: target.kind === 'stop' ? { route: src.route } : null,
     zonesLoaded,

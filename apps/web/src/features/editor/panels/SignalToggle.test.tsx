@@ -1,12 +1,13 @@
 // Requirement 31.9, task 27.2: add and remove a traffic signal from the Inspector, by keyboard
 // only, with undo, the screen-reader announcements, the copy of an added signal (no phase
-// controls), the rejection of a joined signal and the unknown case without geometry. The map-click
+// controls), the warning for a joined signal, its group reset and block, and the unknown case without geometry. The map-click
 // path is in `map-tools.browser.test.tsx`. Api_Client and fetch are labeled fakes.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { smallGeometry } from '../testing/geometry';
-import { must } from '../testing/fixtures';
+import { must, smallRoads } from '../testing/fixtures';
+import { indexOf } from '@simtj/scenario-engine/testing';
 import { captureAnnouncements, renderEditor, type RenderOptions } from '../testing/render';
 import { inspectorControls } from '../session/editor-state';
 import { deriveControlAvailability } from '../session/control-permissions';
@@ -44,6 +45,41 @@ async function selectIntersection(user: User, id: string): Promise<void> {
 const inspector = (): HTMLElement =>
   must(document.querySelector<HTMLElement>('section[aria-labelledby="ed-inspector-h"]'));
 const button = (name: string): HTMLElement => screen.getByRole('button', { name });
+/** Intersections b and c are both signalized and share the program `tls-b`. */
+const GROUP_SCENE = (): RenderOptions => {
+  const roads = smallRoads();
+  const features = roads.features.map((f) =>
+    f.id === 'c' && f.properties.kind === 'junction'
+      ? ({
+          ...f,
+          properties: {
+            ...f.properties,
+            signalized: true,
+            signalPhases: [
+              { phaseId: 'phase-0', durationSeconds: 20 },
+              { phaseId: 'phase-1', durationSeconds: 20 },
+            ],
+          },
+        } as typeof f)
+      : f,
+  );
+  const grouped: typeof roads = { ...roads, features };
+  const g = smallGeometry();
+  return {
+    scene: {
+      fetchBodies: {
+        roads: grouped,
+        networkIdIndex: indexOf(grouped),
+        networkGeometry: {
+          ...g,
+          junctions: g.junctions.map((j) =>
+            j.junctionId === 'c' ? { ...j, tlsId: 'tls-b', signalized: true } : j,
+          ),
+        },
+      },
+    },
+  };
+};
 const GEOMETRY_NOT_JOINED = (): RenderOptions => {
   const g = smallGeometry();
   return {
@@ -133,21 +169,62 @@ describe('Feature: 2d-editor add and remove a traffic signal (Requirement 31.9)'
     expect(screen.getByTestId('status-pending').textContent).toBe('No pending changes');
     expect(await screen.findByRole('slider', { name: /Phase phase-0 duration/ })).toBeTruthy();
   });
-  it('a joined signal cannot be removed: the button stays focusable, says why and records nothing', async () => {
+  it('a joined signal can be removed: a warning describes the reset, and the removal is recorded', async () => {
     const user = userEvent.setup();
     // The shipped geometry fixture names the program of b "tls-b", so it is not b's own.
     await open({ scene: { fetchBodies: { networkGeometry: smallGeometry() } } });
     await selectIntersection(user, 'b');
     const remove = button('Remove traffic signal');
+    expect(remove.getAttribute('aria-disabled')).toBeNull();
+    const note = must(document.getElementById(must(remove.getAttribute('aria-describedby'))));
+    expect(note.textContent).toMatch(/Warning: .*shared with other intersections/);
+    expect(note.textContent).toMatch(/resets the shared timing .* default program/);
+    expect(note.textContent).not.toMatch(/junction|edge/i);
+    remove.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('status-pending').textContent).toBe('1 pending changes');
+  });
+  it('removing one signal of a group resets the others: announced, no stale phases, no editing', async () => {
+    const user = userEvent.setup();
+    await open(GROUP_SCENE());
+    await selectIntersection(user, 'b');
+    await user.keyboard('{Tab}');
+    const remove = button('Remove traffic signal');
+    remove.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('status-pending').textContent).toBe('1 pending changes');
+    expect(
+      capture.spoken.some((m) => /1 other intersections .* default timing program/.test(m)),
+    ).toBe(true);
+    await selectIntersection(user, 'c');
+    const panel = within(inspector());
+    const reset = panel.getByTestId('signal-reset-note');
+    expect(reset.textContent).toMatch(/timing of this traffic signal will be reset/);
+    expect(reset.textContent).toMatch(/new phases are not known until the run/);
+    expect(panel.queryByRole('slider')).toBeNull();
+    expect(panel.queryByRole('textbox')).toBeNull();
+    expect(panel.queryByText('phase-0')).toBeNull();
+    // Undo returns the editable timing.
+    await user.keyboard('{Control>}z{/Control}');
+    expect(await screen.findByRole('slider', { name: /Phase phase-0 duration/ })).toBeTruthy();
+  });
+  it('a group mate with timing edits blocks the removal with a reason, still focusable', async () => {
+    const user = userEvent.setup();
+    await open(GROUP_SCENE());
+    await selectIntersection(user, 'c');
+    const input = screen.getByRole('textbox', { name: /Phase phase-0 duration/ });
+    await user.clear(input);
+    await user.type(input, '30{Enter}');
+    expect(screen.getByTestId('status-pending').textContent).toBe('1 pending changes');
+    await user.click(screen.getByRole('option', { name: /Intersection: b/ }));
+    const remove = button('Remove traffic signal');
     expect(remove.getAttribute('aria-disabled')).toBe('true');
     expect((remove as HTMLButtonElement).disabled).toBe(false);
     const note = must(document.getElementById(must(remove.getAttribute('aria-describedby'))));
-    expect(note.textContent).toMatch(/shared with other intersections, so it cannot be removed/);
+    expect(note.textContent).toMatch(/have timing edits/);
     remove.focus();
     await user.keyboard('{Enter}');
-    expect(screen.getByTestId('status-pending').textContent).toBe('No pending changes');
-    // Timing stays editable.
-    expect(screen.getByRole('slider', { name: /Phase phase-0 duration/ })).toBeTruthy();
+    expect(screen.getByTestId('status-pending').textContent).toBe('1 pending changes');
   });
   it('without the lane geometry the editor says it cannot tell, and still allows the removal', async () => {
     const user = userEvent.setup();
@@ -219,6 +296,7 @@ describe('Feature: 2d-editor inspector controls for signals (Requirement 31.9)',
   });
   it('the removal note keys: joined and unknown, nothing for a plain signal', () => {
     expect(removalNoteKey('joined')).toBe('editor.signal.joinedNote');
+    expect(removalNoteKey('joined', true)).toBe('editor.signal.joinedBlockedNote');
     expect(removalNoteKey('unknown')).toBe('editor.signal.joinedUnknownNote');
     expect(removalNoteKey('ok')).toBeNull();
   });

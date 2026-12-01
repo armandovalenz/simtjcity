@@ -5,6 +5,7 @@ export const PACKAGE_NAME = '@simtj/scenario-engine' as const;
 
 export {
   buildNetworkContext,
+  withSignalPrograms,
   type Direction,
   type EdgeInfo,
   type JunctionInfo,
@@ -25,6 +26,11 @@ export {
 export { applyEdit, type EditAction, type EditRejection, type EditResult } from './edits.js';
 export { MAX_UNDO_ENTRIES, emptyHistory, record, redo, undo, type EditHistory } from './history.js';
 export { normalizePatchSet, serializePatchSet } from './serialize.js';
+export {
+  signalGroupMates,
+  resetSignalJunctionIds,
+  groupPhaseEditJunctionIds,
+} from './signal-groups.js';
 export { newRouteId, type OpIdSource } from './ids.js';
 export { ISSUE_CODES, ISSUE_SEVERITY, type IssueCode } from './issue-codes.js';
 export { validatePatchSet, type ValidationIssue, type ValidationResult } from './validate/index.js';

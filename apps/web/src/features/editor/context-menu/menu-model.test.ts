@@ -89,6 +89,8 @@ describe('Feature: 2d-editor context menu items (Requirement 32)', () => {
       signalized: false,
       baseSignalized: false,
       removal: 'ok',
+      programReset: false,
+      groupPhaseEdits: false,
     } as const;
     expect(summary(base({ kind: 'junction', id: 'a' }, { junction }))).toEqual([
       'addSignal:on',
@@ -107,6 +109,8 @@ describe('Feature: 2d-editor context menu items (Requirement 32)', () => {
       signalized: true,
       baseSignalized: true,
       removal: 'ok',
+      programReset: false,
+      groupPhaseEdits: false,
     } as const;
     expect(summary(base({ kind: 'junction', id: 'b' }, { junction }))).toEqual([
       'editTiming:on',
@@ -115,18 +119,41 @@ describe('Feature: 2d-editor context menu items (Requirement 32)', () => {
       'zoomTo:on',
     ]);
   });
-  it('a joined signal cannot be removed on its own, and an unverified one can', () => {
-    const junction = { inStudyArea: true, signalized: true, baseSignalized: true } as const;
-    expect(
+  it('a joined signal can be removed, unless the group has timing edits; an unverified one can too', () => {
+    const junction = {
+      inStudyArea: true,
+      signalized: true,
+      baseSignalized: true,
+      programReset: false,
+      groupPhaseEdits: false,
+    } as const;
+    const removeOf = (facts: object): string | undefined =>
       summary(
-        base({ kind: 'junction', id: 'b' }, { junction: { ...junction, removal: 'joined' } }),
-      )[1],
-    ).toBe('removeSignal:joinedSignal');
+        base(
+          { kind: 'junction', id: 'b' },
+          { junction: { ...junction, removal: 'joined', ...facts } },
+        ),
+      )[1];
+    expect(removeOf({})).toBe('removeSignal:on');
+    expect(removeOf({ groupPhaseEdits: true })).toBe('removeSignal:joinedSignal');
     expect(
       summary(
         base({ kind: 'junction', id: 'b' }, { junction: { ...junction, removal: 'unknown' } }),
       )[1],
     ).toBe('removeSignal:on');
+  });
+  it('Edit timing is disabled with its own reason on a signal whose program is reset', () => {
+    const junction = {
+      inStudyArea: true,
+      signalized: true,
+      baseSignalized: true,
+      removal: 'joined',
+      programReset: true,
+      groupPhaseEdits: false,
+    } as const;
+    expect(summary(base({ kind: 'junction', id: 'b' }, { junction }))[0]).toBe(
+      'editTiming:signalReset',
+    );
   });
   it('a signal added in this draft offers Undo add instead of Edit timing', () => {
     const junction = {
@@ -134,6 +161,8 @@ describe('Feature: 2d-editor context menu items (Requirement 32)', () => {
       signalized: true,
       baseSignalized: false,
       removal: 'ok',
+      programReset: false,
+      groupPhaseEdits: false,
     } as const;
     expect(summary(base({ kind: 'junction', id: 'a' }, { junction }))).toEqual([
       'undoAddSignal:on',

@@ -11,6 +11,7 @@ import {
   type Operation,
   type PatchSet,
 } from '@simtj/contracts';
+import { groupPhaseEditJunctionIds, resetSignalJunctionIds } from './signal-groups.js';
 import { applyPatchSet } from './effective-network.js';
 import type { OpIdSource } from './ids.js';
 import type { Direction, NetworkContext, TransitRouteDef } from './network-context.js';
@@ -36,6 +37,8 @@ export type EditRejection =
   | 'ALREADY_SIGNALIZED'
   | 'NO_SIGNAL'
   | 'SIGNAL_REMOVED'
+  | 'SIGNAL_PROGRAM_RESET'
+  | 'GROUP_PHASES_PENDING'
   | 'TOO_MANY_OPERATIONS';
 
 export type EditResult =
@@ -156,6 +159,8 @@ function setSignalPhase(
     (operation) => operationTargetKey(operation) === signalProgramKey(junctionId),
   );
   if (program?.type === 'REMOVE_TRAFFIC_SIGNAL') return reject('SIGNAL_REMOVED');
+  // A group mate's removal regenerates this junction's program: its phases are unknown now.
+  if (resetSignalJunctionIds(ctx, current).has(junctionId)) return reject('SIGNAL_PROGRAM_RESET');
   const key = signalKey(junctionId, phaseId);
   if (durationSeconds === phase.durationSeconds) {
     return finish(current, withOperation(current, key, null));
@@ -221,6 +226,11 @@ function removeSignal(
     return finish(current, withOperation(current, key, null));
   }
   if (existing !== undefined) return finish(current, current.operations.slice());
+  // Removing one signal of a joined group resets the others' program; their pending phase edits
+  // would be rejected by the runner, so the removal waits until those edits are undone.
+  if (groupPhaseEditJunctionIds(ctx, current, junctionId).length > 0) {
+    return reject('GROUP_PHASES_PENDING');
+  }
   const trimmed: PatchSet = {
     ...current,
     operations: current.operations.filter(

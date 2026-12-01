@@ -43,6 +43,8 @@ const arbInput: fc.Arbitrary<MenuInput> = fc
       signalized: fc.boolean(),
       baseSignalized: fc.boolean(),
       removal: fc.constantFrom('ok', 'joined', 'unknown'),
+      programReset: fc.boolean(),
+      groupPhaseEdits: fc.boolean(),
     }),
     routeStops: fc.option(
       fc.uniqueArray(fc.stringMatching(/^[a-z][a-z0-9-]{0,7}$/), { maxLength: 6 }),
@@ -129,10 +131,13 @@ function reference(input: MenuInput): Row[] {
     } else if (!j.baseSignalized) {
       rows.push(['undoAddSignal', blocked('signal.remove', [outside])]);
     } else {
-      rows.push(['editTiming', blocked('signal.setPhase', [outside])]);
+      rows.push([
+        'editTiming',
+        blocked('signal.setPhase', [outside, [j.programReset, 'signalReset']]),
+      ]);
       rows.push([
         'removeSignal',
-        blocked('signal.remove', [outside, [j.removal === 'joined', 'joinedSignal']]),
+        blocked('signal.remove', [outside, [j.groupPhaseEdits, 'joinedSignal']]),
       ]);
     }
   }

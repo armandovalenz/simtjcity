@@ -43,6 +43,7 @@ export const REASON_TEXT: Readonly<Record<DisabledReason, EditorMessageKey>> = {
   outsideStudyArea: 'editor.menu.reason.outsideStudyArea',
   twoWay: 'editor.menu.reason.twoWay',
   joinedSignal: 'editor.menu.reason.joinedSignal',
+  signalReset: 'editor.menu.reason.signalReset',
   tooFewStops: 'editor.menu.reason.tooFewStops',
   notOnRoute: 'editor.menu.reason.notOnRoute',
   zonesUnavailable: 'editor.menu.reason.zonesUnavailable',

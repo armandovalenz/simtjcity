@@ -78,6 +78,8 @@ describe('Feature: 2d-editor context menu target (Requirement 32)', () => {
       baseSignalized: true,
       // No SUMO geometry in this fixture: the editor cannot verify sharing.
       removal: 'unknown',
+      programReset: false,
+      groupPhaseEdits: false,
     });
     const route = { stopIds: ['stop-a', 'stop-b'], isDraft: false };
     expect(buildMenuInput({ kind: 'stop', id: 'stop-a' }, sources(state, { route })).stop).toEqual({

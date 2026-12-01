@@ -743,6 +743,9 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7, 31.8_
   - [x] 27.2 Editor UI (open, separate task): Inspector controls, catalog keys, overlay state, rejection copy, keyboard and screen-reader path, Playwright check
     - _Requirements: 31.9, 7_
+  - [x] 27.3 Remove a signal of a joined group (Requirement 31.10 to 31.13): engine rule and edit rejections, warning, reset state and block in the Inspector, menu, cursor and map mark
+    - Tests: `signal-groups.test.ts` including Property 61 (**Validates: Requirements 31.13**), `SignalToggle.test.tsx`, `menu-model.test.ts`, `signal-sources.test.ts`, `tool-cursor.test.ts`.
+    - _Requirements: 31.10, 31.11, 31.12, 31.13_
 - [x] 28. Context menus on the map (Requirement 32, product owner 2026-11-30)
   - [x] 28.1 Pure model, prompts, hit test and action runner: `deriveMenuItems`, `buildMenuInput`, `promptsFor`, `hitTestTarget`, `runAction`, Property 60
     - Tests: `menu-model.test.ts`, `menu-model.property-60.test.ts` (**Validates: Requirements 32.4, 32.5, 32.13**), `menu-target.test.ts`, `prompts.test.ts`, `actions.test.ts`.

@@ -250,9 +250,12 @@ one.
    before the `deploy` job runs.
 5. **Enable the flag.** Only after steps 1 to 4 succeed and the flag is on for the planning runtime too:
    set `spinDelegationEnabled` to `true` for one environment (`dev` first) in `cdk.json`, merge, and
-   deploy `Api` (and `Agents`, once it carries the variable). Try a planning and an evaluation
+   deploy `Agents` and `Api`. `Agents_Stack` passes `SPIN_DELEGATION_ENABLED` to the planning runtime from the same context key, so one setting turns both sides on. Try a planning and an evaluation
    delegation with a test user, then watch `helper_delegation.failed`, `recommendation.failed` and the
    Helper alarms before turning it on in `demo`.
+
+To build, run and invoke the two agent images on your own machine, and to read the digests, see
+`docs/runbooks/local-agents.md`.
 
 Offline checks that back this runbook (no model, no AWS): the Helper eval replay
 `uv run pytest services/agents/planning/src/simtj_planning_agent/evals/test_helper_eval.py`, the

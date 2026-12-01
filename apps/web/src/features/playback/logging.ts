@@ -32,6 +32,8 @@ export const PLAYBACK_LOG_CATEGORIES = [
   'PLAYBACK_MODELS_UNAVAILABLE',
   // Sky, light or hillshade could not be applied; the scene is drawn without them.
   'PLAYBACK_ATMOSPHERE_UNAVAILABLE',
+  // The building extrusion layer was rejected; the style's own buildings stay visible.
+  'PLAYBACK_BUILDINGS_UNAVAILABLE',
 ] as const;
 export type PlaybackLogCategory = (typeof PLAYBACK_LOG_CATEGORIES)[number];
 
@@ -81,6 +83,7 @@ const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
   PLAYBACK_MODELS_LOADED: 'info',
   PLAYBACK_MODELS_UNAVAILABLE: 'warn',
   PLAYBACK_ATMOSPHERE_UNAVAILABLE: 'warn',
+  PLAYBACK_BUILDINGS_UNAVAILABLE: 'warn',
 };
 
 const NUMERIC = [

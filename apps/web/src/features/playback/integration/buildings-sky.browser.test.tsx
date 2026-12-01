@@ -54,7 +54,14 @@ const styleUrl = (protocol: string): string =>
           source: 'maptiler_planet',
           'source-layer': 'building',
           minzoom: 15,
-          paint: { 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 0] },
+          filter: ['!has', 'hide_3d'],
+          layout: { visibility: 'visible' },
+          paint: {
+            'fill-extrusion-base': { property: 'render_min_height', type: 'identity' },
+            'fill-extrusion-color': 'hsl(44,14%,79%)',
+            'fill-extrusion-height': { property: 'render_height', type: 'identity' },
+            'fill-extrusion-opacity': 0.4,
+          },
         },
       ],
     }),
@@ -82,6 +89,10 @@ describe('Feature: 3d-playback, buildings and sky', () => {
     const f = await loadRealFixture();
     renderBrowserPlayback({ role: 'simtj-admin', fixture: f, config: { tileStyleUrl: STYLE_URL } });
     const map = captured.maps.at(-1) as MlMap;
+    const errors: unknown[] = [];
+    map.on('error', (e) => {
+      errors.push(e.error);
+    });
     const toggle = await screen.findByRole<HTMLInputElement>(
       'switch',
       { name: 'Buildings' },
@@ -98,8 +109,18 @@ describe('Feature: 3d-playback, buildings and sky', () => {
     const color = map.getPaintProperty(LAYER_IDS.buildings, 'fill-extrusion-color') as unknown[];
     expect(color.slice(0, 2)).toEqual(['interpolate', ['linear']]);
     expect(color[2]).toEqual(['to-number', ['coalesce', ['get', 'render_height'], 0], 0]);
+    expect(map.getPaintProperty(LAYER_IDS.buildings, 'fill-extrusion-height')).toEqual([
+      'coalesce',
+      ['get', 'render_height'],
+      0,
+    ]);
+    expect(map.getPaintProperty(LAYER_IDS.buildings, 'fill-extrusion-vertical-gradient')).toBe(
+      true,
+    );
+    expect(map.getFilter(LAYER_IDS.buildings)).toEqual(['!has', 'hide_3d']);
+    expect(errors).toEqual([]);
     expect(map.getPaintProperty(LAYER_IDS.buildings, 'fill-extrusion-opacity')).toBe(0.85);
-    expect(map.getLayer(LAYER_IDS.buildings)?.minzoom).toBeUndefined();
+    expect(map.getLayer(LAYER_IDS.buildings)?.minzoom).toBe(14);
     // Off and on again.
     await act(async () => {
       fireEvent.click(toggle);

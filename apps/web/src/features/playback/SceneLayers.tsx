@@ -199,19 +199,19 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const wantBuildings = p.vm.layers.has('buildings') && p.buildingsOn;
   useEffect(() => {
     if (!ready || buildingSpec === null || !wantBuildings) return undefined;
-    let unmount = mountBuildingLayer(map, buildingSpec);
+    let unmount = mountBuildingLayer(map, buildingSpec, p.logger);
     // A style reload drops the layer; mount it again against the new style.
     const onStyleLoad = (): void => {
       if (map.getLayer(LAYER_IDS.buildings) !== undefined) return;
       const next = findBuildingSpec(map.getStyle());
-      if (next !== null) unmount = mountBuildingLayer(map, next);
+      if (next !== null) unmount = mountBuildingLayer(map, next, p.logger);
     };
     map.on('style.load', onStyleLoad);
     return () => {
       map.off('style.load', onStyleLoad);
       unmount();
     };
-  }, [ready, map, buildingSpec, wantBuildings]);
+  }, [ready, map, buildingSpec, wantBuildings, p.logger]);
 
   // Sky, fog, light and haze for the pitched view (visual only, best effort).
   useEffect(() => {

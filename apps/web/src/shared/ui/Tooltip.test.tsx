@@ -1,4 +1,5 @@
-// Tooltip and IconButton: hover and focus open it, Escape closes it, ARIA wiring, top-layer host.
+// Tooltip and IconButton: hover and focus open it, Escape closes it, ARIA wiring, top-layer host,
+// and side placement (left/right, flips, viewport clamping).
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,5 +109,80 @@ describe('Tooltip', () => {
     expect(screen.getByRole('tooltip').textContent).toBe('Add');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+// jsdom has no layout: stub the trigger wrapper and bubble rects and the viewport size.
+const VIEWPORT = { width: 1000, height: 600 };
+const BUBBLE = { width: 80, height: 24 };
+function rect(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  };
+}
+function openAt(
+  side: 'left' | 'right',
+  trigger: { left: number; top: number; width?: number; height?: number },
+): HTMLElement {
+  vi.stubGlobal('innerWidth', VIEWPORT.width);
+  vi.stubGlobal('innerHeight', VIEWPORT.height);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.getAttribute('role') === 'tooltip'
+      ? rect(0, 0, BUBBLE.width, BUBBLE.height)
+      : rect(trigger.left, trigger.top, trigger.width ?? 36, trigger.height ?? 36);
+  });
+  render(<IconButton icon="plus" label="Add" side={side} />);
+  act(() => {
+    screen.getByRole('button', { name: 'Add' }).focus();
+  });
+  return screen.getByRole('tooltip');
+}
+describe('Tooltip side placement', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  it('places right of the trigger, centred vertically', () => {
+    const tip = openAt('right', { left: 100, top: 200 });
+    // left = 136 + 8; top = 200 + 18 - 12.
+    expect(tip.style.left).toBe('144px');
+    expect(tip.style.top).toBe('206px');
+  });
+  it('places left of the trigger, centred vertically', () => {
+    const tip = openAt('left', { left: 500, top: 200 });
+    // left = 500 - 8 - 80.
+    expect(tip.style.left).toBe('412px');
+    expect(tip.style.top).toBe('206px');
+  });
+  it('flips right to left near the right viewport edge', () => {
+    const tip = openAt('right', { left: 920, top: 200 });
+    // Right would end at 956 + 8 + 80 + 8 > 1000, so left = 920 - 8 - 80.
+    expect(tip.style.left).toBe('832px');
+    expect(tip.style.top).toBe('206px');
+  });
+  it('clamps vertically into the viewport and stays beside the trigger', () => {
+    const top = openAt('right', { left: 100, top: 0, height: 10 });
+    expect(top.style.left).toBe('144px');
+    expect(top.style.top).toBe('8px');
+  });
+  it('clamps to the bottom edge of the viewport', () => {
+    const tip = openAt('left', { left: 500, top: 590, height: 10 });
+    // 600 - 24 - 8.
+    expect(tip.style.top).toBe('568px');
+    expect(tip.style.left).toBe('412px');
+  });
+  it('falls back to below the trigger when neither horizontal side fits', () => {
+    const tip = openAt('right', { left: 40, top: 200, width: 900 });
+    // Right ends past 1000 and left starts before 8, so below: top = 236 + 8.
+    expect(tip.style.top).toBe('244px');
   });
 });

@@ -4,7 +4,7 @@ import type { ComponentProps, ReactElement } from 'react';
 import { Icon, type IconSize } from '../icons/Icon';
 import type { IconName } from '../icons/icon-data';
 import { cx } from './cx';
-import { Tooltip } from './Tooltip';
+import { Tooltip, type TooltipSide } from './Tooltip';
 export type IconButtonVariant = 'ghost' | 'secondary' | 'primary' | 'danger';
 const VARIANT: Readonly<Record<IconButtonVariant, string>> = {
   ghost: 'border border-transparent text-on-surface hover:bg-hover',
@@ -18,7 +18,7 @@ export interface IconButtonProps extends Omit<ComponentProps<'button'>, 'aria-la
   readonly label: string;
   readonly variant?: IconButtonVariant;
   readonly iconSize?: IconSize;
-  readonly side?: 'top' | 'bottom';
+  readonly side?: TooltipSide;
 }
 export function IconButton({
   icon,

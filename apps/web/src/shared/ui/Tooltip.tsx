@@ -3,9 +3,12 @@
 //     (`:focus-visible`) opens it at once. Closes on Escape, blur and mouse leave. The pointer can
 //     move onto the tooltip without closing it (WCAG 1.4.13: dismissible, hoverable, persistent).
 //   - `role="tooltip"`; while open the trigger carries `aria-describedby` pointing at it.
-//   - Placed below the trigger and flipped above when it would leave the viewport; never over the
-//     trigger. Rendered into the nearest open <dialog> or fullscreen element so it stays visible in
-//     the top layer, and into <body> otherwise.
+//   - `side` picks the preferred side (default `bottom`). `top`/`bottom` flip to the other vertical
+//     side when they would leave the viewport, and are centred horizontally. `left`/`right` flip to
+//     the other horizontal side, are centred vertically and clamped into the viewport, and fall
+//     back to below/above when neither horizontal side fits. Never over the trigger.
+//   - Rendered into the nearest open <dialog> or fullscreen element so it stays visible in the
+//     top layer, and into <body> otherwise.
 // The single child is the trigger (a button, link or input). The wrapper is an inline-flex <span>
 // that only listens; it adds no semantics.
 import {
@@ -24,13 +27,14 @@ export const TOOLTIP_DELAY_MS = 300;
 const HIDE_GRACE_MS = 120;
 const GAP_PX = 8;
 const EDGE_PX = 8;
+export type TooltipSide = 'top' | 'bottom' | 'left' | 'right';
 export interface TooltipProps {
   /** The action name. Already translated. */
   readonly label: string;
   /** The trigger element. It must accept `aria-describedby`. */
   readonly children: ReactElement<{ 'aria-describedby'?: string }>;
   /** Preferred side; flips when it does not fit. Default `bottom`. */
-  readonly side?: 'top' | 'bottom';
+  readonly side?: TooltipSide;
   /** Classes for the wrapper, for example `w-full`. */
   readonly className?: string;
 }
@@ -58,6 +62,59 @@ function focusVisible(target: EventTarget): boolean {
 interface Position {
   readonly left: number;
   readonly top: number;
+}
+interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
+}
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(value, max));
+}
+/** Below or above the trigger, centred horizontally. */
+function placeVertical(
+  trigger: Box,
+  size: Size,
+  vw: number,
+  vh: number,
+  preferBelow: boolean,
+): Position {
+  const below = trigger.bottom + GAP_PX;
+  const above = trigger.top - GAP_PX - size.height;
+  const fitsBelow = below + size.height + EDGE_PX <= vh;
+  const fitsAbove = above >= EDGE_PX;
+  const placeBelow = preferBelow ? fitsBelow || !fitsAbove : !fitsAbove && fitsBelow;
+  const centered = trigger.left + trigger.width / 2 - size.width / 2;
+  return {
+    left: clamp(centered, EDGE_PX, vw - size.width - EDGE_PX),
+    top: placeBelow ? below : above,
+  };
+}
+/** Right or left of the trigger, centred vertically; `null` when neither side fits. */
+function placeHorizontal(
+  trigger: Box,
+  size: Size,
+  vw: number,
+  vh: number,
+  preferRight: boolean,
+): Position | null {
+  const right = trigger.right + GAP_PX;
+  const left = trigger.left - GAP_PX - size.width;
+  const fitsRight = right + size.width + EDGE_PX <= vw;
+  const fitsLeft = left >= EDGE_PX;
+  let x: number;
+  if (preferRight ? fitsRight : !fitsLeft && fitsRight) x = right;
+  else if (fitsLeft) x = left;
+  else return null;
+  const centered = trigger.top + trigger.height / 2 - size.height / 2;
+  return { left: x, top: clamp(centered, EDGE_PX, vh - size.height - EDGE_PX) };
 }
 export function Tooltip({
   label,
@@ -121,15 +178,11 @@ export function Tooltip({
     const size = bubble.current.getBoundingClientRect();
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = document.documentElement.clientHeight || window.innerHeight;
-    const below = trigger.bottom + GAP_PX;
-    const above = trigger.top - GAP_PX - size.height;
-    const fitsBelow = below + size.height + EDGE_PX <= vh;
-    const fitsAbove = above >= EDGE_PX;
-    const placeBelow = side === 'bottom' ? fitsBelow || !fitsAbove : !fitsAbove && fitsBelow;
-    const top = placeBelow ? below : above;
-    const centered = trigger.left + trigger.width / 2 - size.width / 2;
-    const left = Math.max(EDGE_PX, Math.min(centered, vw - size.width - EDGE_PX));
-    setPosition({ left, top });
+    const horizontal =
+      side === 'left' || side === 'right'
+        ? placeHorizontal(trigger, size, vw, vh, side === 'right')
+        : null;
+    setPosition(horizontal ?? placeVertical(trigger, size, vw, vh, side !== 'top'));
   }, [open, side, label]);
   const existing = children.props['aria-describedby'];
   const describedBy = open ? [existing, id].filter(Boolean).join(' ') : existing;

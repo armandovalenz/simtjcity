@@ -14,6 +14,7 @@ import {
   type Project,
   type ProjectDeletionRecord,
   type ProjectMembership,
+  type Recommendation,
   type Scenario,
   type ScenarioVersion,
   type StudyArea,
@@ -94,6 +95,19 @@ export const aiRateCounterKey = (sub: string, utcDate: string): Key => ({
   SK: `DAY#${utcDate}`,
 });
 export { projectDeletionRecordKey };
+
+export const RECOMMENDATION_SK_PREFIX = 'RECOMMENDATION#';
+const RECOMMENDATION_SOURCE_SK_PREFIX = 'RECSRC#';
+/** `PROJECT#<p>` / `RECOMMENDATION#<recommendationId>` (docs/DATA_MODEL.md). */
+export const recommendationKey = (projectId: string, recommendationId: string): Key => ({
+  PK: projectPk(projectId),
+  SK: `${RECOMMENDATION_SK_PREFIX}${recommendationId}`,
+});
+/** The marker that makes capture idempotent: `PROJECT#<p>` / `RECSRC#<sourceRequestId>`. */
+export const recommendationSourceKey = (projectId: string, sourceRequestId: string): Key => ({
+  PK: projectPk(projectId),
+  SK: `${RECOMMENDATION_SOURCE_SK_PREFIX}${sourceRequestId}`,
+});
 
 // --- Item builders ----------------------------------------------------------
 
@@ -202,6 +216,21 @@ export function idempotencyRecordToItem(
 }
 
 // --- GSI1 partitions --------------------------------------------------------
+
+export function recommendationToItem(record: Recommendation): Item {
+  return withProjectItems(record.projectId, {
+    ...record,
+    ...recommendationKey(record.projectId, record.recommendationId),
+  });
+}
+
+export function recommendationSourceToItem(record: Recommendation): Item {
+  return withProjectItems(record.projectId, {
+    ...recommendationSourceKey(record.projectId, record.sourceRequestId),
+    recommendationId: record.recommendationId,
+    createdAt: record.createdAt,
+  });
+}
 
 export const ADMIN_PROJECT_LIST_PARTITION = 'PROJECTS';
 export const zoneSetsByAreaPartition = (areaId: string): string => `AREA#${areaId}#ZONESETS`;

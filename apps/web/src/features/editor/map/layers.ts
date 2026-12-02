@@ -42,10 +42,24 @@ const keepJunction = [
 const issue = ['boolean', ['feature-state', 'issue'], false] as const;
 const helper = ['boolean', ['feature-state', 'helper'], false] as const;
 
+// Selection halo, the 2D counterpart of the 3D playback ring under a selected car
+// (`@simtj/playback` selection-ring.ts): a white halo with a blue `--primary` ring at opacity 0.8,
+// and a fainter, thinner ring at opacity 0.4 on hover.
+const RING_OPACITY = 0.8;
+const HOVER_RING_OPACITY = 0.4;
+const HALO_OPACITY = 0.9;
+const RING_OPACITY_EXPR = ['case', selected, RING_OPACITY, hover, HOVER_RING_OPACITY, 0] as const;
+const HALO_OPACITY_EXPR = ['case', selected, HALO_OPACITY, hover, 0.6, 0] as const;
+
 export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions = {}): LayerPlan[] {
   const geometry = options.geometry ?? null;
   // With lanes on the map the one-line edges only serve the low zooms.
   const lowZoomOnly = geometry === null ? {} : { maxzoom: LANE_MIN_ZOOM };
+  // One line per edge; with SUMO lanes the width is proportional to the lane count.
+  const edgeWidth =
+    geometry === null
+      ? ['interpolate', ['linear'], ['get', 'laneCount'], 1, 2, 4, 5]
+      : ['*', ['get', 'laneCount'], 1.5];
   const plans: LayerPlan[] = [
     {
       placement: 'belowLabels',
@@ -65,6 +79,22 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
       },
     },
     {
+      // White halo under the selected or hovered edge, so the blue ring reads on any basemap.
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.edgesHalo,
+        type: 'line',
+        source: SRC.edges,
+        ...lowZoomOnly,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': MAP_COLOR.halo,
+          'line-width': ['case', selected, ['+', edgeWidth, 14], hover, ['+', edgeWidth, 10], 0],
+          'line-opacity': HALO_OPACITY_EXPR,
+        },
+      },
+    },
+    {
       placement: 'belowLabels',
       spec: {
         id: LAYER.edges,
@@ -75,26 +105,24 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': MAP_COLOR.asphalt,
-          // One line per edge; with SUMO lanes the width is proportional to the lane count.
-          'line-width':
-            geometry === null
-              ? ['interpolate', ['linear'], ['get', 'laneCount'], 1, 2, 4, 5]
-              : ['*', ['get', 'laneCount'], 1.5],
+          'line-width': edgeWidth,
         },
       },
     },
     {
+      // Blue ring on both sides of the edge (line-gap-width keeps the road itself visible).
       placement: 'belowLabels',
       spec: {
         id: LAYER.edgesSelected,
         type: 'line',
         source: SRC.edges,
         ...lowZoomOnly,
-        layout: { 'line-cap': 'round' },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': MAP_COLOR.selected,
-          'line-width': ['case', selected, 11, hover, 8, 0],
-          'line-opacity': ['case', selected, 0.55, hover, 0.3, 0],
+          'line-width': ['case', selected, 3, hover, 2, 0],
+          'line-gap-width': ['case', ['any', selected, hover], ['+', edgeWidth, 4], 0],
+          'line-opacity': RING_OPACITY_EXPR,
         },
       },
     },
@@ -250,17 +278,51 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
       },
     },
     {
+      // White halo band under the junction ring.
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.junctionsHalo,
+        type: 'circle',
+        source: SRC.junctions,
+        paint: {
+          'circle-radius': ['case', selected, 12, hover, 11, 0],
+          'circle-color': MAP_COLOR.halo,
+          'circle-opacity': 0,
+          'circle-stroke-color': MAP_COLOR.halo,
+          'circle-stroke-width': ['case', selected, 8, hover, 6, 0],
+          'circle-stroke-opacity': HALO_OPACITY_EXPR,
+        },
+      },
+    },
+    {
       placement: 'belowLabels',
       spec: {
         id: LAYER.junctionsRing,
         type: 'circle',
         source: SRC.junctions,
         paint: {
-          'circle-radius': ['case', selected, 12, issue, 10, 0],
+          'circle-radius': ['case', selected, 12, issue, 10, hover, 11, 0],
           'circle-color': MAP_COLOR.selected,
           'circle-opacity': 0,
-          'circle-stroke-color': ['case', selected, MAP_COLOR.selected, MAP_COLOR.issue],
-          'circle-stroke-width': ['case', selected, 3, issue, 3, 0],
+          'circle-stroke-color': [
+            'case',
+            selected,
+            MAP_COLOR.selected,
+            issue,
+            MAP_COLOR.issue,
+            MAP_COLOR.selected,
+          ],
+          'circle-stroke-width': ['case', selected, 3, issue, 3, hover, 2, 0],
+          'circle-stroke-opacity': [
+            'case',
+            selected,
+            RING_OPACITY,
+            issue,
+            1,
+            hover,
+            HOVER_RING_OPACITY,
+            0,
+          ],
         },
       },
     },
@@ -323,6 +385,23 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
           ],
           'text-halo-color': MAP_COLOR.textHalo,
           'text-halo-width': 1.5,
+        },
+      },
+    },
+    {
+      // A selected or hovered stop: white disc with the blue ring, drawn under the stop icon.
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.stopsHalo,
+        type: 'circle',
+        source: SRC.stops,
+        paint: {
+          'circle-radius': ['case', selected, 15, hover, 14, 0],
+          'circle-color': MAP_COLOR.halo,
+          'circle-opacity': HALO_OPACITY_EXPR,
+          'circle-stroke-color': MAP_COLOR.selected,
+          'circle-stroke-width': ['case', selected, 3, hover, 2, 0],
+          'circle-stroke-opacity': RING_OPACITY_EXPR,
         },
       },
     },
@@ -397,6 +476,21 @@ export function zoneLayers(): LayerPlan[] {
       },
     },
     {
+      // White halo along the selected zone boundary, under the outline and the blue ring.
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.zonesHalo,
+        type: 'line',
+        source: AUX_SRC.zones,
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': MAP_COLOR.halo,
+          'line-width': ['case', selected, 12, 0],
+          'line-opacity': ['case', selected, HALO_OPACITY, 0],
+        },
+      },
+    },
+    {
       placement: 'belowLabels',
       spec: {
         id: AUX_LAYER.zonesInternalOutline,
@@ -422,10 +516,11 @@ export function zoneLayers(): LayerPlan[] {
         id: AUX_LAYER.zonesSelected,
         type: 'line',
         source: AUX_SRC.zones,
+        layout: { 'line-join': 'round' },
         paint: {
           'line-color': MAP_COLOR.selected,
-          'line-width': ['case', selected, 6, 0],
-          'line-opacity': ['case', selected, 0.6, 0],
+          'line-width': ['case', selected, 4, 0],
+          'line-opacity': ['case', selected, RING_OPACITY, 0],
         },
       },
     },
@@ -482,6 +577,39 @@ export function desireLineLayers(): LayerPlan[] {
   const width = ['get', 'widthPx'];
   const offset = ['+', 2, ['*', 0.5, ['get', 'widthPx']]];
   return [
+    // Selection halo under the line: white band, then the blue ring, then the line itself.
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.desireHalo,
+        type: 'line',
+        source: AUX_SRC.desire,
+        filter: isLine,
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': MAP_COLOR.halo,
+          'line-width': ['case', selected, ['+', 12, width], 0],
+          'line-offset': offset,
+          'line-opacity': ['case', selected, HALO_OPACITY, 0],
+        },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.desireSelected,
+        type: 'line',
+        source: AUX_SRC.desire,
+        filter: isLine,
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': MAP_COLOR.selected,
+          'line-width': ['case', selected, ['+', 6, width], 0],
+          'line-offset': offset,
+          'line-opacity': ['case', selected, RING_OPACITY, 0],
+        },
+      },
+    },
     {
       placement: 'belowLabels',
       spec: {
@@ -512,21 +640,6 @@ export function desireLineLayers(): LayerPlan[] {
           'line-offset': offset,
           'line-opacity': 0.8,
           'line-dasharray': [2, 1.5],
-        },
-      },
-    },
-    {
-      placement: 'belowLabels',
-      spec: {
-        id: AUX_LAYER.desireSelected,
-        type: 'line',
-        source: AUX_SRC.desire,
-        filter: isLine,
-        paint: {
-          'line-color': MAP_COLOR.selected,
-          'line-width': ['case', selected, ['+', 4, ['get', 'widthPx']], 0],
-          'line-offset': offset,
-          'line-opacity': ['case', selected, 0.5, 0],
         },
       },
     },

@@ -1,6 +1,7 @@
 // From the editor session to the context menu: which item is selected, what the user calls it, and
 // the plain snapshot `deriveMenuItems` reads. Pure: the caller passes what hooks supplied.
 import {
+  applyPatchSet,
   groupPhaseEditJunctionIds,
   resetSignalJunctionIds,
   type EffectiveNetwork,
@@ -14,9 +15,13 @@ import type { MenuInput, MenuTarget } from './menu-model';
 type Translate = (key: EditorMessageKey, params?: MessageParams) => string;
 /**
  * The item the menu acts on: the selected road segment, intersection, bus stop or trip line, else
- * the highlighted zone. A selection of any other kind is not a menu item.
+ * the bus route chosen on the map or in the route editor (`activeRouteId`, UI state of the tool
+ * context), else the highlighted zone. A selection of any other kind is not a menu item.
  */
-export function targetOfState(state: EditorState): MenuTarget | null {
+export function targetOfState(
+  state: EditorState,
+  activeRouteId: string | null = null,
+): MenuTarget | null {
   const selection = state.selection;
   if (
     selection !== null &&
@@ -26,6 +31,9 @@ export function targetOfState(state: EditorState): MenuTarget | null {
       selection.kind === 'desireLine')
   ) {
     return { kind: selection.kind, id: selection.id };
+  }
+  if (activeRouteId !== null && routeOf(state, activeRouteId) !== null) {
+    return { kind: 'route', id: activeRouteId };
   }
   const zoneId = state.zones.selectedZoneId;
   return zoneId === null ? null : { kind: 'zone', id: zoneId };
@@ -45,6 +53,21 @@ export function zonesOfLine(lineId: string): readonly [string, string] | null {
   const parts = decoded.split('\u0000');
   return parts.length === 2 ? [parts[0] as string, parts[1] as string] : null;
 }
+/**
+ * A bus route as the editor shows it: the local draft, else the route in the Working_Patch_Set's
+ * effective network, else the network revision's own route. `null` when no such route exists.
+ */
+export function routeOf(
+  state: EditorState,
+  routeId: string,
+): { readonly name?: string | undefined; readonly stopIds: readonly string[] } | null {
+  const draft = state.routeDraft;
+  if (draft !== null && draft.routeId === routeId) return draft;
+  const ctx = state.area?.context;
+  if (ctx === undefined) return null;
+  const effective = state.working === null ? null : applyPatchSet(ctx, state.working);
+  return effective?.transitRoutes.get(routeId) ?? ctx.baseTransitRoutes.get(routeId) ?? null;
+}
 function zoneName(state: EditorState, zoneId: string): string {
   const name = state.zones.draft.zones.find((z) => z.zoneId === zoneId)?.name;
   return name === undefined || name.trim() === '' ? zoneId : name;
@@ -63,6 +86,10 @@ export function targetLabel(state: EditorState, target: MenuTarget, t: Translate
     case 'junction':
     case 'stop':
       return target.id;
+    case 'route': {
+      const name = routeOf(state, target.id)?.name;
+      return name === undefined || name.trim() === '' ? target.id : name;
+    }
     case 'zone':
       return zoneName(state, target.id);
     case 'desireLine': {
@@ -132,8 +159,9 @@ export function buildMenuInput(target: MenuTarget, src: MenuInputSources): MenuI
 }
 /**
  * Where the item is on the map as `[longitude, latitude]`, for anchoring a keyboard-opened menu:
- * the middle vertex of a road segment, the point of an intersection or bus stop, the centroid of
- * a zone, the middle of a trip line. `null` when the item has no place in the loaded data.
+ * the middle vertex of a road segment, the point of an intersection or bus stop, the middle stop
+ * of a bus route (the vertex in the middle of its drawn line), the centroid of a zone, the middle
+ * of a trip line. `null` when the item has no place in the loaded data.
  */
 export function positionOf(
   state: EditorState,
@@ -146,8 +174,10 @@ export function positionOf(
     const p = line?.[Math.floor((line.length - 1) / 2)];
     return p === undefined ? null : [p[0], p[1]];
   }
-  if (target.kind === 'junction' || target.kind === 'stop') {
-    const f = area.roads.features.find((x) => x.id === target.id);
+  if (target.kind === 'junction' || target.kind === 'stop' || target.kind === 'route') {
+    const stops = target.kind === 'route' ? (routeOf(state, target.id)?.stopIds ?? []) : null;
+    const id = stops === null ? target.id : stops[Math.floor((stops.length - 1) / 2)];
+    const f = id === undefined ? undefined : area.roads.features.find((x) => x.id === id);
     return f?.geometry.type === 'Point'
       ? [f.geometry.coordinates[0], f.geometry.coordinates[1]]
       : null;

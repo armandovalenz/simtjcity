@@ -37,6 +37,12 @@
 // - `HelperChatRequest`: a selected signal (DC-53) and the map `focus` also name a network
 //   revision: `networkRevisionId` is present whenever `selectedSignalIds` is not empty or
 //   `context.focus` is present. `INVARIANT_VIOLATED` at `/networkRevisionId`.
+// - `HelperChatRequest` (DC-58): a selected zone or Desire_Line names a zone set, so
+//   `zoneSetRevisionId` is present whenever `selectedZoneIds` or `selectedDesireLines` is not
+//   empty (a zone ID is meaningless without its zone set). `INVARIANT_VIOLATED` at
+//   `/zoneSetRevisionId`.
+// - `HelperDesireLine` (DC-58): `originZoneId` and `destinationZoneId` differ.
+//   `INVARIANT_VIOLATED` at `/context/selectedDesireLines/{i}`.
 // - `HelperMapFocus.bounds`: west < east, south < north and a span of at most
 //   MAX_HELPER_FOCUS_SPAN_DEGREES on each axis. `INVARIANT_VIOLATED` at
 //   `/context/focus/bounds`.
@@ -216,17 +222,44 @@ export const HelperMapFocusSchema = z.strictObject({
 });
 export type HelperMapFocus = z.infer<typeof HelperMapFocusSchema>;
 /**
+ * One selected Desire_Line (DC-58): the ordered pair of zones of the active zone set it runs
+ * between, `originZoneId` to `destinationZoneId`, with the OD_Cell field names. Zone IDs are
+ * SUMO-native (`SumoIdSchema`). A Desire_Line joins two different zones (same-zone volume is
+ * never drawn, 2d-editor 23.9), so equal IDs are one `INVARIANT_VIOLATED` at the pair. It
+ * carries no volume and no vehicle class: the Helper reads those from the demand. Strict.
+ */
+export const HelperDesireLineSchema = z
+  .strictObject({
+    originZoneId: SumoIdSchema,
+    destinationZoneId: SumoIdSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (value.originZoneId === value.destinationZoneId) {
+      addRefinementIssue(
+        ctx,
+        [],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'A trip line joins two different zones.',
+      );
+    }
+  });
+export type HelperDesireLine = z.infer<typeof HelperDesireLineSchema>;
+/**
  * What the user has selected in the 2D editor or the replay, and where the map is looking,
  * when the message is sent. Edge, junction, traffic signal and transit route IDs are SUMO
  * IDs of the stated network revision; each list has at most MAX_HELPER_ID_LIST entries.
  * `selectedSignalIds` (DC-53) holds SUMO traffic-light (`tlLogic`) IDs and is optional, so a
- * client that predates it still parses. Strict.
+ * client that predates it still parses. `selectedZoneIds` and `selectedDesireLines` (DC-58)
+ * name zones of the request's `zoneSetRevisionId`, internal or surrounding; both are optional
+ * with no default, and an absent list means what it meant before DC-58. Strict.
  */
 export const HelperChatContextSchema = z.strictObject({
   selectedEdgeIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
   selectedJunctionIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
   selectedSignalIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST').optional(),
   selectedTransitRouteIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST'),
+  selectedZoneIds: boundedArray(SumoIdSchema, 'MAX_HELPER_ID_LIST').optional(),
+  selectedDesireLines: boundedArray(HelperDesireLineSchema, 'MAX_HELPER_ID_LIST').optional(),
   activeTool: HelperActiveToolSchema.optional(),
   playback: HelperPlaybackContextSchema.optional(),
   focus: HelperMapFocusSchema.optional(),
@@ -236,8 +269,9 @@ export type HelperChatContext = z.infer<typeof HelperChatContextSchema>;
 /**
  * `HelperChatRequest`: one user turn. `projectId` is the only required scope; the
  * study area, scenario version and network revision say which map setup the user is
- * looking at, when there is one. `message` is 1 to MAX_HELPER_MESSAGE_LENGTH
- * characters. `locale` is required and has no default. `idempotencyKey` makes a retried
+ * looking at, when there is one. `zoneSetRevisionId` (DC-58) is the editor's active zone set,
+ * the one the selected zones and Desire_Lines belong to. `message` is 1 to
+ * MAX_HELPER_MESSAGE_LENGTH characters. `locale` is required and has no default. `idempotencyKey` makes a retried
  * turn a no-op for memory writes. The caller comes from the authenticated identity, and
  * `correlationId` from the server, so the strict object rejects both.
  */
@@ -249,6 +283,7 @@ export const HelperChatRequestSchema = z
     scenarioVersionId: VersionIdSchema.optional(),
     runId: ID_SCHEMAS.run.optional(),
     networkRevisionId: ID_SCHEMAS.net.optional(),
+    zoneSetRevisionId: ID_SCHEMAS.zones.optional(),
     sessionId: HelperSessionIdSchema,
     idempotencyKey: IdempotencyKeySchema,
     message: boundedString('MAX_HELPER_MESSAGE_LENGTH', { min: 1 }),
@@ -267,6 +302,17 @@ export const HelperChatRequestSchema = z
         ['networkRevisionId'],
         { fieldCode: 'INVARIANT_VIOLATED' },
         'A selected edge, junction or signal, or a map focus, needs the network revision it belongs to.',
+      );
+    }
+    const selectsZoneFeature =
+      (value.context.selectedZoneIds?.length ?? 0) > 0 ||
+      (value.context.selectedDesireLines?.length ?? 0) > 0;
+    if (selectsZoneFeature && value.zoneSetRevisionId === undefined) {
+      addRefinementIssue(
+        ctx,
+        ['zoneSetRevisionId'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'A selected zone or trip line needs the zone set it belongs to.',
       );
     }
     if (
@@ -412,11 +458,7 @@ const helperProposalText = {
   assumptions: PlanningCandidateSchema.shape.assumptions,
   risks: PlanningCandidateSchema.shape.risks,
 };
-const helperProposalOperations = boundedArray(
-  OperationSchema,
-  'MAX_HELPER_PROPOSAL_OPERATIONS',
-  1,
-);
+const helperProposalOperations = boundedArray(OperationSchema, 'MAX_HELPER_PROPOSAL_OPERATIONS', 1);
 const helperComputedChanges = boundedArray(
   HelperComputedChangeSchema,
   'MAX_HELPER_PROPOSAL_OPERATIONS',

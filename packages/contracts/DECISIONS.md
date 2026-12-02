@@ -2061,3 +2061,76 @@ durations (`SET_SIGNAL_PHASE`) on a junction that already had a signal.
   changes. The field joins `PlanningProposal` `1.2.0`, which is not released, so there is no
   further version bump. The version change note and `origin` do not exist on `ScenarioVersion`, so
   nothing existing could carry the id.
+
+### DC-58 — AI Helper knows the selected zones and trip lines (Desire_Lines) (#308)
+Additive extension of DC-49 and DC-53. The 2D editor can now select zones and trip lines from
+the map (#311), and Spín should receive them as structured context instead of a name in the
+prompt text. No new contract and no `schemaVersion` move (request and view shapes carry none,
+DC-9). DC-57 is taken by the open spin-agent-delegation PR (#287), so this is DC-58.
+- **Zones.** `HelperChatContext` gains `selectedZoneIds`: at most `MAX_HELPER_ID_LIST` (50)
+  zone IDs, each a `SumoIdSchema` (zone IDs are SUMO-native, as `zoneId` on a zone feature, a
+  Traffic_Input and an OD_Cell). Internal and surrounding zones are both allowed; the kind is
+  read from the zone set, not sent.
+- **Trip lines.** `HelperChatContext` gains `selectedDesireLines`: at most `MAX_HELPER_ID_LIST`
+  (50) `HelperDesireLine` objects `{ originZoneId, destinationZoneId }`, each a `SumoIdSchema`,
+  strict. The name follows the 2d-editor glossary term Desire_Line (UI copy "trip line",
+  glossary exception 1); the two field names are the OD_Cell ones. No contract had a desire-line
+  or OD-pair shape: `OdCell` also carries `vehicleClass` and `vehiclesPerHour`, and a
+  Desire_Line sums over the selected vehicle classes, so it is a zone pair, not an OD_Key. The
+  web's `desireLineId` (URI-encoded `origin\u0000destination`) is an internal display key and is
+  not on the wire: a string item is `INVALID_TYPE`. A pair whose two IDs are equal is one
+  `INVARIANT_VIOLATED` at `/context/selectedDesireLines/{i}` (`/selectedDesireLines/{i}` on a
+  bare context), because same-zone volume is never drawn (2d-editor 23.9) and so cannot be
+  selected. The pair carries no volume, vehicle class or name; the Helper reads those from the
+  demand revision and zone set.
+- **Optionality.** Both lists are **optional with no default**. Absent means exactly what it
+  meant before DC-58, and an empty list is equivalent to absent. No existing field changed, no
+  key became required, nothing was renamed. `selectedEdgeIds`, `selectedJunctionIds` and
+  `selectedTransitRouteIds` stay required; `selectedSignalIds` stays optional.
+- **Zone set.** `HelperChatRequest` gains optional `zoneSetRevisionId` (`ID_SCHEMAS.zones`,
+  `zones-…`): the editor's Active_Zone_Set. It is present whenever `selectedZoneIds` or
+  `selectedDesireLines` is not empty: `INVARIANT_VIOLATED` at `/zoneSetRevisionId`. A zone ID is
+  meaningless without its zone set, as an edge ID is without its network revision. The request
+  carried no zone set or demand revision before. Deriving the zone set from
+  `scenarioVersionId` (version -> demand revision -> zone set) was rejected: the editor's
+  Active_Zone_Set is the user's "Choose zone set" choice first, then the version's demand zone
+  set, then the newest READY pointer (2d-editor 19.1, `active-zone-set.ts`), so the version can
+  name a different zone set from the one on screen, or there may be no version at all.
+  `zoneSetRevisionId` without a selection is allowed, like `networkRevisionId`. Zones do not
+  require `networkRevisionId` and edges do not require `zoneSetRevisionId`. `areaId` is not
+  required, matching the network revision rule; the planning agent already falls back to the
+  scenario's `areaId` for zone set reads.
+- **TS and Python.** TS: `HelperDesireLineSchema` `.superRefine` and the `HelperChatRequest`
+  `.superRefine`. Python: `check_helper_desire_lines` and two new keyword parameters of
+  `check_helper_chat_request`, `has_selected_zone_feature` and `has_zone_set_revision_id`,
+  both default `False`, so existing callers are unchanged; wired in the `HelperChatContext` and
+  `HelperChatRequest` validators. Wire names stay camelCase through Pydantic aliases.
+- **Compatibility.** Every existing fixture, eval case and recording parses unchanged; the
+  generated `bound-*` fixtures are byte-identical because the bound seeds were not changed
+  (both new lists reuse `MAX_HELPER_ID_LIST` and `MAX_SUMO_ID_LENGTH`, already covered by the
+  first field that carries them). Both schemas stay strict (`z.strictObject`, Pydantic
+  `extra="forbid"`), so a parser built before DC-58 rejects `selectedZoneIds`,
+  `selectedDesireLines` and `zoneSetRevisionId` as `UNDECLARED_PROPERTY`. Deploy consumers
+  before producers: the Helper_API Lambda (`services/api`) and the planning runtime image
+  (`services/agents/planning`) first, the web last. A producer should omit an empty list
+  rather than send `[]`, as the web already does for `selectedSignalIds`.
+- **Arbitraries, tests, fixtures.** `helperDesireLineArbitrary`; the context arbitrary emits
+  both lists (absent at random; `requiredKeys` unchanged) and the request arbitrary adds
+  `zoneSetRevisionId` whenever either is non-empty. Property H7 (TS `helper-chat.test.ts`,
+  Python `test_property_h7_zone_selection_needs_a_zone_set`). Examples in both test files.
+  Valid fixtures: `helper-chat-context/unversioned/zones-and-desire-lines`,
+  `helper-chat-context/unversioned/empty-zone-selection`,
+  `helper-chat-request/unversioned/zone-and-desire-line-selection` (idempotency key
+  `idem-helper-zone-context`) and `helper-chat-request/unversioned/zone-set-without-selection`.
+  Invalid `helper-chat-request` fixtures: `zone-selected-without-zone-set`,
+  `desire-line-selected-without-zone-set`, `desire-line-same-zone`, `desire-line-with-volume`,
+  `desire-line-missing-destination`, `desire-line-encoded-string`, `zone-ids-too-many`,
+  `zone-id-bad-format` and `zone-set-bad-id`. Invalid `helper-chat-context` fixtures:
+  `desire-line-same-zone`, `desire-lines-too-many` and `zone-id-too-long`. The TS parity
+  corpora for `HelperChatContext` and `HelperChatRequest` are regenerated.
+- **Follow-ups (owned elsewhere).** `web-shell-agent` (`apps/web/src/shared/helper`): copy the
+  two lists and `zoneSetRevisionId` in `buildHelperChatRequest`, omitting empty lists.
+  `map-editor-agent`: publish the selected zone and trip line, and the Active_Zone_Set, from
+  `features/editor/helper/helper-context.ts`. `planning-agent`: add the fields to `map_context`
+  and ground zone and trip-line answers in the stated zone set and demand revision, saying so
+  when the zone set differs from the scenario version's demand zone set.

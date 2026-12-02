@@ -33,6 +33,8 @@ export interface ImageOptions {
 
 export interface MapClickEvent {
   readonly lngLat: { readonly lng: number; readonly lat: number };
+  /** Pixel position in the map container; MapLibre always sends it, older fakes may not. */
+  readonly point?: { readonly x: number; readonly y: number };
 }
 
 export interface MapPointerEvent {

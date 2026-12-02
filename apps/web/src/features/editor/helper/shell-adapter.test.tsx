@@ -12,6 +12,7 @@ import { captureAnnouncements, renderEditor } from '../testing/render';
 import { runHelperUiAction, toShellContext } from './shell-adapter';
 import { useRouteHighlight, type RouteHighlight } from './route-highlight-store';
 import { deriveHelperContext } from './helper-context';
+import { useSelectRoute } from '../context-menu/select-route';
 let capture: ReturnType<typeof captureAnnouncements>;
 beforeEach(() => {
   capture = captureAnnouncements();
@@ -20,9 +21,11 @@ afterEach(() => {
   capture.restore();
 });
 let handle: RouteHighlight | null = null;
+let chooseRoute: ((routeId: string) => void) | null = null;
 let dirty = (): boolean => true;
 function Probe(): null {
   handle = useRouteHighlight();
+  chooseRoute = useSelectRoute();
   const state = useEditorState();
   dirty = () => hasUnsavedChanges(state);
   return null;
@@ -143,5 +146,21 @@ describe('Feature: 2d-editor under the shell HelperBridgeProvider', () => {
     expect(screen.getByTestId('route-highlight-notice').textContent).toMatch(/highlighting/i);
     expect(dirty()).toBe(false);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+  it('a bus route chosen on the map is in Spín context as selectedTransitRouteIds (#308)', async () => {
+    const bridge = createHelperBridge();
+    renderEditor({ helperBridge: bridge, mapChildren: <Probe /> }, capture.spoken);
+    await screen.findByRole('listbox');
+    expect(bridge.snapshot().selectedTransitRouteIds ?? []).toEqual([]);
+    act(() => {
+      chooseRoute?.('osm-route-1');
+    });
+    await vi.waitFor(() => {
+      expect(bridge.snapshot().selectedTransitRouteIds).toEqual(['osm-route-1']);
+    });
+    await vi.waitFor(() => {
+      expect(capture.spoken).toContain('Bus route osm-route-1 selected.');
+    });
+    expect(dirty()).toBe(false);
   });
 });

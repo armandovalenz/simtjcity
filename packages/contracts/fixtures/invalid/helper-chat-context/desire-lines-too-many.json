@@ -1,0 +1,211 @@
+{
+  "selectedEdgeIds": [],
+  "selectedJunctionIds": [],
+  "selectedTransitRouteIds": [],
+  "selectedDesireLines": [
+    {
+      "originZoneId": "zone-0",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-1",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-2",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-3",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-4",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-5",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-6",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-7",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-8",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-9",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-10",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-11",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-12",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-13",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-14",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-15",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-16",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-17",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-18",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-19",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-20",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-21",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-22",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-23",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-24",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-25",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-26",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-27",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-28",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-29",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-30",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-31",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-32",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-33",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-34",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-35",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-36",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-37",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-38",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-39",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-40",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-41",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-42",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-43",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-44",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-45",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-46",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-47",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-48",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-49",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-50",
+      "destinationZoneId": "zone-otay"
+    }
+  ]
+}

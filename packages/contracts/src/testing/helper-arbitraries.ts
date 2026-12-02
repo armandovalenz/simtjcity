@@ -155,13 +155,24 @@ export const helperMapFocusArbitrary = fc.record(
   },
   { requiredKeys: ['center', 'zoom'] },
 );
-/** `context`: any selection, with or without an active tool or playback state. */
+/** One selected Desire_Line (DC-58): two different zone IDs, origin first. */
+export const helperDesireLineArbitrary = fc
+  .tuple(sumoIdArbitrary, sumoIdArbitrary)
+  .filter(([origin, destination]) => origin !== destination)
+  .map(([originZoneId, destinationZoneId]) => ({ originZoneId, destinationZoneId }));
+/**
+ * `context`: any selection, with or without an active tool or playback state. The optional
+ * lists (`selectedSignalIds`, `selectedZoneIds`, `selectedDesireLines`) are absent at random,
+ * so the pre-DC-58 shape stays covered.
+ */
 export const helperChatContextArbitrary = fc.record(
   {
     selectedEdgeIds: idListArbitrary(0),
     selectedJunctionIds: idListArbitrary(0),
     selectedSignalIds: idListArbitrary(0),
     selectedTransitRouteIds: idListArbitrary(0),
+    selectedZoneIds: idListArbitrary(0),
+    selectedDesireLines: fc.array(helperDesireLineArbitrary, { maxLength: MAX_LIST }),
     activeTool: fc.constantFrom(...HELPER_ACTIVE_TOOLS),
     playback: helperPlaybackContextArbitrary,
     focus: helperMapFocusArbitrary,
@@ -171,7 +182,8 @@ export const helperChatContextArbitrary = fc.record(
 
 /**
  * A valid `HelperChatRequest`: the optional scope fields are present or absent at random,
- * and `networkRevisionId` is always present when an edge or junction is selected.
+ * `networkRevisionId` is always present when an edge or junction is selected, and
+ * `zoneSetRevisionId` whenever a zone or Desire_Line is (DC-58).
  */
 export const helperChatRequestArbitrary = fc
   .tuple(
@@ -184,6 +196,7 @@ export const helperChatRequestArbitrary = fc
     fc.boolean(),
     fc.option(networkRevisionIdArbitrary, { nil: undefined }),
     networkRevisionIdArbitrary,
+    fc.tuple(fc.option(zoneSetRevisionIdArbitrary, { nil: undefined }), zoneSetRevisionIdArbitrary),
     helperSessionIdArbitrary,
     helperIdempotencyKeyArbitrary,
     textArbitrary,
@@ -201,6 +214,7 @@ export const helperChatRequestArbitrary = fc
       includeRunId,
       maybeRevision,
       fallbackRevision,
+      [maybeZoneSet, fallbackZoneSet],
       sessionId,
       idempotencyKey,
       message,
@@ -213,6 +227,10 @@ export const helperChatRequestArbitrary = fc
         (context.selectedSignalIds?.length ?? 0) > 0 ||
         context.focus !== undefined;
       const networkRevisionId = needsRevision ? (maybeRevision ?? fallbackRevision) : maybeRevision;
+      const needsZoneSet =
+        (context.selectedZoneIds?.length ?? 0) > 0 ||
+        (context.selectedDesireLines?.length ?? 0) > 0;
+      const zoneSetRevisionId = needsZoneSet ? (maybeZoneSet ?? fallbackZoneSet) : maybeZoneSet;
       // `runId` is always present when the playback context is (DC-52).
       const hasRun = includeRunId || context.playback !== undefined;
       return {
@@ -225,6 +243,7 @@ export const helperChatRequestArbitrary = fc
         ...(scenarioVersionId === undefined ? {} : { scenarioVersionId }),
         ...(hasRun ? { runId: generatedRunId } : {}),
         ...(networkRevisionId === undefined ? {} : { networkRevisionId }),
+        ...(zoneSetRevisionId === undefined ? {} : { zoneSetRevisionId }),
         sessionId,
         idempotencyKey,
         message,

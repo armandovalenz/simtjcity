@@ -232,3 +232,25 @@ describe('Feature: 2d-editor context menu items (Requirement 32)', () => {
     expect(oppositeDirection('TWO_WAY')).toBe('TWO_WAY');
   });
 });
+describe('Feature: 2d-editor context menu for a bus route (#308)', () => {
+  const R: MenuTarget = { kind: 'route', id: 'r-7' };
+  it('offers Edit, Ask Spín and Zoom to', () => {
+    expect(summary(base(R))).toEqual(['editLine:on', 'askSpin:on', 'zoomTo:on']);
+  });
+  it('disables Edit with the session reason, keeps Ask Spín and Zoom to', () => {
+    expect(summary(base(R, { availability: {} }))).toEqual([
+      'editLine:permission',
+      'askSpin:on',
+      'zoomTo:on',
+    ]);
+    const noScenario = base(R, {
+      gate: { scenario: 'none', previewOpen: false, saveInFlight: false },
+    });
+    expect(summary(noScenario)[0]).toBe('editLine:noScenario');
+    const preview = base(R, { gate: { scenario: 'open', previewOpen: true, saveInFlight: false } });
+    expect(summary(preview)[0]).toBe('editLine:previewOpen');
+  });
+  it('hides Ask Spín without a Helper bridge', () => {
+    expect(summary(base(R, { spin: false }))).toEqual(['editLine:on', 'zoomTo:on']);
+  });
+});

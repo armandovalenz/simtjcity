@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/context/selectedZoneIds"
+  ],
+  "fieldCodes": {
+    "/context/selectedZoneIds": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

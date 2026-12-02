@@ -3679,6 +3679,30 @@ class Playback(ContractModel):
     view: Literal["2D", "3D"]
 
 
+class SelectedDesireLine(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    destination_zone_id: Annotated[
+        str,
+        Field(
+            alias="destinationZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    origin_zone_id: Annotated[
+        str,
+        Field(
+            alias="originZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+
+
 type SelectedEdgeId = Annotated[
     str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
 ]
@@ -3699,6 +3723,11 @@ type SelectedTransitRouteId = Annotated[
 ]
 
 
+type SelectedZoneId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
 class HelperChatContext(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3709,6 +3738,10 @@ class HelperChatContext(ContractModel):
     ] = MISSING
     focus: Focus | MISSING = MISSING
     playback: Playback | MISSING = MISSING
+    selected_desire_lines: Annotated[
+        list[SelectedDesireLine] | MISSING,
+        Field(alias="selectedDesireLines", max_length=50),
+    ] = MISSING
     selected_edge_ids: Annotated[
         list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
     ]
@@ -3723,6 +3756,9 @@ class HelperChatContext(ContractModel):
         list[SelectedTransitRouteId],
         Field(alias="selectedTransitRouteIds", max_length=50),
     ]
+    selected_zone_ids: Annotated[
+        list[SelectedZoneId] | MISSING, Field(alias="selectedZoneIds", max_length=50)
+    ] = MISSING
 
 
 type Bound4 = Annotated[float, Field(ge=-180.0, le=180.0)]
@@ -3764,6 +3800,10 @@ class Context(ContractModel):
     ] = MISSING
     focus: Focus1 | MISSING = MISSING
     playback: Playback | MISSING = MISSING
+    selected_desire_lines: Annotated[
+        list[SelectedDesireLine] | MISSING,
+        Field(alias="selectedDesireLines", max_length=50),
+    ] = MISSING
     selected_edge_ids: Annotated[
         list[SelectedEdgeId], Field(alias="selectedEdgeIds", max_length=50)
     ]
@@ -3778,6 +3818,9 @@ class Context(ContractModel):
         list[SelectedTransitRouteId],
         Field(alias="selectedTransitRouteIds", max_length=50),
     ]
+    selected_zone_ids: Annotated[
+        list[SelectedZoneId] | MISSING, Field(alias="selectedZoneIds", max_length=50)
+    ] = MISSING
 
 
 class HelperChatRequest(ContractModel):
@@ -3823,6 +3866,10 @@ class HelperChatRequest(ContractModel):
             pattern="^[A-Za-z0-9_-]{16,128}$",
         ),
     ]
+    zone_set_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
 
 
 class Target(ContractModel):

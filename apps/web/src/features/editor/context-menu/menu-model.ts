@@ -6,7 +6,7 @@
 // user has to change: permission, no scenario version, AI preview open, save in flight, outside the
 // study area, then the rule of the engine for that action.
 import type { Direction } from '@simtj/scenario-engine';
-export type TargetKind = 'edge' | 'junction' | 'stop' | 'zone' | 'desireLine';
+export type TargetKind = 'edge' | 'junction' | 'stop' | 'route' | 'zone' | 'desireLine';
 export interface MenuTarget {
   readonly kind: TargetKind;
   readonly id: string;
@@ -183,6 +183,10 @@ function lineItems(input: MenuInput): MenuItem[] {
     result('showTrips', input.demandLoaded ? null : 'demandUnavailable'),
   ];
 }
+/** A transit route line: edit it in the route editor (the same rule as the editor's own controls). */
+function routeItems(input: MenuInput): MenuItem[] {
+  return [result('editLine', editReason(input, 'transit.edit'))];
+}
 /** The menu for one item: its actions in order, then "Ask Spín" (when there is a bridge) and "Zoom to". */
 export function deriveMenuItems(input: MenuInput): MenuModel {
   const { kind } = input.target;
@@ -191,9 +195,10 @@ export function deriveMenuItems(input: MenuInput): MenuModel {
   else if (kind === 'junction' && input.junction !== null) {
     items = junctionItems(input, input.junction);
   } else if (kind === 'stop' && input.stop !== null) items = stopItems(input, input.stop);
+  else if (kind === 'route') items = routeItems(input);
   else if (kind === 'zone') items = zoneItems(input);
   else if (kind === 'desireLine') items = lineItems(input);
   if (input.spin) items.push(on('askSpin'));
-  if (kind === 'edge' || kind === 'junction') items.push(on('zoomTo'));
+  if (kind === 'edge' || kind === 'junction' || kind === 'route') items.push(on('zoomTo'));
   return { target: input.target, items };
 }

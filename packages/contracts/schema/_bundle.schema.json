@@ -7718,6 +7718,35 @@
           ],
           "type": "object"
         },
+        "selectedDesireLines": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "destinationZoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "originZoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              }
+            },
+            "required": [
+              "originZoneId",
+              "destinationZoneId"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
         "selectedEdgeIds": {
           "items": {
             "maxLength": 128,
@@ -7755,6 +7784,18 @@
           "x-simtj-bound": "MAX_HELPER_ID_LIST"
         },
         "selectedTransitRouteIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_HELPER_ID_LIST"
+        },
+        "selectedZoneIds": {
           "items": {
             "maxLength": 128,
             "minLength": 1,
@@ -7945,6 +7986,35 @@
               ],
               "type": "object"
             },
+            "selectedDesireLines": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "destinationZoneId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "originZoneId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  }
+                },
+                "required": [
+                  "originZoneId",
+                  "destinationZoneId"
+                ],
+                "type": "object"
+              },
+              "maxItems": 50,
+              "type": "array",
+              "x-simtj-bound": "MAX_HELPER_ID_LIST"
+            },
             "selectedEdgeIds": {
               "items": {
                 "maxLength": 128,
@@ -7982,6 +8052,18 @@
               "x-simtj-bound": "MAX_HELPER_ID_LIST"
             },
             "selectedTransitRouteIds": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "maxItems": 50,
+              "type": "array",
+              "x-simtj-bound": "MAX_HELPER_ID_LIST"
+            },
+            "selectedZoneIds": {
               "items": {
                 "maxLength": 128,
                 "minLength": 1,
@@ -8047,6 +8129,10 @@
           "pattern": "^[A-Za-z0-9_-]{16,128}$",
           "type": "string",
           "x-simtj-bound": "MAX_HELPER_SESSION_ID_LENGTH"
+        },
+        "zoneSetRevisionId": {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
         }
       },
       "required": [

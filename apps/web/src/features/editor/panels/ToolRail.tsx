@@ -1,10 +1,17 @@
 // ToolRail: the vertical tool palette of the editor (mockup 02). Each tool is a toggle button with
 // an icon, a visible label, a keyboard shortcut and `aria-pressed`. Shortcuts are handled on the
-// editor root through `toolForKey`; the rail itself is plain Tab/Enter reachable.
+// editor root through `toolForKey`; the rail itself is plain Tab/Enter reachable. The rail is
+// vertical from `lg` up, so its tooltips open to the right there (below would cover the next tool)
+// and below the button when the rail is a horizontal row (#308).
 import type { ReactElement } from 'react';
 import { Icon, Tooltip, type IconName } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { EDITOR_TOOLS, useTool, type EditorTool } from './tool-context';
+import { LG_QUERY, useMediaQuery } from './use-media-query';
+/** Pure: where a rail tooltip opens for the rail's orientation. */
+export function railTooltipSide(vertical: boolean): 'right' | 'bottom' {
+  return vertical ? 'right' : 'bottom';
+}
 /** One shared-set icon per tool. Directions uses `signpost` (it points one way); Layers uses `layers`. */
 export const TOOL_ICON: Readonly<Record<EditorTool, IconName>> = {
   pointer: 'mouse-pointer',
@@ -18,6 +25,7 @@ export const TOOL_ICON: Readonly<Record<EditorTool, IconName>> = {
 export function ToolRail(): ReactElement {
   const t = useEditorT();
   const { tool, setTool } = useTool();
+  const side = railTooltipSide(useMediaQuery(LG_QUERY));
   return (
     <nav
       aria-label={t('editor.shell.rail.label')}
@@ -28,6 +36,7 @@ export function ToolRail(): ReactElement {
         return (
           <Tooltip
             key={entry.tool}
+            side={side}
             label={t('editor.shell.tool.tip', { name: label, key: entry.key })}
           >
             <button

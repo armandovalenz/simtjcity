@@ -5,7 +5,7 @@
 import type { LocalMessageKey, MessageParams } from '../i18n/editor-messages';
 import type { TargetKind } from './menu-model';
 /** Which prompt set an item uses: an intersection with a signal has its own questions. */
-export type PromptSet = 'edge' | 'junction' | 'signal' | 'stop' | 'zone' | 'line';
+export type PromptSet = 'edge' | 'junction' | 'signal' | 'stop' | 'route' | 'zone' | 'line';
 export const PROMPT_KEYS: Readonly<Record<PromptSet, readonly LocalMessageKey[]>> = {
   edge: [
     'editor.menu.prompt.edge.explain',
@@ -29,6 +29,11 @@ export const PROMPT_KEYS: Readonly<Record<PromptSet, readonly LocalMessageKey[]>
     'editor.menu.prompt.stop.headway',
     'editor.menu.prompt.stop.explain',
   ],
+  route: [
+    'editor.menu.prompt.route.explain',
+    'editor.menu.prompt.route.stops',
+    'editor.menu.prompt.route.headway',
+  ],
   zone: [
     'editor.menu.prompt.zone.demand',
     'editor.menu.prompt.zone.lines',
@@ -44,6 +49,7 @@ export const ITEM_WORD_KEYS: Readonly<Record<TargetKind, LocalMessageKey>> = {
   edge: 'editor.menu.item.edge',
   junction: 'editor.menu.item.junction',
   stop: 'editor.menu.item.stop',
+  route: 'editor.menu.item.route',
   zone: 'editor.menu.item.zone',
   desireLine: 'editor.menu.item.desireLine',
 };
@@ -55,6 +61,8 @@ export function promptSetFor(kind: TargetKind, signalized: boolean): PromptSet {
       return signalized ? 'signal' : 'junction';
     case 'stop':
       return 'stop';
+    case 'route':
+      return 'route';
     case 'zone':
       return 'zone';
     case 'desireLine':

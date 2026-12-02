@@ -11,6 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { useTool } from '../panels/tool-context';
 import { useEditorStore } from '../session/store';
 import type { MenuTarget } from './menu-model';
 import { selectionKey, targetOfState } from './menu-target';
@@ -53,6 +54,8 @@ function inspectorAnchor(): Point {
 }
 export function ContextMenuProvider(props: { readonly children: ReactNode }): ReactElement {
   const store = useEditorStore();
+  // The bus route chosen on the map or in the route editor is a menu item too (#308).
+  const { activeRouteId } = useTool();
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const openRef = useRef<OpenMenu | null>(null);
   openRef.current = open;
@@ -71,7 +74,7 @@ export function ContextMenuProvider(props: { readonly children: ReactNode }): Re
   const openFromKeyboard = useCallback((): boolean => {
     const state = store.getState();
     if (state.load.kind !== 'ready' || state.mode === 'picker') return false;
-    const target = targetOfState(state);
+    const target = targetOfState(state, activeRouteId);
     if (target === null) return false;
     openMenu({
       target,
@@ -79,7 +82,7 @@ export function ContextMenuProvider(props: { readonly children: ReactNode }): Re
       source: 'keyboard',
     });
     return true;
-  }, [store, openMenu]);
+  }, [store, openMenu, activeRouteId]);
   const close = useCallback((options?: { readonly restoreFocus?: boolean }) => {
     const current = openRef.current;
     if (current === null) return;

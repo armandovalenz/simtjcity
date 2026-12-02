@@ -57,6 +57,10 @@ Y = allowed in projects where the user is a member (Admin: all projects).
 | `admin.users.manage` (allowlist: add user, change role, disable, enable) | Y | – | – | – |
 | `admin.limits`, `admin.fallbackFlag` | via deploy only | – | – | – |
 
+### Durable Recommendation records
+
+A `Recommendation` record (docs/DATA_MODEL.md) is read with `evaluation.view`, so it is visible to every member who can see evaluation reports. There is no separate permission to delete one: the route needs project membership and `evaluation.view`, and then the code allows the delete only to the user in `createdBy`, to the project's creator (its owner, the `createdBy` of the Project item) and to an Admin. Any other member who can read the record gets `403 FORBIDDEN`. Capturing a record for a completed delegated request also needs `evaluation.view`, plus whatever the source request's own `GET` route needs (planning requests need `proposal.request`), and writes nothing a read of that request would not show.
+
 ## Allowlist and sign-in (AWS)
 
 1. **Allowlist = users an Admin creates.** Self sign-up is disabled. An Admin

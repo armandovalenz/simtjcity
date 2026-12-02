@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/context/selectedDesireLines/0"
+  ],
+  "fieldCodes": {
+    "/context/selectedDesireLines/0": "INVALID_TYPE"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

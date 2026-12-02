@@ -1,0 +1,73 @@
+{
+  "caseId": "targets-en-us",
+  "expect": {
+    "comparable": true,
+    "kind": "targets",
+    "status": "SUCCEEDED",
+    "targets": [
+      {
+        "displayName": "Paseo Sintetico",
+        "id": "e-paseo-1",
+        "kind": "ROAD_SEGMENT",
+        "networkRevisionId": "net-zonario01"
+      },
+      {
+        "crossStreets": [
+          "Paseo Sintetico"
+        ],
+        "displayName": "Calle Sintetica Dos",
+        "id": "e-sanchez-2",
+        "kind": "ROAD_SEGMENT",
+        "networkRevisionId": "net-zonario01"
+      },
+      {
+        "displayName": "Calle Sintetica Dos / Paseo Sintetico",
+        "id": "j-cruce-9",
+        "kind": "TRAFFIC_SIGNAL",
+        "networkRevisionId": "net-zonario01"
+      }
+    ]
+  },
+  "fixture": "comparable",
+  "label": "AUTHORED CASE over FIXTURE data: scripted model turns, not a live model",
+  "request": {
+    "goal": "reduce_travel_time",
+    "locale": "en-US"
+  },
+  "turns": [
+    {
+      "tools": [
+        "get_comparison_result",
+        "get_run_manifests",
+        "get_patch_set_diff"
+      ]
+    },
+    {
+      "final": "accepted",
+      "recommendationSuffix": " Look at Paseo Sintetico, at Calle Sintetica Dos and at Calle Sintetica Dos / Paseo Sintetico.",
+      "targets": [
+        {
+          "displayName": "Paseo Sintetico",
+          "id": "e-paseo-1",
+          "kind": "ROAD_SEGMENT",
+          "networkRevisionId": "net-zonario01"
+        },
+        {
+          "crossStreets": [
+            "Paseo Sintetico"
+          ],
+          "displayName": "Calle Sintetica Dos",
+          "id": "e-sanchez-2",
+          "kind": "ROAD_SEGMENT",
+          "networkRevisionId": "net-zonario01"
+        },
+        {
+          "displayName": "Calle Sintetica Dos / Paseo Sintetico",
+          "id": "j-cruce-9",
+          "kind": "TRAFFIC_SIGNAL",
+          "networkRevisionId": "net-zonario01"
+        }
+      ]
+    }
+  ]
+}

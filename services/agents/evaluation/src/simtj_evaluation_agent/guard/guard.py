@@ -37,6 +37,7 @@ GUARD_REASONS: tuple[str, ...] = (
     "PREDICTIVE_CLAIM",
     "UNSOURCED_NUMBER",
     "LIMITATIONS_EDITED",
+    "UNRESOLVED_TARGET",
 )
 GuardReason = Literal[
     "NOT_JSON",
@@ -57,6 +58,7 @@ GuardReason = Literal[
     "PREDICTIVE_CLAIM",
     "UNSOURCED_NUMBER",
     "LIMITATIONS_EDITED",
+    "UNRESOLVED_TARGET",
 ]
 
 

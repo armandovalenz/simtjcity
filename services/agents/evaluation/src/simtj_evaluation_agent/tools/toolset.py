@@ -14,10 +14,11 @@ from strands.tools.tools import PythonAgentTool
 from strands.types.tools import AgentTool, ToolResult, ToolSpec, ToolUse
 
 from simtj_evaluation_agent.agent.untrusted import wrap_untrusted
-from simtj_evaluation_agent.contracts import load_json, parse_contract
+from simtj_evaluation_agent.contracts import load_json, parse_contract, to_wire
 from simtj_evaluation_agent.evidence import EvidenceReader, Response
 from simtj_evaluation_agent.tools.caps import cap_comparison, cap_result, to_tool_error
 from simtj_evaluation_agent.tools.ledger import ToolLedger
+from simtj_evaluation_agent.tools.places import RoadsIndex, resolve_places
 from simtj_evaluation_agent.tools.shaping import (
     comparison_payload,
     manifest_summary,
@@ -63,6 +64,7 @@ class EvaluationToolset:
         self._nonce = nonce
         self._memo: dict[str, dict[str, Any]] = {}
         self._comparison: Mapping[str, Any] | None = None
+        self._roads: dict[str, RoadsIndex | None] = {}
 
     # -- the three tools -----------------------------------------------------------------
     def tools(self) -> tuple[AgentTool, AgentTool, AgentTool]:
@@ -186,6 +188,55 @@ class EvaluationToolset:
             return None, _error_payload("SERVICE_UNAVAILABLE")
         return patch_set.value, None
 
+    def _roads_index(self, entry: Mapping[str, Any]) -> RoadsIndex | None:
+        """The network revision's roads, read once. ``None`` when anything cannot be read: the
+        places are then left out and the report names none (never a guess)."""
+        revision = entry["networkRevisionId"]
+        if revision not in self._roads:
+            self._roads[revision] = self._read_roads(entry, revision)
+        return self._roads[revision]
+
+    def _read_roads(self, entry: Mapping[str, Any], revision: str) -> RoadsIndex | None:
+        project_id = self._scope.project_id
+        response, error = self._get(f"/projects/{project_id}/scenarios/{entry['scenarioId']}")
+        scenario = response.body
+        if error is not None or not isinstance(scenario, Mapping):
+            return None
+        if (
+            scenario.get("scenarioId") != entry["scenarioId"]
+            or scenario.get("projectId") != project_id
+            or not isinstance(scenario.get("areaId"), str)
+        ):
+            return None
+        path = f"/projects/{project_id}/areas/{scenario['areaId']}/revisions/{revision}"
+        response, error = self._get(f"{path}/artifacts/roads")
+        presigned = parse_contract("PresignedArtifact", response.body)
+        if error is not None or not presigned.ok:
+            return None
+        fetched, content = self._reader.get_presigned(presigned.value.url)
+        if not fetched.ok or content is None:
+            return None
+        try:
+            document = load_json(content)
+        except ValueError:
+            return None
+        if not isinstance(document, Mapping) or document.get("networkRevisionId") != revision:
+            return None
+        return RoadsIndex(document)
+
+    def _places(
+        self,
+        entry: Mapping[str, Any],
+        candidate: Any,
+        operations: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """The places the differing operations act on, from the revision the candidate edits."""
+        wire = candidate if isinstance(candidate, Mapping) else to_wire(candidate)
+        if wire.get("baseNetworkRevisionId") != entry["networkRevisionId"] or not operations:
+            return []
+        index = self._roads_index(entry)
+        return [] if index is None else resolve_places(index, operations)
+
     def _patch_set_diff(self) -> dict[str, Any]:
         comparison, error = self._load_comparison()
         if error is not None or comparison is None:
@@ -200,7 +251,8 @@ class EvaluationToolset:
             if error is not None:
                 return error
             diff = patch_set_diff(baseline, candidate)
-            candidates.append({"candidateRunId": run_id, **diff})
+            places = self._places(by_run[run_id], candidate, diff["operations"])
+            candidates.append({"candidateRunId": run_id, **diff, "places": places})
         payload = cap_result({"candidates": candidates}, frozenset())
         payload["truncated"] = bool(payload.get("truncated")) or any(
             c["truncated"] for c in candidates

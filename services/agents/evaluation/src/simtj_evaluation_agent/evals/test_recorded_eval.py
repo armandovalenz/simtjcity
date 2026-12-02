@@ -80,6 +80,12 @@ def test_recorded_model_case(case_id: str) -> None:
             assert sentences.demand_kind in wire["narrative"]
         if kind == "comparable":
             assert wire["findings"]
+        if kind == "targets":  # places copied from the tool result, each named in the text
+            assert wire["recommendationTargets"] == expect["targets"]
+            for target in expect["targets"]:
+                assert target.get("displayName", target["id"]) in wire["recommendation"]
+        else:
+            assert "recommendationTargets" not in wire  # no place is named without a tool result
     elif kind == "insufficient":
         assert item["status"] == "INSUFFICIENT_DATA"
         assert run.runtime.calls == []  # zero InvokeAgentRuntime calls

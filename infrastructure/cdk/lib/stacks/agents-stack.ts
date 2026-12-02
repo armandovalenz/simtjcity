@@ -444,6 +444,7 @@ export class AgentsStack extends SimtjStack {
       HELPER_MODEL_ID: modelId,
       HELPER_GUARDRAIL_ID: this.helperGuardrail.attrGuardrailId,
       HELPER_GUARDRAIL_VERSION: this.helperGuardrailVersion.attrVersion,
+      SPIN_DELEGATION_ENABLED: String(config.spinDelegationEnabled),
     };
   }
   /** `/simtj/<env>/<agent>/apiBaseUrl` — the parameter the Api_Stack writes (IS-16). */

@@ -1071,6 +1071,11 @@ export class ApiStack extends SimtjStack {
     if (id === 'helper') {
       env['PLANNING_RUNTIME_ARN'] = props.agents.planning.arn;
       env['HELPER_AGENT_TIMEOUT_MS'] = String(HELPER_AGENT_TIMEOUT_MS);
+      // Spín delegation (IR-049): the gateway invokes the planning and evaluation request
+      // Lambdas by NAME (the exact physical name `PERMISSIONS` grants `lambda:InvokeFunction` on).
+      env['PLANNING_API_FUNCTION'] = `${this.config.envPrefix}planning-api`;
+      env['EVALUATION_API_FUNCTION'] = `${this.config.envPrefix}evaluation-api`;
+      env['SPIN_DELEGATION_ENABLED'] = String(this.config.spinDelegationEnabled);
       // The Helper_Proposal daily count reads this one limit (IR-047), like the other TS functions.
       env['MAX_AI_REQUESTS_PER_USER_PER_DAY_PARAM'] = this.limitParameterName(
         'maxAiRequestsPerUserPerDay',

@@ -49,6 +49,7 @@ export const OWNER_SPECS = [
   'web-shell-auth',
   'synthetic-demand',
   'scenario-comparison',
+  'spin-agent-delegation',
   'integrated-e2e',
 ] as const;
 
@@ -183,6 +184,11 @@ export interface InfraConfig {
    * build output a synth error instead of an inline placeholder. Default `false`.
    */
   readonly requireBuiltCode: boolean;
+  /**
+   * Spín delegation flag (IR-049), passed to the `helper` function and the planning runtime (Agents_Stack) as
+   * `SPIN_DELEGATION_ENABLED`. Context key `spinDelegationEnabled`; default `false`.
+   */
+  readonly spinDelegationEnabled: boolean;
   readonly removal: {
     readonly stateful: 'RETAIN' | 'DESTROY';
     readonly deletionProtection: boolean;
@@ -255,6 +261,7 @@ export const CONTEXT_KEYS = [
   'projectDeleteTimeoutSeconds',
   'tracing',
   'requireBuiltCode',
+  'spinDelegationEnabled',
   'devLogLevel',
   'tileApiKey',
   'tileStyleUrl',
@@ -565,6 +572,11 @@ export function loadConfig(
   // Observability.
   const tracing = asBoolean(get('tracing'), 'tracing', false);
   const requireBuiltCode = asBoolean(get('requireBuiltCode'), 'requireBuiltCode', false);
+  const spinDelegationEnabled = asBoolean(
+    get('spinDelegationEnabled'),
+    'spinDelegationEnabled',
+    false,
+  );
   const logLevel = resolveLogLevel(get('devLogLevel'), env);
 
   // Tiles.
@@ -696,6 +708,7 @@ export function loadConfig(
     },
     observability: { tracing, logLevel, retentionDays },
     requireBuiltCode,
+    spinDelegationEnabled,
     removal,
     githubRepo,
     githubOwnerId,

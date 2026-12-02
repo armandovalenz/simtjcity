@@ -92,6 +92,12 @@
       "agentThrottle": false
     },
     {
+      "method": "PUT",
+      "path": "/projects/{projectId}/ai/evaluation-requests/{requestId}/recommendation",
+      "component": "helper",
+      "agentThrottle": false
+    },
+    {
       "method": "POST",
       "path": "/projects/{projectId}/ai/helper/chat",
       "component": "helper",
@@ -122,6 +128,12 @@
       "agentThrottle": false
     },
     {
+      "method": "PUT",
+      "path": "/projects/{projectId}/ai/planning-requests/{requestId}/recommendation",
+      "component": "helper",
+      "agentThrottle": false
+    },
+    {
       "method": "POST",
       "path": "/projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/approve",
       "component": "approval",
@@ -131,6 +143,24 @@
       "method": "POST",
       "path": "/projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/reject",
       "component": "approval",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/ai/recommendations",
+      "component": "helper",
+      "agentThrottle": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/projects/{projectId}/ai/recommendations/{recommendationId}",
+      "component": "helper",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/ai/recommendations/{recommendationId}",
+      "component": "helper",
       "agentThrottle": false
     },
     {

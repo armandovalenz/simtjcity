@@ -58,6 +58,7 @@ import type { PlaybackKey } from './playback-key';
 import { bindCanvasKeys } from './controls/canvas-keys';
 import { keyToAction } from './controls/keymap';
 import { useReplayT } from './replay/replay-catalog';
+import { useBridges } from './bridges/use-bridges';
 
 export interface SceneLayersProps {
   vm: PlaybackViewModel;
@@ -90,6 +91,8 @@ export interface SceneLayersProps {
   onBuildingsAvailable: (available: boolean) => void;
   /** The Buildings switch of the Scene layers list (on by default); needs `vm.layers` to have 'buildings'. */
   buildingsOn: boolean;
+  /** The "Bridges and overpasses" switch (on by default): decks over the basemap's bridges. */
+  bridgesOn?: boolean;
   onTerrainChange: (on: boolean) => void;
   onFrameStats: (stats: FrameStats) => void;
   onShownLimit: (limit: number | null) => void;
@@ -213,6 +216,19 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     };
   }, [ready, map, buildingSpec, wantBuildings, p.logger]);
 
+  // Bridge decks (bridges/): their own custom layer, and the heights vehicles and ribbons follow.
+  const bridges = useBridges({
+    ready,
+    map: ready ? map : null,
+    on: p.bridgesOn ?? true,
+    origin: p.origin,
+    roads: p.roads,
+    logger: p.logger,
+    onError: (e) => {
+      latest.current.onLayerError(e);
+    },
+  });
+  const bridgeField = bridges.field;
   // Sky, fog, light and haze for the pitched view (visual only, best effort).
   useEffect(() => {
     if (!ready) return undefined;
@@ -267,6 +283,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         latest.current.onVehicleModels?.(state);
       },
       reducedMotion: () => latest.current.reducedMotion,
+      bridges: bridgeField,
     });
     map.addLayer(layer, firstSymbolId(map));
     vehicleRef.current = layer;
@@ -341,7 +358,8 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       id: LAYER_IDS.congestion,
       origin: [p.origin[0], p.origin[1]],
       clock: p.clock,
-      buffers: buildFlowBuffers(p.roads, p.edgeMetrics),
+      buffers: buildFlowBuffers(p.roads, p.edgeMetrics, undefined, { densify: bridges.edges }),
+      bridges: bridgeField,
       reducedMotion: () => latest.current.reducedMotion,
       elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
       onError: (e) => {
@@ -356,7 +374,17 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       congestionRef.current = null;
       unmount();
     };
-  }, [ready, map, p.congestionOn, p.edgeMetrics, p.roads, p.clock, p.origin[0], p.origin[1]]);
+  }, [
+    ready,
+    map,
+    p.congestionOn,
+    p.edgeMetrics,
+    p.roads,
+    p.clock,
+    p.origin[0],
+    p.origin[1],
+    bridges.edges,
+  ]);
   // Reduced motion is read on every frame; a change while paused still needs one repaint.
   useEffect(() => {
     if (ready) map.triggerRepaint();
@@ -377,6 +405,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       vehicleRef.current?.setTerrainOn(on);
       pedestrianRef.current?.setTerrainOn(on);
       congestionRef.current?.setTerrainOn(on);
+      bridges.invalidateGround();
       latest.current.onTerrainChange(on);
       const source = map.getSource(TERRAIN_SOURCE_ID) as { attribution?: string } | undefined;
       setAttribution(on ? (source?.attribution ?? null) : null);
@@ -390,6 +419,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         vehicleRef.current?.invalidate();
         pedestrianRef.current?.invalidate();
         congestionRef.current?.invalidate();
+        bridges.invalidateGround();
         map.triggerRepaint();
       }
     };

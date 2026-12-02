@@ -985,6 +985,7 @@ function PlaybackScene3D(): ReactElement {
                 }}
                 onBuildingsAvailable={setBuildings}
                 buildingsOn={sceneSwitches.buildings}
+                bridgesOn={sceneSwitches.bridges}
                 onTerrainChange={setTerrainOn}
                 onFrameStats={(s) => {
                   statsRef.current = {

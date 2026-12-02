@@ -17,6 +17,7 @@ import {
 } from '@simtj/playback';
 import type { RoadsIndex } from '../session/roads';
 import { isEdgeMetricName, type EdgeMetrics } from './congestion-layer';
+import { densifyLngLat } from '../bridges/bridge-geo';
 
 export interface FlowBuffers {
   readonly vertexCount: number;
@@ -34,12 +35,21 @@ export interface FlowBuffers {
   readonly ribbonCount: number;
   /** Ribbons that carry flow (an edge with data) and ribbons that are static ("No data"). */
   readonly animatedRibbons: number;
+  /** Per vertex: the index in `edgeIds` of the edge it belongs to (bridge lift lookup). */
+  readonly edgeOfVertex: Uint32Array;
+  readonly edgeIds: readonly string[];
+}
+
+export interface FlowBufferOptions {
+  /** Edges on a bridge deck: densified so the ribbon follows the deck's height profile. */
+  readonly densify?: ReadonlySet<string>;
 }
 
 export function buildFlowBuffers(
   roads: RoadsIndex,
   metrics: EdgeMetrics,
   ramp: ColorRamp = DEFAULT_CONGESTION_RAMP,
+  options: FlowBufferOptions = {},
 ): FlowBuffers {
   const metric = isEdgeMetricName(ramp.metric) ? ramp.metric : 'occupancyPercent';
   const byEdge = new Map(metrics.items.map((item) => [item.edgeId, item]));
@@ -48,6 +58,8 @@ export function buildFlowBuffers(
   const color: number[] = [];
   const flow: number[] = [];
   const indices: number[] = [];
+  const edgeOf: number[] = [];
+  const edgeIds: string[] = [];
   let edgeCount = 0;
   let ribbonCount = 0;
   let animatedRibbons = 0;
@@ -63,7 +75,9 @@ export function buildFlowBuffers(
     const [r, g, b] = hexToRgb01(colorForValue(ramp, value));
     const opacity = opacityForValue(ramp, value);
     const style = flowStyleFor(level, ramp.levels.length, item?.meanSpeedMps);
-    const line = f.geometry.coordinates as readonly Pos[];
+    const coords = f.geometry.coordinates as readonly Pos[];
+    const line = options.densify?.has(f.id) === true ? densifyLngLat(coords, 4) : coords;
+    const edgeIndex = edgeIds.length;
     let drawn = false;
     for (const strip of laneStrips(f.laneCount ?? 1)) {
       const ribbon = buildRibbon(line, strip.widthMeters, strip.offsetMeters);
@@ -74,13 +88,17 @@ export function buildFlowBuffers(
         uv.push(ribbon.u[i] as number, ribbon.v[i] as number);
         color.push(r, g, b, opacity);
         flow.push(style.rateMps, style.spacingMeters, style.pulse, style.animated ? 1 : 0);
+        edgeOf.push(edgeIndex);
       });
       for (const index of ribbon.indices) indices.push(base + index);
       ribbonCount += 1;
       if (style.animated) animatedRibbons += 1;
       drawn = true;
     }
-    if (drawn) edgeCount += 1;
+    if (drawn) {
+      edgeCount += 1;
+      edgeIds.push(f.id);
+    }
   }
   return {
     vertexCount: lngLat.length / 2,
@@ -92,5 +110,7 @@ export function buildFlowBuffers(
     edgeCount,
     ribbonCount,
     animatedRibbons,
+    edgeOfVertex: Uint32Array.from(edgeOf),
+    edgeIds,
   };
 }

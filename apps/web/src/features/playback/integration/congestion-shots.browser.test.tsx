@@ -139,6 +139,8 @@ describe.runIf(enabled)('congestion flow screenshots (supporting material)', () 
     if (junction !== undefined) {
       await shoot('intersection-top-down', junction.at, 0, 19.2);
       await shoot('intersection-tilted', junction.at, 60, 19);
+      // Zoomed out: the flow lines lead and the vehicles are faded (flowZoomEmphasis).
+      await shoot('intersection-overview', junction.at, 50, 16.8);
     }
     for (const [label, edge] of [
       ['congested', congested],

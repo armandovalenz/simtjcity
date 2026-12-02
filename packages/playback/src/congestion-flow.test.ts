@@ -10,7 +10,13 @@ import {
   hexToRgb01,
   laneStrips,
   RIBBON_INSET_METERS,
+  FLOW_EMPHASIS_FAR_ZOOM,
+  FLOW_EMPHASIS_NEAR_ZOOM,
+  flowZoomEmphasis,
+  VEHICLE_FAR_OPACITY,
+  vehicleOpacityForZoom,
 } from './congestion-flow.js';
+import fc from 'fast-check';
 import { DEFAULT_CONGESTION_RAMP, colorForValue } from './congestion-ramp.js';
 import { localFrame, toLocal, type Pos } from './scene/local-meters.js';
 
@@ -166,14 +172,67 @@ describe('flow motion', () => {
 describe('legend colors are unchanged', () => {
   it('keeps the class to color mapping and thresholds of the ramp', () => {
     expect(DEFAULT_CONGESTION_RAMP.levels.map((l) => [l.from, l.color])).toEqual([
-      [0, '#A0E0B4'],
-      [2, '#EACB6C'],
-      [10, '#E07A48'],
-      [25, '#C04A58'],
+      [0, '#6EF0A0'],
+      [2, '#F5C542'],
+      [10, '#FF8A3D'],
+      [25, '#FF4D5E'],
     ]);
     expect(colorForValue(DEFAULT_CONGESTION_RAMP, undefined)).toBe('#9E9E9E');
   });
   it('converts a legend hex to the exact sRGB components', () => {
-    expect(hexToRgb01('#C04A58')).toEqual([192 / 255, 74 / 255, 88 / 255]);
+    expect(hexToRgb01('#FF4D5E')).toEqual([255 / 255, 77 / 255, 94 / 255]);
+  });
+});
+
+describe('zoom emphasis', () => {
+  it('is 0 close up, 1 zoomed out, and the vehicle opacity mirrors it', () => {
+    expect(flowZoomEmphasis(FLOW_EMPHASIS_NEAR_ZOOM)).toBe(0);
+    expect(flowZoomEmphasis(22)).toBe(0);
+    expect(flowZoomEmphasis(FLOW_EMPHASIS_FAR_ZOOM)).toBe(1);
+    expect(flowZoomEmphasis(12)).toBe(1);
+    expect(vehicleOpacityForZoom(22)).toBe(1);
+    expect(vehicleOpacityForZoom(12)).toBeCloseTo(VEHICLE_FAR_OPACITY, 12);
+  });
+  it('treats a non-finite zoom as the close-up look, except -Infinity', () => {
+    expect(flowZoomEmphasis(Number.NaN)).toBe(0);
+    expect(flowZoomEmphasis(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(flowZoomEmphasis(Number.NEGATIVE_INFINITY)).toBe(1);
+    expect(vehicleOpacityForZoom(Number.NaN)).toBe(1);
+  });
+  it('Property: emphasis is in [0, 1] and non-increasing in zoom; vehicle opacity the reverse', () => {
+    const zoom = fc.double({ min: 0, max: 24, noNaN: true, noDefaultInfinity: true });
+    fc.assert(
+      fc.property(zoom, zoom, (a, b) => {
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        const eLo = flowZoomEmphasis(lo);
+        const eHi = flowZoomEmphasis(hi);
+        expect(eLo).toBeGreaterThanOrEqual(0);
+        expect(eLo).toBeLessThanOrEqual(1);
+        expect(eHi).toBeLessThanOrEqual(eLo);
+        const vLo = vehicleOpacityForZoom(lo);
+        const vHi = vehicleOpacityForZoom(hi);
+        expect(vLo).toBeGreaterThanOrEqual(VEHICLE_FAR_OPACITY - 1e-12);
+        expect(vHi).toBeLessThanOrEqual(1);
+        expect(vHi).toBeGreaterThanOrEqual(vLo);
+      }),
+    );
+  });
+});
+
+describe('ribbon spread (zoom widening)', () => {
+  it('moves body vertices outward along the normal by one metre per metre of growth', () => {
+    const mesh = must(buildRibbon(EAST, 2, 0));
+    expect(mesh.spread).toHaveLength(2 * mesh.positions.length);
+    // Due east, the left (v = +1) body vertex spreads north and the right one south.
+    const left = mesh.v.indexOf(1);
+    const right = mesh.v.indexOf(-1);
+    expect(mesh.spread[2 * left]).toBeCloseTo(0, 6);
+    expect(mesh.spread[2 * left + 1]).toBeCloseTo(1, 6);
+    expect(mesh.spread[2 * right + 1]).toBeCloseTo(-1, 6);
+    // Every vertex moves at most a little over one metre per metre (miters are limited).
+    for (let i = 0; i < mesh.positions.length; i += 1) {
+      const s = Math.hypot(mesh.spread[2 * i] as number, mesh.spread[2 * i + 1] as number);
+      expect(s).toBeLessThanOrEqual(2 + 1e-9);
+    }
   });
 });

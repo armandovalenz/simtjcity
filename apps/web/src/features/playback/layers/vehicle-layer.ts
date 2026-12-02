@@ -15,6 +15,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   Quaternion,
@@ -41,6 +42,7 @@ import {
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
   VEHICLE_MESH_SPECS,
+  vehicleOpacityForZoom,
   bodyColourFor,
   variantIndexFor,
   isModelClass,
@@ -312,6 +314,14 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
   let windowVersion = 0;
   let lastKey = '';
   let lastStatsAt = Number.NEGATIVE_INFINITY;
+  // Zoom fade: zoomed out the vehicles step back so the congestion flow lines lead.
+  let fade = 1;
+  // New meshes (a model load, a larger slot) must pick up the current fade.
+  let fadeDirty = false;
+  const baseLook = new WeakMap<
+    Material,
+    { opacity: number; transparent: boolean; depthWrite: boolean }
+  >();
 
   const report = (e: unknown): void => {
     try {
@@ -329,6 +339,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         ? variants.map((v) => createModelDraw(v, capacity))
         : [createBoxDraw(key, capacity)];
     for (const draw of draws) for (const mesh of draw.meshes) scene?.add(mesh);
+    fadeDirty = true;
     return { capacity, draws };
   }
 
@@ -641,6 +652,41 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     hoverRing.scale.setScalar(ringRadiusMeters(lengthMeters) * s);
     hoverShown = true;
   }
+  /**
+   * Multiplies every vehicle material's own opacity by `vehicleOpacityForZoom`. A material's look
+   * at first sight is kept, so a glass part stays as transparent as its model made it, and the
+   * close-up look is restored exactly. The selection and hover rings are not faded.
+   */
+  function applyFade(next: number): void {
+    if (next === fade && !fadeDirty) return;
+    fadeDirty = false;
+    const materials = new Set<Material>();
+    for (const slot of slots.values()) {
+      for (const draw of slot.draws) {
+        for (const mesh of draw.meshes) {
+          const m = mesh.material;
+          if (Array.isArray(m)) for (const x of m) materials.add(x);
+          else materials.add(m);
+        }
+      }
+    }
+    for (const m of materials) {
+      let base = baseLook.get(m);
+      if (base === undefined) {
+        base = { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite };
+        baseLook.set(m, base);
+      }
+      const faded = next < 1;
+      const transparent = base.transparent || faded;
+      // Switching `transparent` changes the shader program (three's OPAQUE define).
+      if (m.transparent !== transparent) m.needsUpdate = true;
+      m.transparent = transparent;
+      m.opacity = base.opacity * next;
+      m.depthWrite = base.depthWrite && !faded;
+    }
+    fade = next;
+  }
+
   /** Pulse, opacity and scale for this frame: wall time, not simulation time, and none when reduced. */
   function styleRing(): void {
     if (hoverRing !== null) hoverRing.visible = hoverShown;
@@ -709,6 +755,9 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        // No zoom (a host without `getZoom`) means the close-up look: fully opaque.
+        const zoom = typeof mapRef?.getZoom === 'function' ? mapRef.getZoom() : Number.NaN;
+        applyFade(vehicleOpacityForZoom(zoom));
         styleRing();
         renderer.resetState();
         renderer.render(scene, camera);

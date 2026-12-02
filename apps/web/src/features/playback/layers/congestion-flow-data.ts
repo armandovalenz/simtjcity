@@ -29,6 +29,8 @@ export interface FlowBuffers {
   readonly color: Float32Array;
   /** `[rate m/s, spacing m, pulse 0..1, animated 0|1]` per vertex. */
   readonly flow: Float32Array;
+  /** `[east, north]` per vertex: metres moved per metre of extra half width (zoom widening). */
+  readonly spread: Float32Array;
   readonly indices: Uint32Array;
   /** Drivable edges that got at least one ribbon, and the ribbons (lane strips) drawn. */
   readonly edgeCount: number;
@@ -57,6 +59,7 @@ export function buildFlowBuffers(
   const uv: number[] = [];
   const color: number[] = [];
   const flow: number[] = [];
+  const spread: number[] = [];
   const indices: number[] = [];
   const edgeOf: number[] = [];
   const edgeIds: string[] = [];
@@ -88,6 +91,7 @@ export function buildFlowBuffers(
         uv.push(ribbon.u[i] as number, ribbon.v[i] as number);
         color.push(r, g, b, opacity);
         flow.push(style.rateMps, style.spacingMeters, style.pulse, style.animated ? 1 : 0);
+        spread.push(ribbon.spread[2 * i] as number, ribbon.spread[2 * i + 1] as number);
         edgeOf.push(edgeIndex);
       });
       for (const index of ribbon.indices) indices.push(base + index);
@@ -106,6 +110,7 @@ export function buildFlowBuffers(
     uv: Float32Array.from(uv),
     color: Float32Array.from(color),
     flow: Float32Array.from(flow),
+    spread: Float32Array.from(spread),
     indices: Uint32Array.from(indices),
     edgeCount,
     ribbonCount,

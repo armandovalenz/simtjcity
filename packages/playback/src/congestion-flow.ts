@@ -49,6 +49,11 @@ export interface RibbonMesh {
   readonly positions: readonly Pos[];
   readonly u: readonly number[];
   readonly v: readonly number[];
+  /**
+   * Per vertex, interleaved `[east, north]`: how far the vertex moves, in metres, per metre the
+   * ribbon's half width grows. The layer widens a ribbon at overview zoom with it (no rebuild).
+   */
+  readonly spread: readonly number[];
   /** Triangle indices into the vertex arrays above. */
   readonly indices: readonly number[];
   /** Length of the source line in metres. */
@@ -154,11 +159,13 @@ export function buildRibbon(
   const xy: XY[] = [];
   const u: number[] = [];
   const v: number[] = [];
+  const spread: number[] = [];
   const indices: number[] = [];
-  const push = (x: number, y: number, uu: number, vv: number): number => {
+  const push = (x: number, y: number, uu: number, vv: number, sx = 0, sy = 0): number => {
     xy.push([x, y]);
     u.push(uu);
     v.push(vv);
+    spread.push(sx, sy);
     return xy.length - 1;
   };
   // Body: a left and a right vertex per line vertex.
@@ -170,8 +177,22 @@ export function buildRibbon(
       along += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
     }
     const m = miter[i] as XY;
-    push(p[0] + m[0] * (offsetMeters + half), p[1] + m[1] * (offsetMeters + half), along, 1);
-    push(p[0] + m[0] * (offsetMeters - half), p[1] + m[1] * (offsetMeters - half), along, -1);
+    push(
+      p[0] + m[0] * (offsetMeters + half),
+      p[1] + m[1] * (offsetMeters + half),
+      along,
+      1,
+      m[0],
+      m[1],
+    );
+    push(
+      p[0] + m[0] * (offsetMeters - half),
+      p[1] + m[1] * (offsetMeters - half),
+      along,
+      -1,
+      -m[0],
+      -m[1],
+    );
   }
   for (let i = 0; i + 1 < pts.length; i += 1) {
     const l0 = 2 * i;
@@ -191,11 +212,17 @@ export function buildRibbon(
       const phi = (k / capSegments) * Math.PI;
       const side = Math.cos(phi) * half;
       const bulge = Math.sin(phi) * capDepth;
+      const mx = m[0] / Math.hypot(m[0], m[1]);
+      const my = m[1] / Math.hypot(m[0], m[1]);
+      // The cap grows with the body: its half ellipse scales by (half + w) / half.
+      const perMetre = half > 0 ? 1 / half : 0;
       const vertex = push(
-        p[0] + m[0] * offsetMeters + (m[0] / Math.hypot(m[0], m[1])) * side + tangent[0] * bulge,
-        p[1] + m[1] * offsetMeters + (m[1] / Math.hypot(m[0], m[1])) * side + tangent[1] * bulge,
+        p[0] + m[0] * offsetMeters + mx * side + tangent[0] * bulge,
+        p[1] + m[1] * offsetMeters + my * side + tangent[1] * bulge,
         uu + sign * bulge,
         Math.cos(phi),
+        (mx * side + tangent[0] * bulge) * perMetre,
+        (my * side + tangent[1] * bulge) * perMetre,
       );
       if (previous >= 0) {
         // Winding: counter-clockwise seen from above (the same as the body) at both ends.
@@ -211,6 +238,7 @@ export function buildRibbon(
     positions: xy.map((p) => toLngLat(frame, p)),
     u,
     v,
+    spread,
     indices,
     lengthMeters: total,
   };
@@ -304,9 +332,46 @@ export function hexToRgb01(hex: string): [number, number, number] {
 }
 
 /** Highest total alpha a moving highlight band may add on top of the ribbon body. */
-export const FLOW_BAND_MAX_ALPHA = 0.3;
-/** How far a band's color is lightened toward white, from the class color (about +15 to 20 % lightness). */
-export const FLOW_BAND_LIGHTEN = 0.28;
+export const FLOW_BAND_MAX_ALPHA = 0.45;
+/** How far a band's color is lightened toward white, from the class color (about +20 to 25 % lightness). */
+export const FLOW_BAND_LIGHTEN = 0.35;
+
+// ---------------------------------------------------------------------------------------------
+// Zoom emphasis: zoomed out, the flow reads as lines and the vehicles step back.
+
+/** At or above this zoom the ribbons keep their close-up look: ramp opacity, inset from the lane edges. */
+export const FLOW_EMPHASIS_NEAR_ZOOM = 19;
+/** At or below this zoom the ribbons are fully emphasised and the vehicles fully faded. */
+export const FLOW_EMPHASIS_FAR_ZOOM = 16.5;
+/** Body alpha of a ribbon with data at full emphasis (the close-up alpha comes from the ramp). */
+export const FLOW_FAR_BODY_ALPHA = 0.85;
+/** Metres each side of a ribbon grows at full emphasis: the inset, so the ribbon fills its lane. */
+export const FLOW_FAR_WIDEN_METERS = RIBBON_INSET_METERS;
+/** Vehicle opacity at full emphasis: still visible, but the flow lines lead. */
+export const VEHICLE_FAR_OPACITY = 0.35;
+
+/**
+ * Flow emphasis at a zoom level, in [0, 1]: 0 at or above `FLOW_EMPHASIS_NEAR_ZOOM`, 1 at or below
+ * `FLOW_EMPHASIS_FAR_ZOOM`, a smoothstep between. Non-increasing in `zoom`. NaN and +Infinity give
+ * 0 (the close-up look), -Infinity gives 1.
+ */
+export function flowZoomEmphasis(zoom: number): number {
+  if (!Number.isFinite(zoom)) return zoom === Number.NEGATIVE_INFINITY ? 1 : 0;
+  const x = clamp(
+    (FLOW_EMPHASIS_NEAR_ZOOM - zoom) / (FLOW_EMPHASIS_NEAR_ZOOM - FLOW_EMPHASIS_FAR_ZOOM),
+    0,
+    1,
+  );
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * Vehicle opacity at a zoom level, in [`VEHICLE_FAR_OPACITY`, 1]: 1 close up, fading as the flow
+ * emphasis rises. Non-decreasing in `zoom`.
+ */
+export function vehicleOpacityForZoom(zoom: number): number {
+  return 1 - (1 - VEHICLE_FAR_OPACITY) * flowZoomEmphasis(zoom);
+}
 /**
  * SUMO internal edges (`:J1_0`: the lanes inside a junction) get no ribbon: the crossing paths of an
  * intersection would draw as a tangle, and a vehicle there is not on a road segment.

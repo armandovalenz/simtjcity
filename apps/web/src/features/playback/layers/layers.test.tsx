@@ -185,11 +185,11 @@ describe('congestion layer', () => {
     expect(noData.rgba[3]).toBeCloseTo(0.12, 6); // No data is the faintest
     expect(noData.flow[3]).toBe(0); // and carries no flow
     const heavy = colorOf('e1');
-    const [hr, hg, hb] = hexToRgb01('#E07A48'); // the 10 % breakpoint is the Heavy level, exactly
+    const [hr, hg, hb] = hexToRgb01('#FF8A3D'); // the 10 % breakpoint is the Heavy level, exactly
     expect(heavy.rgba[0]).toBeCloseTo(hr, 6);
     expect(heavy.rgba[1]).toBeCloseTo(hg, 6);
     expect(heavy.rgba[2]).toBeCloseTo(hb, 6);
-    expect(heavy.rgba[3]).toBeCloseTo(0.26, 6);
+    expect(heavy.rgba[3]).toBeCloseTo(0.46, 6);
     expect(heavy.flow[3]).toBe(1);
     // Every opacity the data can carry is below 1.
     for (const l of DEFAULT_CONGESTION_RAMP.levels) expect(l.opacity).toBeLessThan(1);

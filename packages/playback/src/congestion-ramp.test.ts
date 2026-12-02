@@ -9,19 +9,19 @@ import {
 const R = DEFAULT_CONGESTION_RAMP;
 describe('congestion levels', () => {
   it('returns the level color exactly at a breakpoint (5.7)', () => {
-    expect(colorForValue(R, 0)).toBe('#A0E0B4');
-    expect(colorForValue(R, 2)).toBe('#EACB6C');
-    expect(colorForValue(R, 10)).toBe('#E07A48');
-    expect(colorForValue(R, 25)).toBe('#C04A58');
+    expect(colorForValue(R, 0)).toBe('#6EF0A0');
+    expect(colorForValue(R, 2)).toBe('#F5C542');
+    expect(colorForValue(R, 10)).toBe('#FF8A3D');
+    expect(colorForValue(R, 25)).toBe('#FF4D5E');
   });
   it('is discrete: a value inside a level takes the level color, with no blend', () => {
-    expect(colorForValue(R, 1.99)).toBe('#A0E0B4');
-    expect(colorForValue(R, 5)).toBe('#EACB6C');
-    expect(colorForValue(R, 24.9)).toBe('#E07A48');
+    expect(colorForValue(R, 1.99)).toBe('#6EF0A0');
+    expect(colorForValue(R, 5)).toBe('#F5C542');
+    expect(colorForValue(R, 24.9)).toBe('#FF8A3D');
   });
   it('clamps outside the levels and uses the no-data color for missing values (5.4)', () => {
-    expect(colorForValue(R, -10)).toBe('#A0E0B4');
-    expect(colorForValue(R, 500)).toBe('#C04A58');
+    expect(colorForValue(R, -10)).toBe('#6EF0A0');
+    expect(colorForValue(R, 500)).toBe('#FF4D5E');
     expect(colorForValue(R, undefined)).toBe('#9E9E9E');
     expect(colorForValue(R, Number.NaN)).toBe('#9E9E9E');
     expect(levelForValue(R, undefined)).toBeUndefined();

@@ -1,0 +1,96 @@
+{
+  "caseId": "term-teleport-reference-en-us",
+  "modelId": "scripted",
+  "recordedAt": "2026-12-02T06:47:17Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
+  "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "a75fec2a9e466d7ba22a27e741dd945d471f647dd5e1c3edb80766f1c4cb5a43",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "lookup_sumo_term"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"term\": \"teleport\"}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "7319cc4ae0b0f8b4073cfc9b6c2778d5eb8f5fdb30705b7b06ab60b8143e162f",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "This describes SUMO in general. A teleport is when SUMO removes a stuck vehicle and puts it on a later edge (road segment) of its route. SUMO does it on a jam, when the vehicle cannot find a gap to yield, when it is in a lane that cannot reach its next edge, after a collision, or after a timeout (--time-to-teleport, default 300 s). Many teleports mean the model is gridlocked or the network is wrong. This is reference text, not a fact about your project."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

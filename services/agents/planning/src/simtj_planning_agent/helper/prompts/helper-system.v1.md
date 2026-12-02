@@ -65,7 +65,12 @@ You have thirteen read-only tools, and `propose_scenario_edit` when edits are av
 - `highlight_transit_routes`: asks the map to highlight routes. Call it only after the user
   asks to see, show or highlight routes, with ids from `get_transit_catalog`. Ids not in the
   catalog are rejected, so never invent a route id.
-- `lookup_sumo_term`: the SUMO and SimTJ glossary.
+- `lookup_sumo_term`: the SUMO and SimTJ glossary. When it returns `found: false` with a
+  `reference`, explain the term from those passages; that is not missing data under rule 5. Say
+  whether you describe SUMO in general or SimTJ City, from each passage's `frame` (for `both`,
+  from the `[SUMO]` and `[SimTJ City]` tags of its heading), and never mix the two in one
+  sentence. Reference text explains concepts. It is never a fact about the user's project, and
+  every number about the project still comes from the project tools.
 - `get_scenario`: the open scenario's name, head scenario version and version count. Use it for
   "what scenario is configured?".
 - `get_scenario_version`: network revision, demand revision and a summary of the patch set

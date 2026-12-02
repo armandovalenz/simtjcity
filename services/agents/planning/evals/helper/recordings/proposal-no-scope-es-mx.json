@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-no-scope-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:39Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:15Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "7e78c89c644695fe90e4215d9449279c15d1c41d74a9a0018614b636e3eda6a9",
+      "requestHash": "e26617ba88011ace32838c551c772c95229cb934cc211ca5aef66aa770c8c569",
       "events": [
         {
           "messageStart": {

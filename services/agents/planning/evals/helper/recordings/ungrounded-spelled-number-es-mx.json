@@ -1,13 +1,13 @@
 {
   "caseId": "ungrounded-spelled-number-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:47Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:18Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "038b41e89472c3c5a3eb2d6b8b92a9db90e0adec100762af2957f33db5774fea",
+      "requestHash": "f5d1d609c7229b8c25aa40df711699a1584fb00660e4337602019a6388e9aba4",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "831dad858f88afa9c4257691435df2808190f6627889cdc4f6db4390197b5a64",
+      "requestHash": "4f31221892fb5bf78c18ebdd99ddabb63c342a23c628e215a6cc54359ec773ed",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "d251e7f4b26a55ac1bca424afe3bd411b3b4190deb7c6b8e088bc32f6355d587",
+      "requestHash": "5afdf26af9aa7e4027d0cfc94759aa8e6875dc0b4c31e4ca8298cd421c5f9ab8",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "causal-refusal-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:31Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:11Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "345791d0f5b39458679c7ea48298533c120c1a22e754dee0b2591d4d83cca031",
+      "requestHash": "a4ba8c78c09ca3bb8731fd01943e1b939a405e7432c7074f24f48cd003e12650",
       "events": [
         {
           "messageStart": {

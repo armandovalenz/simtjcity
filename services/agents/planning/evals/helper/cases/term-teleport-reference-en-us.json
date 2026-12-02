@@ -1,0 +1,46 @@
+{
+  "caseId": "term-teleport-reference-en-us",
+  "kind": "term",
+  "request": {
+    "locale": "en-US",
+    "message": "What is a teleport in SUMO?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "teleport"
+      }
+    },
+    {
+      "text": "This describes SUMO in general. A teleport is when SUMO removes a stuck vehicle and puts it on a later edge (road segment) of its route. SUMO does it on a jam, when the vehicle cannot find a gap to yield, when it is in a lane that cannot reach its next edge, after a collision, or after a timeout (--time-to-teleport, default 300 s). Many teleports mean the model is gridlocked or the network is wrong. This is reference text, not a fact about your project."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "toolResultContains": [
+      "\"found\":false",
+      "reference",
+      "\"frame\":\"both\""
+    ],
+    "replyContainsAny": [
+      "SUMO in general"
+    ],
+    "replyExcludes": [
+      "no entry",
+      "no data",
+      "missing"
+    ]
+  }
+}

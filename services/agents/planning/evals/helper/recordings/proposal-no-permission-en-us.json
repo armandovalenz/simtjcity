@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-no-permission-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:39Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:15Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "8511d3a549177d78aea234e4fad60b3eec9cdea53ead0afbdf7aee8a28244608",
+      "requestHash": "9702b32514cd07cb353132e2ef94872bb17314a81893c9b717d3736bf3c9bdec",
       "events": [
         {
           "messageStart": {

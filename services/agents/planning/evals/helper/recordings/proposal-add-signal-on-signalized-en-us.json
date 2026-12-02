@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-add-signal-on-signalized-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:38Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:14Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "9d61ef6bbb7beef7a114696470085a3bea6a71b7640e6136ecf0fb02ff18a2d1",
+      "requestHash": "8b2fc8a2577c8f7c2dcd75f021ff8d19fd4c36c8b9c57b29a1fc2b4ec974dac8",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "69443e7ca2742e3eb66a5365325f52420aa4c7e724bb74ec8898952cc3a298a4",
+      "requestHash": "022e41386cd87c43ad384e9d0570f3b54a2f67cf4e39552a2afba07a765b8447",
       "events": [
         {
           "messageStart": {

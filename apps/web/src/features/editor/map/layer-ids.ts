@@ -17,6 +17,7 @@ export type SourceId = (typeof SRC)[keyof typeof SRC];
 
 export const LAYER = Object.freeze({
   edgesContext: 'ed-edges-context',
+  edgesHalo: 'ed-edges-halo',
   edges: 'ed-edges',
   edgesSelected: 'ed-edges-selected',
   edgesIssue: 'ed-edges-issue',
@@ -28,10 +29,12 @@ export const LAYER = Object.freeze({
   routesHelperLine: 'ed-routes-helper-line',
   routesHelperLabel: 'ed-routes-helper-label',
   junctions: 'ed-junctions',
+  junctionsHalo: 'ed-junctions-halo',
   junctionsRing: 'ed-junctions-ring',
   signals: 'ed-signals',
   signalChangesRing: 'ed-signal-changes-ring',
   signalChangesMark: 'ed-signal-changes-mark',
+  stopsHalo: 'ed-stops-halo',
   stops: 'ed-stops',
   previewOutline: 'ed-preview-outline',
   previewLabel: 'ed-preview-label',
@@ -77,12 +80,14 @@ export const AUX_SRC = Object.freeze({
 
 export const AUX_LAYER = Object.freeze({
   zonesHatch: 'ed-zones-hatch',
+  zonesHalo: 'ed-zones-halo',
   zonesInternalOutline: 'ed-zones-internal-outline',
   zonesSurroundingOutline: 'ed-zones-surrounding-outline',
   zonesSelected: 'ed-zones-selected',
   zonesLabel: 'ed-zones-label',
   gatewayDiamond: 'ed-gateway-diamond',
   trafficInput: 'ed-traffic-input',
+  desireHalo: 'ed-desire-halo',
   desireSolid: 'ed-desire-solid',
   desireDashed: 'ed-desire-dashed',
   desireSelected: 'ed-desire-selected',

@@ -43,6 +43,10 @@ const rowOf = (issue: DemandIssue): number | null => {
 
 const TH_CLASS = 'border-b border-line-strong px-2 py-2 text-left text-xs font-semibold text-muted';
 const TD_CLASS = 'border-b border-line px-2 py-2 align-top';
+// Time profile fields: equal-width columns that fill the row, inputs aligned on one baseline even
+// when a long label wraps to two lines.
+const FIELD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4';
+const FIELD_CELL = 'h-full w-full justify-end';
 
 function CommitInput(props: {
   readonly label: string;
@@ -234,25 +238,25 @@ export function OdTripsDialog(props: {
       {canEdit ? null : <p className={BODY_TEXT}>{t('editor.demand.readOnly')}</p>}
       {canEdit && busy ? <p className={BODY_TEXT}>{t('editor.od.dialog.locked')}</p> : null}
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] table-fixed border-collapse text-sm">
+      <div className="-mx-1 overflow-x-auto px-1">
+        <table className="w-full min-w-[46rem] table-fixed border-collapse text-sm">
           <caption className="sr-only">{t('editor.od.title')}</caption>
           <thead>
             <tr>
-              <th scope="col" className={`${TH_CLASS} w-[30%]`}>
+              <th scope="col" className={TH_CLASS}>
                 {t('editor.od.column.origin')}
               </th>
-              <th scope="col" className={`${TH_CLASS} w-[30%]`}>
+              <th scope="col" className={TH_CLASS}>
                 {t('editor.od.column.destination')}
               </th>
-              <th scope="col" className={`${TH_CLASS} w-[16%]`}>
+              <th scope="col" className={`${TH_CLASS} w-36`}>
                 {t('editor.od.column.vehicleClass')}
               </th>
-              <th scope="col" className={`${TH_CLASS} w-[12%]`}>
+              <th scope="col" className={`${TH_CLASS} w-24`}>
                 {t('editor.od.column.vehiclesPerHour')}
               </th>
               {canEdit ? (
-                <th scope="col" className={`${TH_CLASS} w-[12%]`}>
+                <th scope="col" className={`${TH_CLASS} w-36`}>
                   {t('editor.od.column.actions')}
                 </th>
               ) : null}
@@ -332,7 +336,9 @@ export function OdTripsDialog(props: {
                           </option>
                         ))}
                       </select>
-                      <div className="mt-1">{placeLink(row.rowKey, c.originZoneId)}</div>
+                      <div className="mt-1 break-words">
+                        {placeLink(row.rowKey, c.originZoneId)}
+                      </div>
                     </td>
                     <td className={TD_CLASS}>
                       <select
@@ -353,7 +359,9 @@ export function OdTripsDialog(props: {
                           </option>
                         ))}
                       </select>
-                      <div className="mt-1">{placeLink(row.rowKey, c.destinationZoneId)}</div>
+                      <div className="mt-1 break-words">
+                        {placeLink(row.rowKey, c.destinationZoneId)}
+                      </div>
                     </td>
                     <td className={TD_CLASS}>
                       <select
@@ -394,7 +402,7 @@ export function OdTripsDialog(props: {
                       {availability['od.removeRow'] ? (
                         <button
                           type="button"
-                          className={buttonClass('secondary', 'px-3')}
+                          className={buttonClass('secondary', 'w-full whitespace-nowrap px-3')}
                           disabled={!editable}
                           aria-label={t('editor.od.removeRowN', { row: rowNumber })}
                           onClick={() => {
@@ -439,9 +447,9 @@ export function OdTripsDialog(props: {
         {isDefault ? <p className={BODY_TEXT}>{t('editor.od.timeProfile.default')}</p> : null}
         {canEdit ? (
           <>
-            <div className="flex flex-wrap gap-4">
+            <div className={FIELD_GRID}>
               <CommitInput
-                wrapperClass="w-40"
+                wrapperClass={FIELD_CELL}
                 label={t('editor.od.timeProfile.start')}
                 value={formatClock(profile.timeWindow.startSeconds)}
                 path="/timeProfile/timeWindow"
@@ -456,7 +464,7 @@ export function OdTripsDialog(props: {
                 }}
               />
               <CommitInput
-                wrapperClass="w-40"
+                wrapperClass={FIELD_CELL}
                 label={t('editor.od.timeProfile.end')}
                 value={formatClock(profile.timeWindow.endSeconds)}
                 inputMode="text"
@@ -470,7 +478,7 @@ export function OdTripsDialog(props: {
                 }}
               />
               <CommitInput
-                wrapperClass="w-40"
+                wrapperClass={FIELD_CELL}
                 label={t('editor.od.timeProfile.sliceMinutes')}
                 value={String(profile.sliceSeconds / 60)}
                 path="/timeProfile"
@@ -484,11 +492,11 @@ export function OdTripsDialog(props: {
                 }}
               />
             </div>
-            <ol className="m-0 flex list-none flex-wrap gap-4 p-0">
+            <ol className={`m-0 list-none p-0 ${FIELD_GRID}`}>
               {slices.map((slice, k) => (
-                <li key={slice.n}>
+                <li key={slice.n} className="flex">
                   <CommitInput
-                    wrapperClass="w-56"
+                    wrapperClass={FIELD_CELL}
                     label={t('editor.od.timeProfile.share', {
                       n: String(slice.n),
                       start: slice.start,
@@ -550,16 +558,18 @@ export function OdTripsDialog(props: {
           {t('editor.od.timeProfile.sum', { sum: String(sharesTotal(profile)) })}
         </p>
         {canEdit && availability['od.seed'] ? (
-          <CommitInput
-            wrapperClass="w-56"
-            label={t('editor.od.seed')}
-            value={String(draft.seed)}
-            parse={parseSeed}
-            invalidText={t('editor.od.seedInvalid')}
-            onCommit={(n) => {
-              if (n !== draft.seed) dispatch({ type: 'demandSeed', seed: n });
-            }}
-          />
+          <div className={FIELD_GRID}>
+            <CommitInput
+              wrapperClass={FIELD_CELL}
+              label={t('editor.od.seed')}
+              value={String(draft.seed)}
+              parse={parseSeed}
+              invalidText={t('editor.od.seedInvalid')}
+              onCommit={(n) => {
+                if (n !== draft.seed) dispatch({ type: 'demandSeed', seed: n });
+              }}
+            />
+          </div>
         ) : (
           <p className={BODY_TEXT}>
             {t('editor.common.labelValue', {

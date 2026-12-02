@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CONGESTION_RAMP,
   FLOW_BAND_MAX_ALPHA,
+  FLOW_FAR_BODY_ALPHA,
   FLOW_DENSE_SPACING_METERS,
   FLOW_SPARSE_SPACING_METERS,
   flowRateForSpeed,
@@ -17,7 +18,7 @@ import {
 } from '@simtj/playback';
 import { parseRoads } from '../session/roads';
 import { buildFlowBuffers } from './congestion-flow-data';
-import { FLOW_FRAGMENT_SHADER } from './congestion-flow-layer';
+import { FLOW_FRAGMENT_SHADER, FLOW_VERTEX_SHADER } from './congestion-flow-layer';
 import { resolveCongestionOn, useCongestionOn } from './congestion-default';
 import type { EdgeMetrics } from './congestion-layer';
 
@@ -77,12 +78,13 @@ describe('default-on congestion overlay', () => {
   });
 });
 
-describe('subtle look', () => {
-  it('draws the legend color exactly, at a body opacity of 0.18 to 0.28 rising with severity', () => {
+describe('flow look', () => {
+  it('draws the legend color exactly, at a body opacity of 0.35 to 0.55 rising with severity', () => {
     const opacities = DEFAULT_CONGESTION_RAMP.levels.map((l) => l.opacity);
     for (const o of opacities) {
-      expect(o).toBeGreaterThanOrEqual(0.18);
-      expect(o).toBeLessThanOrEqual(0.28);
+      expect(o).toBeGreaterThanOrEqual(0.35);
+      expect(o).toBeLessThanOrEqual(0.55);
+      expect(o).toBeLessThan(FLOW_FAR_BODY_ALPHA);
     }
     expect([...opacities].sort((a, b) => a - b)).toEqual(opacities);
     const lum = DEFAULT_CONGESTION_RAMP.levels.map((l) => relativeLuminance(l.color));
@@ -104,10 +106,22 @@ describe('subtle look', () => {
       expect(b.color[3]).toBeCloseTo(l.opacity, 6);
     });
   });
-  it('keeps the highlight band thin and faint', () => {
-    expect(FLOW_BAND_MAX_ALPHA).toBeLessThanOrEqual(0.35);
-    expect(FLOW_FRAGMENT_SHADER).toContain('0.30 * band');
+  it('keeps the highlight band thin and bounded', () => {
+    expect(FLOW_BAND_MAX_ALPHA).toBeLessThanOrEqual(0.5);
+    expect(FLOW_FRAGMENT_SHADER).toContain(`${FLOW_BAND_MAX_ALPHA.toFixed(2)} * band`);
     expect(FLOW_FRAGMENT_SHADER).not.toContain('halo');
+  });
+  it('emphasises ribbons with data at overview zoom, never "No data"', () => {
+    expect(FLOW_FRAGMENT_SHADER).toContain('uniform float uEmphasis');
+    expect(FLOW_FRAGMENT_SHADER).toContain(
+      `vFlow.w > 0.5 ? mix(vColor.a, ${FLOW_FAR_BODY_ALPHA.toFixed(2)}, uEmphasis) : vColor.a`,
+    );
+    expect(FLOW_VERTEX_SHADER).toContain('p.xy += aSpread * uWiden');
+    const b = buildFlowBuffers(
+      parseRoads({ features: [edge('e1')] }) as NonNullable<ReturnType<typeof parseRoads>>,
+      METRICS,
+    );
+    expect(b.spread.length).toBe(2 * b.vertexCount);
   });
   it('excludes internal junction edges and keeps the others', () => {
     expect(isInternalEdgeId(':J1_0')).toBe(true);

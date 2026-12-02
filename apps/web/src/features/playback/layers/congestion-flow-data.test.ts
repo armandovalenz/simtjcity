@@ -95,13 +95,13 @@ describe('selection of edges', () => {
 describe('class to color and speed to rate', () => {
   it('keeps the legend colors and thresholds exactly', () => {
     const cases: Array<[number, string]> = [
-      [0, '#A0E0B4'],
-      [1.99, '#A0E0B4'],
-      [2, '#EACB6C'],
-      [9.99, '#EACB6C'],
-      [10, '#E07A48'],
-      [24.99, '#E07A48'],
-      [25, '#C04A58'],
+      [0, '#6EF0A0'],
+      [1.99, '#6EF0A0'],
+      [2, '#F5C542'],
+      [9.99, '#F5C542'],
+      [10, '#FF8A3D'],
+      [24.99, '#FF8A3D'],
+      [25, '#FF4D5E'],
     ];
     for (const [occupancy, hex] of cases) {
       const b = buildFlowBuffers(

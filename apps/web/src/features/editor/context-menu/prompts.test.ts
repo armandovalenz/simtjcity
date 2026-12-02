@@ -17,6 +17,7 @@ const CASES: ReadonlyArray<{ kind: TargetKind; signalized: boolean }> = [
   { kind: 'junction', signalized: false },
   { kind: 'junction', signalized: true },
   { kind: 'stop', signalized: false },
+  { kind: 'route', signalized: false },
   { kind: 'zone', signalized: false },
   { kind: 'desireLine', signalized: false },
 ];
@@ -101,5 +102,18 @@ describe('Feature: 2d-editor Spín prompts (Requirement 32.10)', () => {
       expect(en).not.toBe(key);
       expect(es).not.toBe(key);
     }
+  });
+});
+describe('Feature: 2d-editor Spín prompts for a bus route (#308)', () => {
+  it('names the route by its user-facing name in both locales', () => {
+    expect(promptSetFor('route', false)).toBe('route');
+    expect(promptsFor(tFor('en-US'), 'route', 'Ruta 5').map((p) => p.text)).toEqual([
+      'Explain bus route Ruta 5: which road segments it uses and how often it runs.',
+      'Which bus stops does bus route Ruta 5 serve, in order?',
+      'Propose headway changes for bus route Ruta 5 for me to review.',
+    ]);
+    expect(promptsFor(tFor('es-MX'), 'route', 'Ruta 5')[0]?.text).toBe(
+      'Explica la ruta de autobús Ruta 5: qué tramos de calle usa y con qué frecuencia pasa.',
+    );
   });
 });

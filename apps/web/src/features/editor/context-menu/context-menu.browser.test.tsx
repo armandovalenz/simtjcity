@@ -132,6 +132,8 @@ describe('Feature: 2d-editor context menu on a real map (Requirements 32.1, 32.2
     };
     window.addEventListener('contextmenu', watch);
     try {
+      // Bus route osm-route-1 runs along E: a road tool puts the road segment before it (#308).
+      must(document.querySelector<HTMLElement>('[data-tool="directions"]')).click();
       await rightClickAt(MID_E);
       const menu = await screen.findByRole('menu', { name: /Actions/ });
       expect(
@@ -150,6 +152,29 @@ describe('Feature: 2d-editor context menu on a real map (Requirements 32.1, 32.2
     } finally {
       window.removeEventListener('contextmenu', watch);
     }
+  });
+  it('with the Pointer tool, a click on a bus route over a road segment picks the route (#308)', async () => {
+    await open();
+    await rightClickAt(MID_E);
+    const menu = await screen.findByRole('menu', { name: /Actions/ });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((el) => el.getAttribute('data-action')),
+    ).toEqual(['editLine', 'zoomTo']);
+    await waitFor(() => {
+      expect(capture.spoken).toContain('Bus route osm-route-1 selected.');
+    });
+    // A left click with the Pointer tool uses the same hit-test.
+    capture.spoken.length = 0;
+    const at = pixelOf(MID_E);
+    await page.elementLocator(map().getCanvasContainer()).click({
+      position: { x: at.x, y: at.y },
+      force: true,
+    });
+    await waitFor(() => {
+      expect(capture.spoken).toContain('Bus route osm-route-1 selected.');
+    });
   });
   it('a right-click on empty map opens no menu', async () => {
     await open();

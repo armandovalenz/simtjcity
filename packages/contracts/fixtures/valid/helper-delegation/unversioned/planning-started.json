@@ -1,0 +1,8 @@
+{
+  "target": "planning",
+  "requestId": "req-001",
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000001",
+  "goal": "reduce_travel_time",
+  "note": "Focus on the eastbound corridor."
+}

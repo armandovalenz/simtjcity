@@ -11,7 +11,8 @@
       "enum": [
         "summary",
         "semantic",
-        "preference"
+        "preference",
+        "DELEGATION_RECOMMENDATION"
       ],
       "type": "string"
     },

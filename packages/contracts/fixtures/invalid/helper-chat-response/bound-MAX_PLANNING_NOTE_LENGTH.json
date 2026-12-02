@@ -1,0 +1,42 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "reply": "I started a planning request. You can follow it on the card.",
+  "citations": [],
+  "uiActions": [
+    {
+      "type": "showDelegation",
+      "target": "planning",
+      "requestId": "req-001"
+    }
+  ],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "delegation": {
+    "target": "planning",
+    "requestId": "req-001",
+    "recommendationId": "rec-001",
+    "recommendations": [
+      {
+        "text": "Next step to test: Avenida Revolucion with a longer green phase.",
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ],
+        "truncated": false,
+        "candidateId": "cand-001"
+      }
+    ],
+    "scenarioId": "scn-001",
+    "scenarioVersionId": "v000001",
+    "goal": "reduce_travel_time",
+    "note": "Focus on the eastbound corridor......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................"
+  }
+}

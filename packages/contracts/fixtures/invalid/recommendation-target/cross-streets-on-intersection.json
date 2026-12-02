@@ -1,0 +1,9 @@
+{
+  "kind": "INTERSECTION",
+  "id": "j-12",
+  "networkRevisionId": "net-osm001",
+  "displayName": "Avenida Revolucion y Calle Sexta",
+  "crossStreets": [
+    "Calle Sexta"
+  ]
+}

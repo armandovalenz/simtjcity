@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/delegation/recommendations"
+  ],
+  "fieldCodes": {
+    "/delegation/recommendations": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

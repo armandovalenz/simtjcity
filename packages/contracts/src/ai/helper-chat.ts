@@ -52,6 +52,13 @@
 // - `HelperChatResponse` (DC-55): at most one `reviewScenarioProposal` action per reply.
 //   `HelperAgentChatResponse`: at most one `proposeScenarioEdit` action per reply
 //   (17.5). `INVARIANT_VIOLATED` at `/uiActions/{i}` of the second one.
+// - `HelperChatResponse` (spin-agent-delegation): at most one `showDelegation` action per
+//   reply. `HelperAgentChatResponse`: at most one delegation request (`delegateToPlanning`
+//   or `delegateToEvaluation`) per reply, so no delegation is chained inside one turn.
+//   `INVARIANT_VIOLATED` at `/uiActions/{i}` of the second one.
+// - `HelperDelegateToEvaluationAction` and the evaluation `delegation`: exactly one of
+//   `comparisonId` or the pair (`baselineRunId`, `comparisonRunIds`), as in
+//   `CreateEvaluationRequest`.
 //
 // AI Helper scenario edits (DC-55, Requirement 17 of ai-planning-agent). The product agent
 // returns a draft (`proposeScenarioEdit`) to the Helper_API in a `HelperAgentChatResponse`;
@@ -62,6 +69,15 @@
 // other's member. A review action carries the literal flags `requiresUserApproval: true`,
 // `validated: true` and `simulated: false`, and no metric: the only numbers are the
 // operation parameters and the `computedChange` of the proposal.
+//
+// Delegation (spin-agent-delegation). Spín decides and the Helper_API executes: the agent
+// returns a `delegateToPlanning` or `delegateToEvaluation` request, the Helper_API creates
+// the planning or evaluation request through the existing routes and answers the browser
+// with a `showDelegation` action and a `delegation` object, which the Delegation card
+// reads. The public schema rejects the two agent-internal types and the agent schema
+// rejects `showDelegation`, so neither side can forge the other's member. A client built
+// before this change rejects the unknown action `type` and the unknown `delegation`
+// field, so ship the schema before the agent change.
 import { z } from 'zod';
 import { CursorSchema } from '../access/member-view.js';
 import { MAX_HELPER_FOCUS_SPAN_DEGREES, MAX_HELPER_MEMORY_ID_LENGTH } from '../constants/bounds.js';
@@ -70,6 +86,7 @@ import {
   HELPER_ACTIVE_TOOLS,
   HELPER_CITATION_SOURCES,
   HELPER_COMPUTED_CHANGE_FIELDS,
+  HELPER_DELEGATION_TARGETS,
   HELPER_DISCLOSURE,
   HELPER_MEMORY_CLEAR_SCOPES,
   HELPER_MEMORY_KINDS,
@@ -98,12 +115,14 @@ import { PositionSchema } from '../primitives/geo.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 import { OperationSchema } from '../scenario/operations.js';
-import { AiUsageSchema } from './ai-requests.js';
+import { AiUsageSchema, checkEvaluationInputs } from './ai-requests.js';
 import {
   ExpectedDirectionSchema,
   PlanningCandidateSchema,
+  PlanningGoalSchema,
   PlanningLocaleSchema,
 } from './planning.js';
+import { RecommendationItemSchema } from './recommendation.js';
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -451,26 +470,134 @@ export const HelperProposeScenarioEditActionSchema = z
   .meta({ title: 'HelperProposeScenarioEditAction' });
 export type HelperProposeScenarioEditAction = z.infer<typeof HelperProposeScenarioEditActionSchema>;
 
+export const HelperDelegationTargetSchema = z.enum(HELPER_DELEGATION_TARGETS);
+
+/**
+ * What the agent asks the Helper_API to start for a planning delegation (spin-agent-
+ * delegation): the `goal` and the scenario version to plan from, and an optional `note`
+ * of at most MAX_PLANNING_NOTE_LENGTH characters. `recommendationId` names a stored
+ * `Recommendation` the plan starts from ("create a scenario from that"): the Helper_API
+ * re-reads the record, refuses a stale one and builds the planning note from it, so the
+ * agent only names the record and its own `note` is ignored. The agent supplies no scenario,
+ * area, locale or request ID: the API takes those from the request it already validated,
+ * never from model output. It only requests; it starts nothing itself.
+ */
+export const HelperDelegateToPlanningActionSchema = z
+  .strictObject({
+    type: z.literal('delegateToPlanning'),
+    goal: PlanningGoalSchema,
+    scenarioVersionId: VersionIdSchema,
+    note: boundedString('MAX_PLANNING_NOTE_LENGTH', { min: 1 }).optional(),
+    recommendationId: ID_SCHEMAS.rec.optional(),
+  })
+  .meta({ title: 'HelperDelegateToPlanningAction' });
+export type HelperDelegateToPlanningAction = z.infer<typeof HelperDelegateToPlanningActionSchema>;
+
+/**
+ * What the agent asks the Helper_API to start for an evaluation delegation: exactly one
+ * of `comparisonId` or the pair (`baselineRunId`, `comparisonRunIds`), the same rule as
+ * `CreateEvaluationRequest` (`INVARIANT_VIOLATED` at `/comparisonId`, `/baselineRunId` or
+ * `/comparisonRunIds`), and an optional `goal`.
+ */
+export const HelperDelegateToEvaluationActionSchema = z
+  .strictObject({
+    type: z.literal('delegateToEvaluation'),
+    comparisonId: ID_SCHEMAS.cmp.optional(),
+    baselineRunId: ID_SCHEMAS.run.optional(),
+    comparisonRunIds: boundedArray(ID_SCHEMAS.run, 'MAX_COMPARISON_RUNS', 1).optional(),
+    goal: PlanningGoalSchema.optional(),
+  })
+  .superRefine(checkEvaluationInputs)
+  .meta({ title: 'HelperDelegateToEvaluationAction' });
+export type HelperDelegateToEvaluationAction = z.infer<
+  typeof HelperDelegateToEvaluationActionSchema
+>;
+
+/**
+ * The public action that tells the browser to show a Delegation card for `requestId`,
+ * for a delegation just started or an existing request to reopen. Carries no result.
+ */
+export const HelperShowDelegationActionSchema = z
+  .strictObject({
+    type: z.literal('showDelegation'),
+    target: HelperDelegationTargetSchema,
+    requestId: ID_SCHEMAS.req,
+  })
+  .meta({ title: 'HelperShowDelegationAction' });
+export type HelperShowDelegationAction = z.infer<typeof HelperShowDelegationActionSchema>;
+
+// What the Delegation card shows once a delegation starts. `recommendationId` points at the
+// durable `Recommendation` record, and `recommendations` is the card's recommendations
+// section: both are absent until the request completes with recommendations, and a result
+// with none has neither (requirement 15). Text items only, with the places they name.
+const helperDelegationCommon = {
+  requestId: ID_SCHEMAS.req,
+  recommendationId: ID_SCHEMAS.rec.optional(),
+  recommendations: boundedArray(
+    RecommendationItemSchema,
+    'MAX_RECOMMENDATIONS_PER_RECORD',
+    1,
+  ).optional(),
+};
+
+/**
+ * The Delegation card payload of a `HelperChatResponse` (spin-agent-delegation): the target
+ * agent, the request the Helper_API created and the inputs, so the card shows them before
+ * the result arrives. The status and result come from polling the request, not from here.
+ * A planning delegation names the scenario and version; an evaluation delegation keeps
+ * the one-of rule of `CreateEvaluationRequest`. Discriminated on `target`.
+ */
+export const HelperDelegationSchema = z.discriminatedUnion('target', [
+  z
+    .strictObject({
+      target: z.literal('planning'),
+      ...helperDelegationCommon,
+      scenarioId: ID_SCHEMAS.scn,
+      scenarioVersionId: VersionIdSchema,
+      goal: PlanningGoalSchema,
+      note: boundedString('MAX_PLANNING_NOTE_LENGTH', { min: 1 }).optional(),
+    })
+    .meta({ title: 'HelperPlanningDelegation' }),
+  z
+    .strictObject({
+      target: z.literal('evaluation'),
+      ...helperDelegationCommon,
+      comparisonId: ID_SCHEMAS.cmp.optional(),
+      baselineRunId: ID_SCHEMAS.run.optional(),
+      comparisonRunIds: boundedArray(ID_SCHEMAS.run, 'MAX_COMPARISON_RUNS', 1).optional(),
+      goal: PlanningGoalSchema.optional(),
+    })
+    .superRefine(checkEvaluationInputs)
+    .meta({ title: 'HelperEvaluationDelegation' }),
+]);
+export type HelperDelegation = z.infer<typeof HelperDelegationSchema>;
+
 /**
  * A UI action the editor runs after the reply: `highlightTransitRoutes` with 1 to
  * MAX_HELPER_ID_LIST route IDs (it only changes what the editor draws), or
- * `reviewScenarioProposal` (DC-55), a stored proposal for the user to review. An unknown
- * `type`, including the agent-internal `proposeScenarioEdit`, is rejected.
+ * `reviewScenarioProposal` (DC-55), a stored proposal for the user to review, or
+ * `showDelegation`, which opens a Delegation card. An unknown `type`, including the
+ * agent-internal `proposeScenarioEdit`, `delegateToPlanning` and `delegateToEvaluation`,
+ * is rejected.
  */
 export const HelperUiActionSchema = z.discriminatedUnion('type', [
   HelperHighlightTransitRoutesActionSchema,
   HelperReviewScenarioProposalActionSchema,
+  HelperShowDelegationActionSchema,
 ]);
 export type HelperUiAction = z.infer<typeof HelperUiActionSchema>;
 
 /**
- * A UI action in the agent-to-API reply (DC-55): `highlightTransitRoutes` or the draft
- * `proposeScenarioEdit`. It rejects `reviewScenarioProposal`, which only the Helper_API
- * builds, so a model cannot forge a stored proposal.
+ * A UI action in the agent-to-API reply (DC-55): `highlightTransitRoutes`, the draft
+ * `proposeScenarioEdit`, or a delegation request (`delegateToPlanning`,
+ * `delegateToEvaluation`). It rejects `reviewScenarioProposal` and `showDelegation`, which
+ * only the Helper_API builds, so a model cannot forge a stored proposal or a card.
  */
 export const HelperAgentUiActionSchema = z.discriminatedUnion('type', [
   HelperHighlightTransitRoutesActionSchema,
   HelperProposeScenarioEditActionSchema,
+  HelperDelegateToPlanningActionSchema,
+  HelperDelegateToEvaluationActionSchema,
 ]);
 export type HelperAgentUiAction = z.infer<typeof HelperAgentUiActionSchema>;
 
@@ -483,21 +610,25 @@ const helperChatResponseShape = {
   usage: AiUsageSchema.optional(),
 };
 
-/** At most one action of `type` in `uiActions`; the second is an `INVARIANT_VIOLATED`. */
+/**
+ * At most one action whose `type` is in `types` in `uiActions`; the second is an
+ * `INVARIANT_VIOLATED`.
+ */
 function checkAtMostOne(
   actions: readonly { readonly type: string }[],
-  type: string,
+  types: string | readonly string[],
   ctx: z.RefinementCtx,
 ): void {
+  const set = new Set(typeof types === 'string' ? [types] : types);
   let seen = false;
   actions.forEach((action, i) => {
-    if (action.type !== type) return;
+    if (!set.has(action.type)) return;
     if (seen) {
       addRefinementIssue(
         ctx,
         ['uiActions', i],
         { fieldCode: 'INVARIANT_VIOLATED' },
-        'A reply carries at most one proposal action.',
+        'A reply carries at most one action of this kind.',
       );
     }
     seen = true;
@@ -508,22 +639,27 @@ function checkAtMostOne(
  * `HelperChatResponse`: the reply text (1 to MAX_NARRATIVE_LENGTH characters), what it
  * cites, the UI actions to run and the AI disclosure. `sessionId` echoes the request.
  * `usage` is optional metadata, as on the other AI views. At most one
- * `reviewScenarioProposal` action per reply (DC-55).
+ * `reviewScenarioProposal` action per reply (DC-55). `delegation` (spin-agent-delegation)
+ * is optional, so a reply without a delegation parses as before, and at most one
+ * `showDelegation` action per reply (one delegation per turn).
  */
 export const HelperChatResponseSchema = z
   .strictObject({
     ...helperChatResponseShape,
     uiActions: boundedArray(HelperUiActionSchema, 'MAX_HELPER_UI_ACTIONS'),
+    delegation: HelperDelegationSchema.optional(),
   })
   .superRefine((value, ctx) => {
     checkAtMostOne(value.uiActions, 'reviewScenarioProposal', ctx);
+    checkAtMostOne(value.uiActions, 'showDelegation', ctx);
   });
 export type HelperChatResponse = z.infer<typeof HelperChatResponseSchema>;
 
 /**
  * `HelperAgentChatResponse` (DC-55): what the product agent returns to the Helper_API. The
  * same fields as `HelperChatResponse` with agent `uiActions`. It is never sent to a
- * browser. At most one `proposeScenarioEdit` action per reply (17.5).
+ * browser. At most one `proposeScenarioEdit` action per reply (17.5), and at most one
+ * delegation request (`delegateToPlanning` or `delegateToEvaluation`) per reply.
  */
 export const HelperAgentChatResponseSchema = z
   .strictObject({
@@ -532,6 +668,7 @@ export const HelperAgentChatResponseSchema = z
   })
   .superRefine((value, ctx) => {
     checkAtMostOne(value.uiActions, 'proposeScenarioEdit', ctx);
+    checkAtMostOne(value.uiActions, ['delegateToPlanning', 'delegateToEvaluation'], ctx);
   });
 export type HelperAgentChatResponse = z.infer<typeof HelperAgentChatResponseSchema>;
 

@@ -15,10 +15,13 @@ describe('schemaVersion', () => {
     // ConversionSettings and IdMapping 1.1.0 add the transit stop catalog provenance (DC-48).
     // PlanningProposal 1.1.0 adds `origin` and makes `goal` optional for Helper proposals (DC-55).
     // PatchSet 1.1.0 adds the ADD_TRAFFIC_SIGNAL and REMOVE_TRAFFIC_SIGNAL operation types (DC-56).
+    // PlanningProposal 1.2.0 adds candidate `targets` and EvaluationReport 1.1.0 adds
+    // `recommendationTargets` (DC-57).
     expect(raised).toEqual([
       ['NetworkRevisionManifest', '1.1.0'],
       ['PatchSet', '1.1.0'],
-      ['PlanningProposal', '1.1.0'],
+      ['PlanningProposal', '1.2.0'],
+      ['EvaluationReport', '1.1.0'],
       ['ConversionSettings', '1.1.0'],
       ['IdMapping', '1.1.0'],
     ]);
@@ -31,8 +34,16 @@ describe('schemaVersion', () => {
     for (const bad of ['1.2.0', '2.0.0']) expect(field.safeParse(bad).success, bad).toBe(false);
   });
 
-  it('PlanningProposal reads 1.0.x and 1.1.x and rejects 1.2.0 (DC-55)', () => {
+  it('PlanningProposal reads 1.0.x to 1.2.x and rejects 1.3.0 (DC-55, DC-57)', () => {
     const field = schemaVersionField('PlanningProposal');
+    for (const good of ['1.0.0', '1.0.7', '1.1.0', '1.1.3', '1.2.0', '1.2.4']) {
+      expect(field.safeParse(good).success, good).toBe(true);
+    }
+    for (const bad of ['1.3.0', '2.0.0']) expect(field.safeParse(bad).success, bad).toBe(false);
+  });
+
+  it('EvaluationReport reads 1.0.x and 1.1.x and rejects 1.2.0 (DC-57)', () => {
+    const field = schemaVersionField('EvaluationReport');
     for (const good of ['1.0.0', '1.0.7', '1.1.0', '1.1.3']) {
       expect(field.safeParse(good).success, good).toBe(true);
     }

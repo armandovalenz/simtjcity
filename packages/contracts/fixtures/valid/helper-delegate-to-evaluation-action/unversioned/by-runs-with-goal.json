@@ -1,0 +1,9 @@
+{
+  "type": "delegateToEvaluation",
+  "baselineRunId": "run-001",
+  "comparisonRunIds": [
+    "run-002",
+    "run-003"
+  ],
+  "goal": "reduce_total_delay"
+}

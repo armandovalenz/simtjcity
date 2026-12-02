@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "1.0.0",
+  "recommendationId": "rec-002",
+  "projectId": "prj-001",
+  "sourceAgent": "planning",
+  "sourceRequestId": "req-001",
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000001",
+  "runIds": [],
+  "recommendations": [
+    {
+      "text": "Reverse Avenida Revolucion between Calle Sexta and Calle Septima.",
+      "targets": [
+        {
+          "kind": "ROAD_SEGMENT",
+          "id": "edge-105",
+          "networkRevisionId": "net-osm001",
+          "displayName": "Avenida Revolucion",
+          "crossStreets": [
+            "Calle Sexta",
+            "Calle Septima"
+          ]
+        }
+      ],
+      "candidateId": "cand-a"
+    },
+    {
+      "text": "Lengthen the green phase at Avenida Revolucion y Calle Sexta.",
+      "targets": [
+        {
+          "kind": "INTERSECTION",
+          "id": "j-12",
+          "networkRevisionId": "net-osm001",
+          "displayName": "Avenida Revolucion y Calle Sexta"
+        },
+        {
+          "kind": "TRAFFIC_SIGNAL",
+          "id": "tls-12",
+          "networkRevisionId": "net-osm001",
+          "displayName": "Avenida Revolucion y Calle Sexta"
+        }
+      ],
+      "candidateId": "cand-b"
+    }
+  ],
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "createdBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b"
+}

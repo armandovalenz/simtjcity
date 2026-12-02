@@ -55,7 +55,19 @@
       "expectedDirection": {
         "metric": "meanTravelTimeSeconds",
         "direction": "DECREASE"
-      }
+      },
+      "targets": [
+        {
+          "kind": "ROAD_SEGMENT",
+          "id": "e1",
+          "networkRevisionId": "net-001",
+          "displayName": "Avenida Revolucion",
+          "crossStreets": [
+            "Calle Sexta",
+            "Calle Septima"
+          ]
+        }
+      ]
     }
   ],
   "requiresUserApproval": true,

@@ -1,0 +1,9 @@
+{
+  "target": "evaluation",
+  "requestId": "req-002",
+  "baselineRunId": "run-001",
+  "comparisonRunIds": [
+    "run-002"
+  ],
+  "goal": "reduce_waiting_time"
+}

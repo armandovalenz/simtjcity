@@ -8,3 +8,4 @@ export * from './arbitraries.js';
 export * from './run-arbitraries.js';
 export * from './ai-arbitraries.js';
 export * from './helper-arbitraries.js';
+export * from './recommendation-arbitraries.js';

@@ -557,6 +557,60 @@
                 "type": "array",
                 "x-simtj-bound": "MAX_RISKS"
               },
+              "targets": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "crossStreets": {
+                      "items": {
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "type": "string",
+                        "x-simtj-bound": "MAX_RECOMMENDATION_TARGET_NAME_LENGTH"
+                      },
+                      "maxItems": 2,
+                      "minItems": 1,
+                      "type": "array",
+                      "x-simtj-bound": "MAX_RECOMMENDATION_CROSS_STREETS"
+                    },
+                    "displayName": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-simtj-bound": "MAX_RECOMMENDATION_TARGET_NAME_LENGTH"
+                    },
+                    "id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "kind": {
+                      "enum": [
+                        "ROAD_SEGMENT",
+                        "INTERSECTION",
+                        "TRAFFIC_SIGNAL"
+                      ],
+                      "type": "string"
+                    },
+                    "networkRevisionId": {
+                      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "networkRevisionId"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array",
+                "x-simtj-bound": "MAX_RECOMMENDATION_TARGETS"
+              },
               "validated": {
                 "type": "boolean"
               }
@@ -621,9 +675,13 @@
         },
         "schemaVersion": {
           "maxLength": 32,
-          "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+          "pattern": "^1\\.(0|1|2)\\.(0|[1-9][0-9]*)$",
           "type": "string",
           "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "sourceRequestId": {
+          "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
         },
         "sourceScenarioVersionId": {
           "pattern": "^v[0-9]{6}$",

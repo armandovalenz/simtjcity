@@ -67,8 +67,17 @@ def _pairs(contract: str, doc: object) -> set[tuple[str, str]]:
 
 def test_constants_match_the_contract_vocabulary() -> None:
     assert HELPER_DISCLOSURE == "AI"
-    assert tuple(HELPER_UI_ACTION_TYPES) == ("highlightTransitRoutes", "reviewScenarioProposal")
-    assert tuple(HELPER_MEMORY_KINDS) == ("summary", "semantic", "preference")
+    assert tuple(HELPER_UI_ACTION_TYPES) == (
+        "highlightTransitRoutes",
+        "reviewScenarioProposal",
+        "showDelegation",
+    )
+    assert tuple(HELPER_MEMORY_KINDS) == (
+        "summary",
+        "semantic",
+        "preference",
+        "DELEGATION_RECOMMENDATION",
+    )
     assert tuple(HELPER_MEMORY_CLEAR_SCOPES) == ("ALL", "SELECTED")
     assert tuple(HELPER_ACTIVE_TOOLS) == ("SELECT", "DIRECTION", "SIGNAL", "TRANSIT")
     assert "MEMORY" not in HELPER_CITATION_SOURCES

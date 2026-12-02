@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/scenarioId"
+  ],
+  "fieldCodes": {
+    "/scenarioId": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

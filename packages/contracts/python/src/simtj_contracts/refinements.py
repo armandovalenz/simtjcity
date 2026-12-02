@@ -12,7 +12,7 @@ they land.
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from simtj_contracts._generated.constants import (
@@ -2244,17 +2244,19 @@ def check_helper_chat_request(
 
 
 def check_at_most_one_action(
-    action_types: Sequence[str], action_type: str
+    action_types: Sequence[str], action_type: str | Collection[str]
 ) -> list[RefinementIssue]:
     """``HelperChatResponse`` and ``HelperAgentChatResponse`` (DC-55): at most one ``uiActions``
     entry of ``action_type`` (``reviewScenarioProposal`` or ``proposeScenarioEdit``). The Python
     twin of the TS ``checkAtMostOne``: each entry after the first is one ``INVARIANT_VIOLATED``
-    at ``/uiActions/{i}``.
+    at ``/uiActions/{i}``. ``action_type`` may be a collection of types that share one limit
+    (``delegateToPlanning`` and ``delegateToEvaluation``, spin-agent-delegation).
     """
+    types = {action_type} if isinstance(action_type, str) else set(action_type)
     issues: list[RefinementIssue] = []
     seen = False
     for i, candidate_type in enumerate(action_types):
-        if candidate_type != action_type:
+        if candidate_type not in types:
             continue
         if seen:
             issues.append(RefinementIssue(path=("uiActions", i), field_code="INVARIANT_VIOLATED"))
@@ -2289,3 +2291,35 @@ def check_helper_memory_clear_request(scope: str, has_record_ids: bool) -> list[
     if has_record_ids != (scope == "SELECTED"):
         return [RefinementIssue(path=("recordIds",), field_code="INVARIANT_VIOLATED")]
     return []
+
+
+# --- Recommendations (spin-agent-delegation, DC-57) -----------------------------
+
+
+def check_recommendation_target(kind: str, has_cross_streets: bool) -> list[RefinementIssue]:
+    """``RecommendationTarget``: ``crossStreets`` applies to a ``ROAD_SEGMENT`` only.
+
+    The Python twin of the TS ``RecommendationTargetSchema`` ``.superRefine``: one
+    ``INVARIANT_VIOLATED`` at ``/crossStreets``.
+    """
+    if has_cross_streets and kind != "ROAD_SEGMENT":
+        return [RefinementIssue(path=("crossStreets",), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
+def check_recommendation(source_agent: str, run_ids: Sequence[str]) -> list[RefinementIssue]:
+    """``Recommendation``: no duplicate run IDs and no runs on a ``planning`` record.
+
+    The Python twin of the TS ``RecommendationSchema`` ``.superRefine``: ``DUPLICATE`` at
+    ``/runIds/{i}`` of each repeated run, and one ``INVARIANT_VIOLATED`` at ``/runIds`` for a
+    ``planning`` record that lists runs.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for i, run_id in enumerate(run_ids):
+        if run_id in seen:
+            issues.append(RefinementIssue(path=("runIds", i), field_code="DUPLICATE"))
+        seen.add(run_id)
+    if source_agent == "planning" and len(run_ids) > 0:
+        issues.append(RefinementIssue(path=("runIds",), field_code="INVARIANT_VIOLATED"))
+    return issues

@@ -36,7 +36,7 @@ import {
 import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
 import {
   candidateDecisionArbitrary,
-  helperAgentChatResponseArbitrary,
+  helperAgentChatResponseWithDelegationArbitrary,
   helperChatResponseArbitrary,
   helperComputedChangeArbitrary,
   helperProposeScenarioEditActionArbitrary,
@@ -50,7 +50,7 @@ const ARBITRARIES: Partial<Record<ContractName, fc.Arbitrary<unknown>>> = {
   HelperReviewScenarioProposalAction: helperReviewScenarioProposalActionArbitrary,
   HelperProposeScenarioEditAction: helperProposeScenarioEditActionArbitrary,
   HelperChatResponse: helperChatResponseArbitrary,
-  HelperAgentChatResponse: helperAgentChatResponseArbitrary,
+  HelperAgentChatResponse: helperAgentChatResponseWithDelegationArbitrary,
   RejectCandidateRequest: rejectCandidateRequestArbitrary,
   CandidateDecision: candidateDecisionArbitrary,
   PlanningProposal: planningProposalArbitrary,
@@ -95,8 +95,17 @@ const PLANNING_PROPOSAL = (): Doc => ({
 });
 describe('constants and registration (DC-55)', () => {
   it('lists the public and the agent-internal action types', () => {
-    expect(HELPER_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'reviewScenarioProposal']);
-    expect(HELPER_AGENT_UI_ACTION_TYPES).toEqual(['highlightTransitRoutes', 'proposeScenarioEdit']);
+    expect(HELPER_UI_ACTION_TYPES).toEqual([
+      'highlightTransitRoutes',
+      'reviewScenarioProposal',
+      'showDelegation',
+    ]);
+    expect(HELPER_AGENT_UI_ACTION_TYPES).toEqual([
+      'highlightTransitRoutes',
+      'proposeScenarioEdit',
+      'delegateToPlanning',
+      'delegateToEvaluation',
+    ]);
   });
   it('has the proposal failure keys, origins, decisions and bound', () => {
     expect(HELPER_PROPOSAL_FAILURES).toEqual([
@@ -121,7 +130,7 @@ describe('constants and registration (DC-55)', () => {
     expect(CONTRACTS.HelperComputedChange.kind).toBe('embedded');
     expect(CONTRACTS.RejectCandidateRequest.kind).toBe('request');
     expect(CONTRACTS.CandidateDecision.kind).toBe('view');
-    expect(CONTRACTS.PlanningProposal.currentVersion).toBe('1.1.0');
+    expect(CONTRACTS.PlanningProposal.currentVersion).toBe('1.2.0');
   });
 });
 
@@ -158,6 +167,31 @@ describe('Helper proposal actions (17.5, 17.11, 17.18)', () => {
     expect(fieldPairs('RejectCandidateRequest', { reason: 'x' })).toEqual([
       ['/reason', 'UNDECLARED_PROPERTY'],
     ]);
+  });
+});
+
+describe('sourceRequestId (spin-agent-delegation 4a.4)', () => {
+  it('a proposal and a planning request accept a req- source request id, and need none', () => {
+    expect(fieldPairs('PlanningProposal', PLANNING_PROPOSAL())).toEqual([]);
+    expect(
+      fieldPairs('PlanningProposal', { ...PLANNING_PROPOSAL(), sourceRequestId: 'req-001' }),
+    ).toEqual([]);
+    const request = {
+      scenarioId: 'scn-001',
+      areaId: 'area-001',
+      sourceScenarioVersionId: 'v000001',
+      goal: 'reduce_travel_time',
+      locale: 'es-MX',
+    };
+    expect(fieldPairs('CreatePlanningRequest', request)).toEqual([]);
+    expect(fieldPairs('CreatePlanningRequest', { ...request, sourceRequestId: 'req-001' })).toEqual(
+      [],
+    );
+  });
+  it('rejects a source request id that is not a request id', () => {
+    expect(
+      fieldPairs('PlanningProposal', { ...PLANNING_PROPOSAL(), sourceRequestId: 'rec-001' }),
+    ).toEqual([['/sourceRequestId', 'INVALID_FORMAT']]);
   });
 });
 
@@ -231,7 +265,7 @@ describe('properties (DC-55)', () => {
     );
     fc.assert(
       fc.property(
-        helperAgentChatResponseArbitrary,
+        helperAgentChatResponseWithDelegationArbitrary,
         helperProposeScenarioEditActionArbitrary,
         (response, extra) => {
           const base = clone(response) as Doc;

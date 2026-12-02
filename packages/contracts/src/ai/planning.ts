@@ -25,6 +25,7 @@ import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 import { OperationSchema } from '../scenario/operations.js';
 import { operationTargetKey } from '../scenario/operation-target.js';
+import { RecommendationTargetSchema } from './recommendation-target.js';
 
 // ---------------------------------------------------------------------------
 // Shared enums
@@ -70,6 +71,13 @@ export const PlanningCandidateSchema = z.strictObject({
   /** What could go wrong, up to MAX_RISKS entries of at most MAX_RATIONALE_LENGTH characters. */
   risks: boundedArray(boundedString('MAX_RATIONALE_LENGTH', { min: 1 }), 'MAX_RISKS').optional(),
   expectedDirection: ExpectedDirectionSchema.optional(),
+  // spin-agent-delegation, optional so a candidate written before the change still parses.
+  /**
+   * The road segments, intersections and traffic signals the rationale names, up to
+   * MAX_RECOMMENDATION_TARGETS. Each resolves in the proposal's `baseNetworkRevisionId`;
+   * the Helper_API checks that. Absent when the candidate is not about a place.
+   */
+  targets: boundedArray(RecommendationTargetSchema, 'MAX_RECOMMENDATION_TARGETS', 1).optional(),
 });
 
 export type PlanningCandidate = z.infer<typeof PlanningCandidateSchema>;
@@ -95,6 +103,12 @@ const PlanningProposalBaseSchema = z.strictObject({
   origin: ProposalOriginSchema.optional(),
   /** DC-33: the language of the rationale, assumptions and risks. */
   locale: PlanningLocaleSchema.optional(),
+  /**
+   * spin-agent-delegation 4a.4: the request whose stored recommendation this plan was made from.
+   * Set by the server, never by the model. The approved version names the proposal in
+   * `createdBy.proposalId`, so this id reaches the version through it.
+   */
+  sourceRequestId: ID_SCHEMAS.req.optional(),
   correlationId: UuidSchema,
   createdAt: UtcTimestampSchema,
 });
@@ -199,6 +213,11 @@ export const CreatePlanningRequestSchema = z.strictObject({
   goal: PlanningGoalSchema,
   locale: PlanningLocaleSchema,
   note: boundedString('MAX_PLANNING_NOTE_LENGTH').optional(),
+  /**
+   * The request a stored recommendation came from. Sent by the Helper_API only, when it creates
+   * a scenario from a stored recommendation; the proposal carries it as `sourceRequestId`.
+   */
+  sourceRequestId: ID_SCHEMAS.req.optional(),
 });
 
 export type CreatePlanningRequest = z.infer<typeof CreatePlanningRequestSchema>;

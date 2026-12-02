@@ -9,6 +9,7 @@ import {
 } from '@simtj/contracts';
 import {
   helperAgentChatResponseArbitrary,
+  helperAgentChatResponseWithDelegationArbitrary,
   helperChatRequestArbitrary,
   helperMemoryClearRequestArbitrary,
   helperMemoryClearResponseArbitrary,
@@ -43,6 +44,13 @@ const agentReplyWithoutDraft = helperAgentChatResponseArbitrary.map((reply) => (
   ...reply,
   uiActions: reply.uiActions.filter((action) => action.type !== 'proposeScenarioEdit'),
 }));
+/** The same, over the full space that may hold one `delegateTo…` request (DC-57). */
+const agentReplyWithDelegationWithoutDraft = helperAgentChatResponseWithDelegationArbitrary.map(
+  (reply) => ({
+    ...reply,
+    uiActions: reply.uiActions.filter((action) => action.type !== 'proposeScenarioEdit'),
+  }),
+);
 const P1 = 'prj-01aaaa';
 const P2 = 'prj-01bbbb';
 const TOKEN = 'opaque-access-token-1';
@@ -323,6 +331,52 @@ describe('POST /projects/{projectId}/ai/helper/chat', () => {
     expect(json(res)['code']).toBe('INTERNAL_ERROR');
   });
 
+  // Delegation is not implemented in this API yet: a delegation request from the agent is
+  // an instruction to the API, so it is dropped (and logged by type only), never forwarded.
+  it.each([
+    {
+      type: 'delegateToPlanning',
+      goal: 'reduce_travel_time',
+      scenarioVersionId: 'v000001',
+      note: 'zq-delegation-note',
+    },
+    {
+      type: 'delegateToEvaluation',
+      baselineRunId: 'run-base',
+      comparisonRunIds: ['run-cand0'],
+      goal: 'reduce_travel_time',
+    },
+  ])(
+    'drops a $type agent action from the public reply; highlightTransitRoutes passes through',
+    async (delegate) => {
+      const { h, agent, chat } = setup();
+      await seed(h);
+      const highlight = { type: 'highlightTransitRoutes', routeIds: ['bus-01'] };
+      agent.reply = (rec) => ({ ...(echoReply(rec) as object), uiActions: [highlight, delegate] });
+      const before = CAPTURED_LOG_LINES.length;
+      const res = await chat(
+        asA({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
+        h.deps,
+      );
+      expect(res.statusCode).toBe(200);
+      expect(json(res)['uiActions']).toEqual([highlight]);
+      expect(json(res)).not.toHaveProperty('delegation');
+      const dropped = CAPTURED_LOG_LINES.slice(before)
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .filter((line) => line['message'] === 'helper_delegation.dropped');
+      expect(dropped).toEqual([
+        expect.objectContaining({
+          level: 'info',
+          projectId: P1,
+          requestId: 'req-test',
+          step: delegate.type,
+          failureCategory: 'DELEGATION_DISABLED',
+        }),
+      ]);
+      expect(CAPTURED_LOG_LINES.slice(before).join('\n')).not.toContain('zq-delegation-note');
+    },
+  );
+
   it('logs ids, durations and a failure category, never the message, the reply or the token', async () => {
     const { h, agent, chat } = setup();
     await seed(h);
@@ -559,6 +613,29 @@ describe('properties', () => {
           h.deps,
         );
         expect(bad.statusCode).toBe(500);
+      }),
+    );
+  });
+
+  it('Property: for all agent replies with or without a delegation request, the public reply keeps every other action in order and never a delegation request', async () => {
+    await fc.assert(
+      fc.asyncProperty(agentReplyWithDelegationWithoutDraft, async (generated) => {
+        const { h, agent, chat } = setup();
+        await seed(h);
+        agent.reply = (rec) => ({
+          ...generated,
+          sessionId: (rec.request as HelperChatRequest).sessionId,
+          correlationId: rec.call.correlationId,
+        });
+        const res = await chat(
+          asA({ headers: headers(), path: { projectId: P1 }, body: chatBody() }),
+          h.deps,
+        );
+        expect(res.statusCode).toBe(200);
+        const isDelegate = (a: { type: string }) =>
+          a.type === 'delegateToPlanning' || a.type === 'delegateToEvaluation';
+        expect(json(res)['uiActions']).toEqual(generated.uiActions.filter((a) => !isDelegate(a)));
+        expect(json(res)).not.toHaveProperty('delegation');
       }),
     );
   });

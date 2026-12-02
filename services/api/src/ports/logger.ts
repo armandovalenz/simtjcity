@@ -21,6 +21,7 @@ export const LOG_MESSAGES = [
   'helper_proposal.persisted',
   'helper_proposal.refused',
   'helper_proposal.decided',
+  'helper_delegation.dropped',
 ] as const;
 
 export type LogMessage = (typeof LOG_MESSAGES)[number];

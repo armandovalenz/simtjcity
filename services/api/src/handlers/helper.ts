@@ -105,10 +105,29 @@ async function callAgent<T>(
 const refusalCategory = (failure: string): string =>
   failure === 'PROPOSAL_RATE_LIMITED' ? 'RATE_LIMITED' : failure.replace(/^PROPOSAL_/, '');
 
+type AgentUiAction = HelperAgentChatResponse['uiActions'][number];
+/** Agent-to-API members the browser never receives: a draft and a delegation request. */
+type InternalUiAction = Extract<
+  AgentUiAction,
+  { type: 'proposeScenarioEdit' | 'delegateToPlanning' | 'delegateToEvaluation' }
+>;
+
+/** An agent action the API forwards to the browser unchanged. */
+function isPublicAction(action: AgentUiAction): action is Exclude<AgentUiAction, InternalUiAction> {
+  return (
+    action.type !== 'proposeScenarioEdit' &&
+    action.type !== 'delegateToPlanning' &&
+    action.type !== 'delegateToEvaluation'
+  );
+}
+
 /**
  * Turns the agent's reply into the public reply (17.5, 17.9 to 17.13, 17.52, 17.60). A
  * `proposeScenarioEdit` draft is stored and replaced by exactly one `reviewScenarioProposal`
  * card, or dropped and replaced by a fixed message; the browser never sees the draft.
+ * Spín delegation (spin-agent-delegation) is not implemented here yet, so a
+ * `delegateToPlanning` or `delegateToEvaluation` request is dropped and logged, never
+ * forwarded: it is an instruction to the API, not a public UI action.
  */
 async function publicReply(
   ctx: RequestContext<HelperChatRequest, unknown, ProjectPath>,
@@ -117,12 +136,19 @@ async function publicReply(
 ): Promise<HelperChatResponse> {
   const { projectId } = ctx.path;
   const others: HelperChatResponse['uiActions'] = [];
-  let draft:
-    | Extract<HelperAgentChatResponse['uiActions'][number], { type: 'proposeScenarioEdit' }>
-    | undefined;
+  let draft: Extract<AgentUiAction, { type: 'proposeScenarioEdit' }> | undefined;
   for (const action of reply.uiActions) {
     if (action.type === 'proposeScenarioEdit') draft = action;
-    else others.push(action);
+    else if (isPublicAction(action)) others.push(action);
+    else {
+      ctx.deps.logger.log('info', 'helper_delegation.dropped', {
+        requestId: ctx.requestId,
+        correlationId: ctx.correlationId,
+        projectId,
+        step: action.type,
+        failureCategory: 'DELEGATION_DISABLED',
+      });
+    }
   }
   const rest = {
     sessionId: reply.sessionId,

@@ -1,0 +1,20 @@
+{
+  "projectId": "prj-demo",
+  "sessionId": "session-0123456789abcdef",
+  "idempotencyKey": "idem-helper-zone-context",
+  "message": "Which trip lines start or end at this zone?",
+  "locale": "en-US",
+  "areaId": "area-demo",
+  "zoneSetRevisionId": "zones-demo001",
+  "context": {
+    "selectedEdgeIds": [],
+    "selectedJunctionIds": [],
+    "selectedTransitRouteIds": [],
+    "selectedDesireLines": [
+      {
+        "originZoneId": "zone-centro",
+        "destinationZoneId": "zone-centro"
+      }
+    ]
+  }
+}

@@ -14,6 +14,9 @@
 //     key (a metric, an email) is rejected as an undeclared property.
 //   Property H6: a message parses exactly when it has 1 to MAX_HELPER_MESSAGE_LENGTH
 //     characters, and every bounded list rejects one item over its bound.
+//   Property H7 (DC-58): a request that selects a zone or a Desire_Line parses with a zone
+//     set and is rejected at /zoneSetRevisionId without one; dropping the DC-58 fields
+//     leaves a request that still parses.
 //
 // Validates: DC-49 (AI Helper chat and memory contracts)
 import { readFileSync, readdirSync } from 'node:fs';
@@ -331,6 +334,113 @@ describe('HelperChatRequest signals and map focus (DC-53)', () => {
     }
   });
 });
+describe('HelperChatRequest selected zones and Desire_Lines (DC-58)', () => {
+  const LINE = { originZoneId: 'zone-centro', destinationZoneId: 'zone-otay' };
+  const withZones = (extra: Record<string, unknown>, zoneSetRevisionId?: string) => ({
+    ...REQUEST,
+    ...(zoneSetRevisionId === undefined ? {} : { zoneSetRevisionId }),
+    context: { ...EMPTY_CONTEXT, ...extra },
+  });
+  it('accepts selected zones and Desire_Lines with a zone set', () => {
+    const doc = withZones(
+      { selectedZoneIds: ['zone-centro'], selectedDesireLines: [LINE] },
+      'zones-demo001',
+    );
+    expect(fieldPairs('HelperChatRequest', doc)).toEqual([]);
+    expect(fieldPairs('HelperChatContext', doc.context)).toEqual([]);
+  });
+  it('is backward compatible: no zone fields, or empty ones, still parse', () => {
+    expect(fieldPairs('HelperChatRequest', REQUEST)).toEqual([]);
+    expect(
+      fieldPairs('HelperChatRequest', withZones({ selectedZoneIds: [], selectedDesireLines: [] })),
+    ).toEqual([]);
+  });
+  it('rejects a selected zone or Desire_Line without a zone set', () => {
+    for (const extra of [{ selectedZoneIds: ['zone-centro'] }, { selectedDesireLines: [LINE] }]) {
+      expect(fieldPairs('HelperChatRequest', withZones(extra))).toEqual([
+        ['/zoneSetRevisionId', 'INVARIANT_VIOLATED'],
+      ]);
+    }
+  });
+  it('does not need a network revision for zones alone', () => {
+    const doc = withZones({ selectedZoneIds: ['zone-centro'] }, 'zones-demo001');
+    expect('networkRevisionId' in doc).toBe(false);
+    expect(fieldPairs('HelperChatRequest', doc)).toEqual([]);
+  });
+  it.each([
+    [
+      { selectedDesireLines: [{ ...LINE, destinationZoneId: 'zone-centro' }] },
+      '/context/selectedDesireLines/0',
+      'INVARIANT_VIOLATED',
+    ],
+    [
+      { selectedDesireLines: [{ ...LINE, vehiclesPerHour: 120 }] },
+      '/context/selectedDesireLines/0/vehiclesPerHour',
+      'UNDECLARED_PROPERTY',
+    ],
+    [
+      { selectedDesireLines: [{ originZoneId: 'zone-centro' }] },
+      '/context/selectedDesireLines/0/destinationZoneId',
+      'REQUIRED',
+    ],
+    [
+      { selectedDesireLines: ['zone-centro%00zone-otay'] },
+      '/context/selectedDesireLines/0',
+      'INVALID_TYPE',
+    ],
+    [{ selectedZoneIds: ['zone centro'] }, '/context/selectedZoneIds/0', 'INVALID_FORMAT'],
+    [{ selectedZoneIds: ['z'.repeat(129)] }, '/context/selectedZoneIds/0', 'TOO_LONG'],
+  ])('rejects %j at %s', (extra, path, code) => {
+    // A SUMO ID over 128 characters also fails the length-bounded pattern, so only the path
+    // set is exact and the documented code must be among the codes at it.
+    const pairs = fieldPairs('HelperChatRequest', withZones(extra, 'zones-demo001'));
+    expect(new Set(pairs.map(([p]) => p))).toEqual(new Set([path]));
+    expect(pairs).toContainEqual([path, code]);
+  });
+  it('rejects a zoneSetRevisionId without the zones- prefix', () => {
+    expect(
+      fieldPairs('HelperChatRequest', withZones({ selectedZoneIds: ['z1'] }, 'zoneset-001')),
+    ).toEqual([['/zoneSetRevisionId', 'INVALID_FORMAT']]);
+  });
+  it('bounds both lists at MAX_HELPER_ID_LIST', () => {
+    const zones = (n: number): string[] => Array.from({ length: n }, (_, i) => `zone-${String(i)}`);
+    const lines = (n: number) => zones(n).map((originZoneId) => ({ ...LINE, originZoneId }));
+    expect(
+      fieldPairs(
+        'HelperChatRequest',
+        withZones(
+          {
+            selectedZoneIds: zones(MAX_HELPER_ID_LIST),
+            selectedDesireLines: lines(MAX_HELPER_ID_LIST),
+          },
+          'zones-demo001',
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      fieldPairs(
+        'HelperChatRequest',
+        withZones({ selectedZoneIds: zones(MAX_HELPER_ID_LIST + 1) }, 'zones-demo001'),
+      ),
+    ).toEqual([['/context/selectedZoneIds', 'TOO_MANY_ITEMS']]);
+    expect(
+      fieldPairs(
+        'HelperChatRequest',
+        withZones({ selectedDesireLines: lines(MAX_HELPER_ID_LIST + 1) }, 'zones-demo001'),
+      ),
+    ).toEqual([['/context/selectedDesireLines', 'TOO_MANY_ITEMS']]);
+  });
+  it('reports a same-zone Desire_Line at the pair on a bare context', () => {
+    const context = {
+      ...EMPTY_CONTEXT,
+      selectedDesireLines: [LINE, { ...LINE, originZoneId: 'zone-otay' }],
+    };
+    expect(fieldPairs('HelperChatContext', context)).toEqual([
+      ['/selectedDesireLines/1', 'INVARIANT_VIOLATED'],
+    ]);
+  });
+});
+
 describe('HelperChatRequest playback context (DC-52)', () => {
   const PLAYBACK = {
     mode: 'REPLAY',
@@ -695,6 +805,29 @@ describe('Helper properties', () => {
           expect(pairs).toEqual([]);
         }
         expect(fieldPairs('HelperChatRequest', request)).toEqual([]);
+      }),
+    );
+  });
+
+  it('Property H7: a selected zone or Desire_Line needs a zone set', () => {
+    // Validates: DC-58 (zone IDs are scoped to a zone set; absent lists need nothing)
+    fc.assert(
+      fc.property(helperChatRequestArbitrary, (request) => {
+        const needsZoneSet =
+          (request.context.selectedZoneIds?.length ?? 0) > 0 ||
+          (request.context.selectedDesireLines?.length ?? 0) > 0;
+        const pairs = fieldPairs('HelperChatRequest', omit(request, 'zoneSetRevisionId'));
+        if (needsZoneSet) {
+          expect(pairs).toEqual([['/zoneSetRevisionId', 'INVARIANT_VIOLATED']]);
+        } else {
+          expect(pairs).toEqual([]);
+        }
+        const stripped = {
+          ...request,
+          context: omit(omit(request.context, 'selectedZoneIds'), 'selectedDesireLines'),
+        };
+        // Dropping every DC-58 field leaves the pre-DC-58 request, which still parses.
+        expect(fieldPairs('HelperChatRequest', omit(stripped, 'zoneSetRevisionId'))).toEqual([]);
       }),
     );
   });

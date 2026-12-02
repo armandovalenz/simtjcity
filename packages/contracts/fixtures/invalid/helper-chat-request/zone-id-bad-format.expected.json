@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/context/selectedZoneIds/0"
+  ],
+  "fieldCodes": {
+    "/context/selectedZoneIds/0": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

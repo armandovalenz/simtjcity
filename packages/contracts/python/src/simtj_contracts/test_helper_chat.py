@@ -429,3 +429,121 @@ def test_traffic_signal_citation_sources(source: str, ok: bool) -> None:
     }
     pairs = _pairs("HelperChatResponse", {**RESPONSE, "citations": [citation]})
     assert pairs == (set() if ok else {("/citations/0/source", "INVALID_ENUM")})
+
+
+# --- DC-58: selected zones and Desire_Lines --------------------------------------------
+
+LINE: dict[str, str] = {"originZoneId": "zone-centro", "destinationZoneId": "zone-otay"}
+
+
+def _with_zones(extra: dict[str, Any], zone_set: bool = False) -> dict[str, Any]:
+    doc: dict[str, Any] = {**REQUEST, "context": {**EMPTY_CONTEXT, **extra}}
+    if zone_set:
+        doc["zoneSetRevisionId"] = "zones-demo001"
+    return doc
+
+
+def test_zone_and_desire_line_selection_parses_with_a_zone_set() -> None:
+    doc = _with_zones({"selectedZoneIds": ["zone-centro"], "selectedDesireLines": [LINE]}, True)
+    assert _pairs("HelperChatRequest", doc) == set()
+    assert _pairs("HelperChatContext", doc["context"]) == set()
+
+
+def test_requests_without_the_zone_fields_parse_unchanged() -> None:
+    assert _pairs("HelperChatRequest", REQUEST) == set()
+    empty = _with_zones({"selectedZoneIds": [], "selectedDesireLines": []})
+    assert _pairs("HelperChatRequest", empty) == set()
+
+
+@pytest.mark.parametrize(
+    "extra", [{"selectedZoneIds": ["zone-centro"]}, {"selectedDesireLines": [LINE]}]
+)
+def test_zone_or_desire_line_without_zone_set_is_an_invariant_violation(
+    extra: dict[str, Any],
+) -> None:
+    assert _pairs("HelperChatRequest", _with_zones(extra)) == {
+        ("/zoneSetRevisionId", "INVARIANT_VIOLATED")
+    }
+
+
+@pytest.mark.parametrize(
+    ("extra", "path", "code"),
+    [
+        (
+            {"selectedDesireLines": [{**LINE, "destinationZoneId": "zone-centro"}]},
+            "/context/selectedDesireLines/0",
+            "INVARIANT_VIOLATED",
+        ),
+        (
+            {"selectedDesireLines": [{**LINE, "vehiclesPerHour": 120}]},
+            "/context/selectedDesireLines/0/vehiclesPerHour",
+            "UNDECLARED_PROPERTY",
+        ),
+        (
+            {"selectedDesireLines": [{"originZoneId": "zone-centro"}]},
+            "/context/selectedDesireLines/0/destinationZoneId",
+            "REQUIRED",
+        ),
+        (
+            {"selectedZoneIds": [f"zone-{i}" for i in range(51)]},
+            "/context/selectedZoneIds",
+            "TOO_MANY_ITEMS",
+        ),
+        (
+            {"selectedDesireLines": [{**LINE, "originZoneId": f"z{i}"} for i in range(51)]},
+            "/context/selectedDesireLines",
+            "TOO_MANY_ITEMS",
+        ),
+        ({"selectedZoneIds": ["zone centro"]}, "/context/selectedZoneIds/0", "INVALID_FORMAT"),
+        ({"selectedZoneIds": ["z" * 129]}, "/context/selectedZoneIds/0", "TOO_LONG"),
+    ],
+)
+def test_zone_selection_rejections(extra: dict[str, Any], path: str, code: str) -> None:
+    assert (path, code) in _pairs("HelperChatRequest", _with_zones(extra, True))
+
+
+def test_bounds_are_inclusive_at_max_helper_id_list() -> None:
+    zones = [f"zone-{i}" for i in range(50)]
+    lines = [{**LINE, "originZoneId": f"z{i}"} for i in range(50)]
+    doc = _with_zones({"selectedZoneIds": zones, "selectedDesireLines": lines}, True)
+    assert _pairs("HelperChatRequest", doc) == set()
+
+
+def test_same_zone_desire_line_is_at_the_pair_on_a_bare_context() -> None:
+    context = {
+        **EMPTY_CONTEXT,
+        "selectedDesireLines": [LINE, {**LINE, "originZoneId": "zone-otay"}],
+    }
+    assert _pairs("HelperChatContext", context) == {
+        ("/selectedDesireLines/1", "INVARIANT_VIOLATED")
+    }
+
+
+_ZONES = st.sampled_from(["zone-centro", "zone-otay", "zone-gw-north-1"])
+
+
+@given(
+    zones=st.one_of(st.none(), st.lists(_ZONES, max_size=3)),
+    lines=st.one_of(
+        st.none(),
+        st.lists(st.tuples(_ZONES, _ZONES).filter(lambda pair: pair[0] != pair[1]), max_size=3),
+    ),
+    with_zone_set=st.booleans(),
+)
+def test_property_h7_zone_selection_needs_a_zone_set(
+    zones: list[str] | None, lines: list[tuple[str, str]] | None, with_zone_set: bool
+) -> None:
+    """Property H7 (Validates: DC-58): a selected zone or Desire_Line needs a zone set, and an
+    absent or empty list needs nothing."""
+    extra: dict[str, Any] = {}
+    if zones is not None:
+        extra["selectedZoneIds"] = zones
+    if lines is not None:
+        extra["selectedDesireLines"] = [
+            {"originZoneId": o, "destinationZoneId": d} for o, d in lines
+        ]
+    needs = bool(zones) or bool(lines)
+    expected = (
+        {("/zoneSetRevisionId", "INVARIANT_VIOLATED")} if needs and not with_zone_set else set()
+    )
+    assert _pairs("HelperChatRequest", _with_zones(extra, with_zone_set)) == expected

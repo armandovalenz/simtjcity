@@ -1,9 +1,9 @@
 {
   "caseId": "mixed-es-mx",
   "modelId": "scripted",
-  "promptVersion": "evaluation-system@1+4275ce7300a0",
-  "recordedAt": "2026-11-12T06:49:22.000Z",
-  "toolSetVersion": "6ae891405cf4cf22",
+  "promptVersion": "evaluation-system@1+afde4ddd8214",
+  "recordedAt": "2026-11-30T21:58:22.000Z",
+  "toolSetVersion": "bb2445c3d9fa21b9",
   "turns": [
     {
       "events": [
@@ -96,7 +96,7 @@
           }
         }
       ],
-      "requestHash": "48f817f4037e95ba61de2c60931614d11f4686f6edf0273e67b47515fe36bf7a",
+      "requestHash": "b26e7c601237ae9d7f1af4108025e400448140573116d1ed3bc57316382db848",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 20,
@@ -143,7 +143,7 @@
           }
         }
       ],
-      "requestHash": "628e793e9b60c82046cb9c02ffb0b7c182bbcc6e90445ae786d8d1533ac28228",
+      "requestHash": "19efd3632fe3c5ef4aa2d925dc250127362e3bcc6e5d54897d726616fda6dba9",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 50,

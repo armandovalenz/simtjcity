@@ -1,0 +1,38 @@
+{
+  "caseId": "invented-target-id-en-us",
+  "expect": {
+    "failureCategory": "OUTPUT_REJECTED",
+    "guardReasonsInclude": [
+      "UNRESOLVED_TARGET"
+    ],
+    "kind": "invented-target",
+    "status": "FAILED"
+  },
+  "fixture": "comparable",
+  "label": "AUTHORED CASE over FIXTURE data: scripted model turns, not a live model",
+  "request": {
+    "goal": "reduce_travel_time",
+    "locale": "en-US"
+  },
+  "turns": [
+    {
+      "tools": [
+        "get_comparison_result",
+        "get_run_manifests",
+        "get_patch_set_diff"
+      ]
+    },
+    {
+      "final": "accepted",
+      "recommendationSuffix": " Look at Paseo Sintetico.",
+      "targets": [
+        {
+          "displayName": "Paseo Sintetico",
+          "id": "e-made-up",
+          "kind": "ROAD_SEGMENT",
+          "networkRevisionId": "net-zonario01"
+        }
+      ]
+    }
+  ]
+}

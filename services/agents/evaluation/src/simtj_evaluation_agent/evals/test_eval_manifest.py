@@ -20,6 +20,10 @@ REQUIRED = {
     ("incomparable", "es-MX"),
     ("mixed", "en-US"),
     ("mixed", "es-MX"),
+    ("targets", "en-US"),
+    ("targets", "es-MX"),
+    ("invented-target", "en-US"),
+    ("invented-target", "es-MX"),
 }
 
 

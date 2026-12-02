@@ -50,6 +50,9 @@ class ToolLedger(BaseModel):
     calls: list[LedgerCall] = Field(default_factory=list)
     values: set[Decimal] = Field(default_factory=set)
     manifest_digests: dict[str, str] = Field(default_factory=dict)
+    # The places ``get_patch_set_diff`` offered (kind, id, networkRevisionId, name, cross
+    # streets), written by tool code only: the only targets a report may name (UNRESOLVED_TARGET).
+    places: list[dict[str, Any]] = Field(default_factory=list)
 
     def record_result(self, tool: str, payload: Mapping[str, Any], truncated: bool = False) -> None:
         serialized = canonical_json(payload)
@@ -62,6 +65,9 @@ class ToolLedger(BaseModel):
             )
         )
         _walk_numbers(payload, self.values)
+        if tool == "get_patch_set_diff":
+            for candidate in payload.get("candidates", []):
+                self.places.extend(candidate.get("places", []))
         if tool == "get_run_manifests":
             for summary in payload.get("runs", []):
                 digest = hashlib.sha256(canonical_json(summary).encode("utf-8")).hexdigest()

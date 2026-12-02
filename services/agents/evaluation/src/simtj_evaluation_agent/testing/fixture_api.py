@@ -144,7 +144,51 @@ class FixtureApi:
             return self._answer(
                 request, project_id, "project.view", self._presign_patch_set(segments[5])
             )
+        if segments[:1] == ["projects"] and segments[2:3] == ["scenarios"] and len(segments) == 4:
+            scenario = self._scenario(segments[3])
+            if scenario is None or segments[1] != project_id:
+                return self._error("NOT_FOUND", 404, request)
+            return self._answer(request, project_id, "project.view", scenario)
+        if segments[:1] == ["projects"] and segments[2:3] == ["areas"] and len(segments) == 8:
+            revision = self._synthetic_roads()["networkRevisionId"]
+            if segments[1] != project_id or segments[4:6] != ["revisions", revision]:
+                return self._error("NOT_FOUND", 404, request)
+            if segments[6:] != ["artifacts", "roads"]:
+                return self._error("NOT_FOUND", 404, request)
+            return self._answer(request, project_id, "project.view", self._presign_roads(revision))
         return self._error("NOT_FOUND", 404, request)
+
+    def _synthetic_roads(self) -> dict[str, Any]:
+        """The SYNTHETIC ``roads.geojson`` of the case (FAKE): see ``testing/roads_fixture.py``."""
+        from simtj_evaluation_agent.testing.roads_fixture import synthetic_roads
+
+        base = self.case["comparison"]["provenance"][0]["networkRevisionId"]
+        return self.case.get("roads") or synthetic_roads(base)
+
+    def _scenario(self, scenario_id: str) -> dict[str, Any] | None:
+        """A SYNTHETIC ``Scenario`` for a scenario of the comparison's provenance (FAKE)."""
+        provenance = self.case["comparison"]["provenance"]
+        found = next((e for e in provenance if e["scenarioId"] == scenario_id), None)
+        if found is None:
+            return None
+        return {
+            "schemaVersion": "1.0.0",
+            "scenarioId": scenario_id,
+            "projectId": self.case["comparison"]["projectId"],
+            "areaId": "area-zonario01",
+            "networkRevisionId": found["networkRevisionId"],
+            "name": "Synthetic scenario",
+            "headVersionId": "v000002",
+            "createdBy": "11111111-2222-3333-4444-555555555555",
+            "createdAt": "2026-10-30T20:00:00.000Z",
+        }
+
+    def _presign_roads(self, revision: str) -> dict[str, Any]:
+        return {
+            "role": "roads",
+            "url": f"https://{self.s3_host}/roads/{revision}.json?X-Amz-Signature=FAKE",
+            "expiresAt": "2026-10-31T12:15:00Z",
+        }
 
     def _answer(
         self, request: httpx.Request, project_id: str, permission: str, body: Any
@@ -197,6 +241,11 @@ class FixtureApi:
             manifest = run.get("manifest")
             if manifest and manifest["metricsKey"] == key:
                 return httpx.Response(200, content=run["metrics"].encode("utf-8"))
+        roads = re.fullmatch(r"roads/(.+)\.json", key)
+        if roads and roads.group(1) == self._synthetic_roads()["networkRevisionId"]:
+            import json
+
+            return httpx.Response(200, content=json.dumps(self._synthetic_roads()).encode())
         match = re.fullmatch(r"patch-sets/(.+)\.json", key)
         if match and match.group(1) in self.case["patchSets"]:
             import json

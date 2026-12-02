@@ -404,11 +404,17 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
 
   const onSwitch = (group: SceneSwitchKey, on: boolean): void => {
     setSwitches((s) => ({ ...s, [group]: on }));
-    // Buildings are a map layer owned by SceneLayers: it follows the switch through `onSwitchesChange`.
-    if (group !== 'buildings') handle?.setGroupVisible(group, on);
+    // Buildings and bridges are map layers owned by SceneLayers: they follow the switch through
+    // `onSwitchesChange`.
+    if (group !== 'buildings' && group !== 'bridges') handle?.setGroupVisible(group, on);
     announce(
       t(on ? 'playback.scene.layerShown' : 'playback.scene.layerHidden', {
-        layer: group === 'buildings' ? ot('ui.scene.switchBuildings') : t(SWITCH_LABEL[group]),
+        layer:
+          group === 'buildings'
+            ? ot('ui.scene.switchBuildings')
+            : group === 'bridges'
+              ? ot('ui.scene.switchBridges')
+              : t(SWITCH_LABEL[group]),
       }),
     );
   };
@@ -418,7 +424,7 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   const noSignals = mode === 'NO_SIGNALS' || mode === 'ABSENT';
   // Without a ground scene (no geometry artifact) the Buildings switch is still useful.
   const buildingsOnly = p.buildingsAvailable !== false;
-  const onlyKeys = hasScene ? undefined : (['buildings'] as const);
+  const onlyKeys = hasScene ? undefined : (['buildings', 'bridges'] as const);
   const switchesDisabled = { signals: noSignals, buildings: p.buildingsAvailable === false };
   const editorLink = editorHref(p.projectId, run);
   const slots = p.slots;

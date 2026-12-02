@@ -33,6 +33,7 @@ import {
 } from '@simtj/playback';
 import { chooseCongestionAnchor, type CongestionMap } from './congestion-layer';
 import type { FlowBuffers } from './congestion-flow-data';
+import type { BridgeHeightField } from '../bridges/bridge-match';
 import { LAYER_IDS } from './layer-ids';
 import { tolerateRemovedMap } from './map-removed';
 import { createPlacement, lngLatToLocal, type LngLat } from './placement';
@@ -112,6 +113,8 @@ export interface CongestionFlowOptions {
   reducedMotion: () => boolean;
   /** Terrain sampler for the ribbon heights; `null` while the terrain is off. */
   elevation?: () => ElevationSampler | null;
+  /** Bridge decks: ribbons of edges on a deck follow its height (visual only). */
+  bridges?: () => BridgeHeightField;
   onError: (e: unknown) => void;
 }
 
@@ -147,6 +150,7 @@ export function createCongestionFlowLayer(o: CongestionFlowOptions): CongestionF
   const heights = new Float32Array(b.vertexCount);
   let terrainOn = false;
   let heightsDirty = false;
+  let bridgeVersion = 0;
   let mapRef: MlMap | null = null;
   let canvasRef: HTMLCanvasElement | null = null;
   let renderer: WebGLRenderer | null = null;
@@ -166,11 +170,20 @@ export function createCongestionFlowLayer(o: CongestionFlowOptions): CongestionF
 
   /** Scene metres for every vertex: east, north from the placement, up from the terrain heights. */
   function fillPositions(target: Float32Array): void {
+    const field = o.bridges?.() ?? null;
+    bridgeVersion = field?.version ?? 0;
+    const lifted = field !== null && field.edgeIds.size > 0 ? field : null;
     for (let i = 0; i < b.vertexCount; i += 1) {
+      const ground = heights[i] as number;
+      const edgeId = lifted === null ? undefined : b.edgeIds[b.edgeOfVertex[i] as number];
+      const z =
+        lifted !== null && edgeId !== undefined && lifted.edgeIds.has(edgeId)
+          ? lifted.zOnEdge(edgeId, b.uv[2 * i] as number, ground)
+          : ground;
       lngLatToLocal(
         placement,
         [b.lngLat[2 * i] as number, b.lngLat[2 * i + 1] as number],
-        heights[i] as number,
+        z,
         scratch,
       );
       target[3 * i] = scratch[0] as number;
@@ -294,7 +307,7 @@ export function createCongestionFlowLayer(o: CongestionFlowOptions): CongestionF
     },
     prerender(): void {
       try {
-        if (heightsDirty) resampleHeights();
+        if (heightsDirty || (o.bridges?.().version ?? 0) !== bridgeVersion) resampleHeights();
       } catch (e) {
         report(e);
       }

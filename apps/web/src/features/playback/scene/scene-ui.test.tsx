@@ -46,12 +46,19 @@ const quiet: SceneNotesModel = {
 };
 
 describe('SceneControls', () => {
-  it('has four labeled switches, on by default, reachable by keyboard (17.2)', () => {
+  it('has five labeled switches, on by default, reachable by keyboard (17.2)', () => {
     const onChange = vi.fn();
     renderIn('en-US', <SceneControls switches={DEFAULT_SWITCHES} onChange={onChange} />);
     const switches = screen.getAllByRole('switch');
-    expect(switches.map((s) => (s as HTMLInputElement).checked)).toEqual([true, true, true, true]);
+    expect(switches.map((s) => (s as HTMLInputElement).checked)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(screen.getByRole('switch', { name: 'Buildings' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Bridges and overpasses' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Lanes and markings' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Direction arrows' })).toBeTruthy();
     const signals = screen.getByRole('switch', { name: 'Traffic signals' });
@@ -62,6 +69,8 @@ describe('SceneControls', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('switch', { name: 'Buildings' }));
     expect(onChange).toHaveBeenLastCalledWith('buildings', false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Bridges and overpasses' }));
+    expect(onChange).toHaveBeenLastCalledWith('bridges', false);
   });
   it('lists only the requested switches', () => {
     renderIn(
@@ -82,6 +91,7 @@ describe('SceneControls', () => {
     );
     expect(screen.getByRole('switch', { name: 'Carriles y marcas' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Edificios' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Puentes y pasos elevados' })).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('switch', { name: 'Semáforos' }).disabled).toBe(true);
   });
 });

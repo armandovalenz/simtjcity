@@ -69,6 +69,7 @@ import {
   type LngLat,
   type Placement,
 } from './placement';
+import type { BridgeHeightField } from '../bridges/bridge-match';
 import { LAYER_IDS } from './layer-ids';
 
 /** Samples of the smoothed visual heading over `HEADING_SMOOTH_WINDOW_SECONDS` (21.21). */
@@ -133,6 +134,8 @@ export interface VehicleLayerOptions {
   onModelsState?: (state: ModelsState) => void;
   /** Reduced_Motion, read on every frame: the selection ring does not pulse (27.6). */
   reducedMotion?: () => boolean;
+  /** Bridge decks: lifts a vehicle on a bridge edge to the deck (visual only). */
+  bridges?: () => BridgeHeightField;
 }
 
 /** The vehicle the user selected, and whether the camera follows it (27.2). */
@@ -486,6 +489,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     const positions = visible.map((s): LngLat => [s.lon, s.lat]);
     const sampler: ElevationSampler = o.elevation() ?? (() => undefined);
     const placed = placeHeights(sampler, TERRAIN_EXAGGERATION, terrainOn, positions);
+    const bridges = o.bridges?.() ?? null;
     const heights = resolveBaseHeights(
       placed,
       visible.map((s) => s.vehicleId),
@@ -508,7 +512,9 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         const k = draw.used;
         draw.used += 1;
         const lngLat = positions[index] as LngLat;
-        lngLatToLocal(placement, lngLat, heights[index] as number, scratchLocal);
+        const base = heights[index] as number;
+        const z = bridges === null ? base : bridges.zAt(lngLat, state.headingDeg, base);
+        lngLatToLocal(placement, lngLat, z, scratchLocal);
         const s = scaleAt(placement, lngLat);
         offsetToFrontBumper(scratchLocal, state.headingDeg, lengthMeters * s);
         const half =
@@ -684,7 +690,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     prerender(): void {
       try {
         const t = o.clock.snapshot().timeSeconds;
-        const key = `${String(t)}|${String(windowVersion)}|${String(terrainOn)}|${String(shownLimit)}|${String(smoothHeadingOn)}`;
+        const key = `${String(t)}|${String(windowVersion)}|${String(terrainOn)}|${String(shownLimit)}|${String(smoothHeadingOn)}|${String(o.bridges?.().version ?? 0)}`;
         if (!dirty && key === lastKey) return;
         lastKey = key;
         dirty = false;

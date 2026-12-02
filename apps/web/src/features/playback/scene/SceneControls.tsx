@@ -4,8 +4,9 @@ import type { ReactElement } from 'react';
 import { Icon, useT, type IconName, type MessageKey } from '../../../shared';
 import { useOverlayT } from '../ui/overlay-catalog';
 import type { SceneGroup } from './scene-layers';
-/** A switch of the Scene layers list: the three ground groups plus the 3D buildings (a map layer, not a scene group). */
-export type SceneSwitchKey = SceneGroup | 'buildings';
+/** A switch of the Scene layers list: the three ground groups plus the 3D buildings and the bridge
+ *  decks (map layers, not scene groups). */
+export type SceneSwitchKey = SceneGroup | 'buildings' | 'bridges';
 export type SceneSwitches = Readonly<Record<SceneSwitchKey, boolean>>;
 /** All on: the 3D buildings are shown by default when the style has building footprints. */
 export const DEFAULT_SWITCHES: SceneSwitches = {
@@ -13,6 +14,7 @@ export const DEFAULT_SWITCHES: SceneSwitches = {
   arrows: true,
   signals: true,
   buildings: true,
+  bridges: true,
 };
 
 const LABEL: Readonly<Record<SceneGroup, MessageKey>> = {
@@ -21,12 +23,19 @@ const LABEL: Readonly<Record<SceneGroup, MessageKey>> = {
   signals: 'playback.scene.switchSignals',
 };
 
-const SWITCH_ORDER: readonly SceneSwitchKey[] = ['lanes', 'arrows', 'signals', 'buildings'];
+const SWITCH_ORDER: readonly SceneSwitchKey[] = [
+  'lanes',
+  'arrows',
+  'signals',
+  'buildings',
+  'bridges',
+];
 const ICON: Readonly<Record<SceneSwitchKey, IconName>> = {
   lanes: 'layers',
   arrows: 'arrow-right',
   signals: 'traffic-light',
   buildings: 'home',
+  bridges: 'route',
 };
 export interface SceneControlsProps {
   switches: SceneSwitches;
@@ -49,7 +58,11 @@ export function SceneControls({
   const t = useT();
   const ot = useOverlayT();
   const labelOf = (group: SceneSwitchKey): string =>
-    group === 'buildings' ? ot('ui.scene.switchBuildings') : t(LABEL[group]);
+    group === 'buildings'
+      ? ot('ui.scene.switchBuildings')
+      : group === 'bridges'
+        ? ot('ui.scene.switchBridges')
+        : t(LABEL[group]);
   return (
     <fieldset
       className={

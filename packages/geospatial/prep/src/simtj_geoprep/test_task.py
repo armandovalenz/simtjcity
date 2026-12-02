@@ -446,3 +446,125 @@ def test_a_failed_sidewalks_build_leaves_the_revision_ready_without_the_role(
         env.blob.objects[keys["boundary"].replace("boundary.geojson", "manifest.json")]
     )
     assert "sidewalks" not in [a["role"] for a in manifest["artifacts"]]
+
+
+# ---- remote fixture (S3 prefix + pinned SHA256SUMS) --------------------------------------------
+
+REMOTE = "fixtures/tijuana-playas-otay/2026-12-01/"
+
+
+def _publish_fixture(env: Env, prefix: str = REMOTE) -> str:
+    """Copy the local fixture into the fake bucket under ``prefix``; return the SHA256SUMS pin."""
+    for path in env.fixture.iterdir():
+        env.blob.objects[prefix + path.name] = path.read_bytes()
+    return hashlib.sha256((env.fixture / "SHA256SUMS").read_bytes()).hexdigest()
+
+
+def _run_remote(env: Env, pin: str, prefix: str = REMOTE) -> task.PrepOutcome:
+    job = PrepJob(
+        PROJECT,
+        AREA,
+        "corr-1",
+        INPUT_KEY,
+        env.fixture.parent / "no-such-baked-fixture",  # proves the baked copy is not read
+        env.work,
+        fixture_s3_prefix=prefix,
+        fixture_sums_sha256=pin,
+    )
+    return prepare_network(
+        job,
+        PrepPorts(env.blob, env.db, env.params),
+        ConversionSettings().without_quality_gates(),
+        StepClock(),
+        limits_prefix=LIMITS,
+    )
+
+
+def test_remote_fixture_happy_path_is_ready_without_the_baked_copy(env: Env) -> None:
+    outcome = _run_remote(env, _publish_fixture(env))
+    assert (outcome.outcome, outcome.exit_code) == ("READY", 0)
+    assert env.item["status"] == "READY"
+
+
+def test_remote_fixture_with_a_wrong_pin_is_a_checksum_mismatch(env: Env) -> None:
+    _publish_fixture(env)
+    assert_failed(env, _run_remote(env, "0" * 64), "SOURCE_CHECKSUM_MISMATCH")
+
+
+def test_remote_fixture_with_a_swapped_source_is_a_checksum_mismatch(env: Env) -> None:
+    pin = _publish_fixture(env)
+    env.blob.objects[REMOTE + "source.osm.xml.gz"] = gzip.compress(b"<osm/>", mtime=0)
+    assert_failed(env, _run_remote(env, pin), "SOURCE_CHECKSUM_MISMATCH")
+
+
+def test_remote_fixture_with_a_missing_object_is_source_unavailable(env: Env) -> None:
+    pin = _publish_fixture(env)
+    del env.blob.objects[REMOTE + "source.osm.xml.gz"]
+    assert_failed(env, _run_remote(env, pin), "SOURCE_UNAVAILABLE")
+
+
+def test_remote_fixture_with_a_missing_sums_object_is_source_unavailable(env: Env) -> None:
+    pin = _publish_fixture(env)
+    del env.blob.objects[REMOTE + "SHA256SUMS"]
+    assert_failed(env, _run_remote(env, pin), "SOURCE_UNAVAILABLE")
+
+
+@pytest.mark.parametrize("name", ["../escape.txt", "/etc/passwd", "a/../../escape.txt"])
+def test_remote_fixture_refuses_names_that_leave_the_directory(
+    env: Env, tmp_path: Path, name: str
+) -> None:
+    sums = f"{'a' * 64}  {name}\n".encode()
+    env.blob.objects[REMOTE + "SHA256SUMS"] = sums
+    env.blob.objects[REMOTE + name.lstrip("/")] = b"x"
+    with pytest.raises(task.PrepFailure) as raised:
+        task.fetch_fixture(env.blob, REMOTE, hashlib.sha256(sums).hexdigest(), tmp_path / "dest")
+    assert raised.value.code == "SOURCE_UNAVAILABLE"
+    assert not (tmp_path / "escape.txt").exists()
+    assert not (tmp_path / "dest").exists()  # nothing written before the names were checked
+
+
+@pytest.mark.parametrize("prefix", ["", "/abs/", "no-trailing-slash", "a/../b/", "a b/"])
+def test_remote_fixture_refuses_a_bad_prefix(env: Env, tmp_path: Path, prefix: str) -> None:
+    with pytest.raises(task.PrepFailure) as raised:
+        task.fetch_fixture(env.blob, prefix, "0" * 64, tmp_path / "dest")
+    assert raised.value.code == "SOURCE_UNAVAILABLE"
+
+
+def test_main_reads_the_remote_fixture_environment(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        task, "ConversionSettings", lambda: ConversionSettings().without_quality_gates()
+    )
+    pin = _publish_fixture(env)
+    environ = {
+        "PROJECT_ID": PROJECT,
+        "CORRELATION_ID": "corr-1",
+        "JOB_ID": AREA,
+        "INPUT_KEY": INPUT_KEY,
+        "SIMTJ_FIXTURE_DIR": str(env.fixture.parent / "no-such-baked-fixture"),
+        "SIMTJ_FIXTURE_S3_PREFIX": REMOTE,
+        "SIMTJ_FIXTURE_SUMS_SHA256": pin,
+        "LIMITS_PARAMETER_PREFIX": LIMITS,
+    }
+    ports = PrepPorts(env.blob, env.db, env.params)
+    assert main(environ, ports=ports, clock=StepClock(), work_dir=env.work) == 0
+    assert env.item["status"] == "READY"
+
+
+@pytest.mark.parametrize("missing", ["SIMTJ_FIXTURE_S3_PREFIX", "SIMTJ_FIXTURE_SUMS_SHA256"])
+def test_main_with_half_of_the_remote_fixture_configuration_exits_2(env: Env, missing: str) -> None:
+    environ = {
+        "PROJECT_ID": PROJECT,
+        "CORRELATION_ID": "corr-1",
+        "JOB_ID": AREA,
+        "INPUT_KEY": INPUT_KEY,
+        "SIMTJ_FIXTURE_DIR": str(env.fixture),
+        "SIMTJ_FIXTURE_S3_PREFIX": REMOTE,
+        "SIMTJ_FIXTURE_SUMS_SHA256": "0" * 64,
+        "LIMITS_PARAMETER_PREFIX": LIMITS,
+    }
+    del environ[missing]
+    ports = PrepPorts(env.blob, env.db, env.params)
+    assert main(environ, ports=ports, clock=StepClock(), work_dir=env.work) == 2
+    assert env.item["status"] == "PENDING"  # nothing was claimed

@@ -1556,6 +1556,86 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason:
       'Read the proposal artifact, the network id index and roads, and the source-version patch set.',
   },
+  // `helper` Spín delegation gateway and Recommendation records (IR-049). IAM cannot narrow the
+  // sort key, so the code alone limits the Recommendation writes to RECOMMENDATION# and RECSRC#.
+  {
+    component: 'helper',
+    actions: ['lambda:InvokeFunction'],
+    resources: [
+      { kind: 'function', id: 'planning-api' },
+      { kind: 'function', id: 'evaluation-api' },
+    ],
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason:
+      'Invoke the planning and evaluation request Lambdas as the caller (delegation gateway).',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.get],
+    resources: [table('simulations')],
+    conditions: leadingKeys('RUN#*'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason: 'GetItem of the RUN# manifest item the delegation gateway reads.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.query],
+    resources: [table('simulations', 'GSI1')],
+    conditions: leadingKeys('SCENARIO#*'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason: 'Query the scenario run listing on GSI1 for the delegation gateway.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.get],
+    resources: [table('projects')],
+    conditions: leadingKeys('COMPARISON#*'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason: 'GetItem of the COMPARISON# META item the delegation gateway reads.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.query],
+    resources: [table('projects', 'GSI1')],
+    // The gateway only reads the comparison list partition (GSI1PK PROJECT#<id>#COMPARISONS).
+    conditions: leadingKeys('PROJECT#*#COMPARISONS'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason: 'Query the project comparison listing on GSI1 for the delegation gateway.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.query],
+    resources: [table('projects')],
+    conditions: leadingKeys('PROJECT#*', 'EVALKEY#*'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason: 'Query the Recommendation list and the EVALKEY# report list for the gateway.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.put],
+    resources: [table('projects')],
+    conditions: leadingKeys('PROJECT#*'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason:
+      'PutItem inside the TransactWriteItems that creates a Recommendation and its RECSRC# item.',
+  },
+  {
+    component: 'helper',
+    actions: [DDB.del],
+    resources: [table('projects')],
+    conditions: leadingKeys('PROJECT#*'),
+    requestingSpec: 'spin-agent-delegation',
+    requestId: 'IR-049',
+    reason:
+      'DeleteItem of a Recommendation and its RECSRC# item. Reads reuse the IR-048 GetItem grant.',
+  },
   {
     component: 'planning-api',
     actions: [DDB.get, DDB.query, DDB.put, DDB.update],

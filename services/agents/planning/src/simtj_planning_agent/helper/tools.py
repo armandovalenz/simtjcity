@@ -11,7 +11,8 @@ code (no MCP, no tool loading):
 - ``find_streets``         street and roundabout names of the network revision (``focus_reads.py``)
 - ``get_transit_catalog``  transit routes (and their stops) of the bound network revision
 - ``highlight_transit_routes``  asks the UI to highlight routes that exist in the catalog
-- ``lookup_sumo_term``     the static SUMO glossary
+- ``lookup_sumo_term``     the static SUMO glossary and, for a term it lacks, passages of the SUMO
+                           knowledge base (``knowledge.py``)
 - ``get_scenario``, ``get_scenario_version``, ``get_demand_revision``, ``get_zone_set``,
   ``list_runs``, ``get_run_results``: scenario configuration and run results
   (``scenario_reads.py``)
@@ -45,6 +46,7 @@ from simtj_planning_agent.helper.focus_reads import (
 )
 from simtj_planning_agent.helper.geometry import edge_geometry_facts
 from simtj_planning_agent.helper.glossary import known_terms, lookup_term
+from simtj_planning_agent.helper.knowledge import search as search_knowledge
 from simtj_planning_agent.helper.proposal import (
     OPERATION_TYPES,
     PROPOSE_TOOL_NAME,
@@ -83,6 +85,20 @@ from simtj_planning_agent.tools.shaping import canonical_edge_id, pair_twins
 from simtj_planning_agent.tools.simtj_client import SimtjReadClient
 
 MAX_IDS_PER_CALL: Final = 20
+# Shown with the passages of a glossary miss. It says what they are, not what to do: the system
+# prompt owns the rules. ``frame`` tells whether a passage describes SUMO or SimTJ City.
+_REFERENCE_NOTE: Final = {
+    "en-US": (
+        "The glossary has no entry. These passages are reference text about SUMO and SimTJ City. "
+        "They explain concepts and hold no facts about this project. Each passage's frame says "
+        "whether it describes SUMO in general or SimTJ City."
+    ),
+    "es-MX": (
+        "El glosario no tiene una entrada. Estos pasajes son texto de referencia sobre SUMO y "
+        "SimTJ City. Explican conceptos y no contienen datos de este proyecto. El frame de cada "
+        "pasaje indica si describe SUMO en general o SimTJ City."
+    ),
+}
 MAX_STOPS_PER_ROUTE: Final = 25
 FEATURE_ID: Final = re.compile(r"[!-.0-~]{1,128}")
 NO_NETWORK_REVISION: Final = {"available": False, "reason": "NO_NETWORK_REVISION"}
@@ -512,9 +528,19 @@ class HelperToolset:
         if not isinstance(term, str) or not term.strip() or len(term) > 64:
             raise _ToolError(dict(_INVALID))
         found = lookup_term(term, self.scope.locale)
-        if found is None:
-            return {"found": False, "knownTerms": list(known_terms())}
-        return {"found": True, **found}
+        if found is not None:
+            return {"found": True, **found}
+        missing: dict[str, Any] = {"found": False, "knownTerms": list(known_terms())}
+        passages = search_knowledge(term, self.scope.locale)
+        if passages:  # no match means the exact answer a glossary miss always gave
+            missing["reference"] = {
+                "note": _REFERENCE_NOTE.get(self.scope.locale, _REFERENCE_NOTE["en-US"]),
+                "passages": [
+                    {"source": p.source, "frame": p.frame, "heading": p.heading, "text": p.text}
+                    for p in passages
+                ],
+            }
+        return missing
 
     def _propose(self, args: Mapping[str, Any]) -> dict[str, Any]:
         ctx = self.proposal

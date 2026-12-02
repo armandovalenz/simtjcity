@@ -2,7 +2,7 @@
 
 Reference knowledge for **Spín**, the AI Helper of SimTJ City (the helper mode of the planning product agent). It explains how SUMO works and how SimTJ City builds on it, in **en-US** and **es-MX**.
 
-Status: **draft for review**. Nothing in this folder is loaded by code yet. No Python, prompt, contract or infrastructure file was changed. Wiring the files into Spín (for example as retrieval content or as part of the `lookup_sumo_term` tool) is a separate task for `planning-agent` after the content is approved.
+Status: **merged, and used by Spín through `lookup_sumo_term`** (see "How Spín uses these files"). The Helper system prompt and the tool descriptions are unchanged.
 
 ## The most important rule
 
@@ -37,12 +37,21 @@ Each file exists in `en-US/` and `es-MX/` with the same name and the same struct
 
 When the shipped UI catalog and a spec use different words, these files use the shipped UI wording and say so.
 
-## Wiring notes for planning-agent (not done in this PR)
+## How Spín uses these files
 
-- One language is about 10,000 words (59 KB in en-US, 67 KB in es-MX). The Spín system prompt is about 2,900 words. Do not append all files to the system prompt. Load by topic (for example retrieval per file or per `##` section), and load the `00-sumo-vs-simtj-city.md` rules and trap table whenever a question uses a word listed there.
-- Load only the file set of the request locale (`en-US` or `es-MX`).
-- These files are trusted reference text. They hold no facts about a user's project. Any fact about a project must come from a tool result.
-- `lookup_sumo_term` returns short glossary entries from `helper/glossary.py`. These files do not replace it. Any new glossary term should be added there, in both languages, by `planning-agent`.
+`helper/knowledge.py` indexes the topic files `00` to `06` of the request locale. `07`, this README, `SOURCES.md` and `VERIFIED_AGAINST_SUMO_1.28.0.md` are not indexed.
+
+- **Only on a glossary miss.** `lookup_sumo_term` answers from the short glossary first, exactly as before. When the glossary has no entry and the knowledge base has a match, the result also carries `reference`: a note and up to four short passages (at most 380 characters each), each with its source file, its frame (`SUMO`, `SimTJ City` or `both`) and its heading. With no match the result is the old `found: false` answer.
+- **Why passages, not files.** Tool results are neutralized to 400 characters per string, and a result may not exceed 32 KB. Whole sections would be cut mid-sentence.
+- **Same trust rules as any tool result.** Passages arrive inside the `simtj-data` block, as data. Numbers in a passage (for example the 300 s default teleport timeout) become numbers the reply may quote, like any tool number. Fixture counts were removed from the files for that reason.
+- **What does not travel through the tool.** The answering rules in `00` (keep the two frames apart) and `07` are not tool output and are not in the system prompt. Changing the prompt changes `PROMPT_VERSION`, and every recorded eval then needs a live re-record, which only a human may run. See "Follow-up".
+- **Shipping.** The Dockerfile copies this folder into the package data directory (`simtj_planning_agent/data/knowledge/sumo`), like `banned-wording.json`. In a repository checkout the loader reads this folder directly.
+- **Ranking.** Deterministic keyword match with accent folding, inverse-document-frequency weights and a coverage rule (a passage must hold at least three quarters of the query words, or sit under a heading that holds them all). A query with no match returns nothing, never a guess.
+
+## Follow-up (needs a human)
+
+- Add one rule to `helper-system.v1.md`: when `lookup_sumo_term` returns `reference`, explain from it, say whether a passage describes SUMO or SimTJ City, and never present reference text as a fact about the user's project. This changes `PROMPT_VERSION`, so the recordings under `evals/helper/recordings/` must be re-recorded with `evals/record.py --live`, which needs AWS credentials and `SIMTJ_LIVE_AGENT_TESTS=1`.
+- Check with the live model that it uses `reference` when `found` is `false`. Prompt rule 5 says to report missing data when a tool finds nothing, and a model may follow it literally. No test here can show that.
 
 ## Decisions taken
 

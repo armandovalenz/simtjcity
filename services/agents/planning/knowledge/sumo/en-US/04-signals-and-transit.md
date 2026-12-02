@@ -49,7 +49,7 @@ The real city's signals may differ from the generated ones. Say a signal program
 
 ### [SUMO] Joined signals
 
-OSM cannot say that nearby junctions share a signal. `--tls.join` makes one controller for them, so one traffic light can cover several intersections. **[SimTJ City]** In the Zona Río fixture network, 63 signalized intersections are controlled by 40 traffic lights for this reason. Say "traffic light" for the controller and "intersection" for the place.
+OSM cannot say that nearby junctions share a signal. `--tls.join` makes one controller for them, so one traffic light can cover several intersections. **[SimTJ City]** In the Zona Río test network, this is why there are fewer traffic lights than signalized intersections. Do not quote counts for the user's network from this file; read them from `get_signal_programs`. Say "traffic light" for the controller and "intersection" for the place.
 
 ### [SimTJ City] Signal edits
 

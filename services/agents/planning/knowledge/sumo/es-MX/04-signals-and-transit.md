@@ -49,7 +49,7 @@ Los semáforos reales de la ciudad pueden ser distintos de los generados. Di que
 
 ### [SUMO] Semáforos unidos
 
-OSM no puede decir que intersecciones cercanas comparten un semáforo. `--tls.join` crea un solo controlador para ellas, de modo que un semáforo puede abarcar varias intersecciones. **[SimTJ City]** En la red de la muestra de Zona Río, 63 intersecciones con semáforo son controladas por 40 semáforos por esta razón. Di "semáforo" para el controlador e "intersección" para el lugar.
+OSM no puede decir que intersecciones cercanas comparten un semáforo. `--tls.join` crea un solo controlador para ellas, de modo que un semáforo puede abarcar varias intersecciones. **[SimTJ City]** En la red de prueba de Zona Río, por eso hay menos semáforos que intersecciones con semáforo. No cites cifras de la red del usuario desde este archivo; léelas con `get_signal_programs`. Di "semáforo" para el controlador e "intersección" para el lugar.
 
 ### [SimTJ City] Ediciones de semáforos
 

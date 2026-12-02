@@ -10,6 +10,7 @@
 !services/agents/planning/pyproject.toml
 !services/agents/planning/README.md
 !services/agents/planning/src/**
+!services/agents/planning/knowledge/sumo/**
 !services/agents/evaluation/pyproject.toml
 !packages/demand/pyproject.toml
 !containers/sumo-runner/pyproject.toml

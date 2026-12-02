@@ -12,7 +12,10 @@ import {
   type HelperMemoryClearRequest,
   type HelperMemoryListRequest,
 } from '@simtj/contracts';
+import { LambdaClient } from '@aws-sdk/client-lambda';
+import { DbRecommendationStore } from '../adapters/aws/recommendation-store.js';
 import { AgentCoreHelperAgent } from '../adapters/aws/helper-agent.js';
+import { AwsHelperDelegationGateway, AwsRouteInvoker } from '../adapters/aws/helper-delegation.js';
 import { createAgentCoreRuntimeClient } from '../adapters/aws/agentcore-client.js';
 import { requireEnv } from '../adapters/aws/index.js';
 import {
@@ -23,15 +26,24 @@ import {
   chatRuntimeSessionId,
   memoryRuntimeSessionId,
 } from '../domain/helper-chat.js';
+import { startHelperDelegation, type HelperDelegationAction } from '../domain/helper-delegation.js';
+import { delegationFailureMessage } from '../domain/helper-delegation-messages.js';
 import { persistHelperProposal } from '../domain/helper-proposals.js';
 import { proposalFailureMessage } from '../domain/helper-proposal-messages.js';
 import { enginePatchSetValidator, type PatchSetValidator } from '../domain/patch-set-validation.js';
 import { readIdempotencyKey } from '../http/body.js';
+import {
+  makeRecommendationRoutes,
+  productionRecommendationOptions,
+} from '../routes/recommendations.js';
 import { createDispatcher } from '../http/dispatch.js';
 import { DomainError } from '../http/errors.js';
 import { route, type RequestContext } from '../http/pipeline.js';
 import { createHelperComponentDeps } from '../runtime/deps.js';
 import { HelperAgentError, type HelperAgent, type HelperAgentCall } from '../ports/helper-agent.js';
+import type { Db } from '../ports/db.js';
+import type { HelperDelegationGateway } from '../ports/helper-delegation.js';
+import type { RecommendationStore } from '../ports/recommendations.js';
 
 /** Route keys follow the DC-49 contract header (`…/ai/helper/…`). One place to change. */
 export const HELPER_CHAT_ROUTE = 'POST /projects/{projectId}/ai/helper/chat';
@@ -101,6 +113,55 @@ async function callAgent<T>(
   }
 }
 
+/**
+ * Delegation settings of the chat route (spin-agent-delegation). With `enabled` false, which
+ * is the default, a delegation request from the agent is dropped and nothing is started. With
+ * it true and no gateway (neither `gateway` nor one from `createGateway`), the request is
+ * refused as unavailable.
+ */
+export interface HelperDelegationConfig {
+  readonly enabled: () => boolean;
+  readonly gateway?: HelperDelegationGateway;
+  /** Builds the gateway over the request's `Db`; used when `gateway` is absent. */
+  readonly createGateway?: (db: Db) => HelperDelegationGateway | undefined;
+  /** The stored recommendations a plan may start from; without it that request is unavailable. */
+  readonly recommendationStore?: (db: Db) => RecommendationStore;
+}
+
+let routeInvoker: AwsRouteInvoker | undefined;
+/**
+ * The production gateway: reads through `db` and starts planning and evaluation requests by
+ * invoking their existing request Lambdas. It needs `PLANNING_API_FUNCTION` and
+ * `EVALUATION_API_FUNCTION`; without both there is no gateway and chat answers
+ * `DELEGATION_UNAVAILABLE`.
+ */
+export function awsGatewayFromEnv(
+  db: Db,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): HelperDelegationGateway | undefined {
+  const planningApiFunction = env['PLANNING_API_FUNCTION'];
+  const evaluationApiFunction = env['EVALUATION_API_FUNCTION'];
+  if (!planningApiFunction || !evaluationApiFunction) return undefined;
+  routeInvoker ??= new AwsRouteInvoker(new LambdaClient({}));
+  return new AwsHelperDelegationGateway({
+    db,
+    routes: routeInvoker,
+    planningApiFunction,
+    evaluationApiFunction,
+  });
+}
+
+/** The environment flag, read on each request. Anything but the string `true` is off. */
+export const delegationEnabledFromEnv = (
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean => env['SPIN_DELEGATION_ENABLED'] === 'true';
+
+const DEFAULT_DELEGATION: HelperDelegationConfig = {
+  enabled: () => delegationEnabledFromEnv(),
+  createGateway: (db) => awsGatewayFromEnv(db),
+  recommendationStore: (db) => new DbRecommendationStore(db),
+};
+
 /** `failureCategory` of a refused proposal in the log line: the key without its prefix. */
 const refusalCategory = (failure: string): string =>
   failure === 'PROPOSAL_RATE_LIMITED' ? 'RATE_LIMITED' : failure.replace(/^PROPOSAL_/, '');
@@ -125,30 +186,25 @@ function isPublicAction(action: AgentUiAction): action is Exclude<AgentUiAction,
  * Turns the agent's reply into the public reply (17.5, 17.9 to 17.13, 17.52, 17.60). A
  * `proposeScenarioEdit` draft is stored and replaced by exactly one `reviewScenarioProposal`
  * card, or dropped and replaced by a fixed message; the browser never sees the draft.
- * Spín delegation (spin-agent-delegation) is not implemented here yet, so a
- * `delegateToPlanning` or `delegateToEvaluation` request is dropped and logged, never
- * forwarded: it is an instruction to the API, not a public UI action.
+ * A `delegateToPlanning` or `delegateToEvaluation` request is an instruction to the API, never
+ * forwarded: with `SPIN_DELEGATION_ENABLED` on and no draft in the turn it starts one planning
+ * or evaluation request (spin-agent-delegation); otherwise it is dropped and logged by type.
  */
 async function publicReply(
   ctx: RequestContext<HelperChatRequest, unknown, ProjectPath>,
   reply: HelperAgentChatResponse,
   validator: PatchSetValidator,
+  delegationConfig: HelperDelegationConfig,
 ): Promise<HelperChatResponse> {
   const { projectId } = ctx.path;
   const others: HelperChatResponse['uiActions'] = [];
   let draft: Extract<AgentUiAction, { type: 'proposeScenarioEdit' }> | undefined;
+  let delegationRequest: HelperDelegationAction | undefined;
   for (const action of reply.uiActions) {
     if (action.type === 'proposeScenarioEdit') draft = action;
     else if (isPublicAction(action)) others.push(action);
-    else {
-      ctx.deps.logger.log('info', 'helper_delegation.dropped', {
-        requestId: ctx.requestId,
-        correlationId: ctx.correlationId,
-        projectId,
-        step: action.type,
-        failureCategory: 'DELEGATION_DISABLED',
-      });
-    }
+    // The public reply has no delegation request member: it is executed below, or dropped.
+    else delegationRequest = action;
   }
   const rest = {
     sessionId: reply.sessionId,
@@ -158,6 +214,22 @@ async function publicReply(
     correlationId: reply.correlationId,
     ...(reply.usage === undefined ? {} : { usage: reply.usage }),
   };
+  // One delegation per turn, and never next to a scenario edit draft: the draft wins and
+  // the delegation request is dropped, so one turn starts at most one thing. With the flag
+  // off the request is dropped too, which is the behaviour before delegation existed.
+  if (delegationRequest !== undefined) {
+    const enabled = delegationConfig.enabled();
+    if (draft === undefined && enabled) {
+      return delegate(ctx, rest, others, delegationRequest, delegationConfig);
+    }
+    ctx.deps.logger.log('info', 'helper_delegation.dropped', {
+      requestId: ctx.requestId,
+      correlationId: ctx.correlationId,
+      projectId,
+      step: delegationRequest.type,
+      failureCategory: enabled ? 'DRAFT_PRESENT' : 'DELEGATION_DISABLED',
+    });
+  }
   if (draft === undefined) return { ...rest, uiActions: others };
   const fields = {
     requestId: ctx.requestId,
@@ -206,10 +278,69 @@ async function publicReply(
   };
 }
 
+type PublicReplyBase = Omit<HelperChatResponse, 'uiActions' | 'delegation'>;
+
+/**
+ * Executes the agent's delegation request and builds the public reply: a `showDelegation`
+ * action plus the `delegation` object, or the fixed refusal message and no card.
+ */
+async function delegate(
+  ctx: RequestContext<HelperChatRequest, unknown, ProjectPath>,
+  rest: PublicReplyBase,
+  others: HelperChatResponse['uiActions'],
+  action: HelperDelegationAction,
+  config: HelperDelegationConfig,
+): Promise<HelperChatResponse> {
+  const refused = (
+    failure: Parameters<typeof delegationFailureMessage>[1],
+  ): HelperChatResponse => ({
+    ...rest,
+    reply: delegationFailureMessage(ctx.body.locale, failure),
+    citations: [],
+    uiActions: others,
+  });
+  const gateway = config.gateway ?? config.createGateway?.(ctx.deps.db);
+  if (gateway === undefined) {
+    ctx.deps.logger.log('warn', 'helper_delegation.failed', {
+      requestId: ctx.requestId,
+      correlationId: ctx.correlationId,
+      projectId: ctx.path.projectId,
+      delegationTarget: action.type === 'delegateToPlanning' ? 'planning' : 'evaluation',
+      failureCategory: 'UNAVAILABLE',
+    });
+    return refused('DELEGATION_UNAVAILABLE');
+  }
+  const outcome = await startHelperDelegation(
+    {
+      db: ctx.deps.db,
+      params: ctx.deps.params,
+      clock: ctx.deps.clock,
+      logger: ctx.deps.logger,
+      gateway,
+      ...(config.recommendationStore === undefined
+        ? {}
+        : { recommendations: config.recommendationStore(ctx.deps.db) }),
+    },
+    {
+      projectId: ctx.path.projectId,
+      sub: ctx.caller.sub,
+      role: ctx.caller.role,
+      request: ctx.body,
+      action,
+      correlationId: ctx.correlationId,
+      requestId: ctx.requestId,
+      accessToken: bearerToken(ctx.headers),
+    },
+  );
+  if (outcome.kind === 'REFUSED') return refused(outcome.failure);
+  return { ...rest, uiActions: [...others, outcome.action], delegation: outcome.delegation };
+}
+
 /** `POST …/ai/helper/chat`: one user turn. The agent's reply is validated before it returns. */
 export function makeHelperChatRoute(
   agent: HelperAgent,
   validator: PatchSetValidator = enginePatchSetValidator,
+  delegation: HelperDelegationConfig = DEFAULT_DELEGATION,
 ) {
   return route<HelperChatRequest, undefined, ProjectPath>(
     {
@@ -232,7 +363,7 @@ export function makeHelperChatRoute(
           sessionId: body.sessionId,
         }),
       );
-      return { status: 200, body: await publicReply(ctx, agentReply, validator) };
+      return { status: 200, body: await publicReply(ctx, agentReply, validator, delegation) };
     },
   );
 }
@@ -319,17 +450,24 @@ const lazyAgent: HelperAgent = {
   listMemory: (call, request) => (cached ??= createHelperAgentFromEnv()).listMemory(call, request),
   clearMemory: (call, request) =>
     (cached ??= createHelperAgentFromEnv()).clearMemory(call, request),
+  writeMemory: (call, request) =>
+    (cached ??= createHelperAgentFromEnv()).writeMemory(call, request),
 };
 
 export const helperChatRoute = makeHelperChatRoute(lazyAgent);
 export const helperMemoryListRoute = makeHelperMemoryListRoute(lazyAgent);
 export const helperMemoryClearRoute = makeHelperMemoryClearRoute(lazyAgent);
 
+export const recommendationRoutes = makeRecommendationRoutes(
+  productionRecommendationOptions((db) => awsGatewayFromEnv(db), lazyAgent),
+);
+
 export const handler = createDispatcher(
   {
     [HELPER_CHAT_ROUTE]: helperChatRoute,
     [HELPER_MEMORY_LIST_ROUTE]: helperMemoryListRoute,
     [HELPER_MEMORY_CLEAR_ROUTE]: helperMemoryClearRoute,
+    ...recommendationRoutes,
   },
   createHelperComponentDeps,
 );

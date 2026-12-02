@@ -13,6 +13,7 @@ export * from './cognito.js';
 export * from './db.js';
 export * from './faults.js';
 export * from './helper-agent.js';
+export * from './helper-delegation.js';
 export * from './ids.js';
 export * from './invoker.js';
 export * from './jobs.js';

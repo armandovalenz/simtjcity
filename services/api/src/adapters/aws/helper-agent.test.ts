@@ -120,3 +120,25 @@ describe('AgentCoreHelperAgent', () => {
     expect(await kindOf(agent.chat(CALL, {} as never))).toBe('TIMEOUT');
   });
 });
+
+describe('AgentCoreHelperAgent.writeMemory', () => {
+  it('sends helper.memory.write with the kind and text, and the token as a header only', async () => {
+    let seen: AgentRuntimeInvocation | undefined;
+    const agent = agentWith((i) => {
+      seen = i;
+      return Promise.resolve(enc({ ok: true }));
+    });
+    await agent.writeMemory(CALL, {
+      kind: 'DELEGATION_RECOMMENDATION',
+      text: 'Recommendation rec-1',
+    });
+    const payload = JSON.parse(new TextDecoder().decode(seen?.payload)) as Record<string, unknown>;
+    expect(payload['operation']).toBe('helper.memory.write');
+    expect(payload['request']).toEqual({
+      kind: 'DELEGATION_RECOMMENDATION',
+      text: 'Recommendation rec-1',
+    });
+    expect(JSON.stringify(payload)).not.toContain('tok-1');
+    expect(seen?.headers).toEqual({ [AGENT_TOKEN_HEADER]: 'tok-1' });
+  });
+});

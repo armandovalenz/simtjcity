@@ -8,6 +8,7 @@ import {
   type HelperAgent,
   type HelperAgentCall,
   type HelperAgentFailure,
+  type HelperMemoryWriteRequest,
 } from '../../ports/helper-agent.js';
 
 /** The allowlisted runtime header that carries the caller's access token (planning IR-015e). */
@@ -19,6 +20,7 @@ export const HELPER_OPERATIONS = {
   chat: 'helper.chat',
   listMemory: 'helper.memory.list',
   clearMemory: 'helper.memory.clear',
+  writeMemory: 'helper.memory.write',
 } as const;
 
 export interface AgentRuntimeInvocation {
@@ -68,6 +70,10 @@ export class AgentCoreHelperAgent implements HelperAgent {
   }
   clearMemory(call: HelperAgentCall, request: HelperMemoryClearRequest): Promise<unknown> {
     return this.send(HELPER_OPERATIONS.clearMemory, call, request);
+  }
+
+  writeMemory(call: HelperAgentCall, request: HelperMemoryWriteRequest): Promise<unknown> {
+    return this.send(HELPER_OPERATIONS.writeMemory, call, request);
   }
 
   private async send(operation: string, call: HelperAgentCall, request: object): Promise<unknown> {

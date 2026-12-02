@@ -62,7 +62,7 @@ const CANCELLED_CONDITION = 'ConditionalCheckFailed';
 const ENTRY_POINTER = 0;
 const ENTRY_COUNTER = 1;
 /** The counter item lives two days, as the Requirement 9 counter does. */
-const COUNTER_TTL_SECONDS = 2 * 86_400;
+export const COUNTER_TTL_SECONDS = 2 * 86_400;
 
 export interface HelperProposalDeps {
   readonly db: Db;

@@ -52,6 +52,16 @@ export interface HelperAgentCall {
 }
 
 /**
+ * A memory entry the Helper_API asks the agent to store for the caller (spin-agent-
+ * delegation 4a.2). Only the recommendation index kind is writable this way, and only the
+ * Helper_API sends it, after it has stored the durable record.
+ */
+export interface HelperMemoryWriteRequest {
+  readonly kind: 'DELEGATION_RECOMMENDATION';
+  readonly text: string;
+}
+
+/**
  * The planning product agent's Helper operations (DC-49). Each method returns the agent's
  * parsed JSON, unvalidated: the API validates it against the response Contract.
  */
@@ -59,4 +69,5 @@ export interface HelperAgent {
   chat(call: HelperAgentCall, request: HelperChatRequest): Promise<unknown>;
   listMemory(call: HelperAgentCall, request: HelperMemoryListRequest): Promise<unknown>;
   clearMemory(call: HelperAgentCall, request: HelperMemoryClearRequest): Promise<unknown>;
+  writeMemory(call: HelperAgentCall, request: HelperMemoryWriteRequest): Promise<unknown>;
 }

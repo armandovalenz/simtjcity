@@ -91,6 +91,11 @@ const ROUTE_TABLE: readonly Expected[] = [
   row('helper', `POST ${P}/ai/helper/chat`, HELPER_PERMISSION, true),
   row('helper', `GET ${P}/ai/helper/memory`, HELPER_PERMISSION),
   row('helper', `POST ${P}/ai/helper/memory/clear`, HELPER_PERMISSION, true),
+  row('helper', `GET ${P}/ai/recommendations`, 'evaluation.view'),
+  row('helper', `GET ${P}/ai/recommendations/{recommendationId}`, 'evaluation.view'),
+  row('helper', `DELETE ${P}/ai/recommendations/{recommendationId}`, 'evaluation.view'),
+  row('helper', `PUT ${P}/ai/planning-requests/{requestId}/recommendation`, 'evaluation.view'),
+  row('helper', `PUT ${P}/ai/evaluation-requests/{requestId}/recommendation`, 'evaluation.view'),
   row('allowlist-admin', 'GET /admin/users', 'admin.users.manage'),
   row('allowlist-admin', 'POST /admin/users', 'admin.users.manage', true),
   row('allowlist-admin', 'PUT /admin/users/{userSub}/role', 'admin.users.manage'),
@@ -183,8 +188,16 @@ describe('route registry (design Route table)', () => {
 
   it('requires helper.use on the three Helper routes (DC-50)', () => {
     expect(HELPER_PERMISSION).toBe('helper.use');
-    const perms = routes.filter((r) => r.component === 'helper').map((r) => r.perm);
+    const perms = routes
+      .filter((r) => r.component === 'helper' && r.key.includes('/ai/helper/'))
+      .map((r) => r.perm);
     expect(perms).toEqual(['helper.use', 'helper.use', 'helper.use']);
+  });
+  it('requires evaluation.view on the five recommendation routes, which the Helper Lambda serves', () => {
+    const perms = routes
+      .filter((r) => r.component === 'helper' && r.key.includes('recommendation'))
+      .map((r) => r.perm);
+    expect(perms).toEqual(Array<string>(5).fill('evaluation.view'));
   });
   it('requires an Idempotency-Key on every POST and on no other method', () => {
     for (const r of routes) {
@@ -205,7 +218,14 @@ describe('route registry (design Route table)', () => {
 
   it('has no DELETE other than the project and member deletes (4.10, 26.24)', () => {
     const deletes = routes.map((r) => r.key).filter((k) => k.startsWith('DELETE '));
-    expect(deletes.sort()).toEqual([`DELETE ${P}`, `DELETE ${P}/members/{userSub}`].sort());
+    expect(deletes.sort()).toEqual(
+      [
+        `DELETE ${P}`,
+        `DELETE ${P}/members/{userSub}`,
+        // The creator or a project owner deletes a durable Recommendation record.
+        `DELETE ${P}/ai/recommendations/{recommendationId}`,
+      ].sort(),
+    );
     expect(routes.filter((r) => r.key.startsWith('PATCH '))).toEqual([]);
   });
 
@@ -223,6 +243,7 @@ describe('route registry (design Route table)', () => {
       [`GET ${P}/scenarios`]: ['Scenario'],
       [`GET ${S}/versions`]: ['ScenarioVersion'],
       [`GET ${A}/zone-sets`]: ['ZoneSetPointer'],
+      [`GET ${P}/ai/recommendations`]: ['Recommendation'],
       [`POST ${P}/scenarios`]: ['Scenario', 'ScenarioVersion'],
       [`GET ${A}/zone-sets/{zoneSetRevisionId}`]: ['ZoneSetPointer', 'ZoneSetManifest'],
     };

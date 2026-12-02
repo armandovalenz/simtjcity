@@ -22,6 +22,11 @@ export const LOG_MESSAGES = [
   'helper_proposal.refused',
   'helper_proposal.decided',
   'helper_delegation.dropped',
+  'helper_delegation.requested',
+  'helper_delegation.failed',
+  'recommendation.stored',
+  'recommendation.failed',
+  'recommendation.deleted',
 ] as const;
 
 export type LogMessage = (typeof LOG_MESSAGES)[number];
@@ -61,6 +66,15 @@ export interface LogFields {
   /** Helper proposals (17.53): the scenario version a proposal was made for. */
   readonly scenarioVersionId?: string;
   readonly proposalId?: string;
+  /** helper_delegation.* only: the agent a delegation targets (`planning` or `evaluation`). */
+  readonly delegationTarget?: string;
+  /** helper_delegation.requested only: the planning or evaluation request that was created. */
+  readonly delegationRequestId?: string;
+  /** helper_delegation.* only: the scenario stage the server derived. */
+  readonly scenarioStage?: string;
+  /** recommendation.* only: the durable record and the request it came from. */
+  readonly recommendationId?: string;
+  readonly sourceRequestId?: string;
   readonly candidateId?: string;
   readonly durationMs?: number;
   readonly outcome?: string;

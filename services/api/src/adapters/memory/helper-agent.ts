@@ -7,10 +7,11 @@ import {
   HelperAgentError,
   type HelperAgent,
   type HelperAgentCall,
+  type HelperMemoryWriteRequest,
 } from '../../ports/helper-agent.js';
 
 export interface RecordedHelperCall {
-  readonly operation: 'chat' | 'listMemory' | 'clearMemory';
+  readonly operation: 'chat' | 'listMemory' | 'clearMemory' | 'writeMemory';
   readonly call: HelperAgentCall;
   readonly request: unknown;
 }
@@ -31,6 +32,9 @@ export class FakeHelperAgent implements HelperAgent {
   }
   clearMemory(call: HelperAgentCall, request: HelperMemoryClearRequest): Promise<unknown> {
     return this.record({ operation: 'clearMemory', call, request });
+  }
+  writeMemory(call: HelperAgentCall, request: HelperMemoryWriteRequest): Promise<unknown> {
+    return this.record({ operation: 'writeMemory', call, request });
   }
   private record(rec: RecordedHelperCall): Promise<unknown> {
     this.calls.push(rec);

@@ -31,6 +31,7 @@ import { Icon } from '../icons/Icon';
 import { useOptionalHelperBridge } from './helper-bridge';
 import { useSetHelperDockInset } from './helper-dock';
 import { HelperMemorySection } from './HelperMemorySection';
+import { HelperRecommendationsSection } from './HelperRecommendationsSection';
 import { SpinComposer } from './SpinComposer';
 import { SpinLog, type SpinLogHandle } from './SpinMessages';
 import { SpinLogo } from './SpinLogo';
@@ -305,6 +306,11 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
     setOpen(true);
     requestFocus(item === 'chat' ? 'input' : item);
   };
+  const createScenarioFrom = (recommendationId: string): void => {
+    send(t('helper.recommendations.createMessage', { id: recommendationId }));
+    setView('chat');
+    requestFocus('input');
+  };
   const askQuestion = (question: string): void => {
     send(question);
     setView('chat');
@@ -387,6 +393,13 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
             ) : null}
             {view === 'memory' ? (
               <SpinView id="memory" title={t('helper.memoryToggle')}>
+                <HelperRecommendationsSection
+                  client={client}
+                  projectId={projectId}
+                  bridge={bridge}
+                  busy={chat.pending}
+                  onCreateScenario={createScenarioFrom}
+                />
                 <HelperMemorySection client={client} projectId={projectId} />
               </SpinView>
             ) : null}
@@ -402,6 +415,12 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
                   proposals: chat.proposals,
                   onDecide: chat.decideProposal,
                   onPreview: chat.previewProposal,
+                  delegation: {
+                    client,
+                    projectId,
+                    onCreateScenario: createScenarioFrom,
+                    busy: chat.pending,
+                  },
                 }}
               />
               <div className="px-4">

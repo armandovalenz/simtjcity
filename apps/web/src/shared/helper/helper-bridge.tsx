@@ -9,6 +9,7 @@ import {
   type ErrorCode,
   type HelperMapFocus,
   type HelperPlaybackContext,
+  type RecommendationTarget,
 } from '@simtj/contracts';
 import type { MessageKey } from '../i18n/i18n';
 import type { HelperUiAction } from './helper-endpoints';
@@ -87,6 +88,34 @@ export interface HelperProposalPort {
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * What a feature implements to help the Delegation card (spin-agent-delegation, task 4.1). The card
+ * never imports a feature: the editor registers `showPlaces` (it owns the map) and comparison
+ * registers `resultHref` for evaluation reports. Both members are optional, so a feature registers
+ * only what it can do. Methods must not throw; the card treats a throw as "not available".
+ */
+export interface HelperDelegationPort {
+  /**
+   * Show road segments, intersections or traffic signals on the open map and return how many are
+   * shown. Targets in another network revision than the map's, or unknown to it, are skipped. `0`
+   * means nothing was shown; the card then says so and the chip still shows name and ID.
+   */
+  showPlaces?(places: readonly RecommendationTarget[]): number;
+  /** True while the feature can draw places on a map (an editor is open). Drives chip behavior. */
+  canShowPlaces?(): boolean;
+  /** An in-app path that opens the full result of an evaluation request, or `null` when unknown. */
+  resultHref?(ref: HelperDelegationResultRef): string | null;
+  /** Calls `listener` when `canShowPlaces` may have changed. */
+  subscribe?(listener: () => void): () => void;
+}
+
+/** What `resultHref` gets: the target agent and the ids the card knows. */
+export interface HelperDelegationResultRef {
+  readonly target: 'planning' | 'evaluation';
+  readonly requestId: string;
+  readonly comparisonId?: string | undefined;
+}
+
 /** A message a feature prepares for Spín. The user reads it and sends it; nothing is sent for them. */
 export interface HelperComposeRequest {
   /** Trimmed and cut to `MAX_HELPER_MESSAGE_LENGTH` by the bridge; empty text is ignored. */
@@ -114,6 +143,16 @@ export interface HelperBridge {
   proposalPort(): HelperProposalPort | null;
   /** Fires when a port is registered or dropped, and when the current port's availability may change. */
   subscribeProposalPort(listener: () => void): () => void;
+  /** Registers a delegation port. Several features register; call the result to drop one. */
+  registerDelegationPort(port: HelperDelegationPort): () => void;
+  /** True when a registered port can draw places on a map right now. */
+  canShowPlaces(): boolean;
+  /** Asks the registered ports to show `places` on the map. Returns the largest count any shows. */
+  showPlaces(places: readonly RecommendationTarget[]): number;
+  /** The first path a registered port gives for the result, or `null`. */
+  delegationResultHref(ref: HelperDelegationResultRef): string | null;
+  /** Fires when a delegation port is registered or dropped, or may have changed what it can do. */
+  subscribeDelegationPorts(listener: () => void): () => void;
 }
 
 const FIELDS = [
@@ -148,6 +187,20 @@ export function createHelperBridge(): HelperBridge {
     const current = ports.at(-1);
     if (current !== undefined) portUnsubscribe = current.subscribe(notifyPort);
     notifyPort();
+  };
+  const delegationPorts: HelperDelegationPort[] = [];
+  const delegationListeners = new Set<() => void>();
+  const delegationUnsubscribes = new Map<HelperDelegationPort, () => void>();
+  const notifyDelegation = (): void => {
+    for (const listener of [...delegationListeners]) listener();
+  };
+  // A port is a feature's code: one that throws counts as "cannot".
+  const attempt = <T,>(run: () => T, fallback: T): T => {
+    try {
+      return run();
+    } catch {
+      return fallback;
+    }
   };
   return {
     register(token, value) {
@@ -205,6 +258,46 @@ export function createHelperBridge(): HelperBridge {
       portListeners.add(listener);
       return () => {
         portListeners.delete(listener);
+      };
+    },
+    registerDelegationPort(port) {
+      delegationPorts.push(port);
+      const off = port.subscribe?.(notifyDelegation);
+      if (off !== undefined) delegationUnsubscribes.set(port, off);
+      notifyDelegation();
+      return () => {
+        const at = delegationPorts.lastIndexOf(port);
+        if (at < 0) return;
+        delegationPorts.splice(at, 1);
+        delegationUnsubscribes.get(port)?.();
+        delegationUnsubscribes.delete(port);
+        notifyDelegation();
+      };
+    },
+    canShowPlaces() {
+      return delegationPorts.some((p) => attempt(() => p.canShowPlaces?.() ?? false, false));
+    },
+    showPlaces(places) {
+      let most = 0;
+      for (const port of [...delegationPorts]) {
+        most = Math.max(
+          most,
+          attempt(() => port.showPlaces?.(places) ?? 0, 0),
+        );
+      }
+      return most;
+    },
+    delegationResultHref(ref) {
+      for (const port of [...delegationPorts].reverse()) {
+        const href = attempt(() => port.resultHref?.(ref) ?? null, null);
+        if (href !== null) return href;
+      }
+      return null;
+    },
+    subscribeDelegationPorts(listener) {
+      delegationListeners.add(listener);
+      return () => {
+        delegationListeners.delete(listener);
       };
     },
   };
@@ -301,5 +394,17 @@ export function useHelperProposalPort(port: HelperProposalPort | null): void {
   useEffect(() => {
     if (bridge === null || port === null) return;
     return bridge.registerProposalPort(port);
+  }, [bridge, port]);
+}
+
+/**
+ * Register a delegation port while the component is mounted. `null` registers nothing, and without
+ * a provider nothing happens. Memoize the port: a new object re-registers.
+ */
+export function useHelperDelegationPort(port: HelperDelegationPort | null): void {
+  const bridge = useOptionalHelperBridge();
+  useEffect(() => {
+    if (bridge === null || port === null) return;
+    return bridge.registerDelegationPort(port);
   }, [bridge, port]);
 }

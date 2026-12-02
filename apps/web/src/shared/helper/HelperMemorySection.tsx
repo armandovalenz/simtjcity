@@ -19,9 +19,14 @@ export interface HelperMemorySectionProps {
 
 function kindKey(
   kind: HelperMemoryRecord['kind'],
-): 'helper.memoryKindSummary' | 'helper.memoryKindSemantic' | 'helper.memoryKindPreference' {
+):
+  | 'helper.memoryKindSummary'
+  | 'helper.memoryKindSemantic'
+  | 'helper.memoryKindPreference'
+  | 'helper.memoryKindRecommendation' {
   if (kind === 'summary') return 'helper.memoryKindSummary';
   if (kind === 'semantic') return 'helper.memoryKindSemantic';
+  if (kind === 'DELEGATION_RECOMMENDATION') return 'helper.memoryKindRecommendation';
   return 'helper.memoryKindPreference';
 }
 
@@ -43,6 +48,7 @@ export function HelperMemorySection({ client, projectId }: HelperMemorySectionPr
     <>
       <div id={bodyId}>
         <p className="m-0 mb-2 text-xs text-muted">{t('helper.memoryContextOnly')}</p>
+        <p className="m-0 mb-2 text-xs text-muted">{t('helper.memoryKeepsRecommendations')}</p>
         <p className="m-0 mb-2 text-xs text-muted">
           {t('helper.memoryRetention', { days: String(HELPER_MEMORY_EVENT_EXPIRY_DAYS) })}
         </p>

@@ -272,7 +272,11 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
     key: string,
   ): ApiResult<Res> {
     let data: unknown = null;
-    if (def.response !== null) {
+    if (def.responseSchema !== undefined) {
+      const parsed = def.responseSchema.safeParse(json);
+      if (!parsed.success) return fail(invalidResponse(status, correlationId));
+      data = parsed.data;
+    } else if (def.response !== null) {
       const parsed = parseContract(def.response, json);
       if (!parsed.ok) return fail(invalidResponse(status, correlationId));
       data = parsed.value;

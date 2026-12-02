@@ -1,0 +1,10 @@
+{
+  "kind": "EDGE",
+  "id": "edge-105",
+  "networkRevisionId": "net-osm001",
+  "displayName": "Avenida Revolucion",
+  "crossStreets": [
+    "Calle Sexta",
+    "Calle Septima"
+  ]
+}

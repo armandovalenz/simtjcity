@@ -2013,6 +2013,55 @@ durations (`SET_SIGNAL_PHASE`) on a junction that already had a signal.
   runner: generate a default tlLogic, delete a tlLogic, reroute as needed); `planning-agent`
   (prompt and tool surface may propose the new operations; the candidate must resolve in the
   stated `networkRevisionId`).
+
+### DC-57 — Spín agent delegation and recommendations (spin-agent-delegation, tasks 1.1 to 1.4, 4a.1)
+
+- **Versions.** `PlanningProposal` 1.2.0 (candidate `targets`), `EvaluationReport` 1.1.0
+  (`recommendationTargets`) and the new document Contract `Recommendation` 1.0.0, all additive MINOR
+  under the package rules. The Helper chat views have no `schemaVersion` (DC-9).
+- **`recommendationTargets` beside `recommendation`.** `EvaluationReport.recommendation` is a string,
+  and retyping it would be MAJOR. The places go in a sibling optional array, which also keeps the
+  `Next step to test: ` prefix check on the text unchanged.
+- **`displayName` is optional.** The requirement says an unnamed feature shows its ID and "unnamed
+  road segment" and never an invented name. A required name would force one. The Helper_API still
+  checks a present `displayName` against the network data and that the text mentions it.
+- **`crossStreets` only on `ROAD_SEGMENT`.** An intersection is already named by the streets that
+  meet there, so cross streets would repeat it. `INVARIANT_VIOLATED` at `/crossStreets`.
+- **Planning delegation field is `goal`.** The design sketch says `goalMetric`. The planning request
+  contract takes a `PlanningGoal` (`CreatePlanningRequest.goal`), and `GOAL_METRIC` maps it to the
+  metric, so the action uses `goal` and the API passes it through unchanged. The agent sends no
+  scenario, area or locale: the API takes them from the validated chat request.
+- **Evaluation inputs reuse the one-of rule.** `checkEvaluationInputs` is extracted from
+  `CreateEvaluationRequest` and used by `delegateToEvaluation` and the evaluation `delegation`, so
+  the rule has one definition.
+- **One delegation per turn in the schema.** The agent schema allows at most one of
+  `delegateToPlanning` and `delegateToEvaluation` per reply, and the public schema at most one
+  `showDelegation`. This is requirement 9 made mechanical.
+- **Memory kind only.** The memory entry stays a `HelperMemoryRecord` (`kind` plus bounded text).
+  `DELEGATION_RECOMMENDATION` is the new kind. The durable `Recommendation` record is the authority
+  (requirements 19 to 21), so the entry needs no structured payload in the contract.
+- **Size.** The caps (4 recommendations of 600 characters, 4 targets of at most 100-character names
+  and 2 cross streets) keep a worst-case record, counting 3 bytes per non-ASCII character, under
+  `MAX_METADATA_ITEM_BYTES`. A test asserts it. There is no S3 overflow.
+- **`recommendationId` on `delegateToPlanning` (added with task 4a.4).** Creating a scenario from a
+  stored recommendation must not trust text the model writes, so the action names the record and
+  the Helper_API builds the planning note from the stored text. Without the field the API could not
+  tell a recommendation-based plan from any other and could not reject a stale source. Additive
+  MINOR. It reuses the optional `recommendationId` that `HelperDelegation` already carries, so the
+  card payload of a plan started from a recommendation points at its source record. An evaluation
+  delegation has no such field: it reads runs.
+- **Not in this change.** The three recommendation routes and their request and view schemas
+  (task 4a.1a), the DynamoDB key design (4a.1b) and the `UNRESOLVED_TARGET` guard reason in the
+  evaluation agent (3a.2) follow in their own tasks.
+- **`sourceRequestId` on the proposal (task 4a.4).** Requirement 17 asks for the source request id
+  on the new version. `ScenarioVersion.createdBy` already names the approved `proposalId`, so the
+  smallest change is one optional `PlanningProposal.sourceRequestId`, set by the server from the
+  stored `Recommendation` record, plus the same optional field on `CreatePlanningRequest` so the
+  Helper_API can pass it. `ScenarioVersion` stays unchanged, so no stored version or fixture
+  changes. The field joins `PlanningProposal` `1.2.0`, which is not released, so there is no
+  further version bump. The version change note and `origin` do not exist on `ScenarioVersion`, so
+  nothing existing could carry the id.
+
 ### DC-58 — AI Helper knows the selected zones and trip lines (Desire_Lines) (#308)
 Additive extension of DC-49 and DC-53. The 2D editor can now select zones and trip lines from
 the map (#311), and Spín should receive them as structured context instead of a name in the

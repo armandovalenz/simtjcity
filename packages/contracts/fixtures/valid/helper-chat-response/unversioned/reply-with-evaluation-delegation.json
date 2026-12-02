@@ -1,0 +1,29 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "citations": [],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "reply": "I started an evaluation of the two runs. You can follow it on the card.",
+  "uiActions": [
+    {
+      "type": "highlightTransitRoutes",
+      "routeIds": [
+        "bus-01"
+      ]
+    },
+    {
+      "type": "showDelegation",
+      "target": "evaluation",
+      "requestId": "req-002"
+    }
+  ],
+  "delegation": {
+    "target": "evaluation",
+    "requestId": "req-002",
+    "baselineRunId": "run-001",
+    "comparisonRunIds": [
+      "run-002"
+    ],
+    "goal": "reduce_waiting_time"
+  }
+}

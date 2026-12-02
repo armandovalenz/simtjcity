@@ -1,0 +1,43 @@
+{
+  "sessionId": "session-0123456789abcdef",
+  "citations": [],
+  "disclosure": "AI",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "reply": "Here is the saved evaluation.",
+  "uiActions": [
+    {
+      "type": "showDelegation",
+      "target": "evaluation",
+      "requestId": "req-003"
+    }
+  ],
+  "delegation": {
+    "target": "evaluation",
+    "requestId": "req-003",
+    "comparisonId": "cmp-001",
+    "recommendationId": "rec-001",
+    "recommendations": [
+      {
+        "text": "Next step to test: a longer green phase at Avenida Revolucion y Calle Sexta, then a second lane on Avenida Revolucion.",
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "edge-105",
+            "networkRevisionId": "net-osm001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          },
+          {
+            "kind": "INTERSECTION",
+            "id": "j-12",
+            "networkRevisionId": "net-osm001",
+            "displayName": "Avenida Revolucion y Calle Sexta"
+          }
+        ]
+      }
+    ]
+  }
+}

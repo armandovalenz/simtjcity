@@ -46,6 +46,7 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'SignalStateChunk',
   'TransitStopCatalogManifest',
   'TransitStopCatalogStops',
+  'Recommendation',
 ] as const;
 
 export type DocumentContractName = (typeof DOCUMENT_CONTRACT_NAMES)[number];
@@ -62,6 +63,9 @@ const INITIAL_SCHEMA_VERSION: SemVer = '1.0.0';
  * `NetworkRevisionManifest` 1.1.0 adds the optional `sidewalks` artifact role (DC-46).
  * `ConversionSettings` and `IdMapping` 1.1.0 add the transit stop catalog provenance (DC-48).
  * `PlanningProposal` 1.1.0 adds `origin` and makes `goal` optional for Helper proposals (DC-55).
+ * `PlanningProposal` 1.2.0 adds optional candidate `targets` and optional `sourceRequestId`
+ * (spin-agent-delegation).
+ * `EvaluationReport` 1.1.0 adds optional `recommendationTargets` (spin-agent-delegation).
  * `PatchSet` 1.1.0 adds the `ADD_TRAFFIC_SIGNAL` and `REMOVE_TRAFFIC_SIGNAL` operation types (DC-56).
  */
 const SCHEMA_VERSION_OVERRIDES: Readonly<Partial<Record<DocumentContractName, SemVer>>> =
@@ -69,7 +73,8 @@ const SCHEMA_VERSION_OVERRIDES: Readonly<Partial<Record<DocumentContractName, Se
     NetworkRevisionManifest: '1.1.0',
     ConversionSettings: '1.1.0',
     IdMapping: '1.1.0',
-    PlanningProposal: '1.1.0',
+    PlanningProposal: '1.2.0',
+    EvaluationReport: '1.1.0',
     PatchSet: '1.1.0',
   });
 /** Current reader version per document contract; every contract starts at 1.0.0 (18.1, 18.2). */

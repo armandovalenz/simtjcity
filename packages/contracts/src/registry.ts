@@ -114,6 +114,10 @@ import {
   HelperComputedChangeSchema,
   HelperProposeScenarioEditActionSchema,
   HelperReviewScenarioProposalActionSchema,
+  HelperDelegateToPlanningActionSchema,
+  HelperDelegateToEvaluationActionSchema,
+  HelperShowDelegationActionSchema,
+  HelperDelegationSchema,
   HelperMemoryClearRequestSchema,
   HelperMemoryClearResponseSchema,
   HelperMemoryListRequestSchema,
@@ -121,6 +125,8 @@ import {
   HelperMemoryRecordSchema,
 } from './ai/helper-chat.js';
 import { CandidateDecisionSchema, RejectCandidateRequestSchema } from './ai/proposal-decision.js';
+import { RecommendationItemSchema, RecommendationSchema } from './ai/recommendation.js';
+import { RecommendationTargetSchema } from './ai/recommendation-target.js';
 import {
   ApproveCandidateRequestSchema,
   CreateMembershipRequestSchema,
@@ -734,6 +740,42 @@ export const CONTRACTS = Object.freeze({
     schema: CandidateDecisionSchema,
     kind: 'view',
     currentVersion: null,
+  }),
+  // Spín agent delegation and recommendations, appended last.
+  HelperDelegateToPlanningAction: Object.freeze({
+    schema: HelperDelegateToPlanningActionSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperDelegateToEvaluationAction: Object.freeze({
+    schema: HelperDelegateToEvaluationActionSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperShowDelegationAction: Object.freeze({
+    schema: HelperShowDelegationActionSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  HelperDelegation: Object.freeze({
+    schema: HelperDelegationSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  RecommendationTarget: Object.freeze({
+    schema: RecommendationTargetSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  RecommendationItem: Object.freeze({
+    schema: RecommendationItemSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  Recommendation: Object.freeze({
+    schema: RecommendationSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.Recommendation,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

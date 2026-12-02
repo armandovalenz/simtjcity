@@ -42,3 +42,15 @@ export type ProposalOrigin = (typeof PROPOSAL_ORIGINS)[number];
 /** What a user decided about a Helper proposal candidate (DC-55). */
 export const PROPOSAL_DECISIONS = Object.freeze(['ACCEPTED', 'REJECTED'] as const);
 export type ProposalDecision = (typeof PROPOSAL_DECISIONS)[number];
+
+/**
+ * What a recommendation target points at (spin-agent-delegation, requirement 23). The UI
+ * and the localized text say road segment and intersection (glossary); the wire ids stay
+ * `edgeId`, `junctionId` and `tlsId` of the network revision underneath.
+ */
+export const RECOMMENDATION_TARGET_KINDS = Object.freeze([
+  'ROAD_SEGMENT',
+  'INTERSECTION',
+  'TRAFFIC_SIGNAL',
+] as const);
+export type RecommendationTargetKind = (typeof RECOMMENDATION_TARGET_KINDS)[number];

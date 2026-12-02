@@ -29,6 +29,7 @@ export const ID_PREFIXES = [
   'req',
   'zones',
   'dbuild',
+  'rec',
 ] as const;
 
 export type IdPrefix = (typeof ID_PREFIXES)[number];

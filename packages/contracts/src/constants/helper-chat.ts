@@ -27,6 +27,7 @@ export type HelperActiveTool = (typeof HELPER_ACTIVE_TOOLS)[number];
 export const HELPER_UI_ACTION_TYPES = Object.freeze([
   'highlightTransitRoutes',
   'reviewScenarioProposal',
+  'showDelegation',
 ] as const);
 export type HelperUiActionType = (typeof HELPER_UI_ACTION_TYPES)[number];
 /**
@@ -38,8 +39,32 @@ export type HelperUiActionType = (typeof HELPER_UI_ACTION_TYPES)[number];
 export const HELPER_AGENT_UI_ACTION_TYPES = Object.freeze([
   'highlightTransitRoutes',
   'proposeScenarioEdit',
+  'delegateToPlanning',
+  'delegateToEvaluation',
 ] as const);
 export type HelperAgentUiActionType = (typeof HELPER_AGENT_UI_ACTION_TYPES)[number];
+/**
+ * The agents Spín can hand a subtask to (spin-agent-delegation). `planning` starts a
+ * planning request and `evaluation` an evaluation request, both through the existing
+ * request routes. The same two values name the `sourceAgent` of a stored recommendation.
+ */
+export const HELPER_DELEGATION_TARGETS = Object.freeze(['planning', 'evaluation'] as const);
+export type HelperDelegationTarget = (typeof HELPER_DELEGATION_TARGETS)[number];
+/**
+ * Why the Helper_API did not start a delegation. Keys of fixed localized messages, not
+ * error codes: the chat reply is HTTP 200. `DELEGATION_STAGE_INVALID` is the server-side
+ * stage check, `DELEGATION_UNRESOLVED_TARGET` a recommendation whose place reference does
+ * not resolve in its network revision.
+ */
+export const HELPER_DELEGATION_FAILURES = Object.freeze([
+  'DELEGATION_NOT_ALLOWED',
+  'DELEGATION_INVALID',
+  'DELEGATION_STAGE_INVALID',
+  'DELEGATION_UNRESOLVED_TARGET',
+  'DELEGATION_RATE_LIMITED',
+  'DELEGATION_UNAVAILABLE',
+] as const);
+export type HelperDelegationFailure = (typeof HELPER_DELEGATION_FAILURES)[number];
 /**
  * Why the Helper_API returned a reply without a proposal card (DC-55). These are the
  * keys of the fixed localized messages, not error codes: the chat reply is HTTP 200.
@@ -99,8 +124,17 @@ export const HELPER_SIGNAL_CITATION_SOURCES = Object.freeze([
 export type HelperSignalCitationSource = (typeof HELPER_SIGNAL_CITATION_SOURCES)[number];
 export type HelperCitationType = (typeof HELPER_CITATION_TYPES)[number];
 
-/** The kinds of long-term memory record the Helper keeps per caller and project. */
-export const HELPER_MEMORY_KINDS = Object.freeze(['summary', 'semantic', 'preference'] as const);
+/**
+ * The kinds of long-term memory record the Helper keeps per caller and project.
+ * `DELEGATION_RECOMMENDATION` is a short-lived index entry that points at a durable
+ * `Recommendation` record; the record is the authority.
+ */
+export const HELPER_MEMORY_KINDS = Object.freeze([
+  'summary',
+  'semantic',
+  'preference',
+  'DELEGATION_RECOMMENDATION',
+] as const);
 export type HelperMemoryKind = (typeof HELPER_MEMORY_KINDS)[number];
 
 /** What a memory clear request removes: every record of the caller, or the named ones. */

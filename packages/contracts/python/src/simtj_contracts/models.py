@@ -946,6 +946,32 @@ def _prefixed(
     ]
 
 
+def _target_issues(targets: Sequence[Any], prefix: tuple[str | int, ...]) -> list[RefinementIssue]:
+    """Cross streets only on a road segment, for each ``RecommendationTarget`` under ``prefix``."""
+    issues: list[RefinementIssue] = []
+    for i, target in enumerate(targets):
+        issues.extend(
+            _prefixed(
+                refinements.check_recommendation_target(
+                    target.kind, _present(target.cross_streets)
+                ),
+                (*prefix, i),
+            )
+        )
+    return issues
+
+
+def _recommendation_item_issues(
+    items: Sequence[Any], prefix: tuple[str | int, ...]
+) -> list[RefinementIssue]:
+    """The target rules of each ``RecommendationItem`` of a list at ``prefix``."""
+    issues: list[RefinementIssue] = []
+    for i, item in enumerate(items):
+        if _present(item.targets):
+            issues.extend(_target_issues(item.targets, (*prefix, i, "targets")))
+    return issues
+
+
 class ResultManifest(_gen.ResultManifest):
     """``ResultManifest`` with RF-08 (10.8, 10.10): the data labels, trajectory-key
     uniqueness and the SUCCEEDED metrics/trajectory/checksum coupling, and the RF-25
@@ -1294,6 +1320,7 @@ class SidewalksFeatureCollection(_gen.SidewalksFeatureCollection):
 # Planning (Requirement 14)
 # ---------------------------------------------------------------------------
 
+
 # No refinements of its own: re-exported unchanged. As a standalone embedded
 # contract a ``PlanningCandidate`` carries only field-level shape rules (the
 # candidate ID shape, the operation union, the rationale and assumption bounds,
@@ -1302,7 +1329,16 @@ class SidewalksFeatureCollection(_gen.SidewalksFeatureCollection):
 # class for the standalone embedded contract keeps the Contract name
 # ``PlanningCandidate``; the structurally identical class the proposal embeds its
 # candidates with is generated separately.
-PlanningCandidate = _gen.PlanningCandidate
+class PlanningCandidate(_gen.PlanningCandidate):
+    """``PlanningCandidate``: the places in ``targets`` follow the target rules
+    (spin-agent-delegation), reported at ``/targets/{i}``. The operation rules run on the
+    enclosing ``PlanningProposal``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = _target_issues(self.targets, ("targets",)) if _present(self.targets) else []
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
 
 
 def _proposal_issues(proposal: Any, prefix: tuple[str | int, ...] = ()) -> list[RefinementIssue]:
@@ -1323,6 +1359,10 @@ def _proposal_issues(proposal: Any, prefix: tuple[str | int, ...] = ()) -> list[
                         op.stop_ids, prefix=("candidates", c, "operations", j)
                     )
                 )
+    # spin-agent-delegation: the target rules of each candidate's places.
+    for c, candidate in enumerate(proposal.candidates):
+        if _present(candidate.targets):
+            issues.extend(_target_issues(candidate.targets, ("candidates", c, "targets")))
     issues.extend(
         refinements.check_planning_proposal(
             candidate_ids=[candidate.candidate_id for candidate in proposal.candidates],
@@ -1382,37 +1422,41 @@ def _report_issues(report: Any, prefix: tuple[str | int, ...] = ()) -> list[Refi
     Works on the report class and on the structurally identical class a request view embeds.
     """
     findings = report.findings
-    return _prefixed(
-        refinements.check_evaluation_report(
-            comparable=report.comparable,
-            baseline_run_id=report.baseline_run_id,
-            comparison_run_ids=list(report.comparison_run_ids),
-            findings=[
-                (
-                    f.metric,
-                    f.candidate_run_id,
-                    f.baseline,
-                    f.candidate,
-                    f.delta,
-                    f.unit,
-                    list(f.evidence_run_ids),
-                )
-                for f in findings
-            ],
-            limitations=list(report.limitations),
-            finding_outcomes=[None if f.outcome is MISSING else f.outcome for f in findings],
-            comparison_id=report.comparison_id,
-            numeric_deltas_ref=(
-                None if report.numeric_deltas_ref is MISSING else report.numeric_deltas_ref
-            ),
-            scenario_version_run_ids=(
-                None
-                if report.scenario_version_ids is MISSING
-                else [entry.run_id for entry in report.scenario_version_ids]
-            ),
+    issues = refinements.check_evaluation_report(
+        comparable=report.comparable,
+        baseline_run_id=report.baseline_run_id,
+        comparison_run_ids=list(report.comparison_run_ids),
+        findings=[
+            (
+                f.metric,
+                f.candidate_run_id,
+                f.baseline,
+                f.candidate,
+                f.delta,
+                f.unit,
+                list(f.evidence_run_ids),
+            )
+            for f in findings
+        ],
+        limitations=list(report.limitations),
+        finding_outcomes=[None if f.outcome is MISSING else f.outcome for f in findings],
+        comparison_id=report.comparison_id,
+        numeric_deltas_ref=(
+            None if report.numeric_deltas_ref is MISSING else report.numeric_deltas_ref
         ),
-        prefix,
+        scenario_version_run_ids=(
+            None
+            if report.scenario_version_ids is MISSING
+            else [entry.run_id for entry in report.scenario_version_ids]
+        ),
     )
+    # spin-agent-delegation: the target rules of the places the recommendation names.
+    if _present(report.recommendation_targets):
+        issues = [
+            *issues,
+            *_target_issues(report.recommendation_targets, ("recommendationTargets",)),
+        ]
+    return _prefixed(issues, prefix)
 
 
 class EvaluationReport(_gen.EvaluationReport):
@@ -1647,40 +1691,152 @@ class HelperMemoryClearRequest(_gen.HelperMemoryClearRequest):
         return self
 
 
+def _delegate_to_evaluation_issues(action: Any) -> list[RefinementIssue]:
+    """The one-of rule of an evaluation request's inputs, for an action or a delegation."""
+    return refinements.check_create_evaluation_request(
+        has_comparison_id=_present(action.comparison_id),
+        has_baseline_run_id=_present(action.baseline_run_id),
+        has_comparison_run_ids=_present(action.comparison_run_ids),
+    )
+
+
+def _delegation_issues(
+    delegation: Any, prefix: tuple[str | int, ...] = ()
+) -> list[RefinementIssue]:
+    """The rules of a ``delegation`` object under ``prefix``: an evaluation delegation keeps the
+    one-of rule of ``CreateEvaluationRequest``, and the places of its recommendations follow the
+    target rules."""
+    issues: list[RefinementIssue] = []
+    if delegation.target == "evaluation":
+        issues.extend(_delegate_to_evaluation_issues(delegation))
+    if _present(delegation.recommendations):
+        issues.extend(_recommendation_item_issues(delegation.recommendations, ("recommendations",)))
+    return _prefixed(issues, prefix)
+
+
 class HelperChatResponse(_gen.HelperChatResponse):
-    """``HelperChatResponse``: at most one ``reviewScenarioProposal`` action per reply
-    (DC-55), reported as ``INVARIANT_VIOLATED`` at ``/uiActions/{i}`` of the second one."""
+    """``HelperChatResponse``: at most one ``reviewScenarioProposal`` and one ``showDelegation``
+    action per reply (DC-55, DC-57), each reported as ``INVARIANT_VIOLATED`` at ``/uiActions/{i}``
+    of the second one, and the rules of the optional ``delegation`` object."""
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
-        raise_refinement_issues(
-            type(self).__name__,
-            refinements.check_at_most_one_action(
-                [action.type for action in self.ui_actions], "reviewScenarioProposal"
-            ),
-        )
+        types = [action.type for action in self.ui_actions]
+        issues = [
+            *refinements.check_at_most_one_action(types, "reviewScenarioProposal"),
+            *refinements.check_at_most_one_action(types, "showDelegation"),
+        ]
+        if _present(self.delegation):
+            issues.extend(_delegation_issues(self.delegation, ("delegation",)))
+        raise_refinement_issues(type(self).__name__, issues)
         return self
 
 
 class HelperAgentChatResponse(_gen.HelperAgentChatResponse):
-    """``HelperAgentChatResponse``: at most one ``proposeScenarioEdit`` action per reply
-    (DC-55, 17.5), reported as ``INVARIANT_VIOLATED`` at ``/uiActions/{i}`` of the second."""
+    """``HelperAgentChatResponse``: at most one ``proposeScenarioEdit`` action (DC-55, 17.5) and
+    at most one delegation request per reply (DC-57), each reported as ``INVARIANT_VIOLATED`` at
+    ``/uiActions/{i}`` of the second one, and the one-of rule of each ``delegateToEvaluation``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        types = [action.type for action in self.ui_actions]
+        issues = [
+            *refinements.check_at_most_one_action(types, "proposeScenarioEdit"),
+            *refinements.check_at_most_one_action(
+                types, ("delegateToPlanning", "delegateToEvaluation")
+            ),
+        ]
+        for i, action in enumerate(self.ui_actions):
+            if action.type == "delegateToEvaluation":
+                issues.extend(_prefixed(_delegate_to_evaluation_issues(action), ("uiActions", i)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class HelperDelegateToEvaluationAction(_gen.HelperDelegateToEvaluationAction):
+    """``HelperDelegateToEvaluationAction``: exactly one of ``comparisonId`` or the complete
+    pair (``baselineRunId`` with ``comparisonRunIds``), as in ``CreateEvaluationRequest``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _delegate_to_evaluation_issues(self))
+        return self
+
+
+class RecommendationTarget(_gen.RecommendationTarget):
+    """``RecommendationTarget``: ``crossStreets`` applies to a ``ROAD_SEGMENT`` only, reported as
+    ``INVARIANT_VIOLATED`` at ``/crossStreets``."""
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
         raise_refinement_issues(
             type(self).__name__,
-            refinements.check_at_most_one_action(
-                [action.type for action in self.ui_actions], "proposeScenarioEdit"
-            ),
+            refinements.check_recommendation_target(self.kind, _present(self.cross_streets)),
         )
         return self
+
+
+class RecommendationItem(_gen.RecommendationItem):
+    """``RecommendationItem``: the target rules for each place in ``targets``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = _target_issues(self.targets, ("targets",)) if _present(self.targets) else []
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class Recommendation(_gen.Recommendation):
+    """``Recommendation``: no duplicate run IDs, no runs on a ``planning`` record and the
+    target rules for the places of each item."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            [
+                *refinements.check_recommendation(self.source_agent, list(self.run_ids)),
+                *_recommendation_item_issues(self.recommendations, ("recommendations",)),
+            ],
+        )
+        return self
+
+
+class HelperPlanningDelegation(_gen.HelperPlanningDelegation1):
+    """The ``planning`` member of ``HelperDelegation``: the target rules for its recommendations."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _delegation_issues(self))
+        return self
+
+
+class HelperEvaluationDelegation(_gen.HelperEvaluationDelegation1):
+    """The ``evaluation`` member of ``HelperDelegation``: the one-of rule and the target rules."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _delegation_issues(self))
+        return self
+
+
+_HelperDelegationUnion = Annotated[
+    HelperPlanningDelegation | HelperEvaluationDelegation,
+    Field(discriminator="target"),
+]
+
+
+class HelperDelegation(RootModel[_HelperDelegationUnion]):
+    """``HelperDelegation``: the Delegation card payload, discriminated on ``target``. A
+    ``RootModel`` so the registry maps the name to a class, as ``RunEvent`` does."""
 
 
 # No refinements: re-exported unchanged.
 HelperComputedChange = _gen.HelperComputedChange
 HelperReviewScenarioProposalAction = _gen.HelperReviewScenarioProposalAction
 HelperProposeScenarioEditAction = _gen.HelperProposeScenarioEditAction
+HelperDelegateToPlanningAction = _gen.HelperDelegateToPlanningAction
+HelperShowDelegationAction = _gen.HelperShowDelegationAction
 RejectCandidateRequest = _gen.RejectCandidateRequest
 CandidateDecision = _gen.CandidateDecision
 HelperMemoryRecord = _gen.HelperMemoryRecord
@@ -2036,6 +2192,13 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "HelperAgentChatResponse": HelperAgentChatResponse,
         "RejectCandidateRequest": RejectCandidateRequest,
         "CandidateDecision": CandidateDecision,
+        "HelperDelegateToPlanningAction": HelperDelegateToPlanningAction,
+        "HelperDelegateToEvaluationAction": HelperDelegateToEvaluationAction,
+        "HelperShowDelegationAction": HelperShowDelegationAction,
+        "HelperDelegation": HelperDelegation,
+        "RecommendationTarget": RecommendationTarget,
+        "RecommendationItem": RecommendationItem,
+        "Recommendation": Recommendation,
     }
 )
 __all__: Sequence[str] = (
@@ -2146,6 +2309,13 @@ __all__: Sequence[str] = (
     "HelperAgentChatResponse",
     "RejectCandidateRequest",
     "CandidateDecision",
+    "HelperDelegateToPlanningAction",
+    "HelperDelegateToEvaluationAction",
+    "HelperShowDelegationAction",
+    "HelperDelegation",
+    "RecommendationTarget",
+    "RecommendationItem",
+    "Recommendation",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",

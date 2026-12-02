@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/uiActions/0/comparisonId"
+  ],
+  "fieldCodes": {
+    "/uiActions/0/comparisonId": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

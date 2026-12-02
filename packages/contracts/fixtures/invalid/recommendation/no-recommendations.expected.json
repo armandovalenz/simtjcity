@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/recommendations"
+  ],
+  "fieldCodes": {
+    "/recommendations": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

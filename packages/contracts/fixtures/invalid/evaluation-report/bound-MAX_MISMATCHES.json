@@ -71,6 +71,18 @@
     "One seed only."
   ],
   "recommendation": "Run more seeds before relying on the meanTravelTimeSeconds change.",
+  "recommendationTargets": [
+    {
+      "kind": "ROAD_SEGMENT",
+      "id": "e1",
+      "networkRevisionId": "net-001",
+      "displayName": "Avenida Revolucion",
+      "crossStreets": [
+        "Calle Sexta",
+        "Calle Septima"
+      ]
+    }
+  ],
   "modelId": "model-1",
   "promptVersion": "prompt-1",
   "toolSetVersion": "tools-1"

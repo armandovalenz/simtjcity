@@ -57,7 +57,19 @@
         "expectedDirection": {
           "metric": "meanTravelTimeSeconds",
           "direction": "DECREASE"
-        }
+        },
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ]
       },
       {
         "candidateId": "cand-001",
@@ -98,7 +110,19 @@
         "expectedDirection": {
           "metric": "meanTravelTimeSeconds",
           "direction": "DECREASE"
-        }
+        },
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ]
       },
       {
         "candidateId": "cand-001",
@@ -139,7 +163,19 @@
         "expectedDirection": {
           "metric": "meanTravelTimeSeconds",
           "direction": "DECREASE"
-        }
+        },
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ]
       },
       {
         "candidateId": "cand-001",
@@ -180,7 +216,19 @@
         "expectedDirection": {
           "metric": "meanTravelTimeSeconds",
           "direction": "DECREASE"
-        }
+        },
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ]
       },
       {
         "candidateId": "cand-001",
@@ -221,7 +269,19 @@
         "expectedDirection": {
           "metric": "meanTravelTimeSeconds",
           "direction": "DECREASE"
-        }
+        },
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ]
       },
       {
         "candidateId": "cand-001",
@@ -262,7 +322,19 @@
         "expectedDirection": {
           "metric": "meanTravelTimeSeconds",
           "direction": "DECREASE"
-        }
+        },
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "e1",
+            "networkRevisionId": "net-001",
+            "displayName": "Avenida Revolucion",
+            "crossStreets": [
+              "Calle Sexta",
+              "Calle Septima"
+            ]
+          }
+        ]
       }
     ],
     "requiresUserApproval": true,

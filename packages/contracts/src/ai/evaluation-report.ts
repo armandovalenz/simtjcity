@@ -38,6 +38,7 @@ import { D02_METRICS, METRIC_UNITS } from '../constants/metrics.js';
 import { DELTA_RELATIVE_TOLERANCE, MAX_TEXT_ITEM_LENGTH } from '../constants/bounds.js';
 import { boundedArray, boundedString } from '../primitives/bounded.js';
 import { PlanningGoalSchema, PlanningLocaleSchema } from './planning.js';
+import { RecommendationTargetSchema } from './recommendation-target.js';
 import { ID_SCHEMAS, UuidSchema, VersionIdSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { schemaVersionField } from '../primitives/schema-version.js';
@@ -149,6 +150,18 @@ const EvaluationReportBaseSchema = z.strictObject({
   ).optional(),
   /** A recommendation about what to simulate or inspect next; never a prediction. */
   recommendation: boundedString('MAX_REPORT_TEXT_LENGTH').optional(),
+  // spin-agent-delegation (EvaluationReport 1.1.0), optional so a 1.0.x report still parses.
+  /**
+   * The places `recommendation` names: road segments, intersections and traffic signals,
+   * up to MAX_RECOMMENDATION_TARGETS, each in a network revision the report's runs used.
+   * The text mentions each by `displayName`. Absent when the recommendation is about the
+   * whole scenario.
+   */
+  recommendationTargets: boundedArray(
+    RecommendationTargetSchema,
+    'MAX_RECOMMENDATION_TARGETS',
+    1,
+  ).optional(),
   modelId: boundedString('MAX_AI_VERSION_STRING_LENGTH', { min: 1 }).optional(),
   promptVersion: boundedString('MAX_AI_VERSION_STRING_LENGTH', { min: 1 }).optional(),
   toolSetVersion: boundedString('MAX_AI_VERSION_STRING_LENGTH', { min: 1 }).optional(),

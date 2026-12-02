@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/uiActions/0/type"
+  ],
+  "fieldCodes": {
+    "/uiActions/0/type": "INVALID_ENUM"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

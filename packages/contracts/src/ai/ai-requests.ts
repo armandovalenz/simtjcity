@@ -69,6 +69,49 @@ export const PlanningRequestStatusSchema = z.enum(PLANNING_REQUEST_STATUSES);
 // ---------------------------------------------------------------------------
 
 /**
+ * The one-of rule of an evaluation request's inputs, shared with the Helper's
+ * `delegateToEvaluation` action: exactly one of `comparisonId` or the pair
+ * (`baselineRunId`, `comparisonRunIds`).
+ */
+export function checkEvaluationInputs(
+  value: {
+    readonly comparisonId?: string | undefined;
+    readonly baselineRunId?: string | undefined;
+    readonly comparisonRunIds?: readonly string[] | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const hasComparison = value.comparisonId !== undefined;
+  const hasBaseline = value.baselineRunId !== undefined;
+  const hasRuns = value.comparisonRunIds !== undefined;
+  if (hasComparison && (hasBaseline || hasRuns)) {
+    // Both forms: the one-of issue is reported at `/comparisonId`.
+    addRefinementIssue(
+      ctx,
+      ['comparisonId'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'Give either a comparison ID or a baseline run with comparison runs, not both.',
+    );
+  } else if (!hasComparison && !hasBaseline && !hasRuns) {
+    // Neither form.
+    addRefinementIssue(
+      ctx,
+      ['comparisonId'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'Give either a comparison ID or a baseline run with comparison runs.',
+    );
+  } else if (!hasComparison && hasBaseline !== hasRuns) {
+    // Half of the pair: name the missing half.
+    addRefinementIssue(
+      ctx,
+      [hasBaseline ? 'comparisonRunIds' : 'baselineRunId'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'A baseline run and comparison runs are given together.',
+    );
+  }
+}
+
+/**
  * `CreateEvaluationRequest`: the body of the evaluation request endpoint. It names
  * the comparison to interpret (`comparisonId`) or the runs to compare
  * (`baselineRunId` with 1 to `MAX_COMPARISON_RUNS` `comparisonRunIds`), never both
@@ -84,36 +127,7 @@ export const CreateEvaluationRequestSchema = z
     locale: PlanningLocaleSchema,
     goal: PlanningGoalSchema.optional(),
   })
-  .superRefine((value, ctx) => {
-    const hasComparison = value.comparisonId !== undefined;
-    const hasBaseline = value.baselineRunId !== undefined;
-    const hasRuns = value.comparisonRunIds !== undefined;
-    if (hasComparison && (hasBaseline || hasRuns)) {
-      // Both forms: the one-of issue is reported at `/comparisonId`.
-      addRefinementIssue(
-        ctx,
-        ['comparisonId'],
-        { fieldCode: 'INVARIANT_VIOLATED' },
-        'Give either a comparison ID or a baseline run with comparison runs, not both.',
-      );
-    } else if (!hasComparison && !hasBaseline && !hasRuns) {
-      // Neither form.
-      addRefinementIssue(
-        ctx,
-        ['comparisonId'],
-        { fieldCode: 'INVARIANT_VIOLATED' },
-        'Give either a comparison ID or a baseline run with comparison runs.',
-      );
-    } else if (!hasComparison && hasBaseline !== hasRuns) {
-      // Half of the pair: name the missing half.
-      addRefinementIssue(
-        ctx,
-        [hasBaseline ? 'comparisonRunIds' : 'baselineRunId'],
-        { fieldCode: 'INVARIANT_VIOLATED' },
-        'A baseline run and comparison runs are given together.',
-      );
-    }
-  });
+  .superRefine(checkEvaluationInputs);
 export type CreateEvaluationRequest = z.infer<typeof CreateEvaluationRequestSchema>;
 
 /** The 202 (or 200 for a reused request) body: the request ID, its status and the correlation ID. */

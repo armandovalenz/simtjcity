@@ -79,6 +79,11 @@ MAX_HELPER_FOCUS_BEARING = 360
 MAX_HELPER_FOCUS_PITCH = 85
 MAX_HELPER_FOCUS_SPAN_DEGREES = 0.2
 MAX_HELPER_PROPOSAL_OPERATIONS = 20
+MAX_RECOMMENDATION_TARGET_NAME_LENGTH = 100
+MAX_RECOMMENDATION_CROSS_STREETS = 2
+MAX_RECOMMENDATION_TARGETS = 4
+MAX_RECOMMENDATION_TEXT_LENGTH = 600
+MAX_RECOMMENDATIONS_PER_RECORD = 4
 MAX_DELTA_PERCENT = 1000000000000000
 MAX_OCCUPANCY_PERCENT = 100
 PROJECT_DELETION_RECORD_RETENTION_SECONDS = 2592000
@@ -774,8 +779,13 @@ EVALUATION_SUGGESTED_ACTIONS = ("RERUN",)
 EXPECTED_DIRECTIONS = ("DECREASE", "INCREASE", "UNCERTAIN")
 HELPER_DISCLOSURE = "AI"
 HELPER_ACTIVE_TOOLS = ("SELECT", "DIRECTION", "SIGNAL", "TRANSIT")
-HELPER_UI_ACTION_TYPES = ("highlightTransitRoutes", "reviewScenarioProposal")
-HELPER_AGENT_UI_ACTION_TYPES = ("highlightTransitRoutes", "proposeScenarioEdit")
+HELPER_UI_ACTION_TYPES = ("highlightTransitRoutes", "reviewScenarioProposal", "showDelegation")
+HELPER_AGENT_UI_ACTION_TYPES = (
+    "highlightTransitRoutes",
+    "proposeScenarioEdit",
+    "delegateToPlanning",
+    "delegateToEvaluation",
+)
 HELPER_PROPOSAL_FAILURES = (
     "PROPOSAL_NOT_ALLOWED",
     "PROPOSAL_STALE",
@@ -783,6 +793,15 @@ HELPER_PROPOSAL_FAILURES = (
     "PROPOSAL_UNAVAILABLE",
     "PROPOSAL_RATE_LIMITED",
 )
+HELPER_DELEGATION_FAILURES = (
+    "DELEGATION_NOT_ALLOWED",
+    "DELEGATION_INVALID",
+    "DELEGATION_STAGE_INVALID",
+    "DELEGATION_UNRESOLVED_TARGET",
+    "DELEGATION_RATE_LIMITED",
+    "DELEGATION_UNAVAILABLE",
+)
+HELPER_DELEGATION_TARGETS = ("planning", "evaluation")
 HELPER_COMPUTED_CHANGE_FIELDS = ("phaseDurationSeconds", "cycleSeconds", "headwayMinutes")
 HELPER_CITATION_SOURCES = (
     "NETWORK_REVISION",
@@ -807,7 +826,7 @@ HELPER_CITATION_TYPES = (
     "run",
     "metric",
 )
-HELPER_MEMORY_KINDS = ("summary", "semantic", "preference")
+HELPER_MEMORY_KINDS = ("summary", "semantic", "preference", "DELEGATION_RECOMMENDATION")
 HELPER_MEMORY_CLEAR_SCOPES = ("ALL", "SELECTED")
 HELPER_PLAYBACK_MODES = ("REPLAY", "LIVE")
 HELPER_PLAYBACK_VIEWS = ("2D", "3D")
@@ -815,6 +834,7 @@ HELPER_PLAYBACK_LAYERS = ("congestion", "lanes", "arrows", "signals", "pedestria
 PLANNING_LOCALES = ("es-MX", "en-US")
 PROPOSAL_ORIGINS = ("PLANNING_REQUEST", "HELPER_CHAT")
 PROPOSAL_DECISIONS = ("ACCEPTED", "REJECTED")
+RECOMMENDATION_TARGET_KINDS = ("ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL")
 PROJECT_DELETION_STATUSES = ("DELETING", "DELETED", "FAILED")
 RUN_STATUSES = (
     "CREATED",
@@ -1016,8 +1036,8 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "RunEvent": "1.0.0",
         "TrajectoryChunk": "1.0.0",
         "ComparisonResult": "1.0.0",
-        "PlanningProposal": "1.1.0",
-        "EvaluationReport": "1.0.0",
+        "PlanningProposal": "1.2.0",
+        "EvaluationReport": "1.1.0",
         "ProjectMembership": "1.0.0",
         "ZoneSet": "1.0.0",
         "ZoneSetManifest": "1.0.0",
@@ -1041,6 +1061,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "SignalStateChunk": "1.0.0",
         "TransitStopCatalogManifest": "1.0.0",
         "TransitStopCatalogStops": "1.0.0",
+        "Recommendation": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(
@@ -1059,5 +1080,6 @@ ID_PATTERNS = MappingProxyType(
         "req": "^req-[a-z0-9][a-z0-9-]{0,47}$",
         "zones": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
         "dbuild": "^dbuild-[a-z0-9][a-z0-9-]{0,47}$",
+        "rec": "^rec-[a-z0-9][a-z0-9-]{0,47}$",
     }
 )

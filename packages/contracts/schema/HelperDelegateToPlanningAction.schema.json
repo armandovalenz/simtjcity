@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "goal": {
+      "enum": [
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops"
+      ],
+      "type": "string"
+    },
+    "note": {
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_PLANNING_NOTE_LENGTH"
+    },
+    "recommendationId": {
+      "pattern": "^rec-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "scenarioVersionId": {
+      "pattern": "^v[0-9]{6}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "delegateToPlanning",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "goal",
+    "scenarioVersionId"
+  ],
+  "title": "HelperDelegateToPlanningAction",
+  "type": "object"
+}

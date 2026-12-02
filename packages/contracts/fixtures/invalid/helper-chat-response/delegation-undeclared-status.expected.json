@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/delegation/status"
+  ],
+  "fieldCodes": {
+    "/delegation/status": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

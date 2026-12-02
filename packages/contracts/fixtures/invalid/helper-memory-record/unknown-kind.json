@@ -1,6 +1,6 @@
 {
-  "memoryId": "mem-0001",
-  "kind": "episodic",
+  "memoryId": "mem-001",
+  "kind": "RECOMMENDATION",
   "text": "x",
-  "createdAt": "2026-11-12T18:30:00Z"
+  "createdAt": "2026-01-02T03:04:05.000Z"
 }

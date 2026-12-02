@@ -1,0 +1,12 @@
+{
+  "type": "delegateToEvaluation",
+  "baselineRunId": "run-base",
+  "comparisonRunIds": [
+    "run-cand0",
+    "run-g1",
+    "run-g2",
+    "run-g3",
+    "run-g4"
+  ],
+  "goal": "reduce_travel_time"
+}

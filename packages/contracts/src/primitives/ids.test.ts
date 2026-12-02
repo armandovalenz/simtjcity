@@ -15,7 +15,7 @@ import {
 
 describe('ID formats', () => {
   it('covers all 14 prefixes', () => {
-    expect(ID_PREFIXES).toHaveLength(14);
+    expect(ID_PREFIXES).toHaveLength(15);
     expect(Object.keys(ID_PATTERNS).sort()).toEqual([...ID_PREFIXES].sort());
   });
 

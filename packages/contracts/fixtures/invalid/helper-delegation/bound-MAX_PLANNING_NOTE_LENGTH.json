@@ -1,0 +1,28 @@
+{
+  "target": "planning",
+  "requestId": "req-001",
+  "recommendationId": "rec-001",
+  "recommendations": [
+    {
+      "text": "Next step to test: Avenida Revolucion with a longer green phase.",
+      "targets": [
+        {
+          "kind": "ROAD_SEGMENT",
+          "id": "e1",
+          "networkRevisionId": "net-001",
+          "displayName": "Avenida Revolucion",
+          "crossStreets": [
+            "Calle Sexta",
+            "Calle Septima"
+          ]
+        }
+      ],
+      "truncated": false,
+      "candidateId": "cand-001"
+    }
+  ],
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000001",
+  "goal": "reduce_travel_time",
+  "note": "Focus on the eastbound corridor......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................"
+}

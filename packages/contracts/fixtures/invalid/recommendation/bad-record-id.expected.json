@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/recommendationId"
+  ],
+  "fieldCodes": {
+    "/recommendationId": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "20.3"
+  ],
+  "refinements": []
+}

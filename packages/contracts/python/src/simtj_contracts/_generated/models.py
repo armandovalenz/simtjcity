@@ -894,6 +894,10 @@ class CreatePlanningRequest(ContractModel):
     locale: Literal["es-MX", "en-US"]
     note: Annotated[str | MISSING, Field(max_length=500)] = MISSING
     scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    source_request_id: Annotated[
+        str | MISSING,
+        Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]
@@ -2460,6 +2464,27 @@ class Finding(ContractModel):
 type Limitation1 = Annotated[str, Field(max_length=500, min_length=1)]
 
 
+type CrossStreet = Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class RecommendationTarget(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class ScenarioVersionId(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2531,6 +2556,10 @@ class EvaluationReport(ContractModel):
         str | MISSING, Field(alias="promptVersion", max_length=128, min_length=1)
     ] = MISSING
     recommendation: Annotated[str | MISSING, Field(max_length=1000)] = MISSING
+    recommendation_targets: Annotated[
+        list[RecommendationTarget] | MISSING,
+        Field(alias="recommendationTargets", max_length=4, min_length=1),
+    ] = MISSING
     report_id: Annotated[str, Field(alias="reportId", pattern="^rep-[a-z0-9][a-z0-9-]{0,47}$")]
     scenario_version_ids: Annotated[
         list[ScenarioVersionId] | MISSING,
@@ -2538,7 +2567,11 @@ class EvaluationReport(ContractModel):
     ] = MISSING
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
     tool_set_version: Annotated[
         str | MISSING, Field(alias="toolSetVersion", max_length=128, min_length=1)
@@ -2744,6 +2777,24 @@ class Finding1(ContractModel):
     unit: Literal["seconds", "vehicles", "stops"]
 
 
+class RecommendationTarget1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class Report(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2807,6 +2858,10 @@ class Report(ContractModel):
         str | MISSING, Field(alias="promptVersion", max_length=128, min_length=1)
     ] = MISSING
     recommendation: Annotated[str | MISSING, Field(max_length=1000)] = MISSING
+    recommendation_targets: Annotated[
+        list[RecommendationTarget1] | MISSING,
+        Field(alias="recommendationTargets", max_length=4, min_length=1),
+    ] = MISSING
     report_id: Annotated[str, Field(alias="reportId", pattern="^rep-[a-z0-9][a-z0-9-]{0,47}$")]
     scenario_version_ids: Annotated[
         list[ScenarioVersionId] | MISSING,
@@ -2814,7 +2869,11 @@ class Report(ContractModel):
     ] = MISSING
     schema_version: Annotated[
         str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+        Field(
+            alias="schemaVersion",
+            max_length=32,
+            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+        ),
     ]
     tool_set_version: Annotated[
         str | MISSING, Field(alias="toolSetVersion", max_length=128, min_length=1)
@@ -3462,6 +3521,55 @@ class HelperProposeScenarioEditAction(ContractModel):
     type: Literal["proposeScenarioEdit"]
 
 
+class HelperDelegateToPlanningAction(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    goal: Literal[
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops",
+    ]
+    note: Annotated[str | MISSING, Field(max_length=500, min_length=1)] = MISSING
+    recommendation_id: Annotated[
+        str | MISSING,
+        Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    type: Literal["delegateToPlanning"]
+
+
+class HelperDelegateToEvaluationAction(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str | MISSING,
+        Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_id: Annotated[
+        str | MISSING,
+        Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId] | MISSING,
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ] = MISSING
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
+    type: Literal["delegateToEvaluation"]
+
+
 class HelperAgentChatResponse(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3505,7 +3613,10 @@ class HelperAgentChatResponse(ContractModel):
     ui_actions: Annotated[
         list[
             Annotated[
-                HelperHighlightTransitRoutesAction | HelperProposeScenarioEditAction,
+                HelperHighlightTransitRoutesAction
+                | HelperProposeScenarioEditAction
+                | HelperDelegateToPlanningAction
+                | HelperDelegateToEvaluationAction,
                 Field(discriminator="type"),
             ]
         ],
@@ -3761,6 +3872,128 @@ class HelperChatRequest(ContractModel):
     ] = MISSING
 
 
+class Target(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class RecommendationItem(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[
+        str | MISSING, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    targets: Annotated[list[Target] | MISSING, Field(max_length=4, min_length=1)] = MISSING
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    truncated: bool | MISSING = MISSING
+
+
+class HelperPlanningDelegation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    goal: Literal[
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops",
+    ]
+    note: Annotated[str | MISSING, Field(max_length=500, min_length=1)] = MISSING
+    recommendation_id: Annotated[
+        str | MISSING,
+        Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    recommendations: Annotated[
+        list[RecommendationItem] | MISSING, Field(max_length=4, min_length=1)
+    ] = MISSING
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    target: Literal["planning"]
+
+
+class Target1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class RecommendationItem1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[
+        str | MISSING, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    targets: Annotated[list[Target1] | MISSING, Field(max_length=4, min_length=1)] = MISSING
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    truncated: bool | MISSING = MISSING
+
+
+class HelperEvaluationDelegation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str | MISSING,
+        Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_id: Annotated[
+        str | MISSING,
+        Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId] | MISSING,
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ] = MISSING
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
+    recommendation_id: Annotated[
+        str | MISSING,
+        Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    recommendations: Annotated[
+        list[RecommendationItem1] | MISSING, Field(max_length=4, min_length=1)
+    ] = MISSING
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    target: Literal["evaluation"]
+
+
 class HelperHighlightTransitRoutesAction1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3927,6 +4160,15 @@ class HelperReviewScenarioProposalAction(ContractModel):
     validated: Literal[True]
 
 
+class HelperShowDelegationAction(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    target: Literal["planning", "evaluation"]
+    type: Literal["showDelegation"]
+
+
 class HelperChatResponse(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3956,6 +4198,10 @@ class HelperChatResponse(ContractModel):
             pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         ),
     ]
+    delegation: Annotated[
+        HelperPlanningDelegation | HelperEvaluationDelegation | MISSING,
+        Field(discriminator="target"),
+    ] = MISSING
     disclosure: Literal["AI"]
     reply: Annotated[str, Field(max_length=8000, min_length=1)]
     session_id: Annotated[
@@ -3970,13 +4216,172 @@ class HelperChatResponse(ContractModel):
     ui_actions: Annotated[
         list[
             Annotated[
-                HelperHighlightTransitRoutesAction1 | HelperReviewScenarioProposalAction,
+                HelperHighlightTransitRoutesAction1
+                | HelperReviewScenarioProposalAction
+                | HelperShowDelegationAction,
                 Field(discriminator="type"),
             ]
         ],
         Field(alias="uiActions", max_length=5),
     ]
     usage: Usage | MISSING = MISSING
+
+
+class HelperDelegateToEvaluationAction1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str | MISSING,
+        Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_id: Annotated[
+        str | MISSING,
+        Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId] | MISSING,
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ] = MISSING
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
+    type: Literal["delegateToEvaluation"]
+
+
+class Target2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class RecommendationItem2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[
+        str | MISSING, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    targets: Annotated[list[Target2] | MISSING, Field(max_length=4, min_length=1)] = MISSING
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    truncated: bool | MISSING = MISSING
+
+
+class HelperPlanningDelegation1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    goal: Literal[
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops",
+    ]
+    note: Annotated[str | MISSING, Field(max_length=500, min_length=1)] = MISSING
+    recommendation_id: Annotated[
+        str | MISSING,
+        Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    recommendations: Annotated[
+        list[RecommendationItem2] | MISSING, Field(max_length=4, min_length=1)
+    ] = MISSING
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    target: Literal["planning"]
+
+
+class Target3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class RecommendationItem3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[
+        str | MISSING, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    targets: Annotated[list[Target3] | MISSING, Field(max_length=4, min_length=1)] = MISSING
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    truncated: bool | MISSING = MISSING
+
+
+class HelperEvaluationDelegation1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str | MISSING,
+        Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_id: Annotated[
+        str | MISSING,
+        Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId] | MISSING,
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ] = MISSING
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
+    recommendation_id: Annotated[
+        str | MISSING,
+        Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    recommendations: Annotated[
+        list[RecommendationItem3] | MISSING, Field(max_length=4, min_length=1)
+    ] = MISSING
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    target: Literal["evaluation"]
+
+
+type HelperDelegation = Annotated[
+    HelperPlanningDelegation1 | HelperEvaluationDelegation1,
+    Field(discriminator="target"),
+]
 
 
 type RecordId = Annotated[
@@ -4024,7 +4429,9 @@ class HelperMemoryListRequest(ContractModel):
         extra="forbid",
     )
     cursor: Annotated[str | MISSING, Field(max_length=2048)] = MISSING
-    kind: Literal["summary", "semantic", "preference"] | MISSING = MISSING
+    kind: Literal["summary", "semantic", "preference", "DELEGATION_RECOMMENDATION"] | MISSING = (
+        MISSING
+    )
     limit: Annotated[int | MISSING, Field(ge=1, le=50)] = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
 
@@ -4040,7 +4447,7 @@ class Record(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    kind: Literal["summary", "semantic", "preference"]
+    kind: Literal["summary", "semantic", "preference", "DELEGATION_RECOMMENDATION"]
     memory_id: Annotated[
         str,
         Field(
@@ -4082,7 +4489,7 @@ class HelperMemoryRecord(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    kind: Literal["summary", "semantic", "preference"]
+    kind: Literal["summary", "semantic", "preference", "DELEGATION_RECOMMENDATION"]
     memory_id: Annotated[
         str,
         Field(
@@ -5268,6 +5675,24 @@ class Operations55(ContractModel):
     type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
+class Target4(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class PlanningCandidate(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5294,6 +5719,7 @@ class PlanningCandidate(ContractModel):
     ]
     rationale: Annotated[str, Field(max_length=2000)]
     risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    targets: Annotated[list[Target4] | MISSING, Field(max_length=4, min_length=1)] = MISSING
     validated: bool
 
 
@@ -5414,6 +5840,24 @@ class Operations63(ContractModel):
     type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
+class Target5(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class Candidate2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5440,6 +5884,7 @@ class Candidate2(ContractModel):
     ]
     rationale: Annotated[str, Field(max_length=2000)]
     risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    targets: Annotated[list[Target5] | MISSING, Field(max_length=4, min_length=1)] = MISSING
     validated: bool
 
 
@@ -5486,9 +5931,13 @@ class PlanningProposal(ContractModel):
         Field(
             alias="schemaVersion",
             max_length=32,
-            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+            pattern="^1\\.(0|1|2)\\.(0|[1-9][0-9]*)$",
         ),
     ]
+    source_request_id: Annotated[
+        str | MISSING,
+        Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]
@@ -5692,6 +6141,24 @@ class Operations71(ContractModel):
     type: Literal["REMOVE_TRAFFIC_SIGNAL"]
 
 
+class Target6(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class Candidate3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5718,6 +6185,7 @@ class Candidate3(ContractModel):
     ]
     rationale: Annotated[str, Field(max_length=2000)]
     risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    targets: Annotated[list[Target6] | MISSING, Field(max_length=4, min_length=1)] = MISSING
     validated: bool
 
 
@@ -5764,9 +6232,13 @@ class Proposal(ContractModel):
         Field(
             alias="schemaVersion",
             max_length=32,
-            pattern="^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
+            pattern="^1\\.(0|1|2)\\.(0|[1-9][0-9]*)$",
         ),
     ]
+    source_request_id: Annotated[
+        str | MISSING,
+        Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]
@@ -6120,6 +6592,123 @@ class ProjectPage(ContractModel):
     )
     items: Annotated[list[Item6], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
+class Target7(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class RecommendationItem4(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[
+        str | MISSING, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    targets: Annotated[list[Target7] | MISSING, Field(max_length=4, min_length=1)] = MISSING
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    truncated: bool | MISSING = MISSING
+
+
+type RunId = Annotated[str, Field(pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class Recommendation(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    recommendation_id: Annotated[
+        str, Field(alias="recommendationId", pattern="^rec-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    recommendations: Annotated[list[RecommendationItem4], Field(max_length=4, min_length=1)]
+    run_ids: Annotated[list[RunId], Field(alias="runIds", max_length=5)]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    source_agent: Annotated[Literal["planning", "evaluation"], Field(alias="sourceAgent")]
+    source_request_id: Annotated[
+        str, Field(alias="sourceRequestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class Target8(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class RecommendationItem5(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[
+        str | MISSING, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")
+    ] = MISSING
+    targets: Annotated[list[Target8] | MISSING, Field(max_length=4, min_length=1)] = MISSING
+    text: Annotated[str, Field(max_length=600, min_length=1)]
+    truncated: bool | MISSING = MISSING
+
+
+class RecommendationTarget2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cross_streets: Annotated[
+        list[CrossStreet] | MISSING,
+        Field(alias="crossStreets", max_length=2, min_length=1),
+    ] = MISSING
+    display_name: Annotated[
+        str | MISSING, Field(alias="displayName", max_length=100, min_length=1)
+    ] = MISSING
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["ROAD_SEGMENT", "INTERSECTION", "TRAFFIC_SIGNAL"]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
 
 
 class RejectCandidateRequest(ContractModel):

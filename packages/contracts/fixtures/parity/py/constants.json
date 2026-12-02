@@ -51,17 +51,18 @@
     "DemandRequest": "1.0.0",
     "DemandRevisionManifest": "1.0.0",
     "EdgeMetrics": "1.0.0",
-    "EvaluationReport": "1.0.0",
+    "EvaluationReport": "1.1.0",
     "FeatureIndex": "1.0.0",
     "IdMapping": "1.1.0",
     "NetworkGeometry": "1.0.0",
     "NetworkIdIndex": "1.0.0",
     "NetworkRevisionManifest": "1.1.0",
     "PatchSet": "1.1.0",
-    "PlanningProposal": "1.1.0",
+    "PlanningProposal": "1.2.0",
     "Project": "1.0.0",
     "ProjectDeletionRecord": "1.0.0",
     "ProjectMembership": "1.0.0",
+    "Recommendation": "1.0.0",
     "ResultManifest": "1.0.0",
     "Run": "1.0.0",
     "RunEvent": "1.0.0",
@@ -632,7 +633,8 @@
   "HELPER_MEMORY_KINDS": [
     "summary",
     "semantic",
-    "preference"
+    "preference",
+    "DELEGATION_RECOMMENDATION"
   ],
   "HELPER_PLAYBACK_LAYERS": [
     "congestion",
@@ -651,7 +653,8 @@
   ],
   "HELPER_UI_ACTION_TYPES": [
     "highlightTransitRoutes",
-    "reviewScenarioProposal"
+    "reviewScenarioProposal",
+    "showDelegation"
   ],
   "ID_PATTERNS": {
     "area": "^area-[a-z0-9][a-z0-9-]{0,47}$",
@@ -663,6 +666,7 @@
     "op": "^op-[a-z0-9][a-z0-9-]{0,47}$",
     "prj": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
     "prop": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+    "rec": "^rec-[a-z0-9][a-z0-9-]{0,47}$",
     "rep": "^rep-[a-z0-9][a-z0-9-]{0,47}$",
     "req": "^req-[a-z0-9][a-z0-9-]{0,47}$",
     "run": "^run-[a-z0-9][a-z0-9-]{0,47}$",
@@ -784,6 +788,11 @@
   "MAX_QUALITY_RATIO": 1000,
   "MAX_RATIONALE_LENGTH": 2000,
   "MAX_REASON_IDS": 16,
+  "MAX_RECOMMENDATIONS_PER_RECORD": 4,
+  "MAX_RECOMMENDATION_CROSS_STREETS": 2,
+  "MAX_RECOMMENDATION_TARGETS": 4,
+  "MAX_RECOMMENDATION_TARGET_NAME_LENGTH": 100,
+  "MAX_RECOMMENDATION_TEXT_LENGTH": 600,
   "MAX_REPORT_TEXT_LENGTH": 1000,
   "MAX_REQUEST_BODY_BYTES": 2097152,
   "MAX_RESULT_URLS": 10101,

@@ -5,7 +5,7 @@
   "projectId": "prj-fixture-zona-rio",
   "proposalId": "prop-000001",
   "requestId": "req-00000000000000000000000001",
-  "resultChecksum": "sha256:75f254e4983b83ffe53b3c0b77c61709314933bc31de4978a663534f23b39212",
+  "resultChecksum": "sha256:9686565a02530ab27132cdc6c728ad2324e99beedb322529925af1f23f2a9a1c",
   "resultS3Key": "projects/prj-fixture-zona-rio/ai/req-00000000000000000000000001/result.json",
   "scenarioId": "scn-zona-rio-a"
 }

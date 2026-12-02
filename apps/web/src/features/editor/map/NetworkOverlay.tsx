@@ -22,6 +22,7 @@ import { useEffectiveNetwork } from '../panels/use-effective';
 import { setCursor } from './cursor-store';
 import { desiredFeatureState } from './feature-state';
 import { clickToEvent, hitToleranceMeters, junctionAt, nearestEdge } from './interactions';
+import { overlayTargetAt } from '../context-menu/hit-test';
 import { boundsOfRouteLines } from '../helper/route-highlight';
 import { useRouteHighlight } from '../helper/route-highlight-store';
 import { SRC } from './layer-ids';
@@ -272,6 +273,22 @@ export function NetworkOverlay(): ReactElement | null {
       }
       if (activeTool === 'signals') {
         onSignalsClick(point);
+        return;
+      }
+      // Pointer tool on a stop, bus route, trip line or zone: ContextMenuHost selects it (#308).
+      if (
+        activeTool === 'pointer' &&
+        event.point !== undefined &&
+        overlayTargetAt({
+          featureIndex: area.featureIndex,
+          networkRevisionId: area.context.networkRevisionId,
+          lngLat: event.lngLat,
+          point: event.point,
+          toleranceMeters: tolerance(),
+          port,
+        }) !== null
+      ) {
+        noticeRef.current(null);
         return;
       }
       clickAt.current = browserClock.now();

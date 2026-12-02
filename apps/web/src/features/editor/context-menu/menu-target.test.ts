@@ -11,6 +11,7 @@ import { deriveMenuItems } from './menu-model';
 import {
   buildMenuInput,
   positionOf,
+  routeOf,
   selectionKey,
   targetLabel,
   targetOfState,
@@ -118,5 +119,28 @@ describe('Feature: 2d-editor context menu target (Requirement 32)', () => {
     expect(zone?.[0]).toBeCloseTo(-116.99965, 4);
     const id = desireLineId('zone-centro', 'zone-centro');
     expect(positionOf(state, { kind: 'desireLine', id })?.[1]).toBeCloseTo(32.5, 4);
+  });
+});
+describe('Feature: 2d-editor context menu target for a bus route (#308)', () => {
+  it('is the chosen route when nothing else is selected, and the selection wins over it', () => {
+    const base = loadedWithZones(env);
+    expect(targetOfState(base, 'osm-route-1')).toEqual({ kind: 'route', id: 'osm-route-1' });
+    expect(targetOfState(base, 'no-such-route')).toBeNull();
+    const edge = drive(base, env, [{ type: 'select', selection: { kind: 'edge', id: 'L' } }]).state;
+    expect(targetOfState(edge, 'osm-route-1')).toEqual({ kind: 'edge', id: 'L' });
+  });
+  it('labels a route by its name, else its ID, and places it at its middle stop', () => {
+    const base = loadedWithZones(env);
+    const R = { kind: 'route', id: 'osm-route-1' } as const;
+    expect(targetLabel(base, R, t)).toBe('osm-route-1');
+    const named = {
+      ...base,
+      routeDraft: { routeId: 'r-new', name: 'Ruta Centro', stopIds: ['stop-b'], headwayMinutes: 8 },
+    };
+    expect(targetLabel(named, { kind: 'route', id: 'r-new' }, t)).toBe('Ruta Centro');
+    expect(routeOf(named, 'r-new')?.stopIds).toEqual(['stop-b']);
+    expect(positionOf(base, R)).toEqual([-117, 32.5]);
+    expect(positionOf(named, { kind: 'route', id: 'r-new' })).toEqual([-116.998, 32.5]);
+    expect(positionOf(base, { kind: 'route', id: 'nope' })).toBeNull();
   });
 });

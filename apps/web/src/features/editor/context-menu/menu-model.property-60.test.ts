@@ -8,7 +8,7 @@ import {
   type MenuInput,
   type TargetKind,
 } from './menu-model';
-const KINDS: readonly TargetKind[] = ['edge', 'junction', 'stop', 'zone', 'desireLine'];
+const KINDS: readonly TargetKind[] = ['edge', 'junction', 'stop', 'route', 'zone', 'desireLine'];
 const DIRECTIONS = ['ONE_WAY_FORWARD', 'ONE_WAY_REVERSE', 'TWO_WAY'] as const;
 const CONTROLS = [
   'direction.set',
@@ -153,6 +153,7 @@ function reference(input: MenuInput): Row[] {
       ]),
     ]);
   }
+  if (kind === 'route') rows.push(['editLine', blocked('transit.edit', [])]);
   if (kind === 'zone') {
     rows.push([
       'editZone',
@@ -168,7 +169,7 @@ function reference(input: MenuInput): Row[] {
     rows.push(['showTrips', input.demandLoaded ? null : 'demandUnavailable']);
   }
   if (input.spin) rows.push(['askSpin', null]);
-  if (kind === 'edge' || kind === 'junction') rows.push(['zoomTo', null]);
+  if (kind === 'edge' || kind === 'junction' || kind === 'route') rows.push(['zoomTo', null]);
   return rows;
 }
 describe('Feature: 2d-editor context menu', () => {

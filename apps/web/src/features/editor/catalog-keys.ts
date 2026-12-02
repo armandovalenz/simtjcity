@@ -964,6 +964,7 @@ export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
   'editor.menu.item.phrase',
   'editor.menu.item.zone',
   'editor.menu.item.desireLine',
+  'editor.menu.item.route',
   'editor.menu.reason.permission',
   'editor.menu.reason.noScenario',
   'editor.menu.reason.previewOpen',
@@ -997,6 +998,10 @@ export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
   'editor.menu.prompt.line.represents',
   'editor.menu.prompt.line.volumes',
   'editor.menu.prompt.line.zones',
+  'editor.menu.prompt.route.explain',
+  'editor.menu.prompt.route.stops',
+  'editor.menu.prompt.route.headway',
+  'editor.menu.announce.routeSelected',
 ];
 
 export const EDITOR_MESSAGE_KEYS: ReadonlyArray<MessageKey | LocalMessageKey> = [

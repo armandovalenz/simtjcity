@@ -38,7 +38,14 @@ export interface ActionDeps {
   /** The user-facing name of an item, for announcements and the trip line selection. */
   readonly labelOf: (target: MenuTarget) => string;
   readonly announceKey: (key: 'zoomed' | 'spin', target: MenuTarget) => void;
+  /**
+   * Makes a bus route the chosen one (`setActiveRouteId`): the route editor shows it and Spín's
+   * context carries it in `selectedTransitRouteIds`. Announces the choice.
+   */
+  readonly selectRoute: (routeId: string) => void;
 }
+/** What selecting an item needs: also used by a left click on the map with the Pointer tool. */
+export type SelectDeps = Pick<ActionDeps, 'getState' | 'dispatch' | 'labelOf' | 'selectRoute'>;
 export interface ActionResult {
   /** The action moved focus itself, so the menu must not return it to where it came from. */
   readonly movedFocus: boolean;
@@ -50,7 +57,14 @@ function isSelected(state: EditorState, target: MenuTarget): boolean {
   return current !== null && current.kind === target.kind && current.id === target.id;
 }
 /** Selects the item through the session's own events, unless it already is the selection. */
-export function selectTarget(deps: ActionDeps, target: MenuTarget): void {
+export function selectTarget(deps: SelectDeps, target: MenuTarget): void {
+  if (target.kind === 'route') {
+    // A bus route is UI state of the tool context, not a session selection: the session's
+    // selection is cleared so the Inspector and Spín's context name the route alone.
+    if (deps.getState().selection !== null) deps.dispatch({ type: 'selectionCleared' });
+    deps.selectRoute(target.id);
+    return;
+  }
   if (isSelected(deps.getState(), target)) return;
   if (target.kind === 'zone') {
     deps.dispatch({ type: 'zoneHighlighted', zoneId: target.id });
@@ -71,7 +85,26 @@ export function selectTarget(deps: ActionDeps, target: MenuTarget): void {
 export function selectForMenu(deps: ActionDeps, target: MenuTarget): MenuTarget {
   if (target.kind === 'zone') return target;
   selectTarget(deps, target);
+  if (target.kind === 'route') return target;
   return targetOfState(deps.getState()) ?? target;
+}
+/**
+ * A left click with the Pointer tool on a map overlay (#308): select it, then show its data where
+ * the editor already shows it. A bus route opens in the route editor (on screen with the Pointer
+ * tool); a zone opens the places step that lists it; a trip line opens the trips step and the
+ * trips-on-the-map dialog on its row, as "Show trips" does. Focus stays on the map.
+ */
+export function selectAndReveal(deps: ActionDeps, target: MenuTarget): void {
+  selectTarget(deps, target);
+  const inAreaMode = deps.getState().mode === 'area';
+  if (target.kind === 'zone') {
+    if (!inAreaMode) deps.revealAdvanced();
+    deps.reveal({ step: 'places' });
+  } else if (target.kind === 'desireLine') {
+    if (!inAreaMode) deps.revealAdvanced();
+    deps.reveal({ step: 'trips', tripsView: 'advanced' });
+    deps.openDesireDialog(target.id);
+  }
 }
 const TRIPS_FOCUS = 'field:tripVolume';
 function revealTrips(deps: ActionDeps, focus: string | null): void {
@@ -148,6 +181,14 @@ export function runAction(
       return MOVES;
     case 'editLine':
       selectTarget(deps, target);
+      if (target.kind === 'route') {
+        // The route editor is on screen in the pointer, Routes and Stops tools only.
+        if (deps.tool !== 'pointer' && deps.tool !== 'routes' && deps.tool !== 'stops') {
+          deps.setTool('routes');
+        }
+        deps.focusSoon(TRANSIT_EDITOR_ID);
+        return MOVES;
+      }
       revealTrips(deps, TRIPS_FOCUS);
       return MOVES;
     case 'showTrips':

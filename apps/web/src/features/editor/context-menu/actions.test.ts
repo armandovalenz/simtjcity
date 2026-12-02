@@ -5,7 +5,13 @@ import type { TransitRouteDef } from '@simtj/scenario-engine';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorState } from '../session/editor-state';
 import type { EditorEvent } from '../session/events';
-import { runAction, selectForMenu, selectTarget, type ActionDeps } from './actions';
+import {
+  runAction,
+  selectAndReveal,
+  selectForMenu,
+  selectTarget,
+  type ActionDeps,
+} from './actions';
 import type { MenuInput, MenuTarget } from './menu-model';
 interface Harness {
   readonly deps: ActionDeps;
@@ -46,6 +52,7 @@ function harness(
     focusSoon: (id) => calls.push(`focus:${id}`),
     labelOf: (target) => `label-${target.id}`,
     announceKey: (key, target) => calls.push(`announce:${key}:${target.id}`),
+    selectRoute: (routeId) => calls.push(`selectRoute:${routeId}`),
     ...over,
   };
   return { deps, calls, events };
@@ -231,5 +238,54 @@ describe('Feature: 2d-editor context menu navigation actions (Requirements 32.7,
     const edge = harness();
     selectForMenu(edge.deps, E);
     expect(edge.events.map((e) => e.type)).toEqual(['select']);
+  });
+});
+describe('Feature: 2d-editor bus routes and overlays from the map (#308)', () => {
+  const R: MenuTarget = { kind: 'route', id: 'r-7' };
+  it('selecting a route clears the session selection and makes it the chosen route', () => {
+    const h = harness({ selection: { kind: 'edge', id: 'E' } });
+    expect(selectForMenu(h.deps, R)).toEqual(R);
+    expect(h.calls).toEqual(['dispatch:selectionCleared', 'selectRoute:r-7']);
+  });
+  it('selecting a route with nothing selected dispatches nothing', () => {
+    const h = harness();
+    selectTarget(h.deps, R);
+    expect(h.calls).toEqual(['selectRoute:r-7']);
+  });
+  it('Edit on a route opens the route editor, switching tool only when it is hidden', () => {
+    const shown = harness();
+    expect(runAction('editLine', input(R), shown.deps).movedFocus).toBe(true);
+    expect(shown.calls).toEqual(['selectRoute:r-7', 'focus:ed-transit-editor']);
+    const hidden = harness({}, { tool: 'signals' });
+    runAction('editLine', input(R), hidden.deps);
+    expect(hidden.calls).toEqual(['selectRoute:r-7', 'setTool:routes', 'focus:ed-transit-editor']);
+  });
+  it('Ask Spín on a route selects it first, so its ID is in Spín context, then composes', () => {
+    const h = harness();
+    runAction('askSpin', input(R), h.deps, { prompt: 'Q' });
+    expect(h.calls).toEqual(['selectRoute:r-7', 'compose:Q', 'announce:spin:r-7']);
+  });
+  it('a left click on a zone selects it and opens the places step', () => {
+    const h = harness();
+    selectAndReveal(h.deps, { kind: 'zone', id: 'z' });
+    expect(h.calls).toEqual([
+      'dispatch:zoneHighlighted',
+      'revealAdvanced',
+      'reveal:{"step":"places"}',
+    ]);
+  });
+  it('a left click on a trip line selects it and opens its row in the trips dialog', () => {
+    const h = harness({ mode: 'area' });
+    selectAndReveal(h.deps, { kind: 'desireLine', id: 'l' });
+    expect(h.calls).toEqual([
+      'dispatch:desireLineHighlighted',
+      'reveal:{"step":"trips","tripsView":"advanced"}',
+      'openDesire:l',
+    ]);
+  });
+  it('a left click on a route only selects it: the route editor already shows it', () => {
+    const h = harness();
+    selectAndReveal(h.deps, R);
+    expect(h.calls).toEqual(['selectRoute:r-7']);
   });
 });

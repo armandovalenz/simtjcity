@@ -1,0 +1,15 @@
+{
+  "selectedEdgeIds": [],
+  "selectedJunctionIds": [],
+  "selectedTransitRouteIds": [],
+  "selectedDesireLines": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-otay"
+    },
+    {
+      "originZoneId": "zone-otay",
+      "destinationZoneId": "zone-otay"
+    }
+  ]
+}

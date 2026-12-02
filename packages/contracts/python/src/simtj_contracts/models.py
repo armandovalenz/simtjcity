@@ -1562,19 +1562,48 @@ def _helper_focus_issues(context: Any, prefix: tuple[str | int, ...]) -> list[Re
     )
 
 
+def _helper_desire_line_issues(
+    context: Any, prefix: tuple[str | int, ...]
+) -> list[RefinementIssue]:
+    """The two-different-zones rule of each selected Desire_Line of a generated Helper
+    context (DC-58), at ``…/selectedDesireLines/{i}``."""
+    lines = context.selected_desire_lines
+    if not _present(lines):
+        return []
+    return _prefixed(
+        refinements.check_helper_desire_lines(
+            [(line.origin_zone_id, line.destination_zone_id) for line in lines]
+        ),
+        (*prefix, "selectedDesireLines"),
+    )
+
+
+def _has_selected_zone_feature(context: Any) -> bool:
+    """Whether a generated Helper context selects a zone or a Desire_Line (DC-58)."""
+    return any(
+        _present(value) and bool(value)
+        for value in (context.selected_zone_ids, context.selected_desire_lines)
+    )
+
+
 class HelperChatContext(_gen.HelperChatContext):
     """``HelperChatContext``: ``focus.bounds`` is ordered and within the maximum span
-    (DC-53), reported at ``/focus/bounds``."""
+    (DC-53), reported at ``/focus/bounds``; each selected Desire_Line joins two different
+    zones (DC-58), reported at ``/selectedDesireLines/{i}``."""
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
-        raise_refinement_issues(type(self).__name__, _helper_focus_issues(self, ()))
+        raise_refinement_issues(
+            type(self).__name__,
+            [*_helper_focus_issues(self, ()), *_helper_desire_line_issues(self, ())],
+        )
         return self
 
 
 class HelperChatRequest(_gen.HelperChatRequest):
     """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``,
-    reported at ``/networkRevisionId``."""
+    reported at ``/networkRevisionId``; a selected zone or Desire_Line needs a
+    ``zoneSetRevisionId``, reported at ``/zoneSetRevisionId`` (DC-58)."""
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
@@ -1582,6 +1611,7 @@ class HelperChatRequest(_gen.HelperChatRequest):
             type(self).__name__,
             [
                 *_helper_focus_issues(self.context, ("context",)),
+                *_helper_desire_line_issues(self.context, ("context",)),
                 *refinements.check_helper_chat_request(
                     has_selected_network_feature=bool(
                         self.context.selected_edge_ids or self.context.selected_junction_ids
@@ -1594,6 +1624,8 @@ class HelperChatRequest(_gen.HelperChatRequest):
                     has_scenario_id=_present(self.scenario_id),
                     has_run_id=_present(self.run_id),
                     has_playback=_present(self.context.playback),
+                    has_selected_zone_feature=_has_selected_zone_feature(self.context),
+                    has_zone_set_revision_id=_present(self.zone_set_revision_id),
                 ),
             ],
         )

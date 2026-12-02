@@ -2223,6 +2223,8 @@ def check_helper_chat_request(
     has_playback: bool = False,
     has_selected_signal: bool = False,
     has_focus: bool = False,
+    has_selected_zone_feature: bool = False,
+    has_zone_set_revision_id: bool = False,
 ) -> list[RefinementIssue]:
     """``HelperChatRequest``: a selected edge or junction needs a ``networkRevisionId``.
     The Python twin of the TS ``HelperChatRequestSchema`` ``.superRefine``. An edge or
@@ -2230,12 +2232,16 @@ def check_helper_chat_request(
     ``selectedEdgeIds`` or ``selectedJunctionIds`` without one is one ``INVARIANT_VIOLATED``
     at ``/networkRevisionId``. A ``scenarioVersionId`` or a ``runId`` without a ``scenarioId``
     is one ``INVARIANT_VIOLATED`` at ``/scenarioId`` (DC-51, DC-52). A ``context.playback``
-    without a ``runId`` is one ``INVARIANT_VIOLATED`` at ``/runId`` (DC-52).
+    without a ``runId`` is one ``INVARIANT_VIOLATED`` at ``/runId`` (DC-52). A non-empty
+    ``selectedZoneIds`` or ``selectedDesireLines`` without a ``zoneSetRevisionId`` is one
+    ``INVARIANT_VIOLATED`` at ``/zoneSetRevisionId`` (DC-58).
     """
     issues: list[RefinementIssue] = []
     selects = has_selected_network_feature or has_selected_signal or has_focus
     if selects and not has_network_revision_id:
         issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
+    if has_selected_zone_feature and not has_zone_set_revision_id:
+        issues.append(RefinementIssue(path=("zoneSetRevisionId",), field_code="INVARIANT_VIOLATED"))
     if (has_scenario_version_id or has_run_id) and not has_scenario_id:
         issues.append(RefinementIssue(path=("scenarioId",), field_code="INVARIANT_VIOLATED"))
     if has_playback and not has_run_id:
@@ -2279,6 +2285,19 @@ def check_helper_focus_bounds(
     ):
         return []
     return [RefinementIssue(path=(), field_code="INVARIANT_VIOLATED")]
+
+
+def check_helper_desire_lines(pairs: Sequence[tuple[str, str]]) -> list[RefinementIssue]:
+    """``HelperDesireLine`` (DC-58): ``originZoneId`` and ``destinationZoneId`` differ. The
+    Python twin of the TS ``HelperDesireLineSchema`` ``.superRefine``: one
+    ``INVARIANT_VIOLATED`` at ``(i,)`` per pair with equal IDs, which the caller prefixes with
+    the path of the list.
+    """
+    return [
+        RefinementIssue(path=(i,), field_code="INVARIANT_VIOLATED")
+        for i, (origin, destination) in enumerate(pairs)
+        if origin == destination
+    ]
 
 
 def check_helper_memory_clear_request(scope: str, has_record_ids: bool) -> list[RefinementIssue]:

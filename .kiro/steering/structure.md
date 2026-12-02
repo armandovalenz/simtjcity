@@ -84,6 +84,7 @@ authoritative when they disagree.
 | `synthetic-demand` | `geo-agent` | `packages/demand/**` |
 | `scenario-comparison` | `comparison-agent` | `services/comparison/**`, `apps/web/src/features/comparison/**` |
 | `integrated-e2e` | `integration-owner` | `tests/e2e/**` |
+| `spin-agent-delegation` | split per owner (cross-owner spec) | no paths of its own: each task lands in the owner's paths above, contracts first (`contracts-agent`), then `services/api/**` (`geo-agent`), `infrastructure/cdk/**` and `docs/runbooks/**` (`infra-agent`), the two product agents, then `apps/web` shell and features |
 | — (design artifacts) | human-owned | `design/**` |
 
 ### Conflicts resolved here

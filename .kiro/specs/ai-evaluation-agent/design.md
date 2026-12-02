@@ -689,6 +689,7 @@ Shared shapes come from `packages/contracts`. Shapes marked † are requested fr
 | `GOAL_METRIC` † | shared with `ai-planning-agent` (same request) | 5.5 |
 | `EVALUATION_FAILURE_CATEGORIES` † | `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `TOOL_LIMIT`, `TOKEN_LIMIT`, `OUTPUT_REJECTED`, `EVIDENCE_UNAVAILABLE`, `EVIDENCE_MISMATCH`, `COMPARISON_TOO_LARGE`, `VERSION_SKEW`, `PERSIST_FAILED`, `REQUEST_TIMEOUT`, `STRANDED_ARTIFACT` (logs only), `DUPLICATE_EVENT` (logs only), `PROJECT_DELETING` (logs only, EA-22) | 9.4, 10.3, 11.1 |
 | `AI_OUTPUT_INVALID` (optional) | shared with planning A-09; would replace `INTERNAL_ERROR` for rejected output | A-06 |
+| `EvaluationReport` 1.1.0, `recommendationTargets` | Announced by `spin-agent-delegation` (DC-57). Optional `recommendationTargets: RecommendationTarget[1..MAX_RECOMMENDATION_TARGETS (4)]` beside the `recommendation` string: `{ kind: ROAD_SEGMENT \| INTERSECTION \| TRAFFIC_SIGNAL, id, networkRevisionId, displayName?, crossStreets? (road segments only) }`. MINOR: 1.0.x reports still parse, and the string stays as it is. **Shipped in `packages/contracts`.** The fill rule, the `displayName` mention check and the `UNRESOLVED_TARGET` guard reason are `evaluation-agent` work (`spin-agent-delegation` tasks 3a.1, 3a.2). | A-22 |
 
 ### Evaluation_Request item (`EVALREQ#<requestId>` / `META`)
 

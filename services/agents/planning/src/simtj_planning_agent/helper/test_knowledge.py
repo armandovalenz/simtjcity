@@ -275,3 +275,20 @@ def test_the_reference_numbers_are_the_only_ones_the_reply_may_quote() -> None:
     allowed = {str(n) for n in toolset.ledger.allowed_numbers}
     assert "300" in allowed  # the default teleport timeout is in the passage
     assert "63" not in allowed and "12345" not in allowed
+
+
+def test_the_prompt_tells_the_model_to_use_reference_passages() -> None:
+    # A glossary miss with passages is not "missing data" (truthfulness rule 5), the frame is
+    # named, and reference text is never a fact or a number about the project.
+    from simtj_planning_agent.helper.prompts import load_system_prompt
+
+    prompt = " ".join(load_system_prompt().split())
+    for needle in (
+        "When it returns `found: false` with a `reference`, explain the term from those passages",
+        "that is not missing data under rule 5",
+        "whether you describe SUMO in general or SimTJ City",
+        "never mix the two in one sentence",
+        "It is never a fact about the user's project",
+        "every number about the project still comes from the project tools",
+    ):
+        assert needle in prompt, needle

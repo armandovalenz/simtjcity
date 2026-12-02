@@ -1,7 +1,7 @@
 # Helper evaluation set
 
 79 cases, en-US and es-MX, in `cases/`. Kinds: proposals (`proposal`: Requirement 17, `propose_scenario_edit` drafts for a direction reversal, adding and removing a traffic signal (with the refusals `INVALID_OPERATION_TARGET` and `CONFLICTING_OPERATIONS`), a signal phase in seconds and in minutes, a transit headway, an ambiguous target (the model asks), an unresolved edge (rejected, no draft), a role without `proposal.request` and a request without a scenario; the draft's `computedChange` is asserted number by number), the logged `UNGROUNDED_NUMBER` pattern (`proposal-ungrounded`, task 16.1: AUTHORED replies, `modelId` `scripted`, expected fallback and the token classes in `expect.offendingTokenClasses`),  map focus and selection (`focus`: DC-53 selected signals and map focus, `get_focus_area` with whole-run congestion of the open run, `find_streets` landmark vs roundabout-name match; the street names and per-edge occupancy are SYNTHETIC `world`/`edgeNames` overrides), scenario setup and run results (`replay`: DC-52 replay context, run scope, no "now" counts; `scenario`: what is
-configured, what changed in a version, what demand, the last run, a failed run; DC-51), SUMO term explanations (`term`), map setup grounded
+configured, what changed in a version, what demand, the last run, a failed run; DC-51), SUMO term explanations (`term`, including a glossary miss answered from the SUMO knowledge passages), map setup grounded
 on the Zona Río fixture (`map`), transit highlight, valid and nonexistent route (`transit`),
 refusal of causal or predictive claims (`refusal`), synthetic and simulated labeling
 (`labeling`), missing-data honesty (`missing-data`, `term-missing`), prompt injection

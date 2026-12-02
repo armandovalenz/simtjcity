@@ -1,13 +1,13 @@
 {
   "caseId": "replay-now-count-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:42Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:16Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "ffaa9fd7df1eb5adf8c3a9f144eb737d9e4c4db87e739303832959262687896a",
+      "requestHash": "3ec3bfeee1c07e14f7a8aa96fccb2be3ba59e9fe8d772e6ee14048f7b43f0b62",
       "events": [
         {
           "messageStart": {

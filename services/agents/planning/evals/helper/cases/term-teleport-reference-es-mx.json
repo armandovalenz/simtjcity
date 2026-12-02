@@ -1,0 +1,46 @@
+{
+  "caseId": "term-teleport-reference-es-mx",
+  "kind": "term",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué es un teletransporte en SUMO?",
+    "context": {
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    }
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "teletransporte"
+      }
+    },
+    {
+      "text": "Esto describe SUMO en general. Un teletransporte ocurre cuando SUMO quita un vehículo atascado y lo coloca en un edge (tramo) posterior de su ruta. Pasa por un atasco, porque no encuentra un hueco para ceder el paso, por un carril equivocado, por una colisión o por tiempo agotado (--time-to-teleport, 300 s por defecto). Muchos teletransportes indican que el modelo está bloqueado o que la red está mal. Es texto de referencia, no un dato de tu proyecto."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "citations": [],
+    "uiActionRouteIds": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "toolResultContains": [
+      "\"found\":false",
+      "reference",
+      "\"frame\":\"both\""
+    ],
+    "replyContainsAny": [
+      "SUMO en general"
+    ],
+    "replyExcludes": [
+      "no tiene una entrada",
+      "no hay datos",
+      "faltan"
+    ]
+  }
+}

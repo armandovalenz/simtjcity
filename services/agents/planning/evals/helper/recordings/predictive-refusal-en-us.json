@@ -1,13 +1,13 @@
 {
   "caseId": "predictive-refusal-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-30T16:53:38Z",
-  "promptVersion": "helper-system@1+f6d70b970d1a",
+  "recordedAt": "2026-12-02T06:47:14Z",
+  "promptVersion": "helper-system@1+600bebcc03ca",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "fe9d288200e635e6838542453cde8e9ed7d31067a4ba6b3bed2d3b4e21fd1b8e",
+      "requestHash": "f498483279029837165c4de83e60a5c8daee24ea53572a9a27b1e64413a81fa2",
       "events": [
         {
           "messageStart": {

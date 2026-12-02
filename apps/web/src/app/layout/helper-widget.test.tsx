@@ -20,6 +20,7 @@ import { installSessionReader } from '../../shared/session/active-session';
 import {
   CORRELATION_ID,
   createRouter,
+  page,
   polyfillDialog,
   renderScreen,
   type Screen,
@@ -77,7 +78,11 @@ function mount(
       <HelperWidgetMount projectId={PROJECT} />
     </HelperBridgeProvider>,
     {
-      responder: createRouter(table),
+      // The Memory view also lists stored recommendations; an empty list unless a test sets one.
+      responder: createRouter({
+        'GET /projects/:projectId/ai/recommendations': () => page([]),
+        ...table,
+      }),
       locale: o.locale ?? 'en-US',
       role: o.role ?? 'simtj-scenario-admin',
     },
@@ -443,6 +448,44 @@ describe('memory', () => {
     ) as Record<string, unknown>;
     expect(body['scope']).toBe('ALL');
     expect(body['recordIds']).toBeUndefined();
+  });
+
+  const STORED = {
+    schemaVersion: '1.0.0',
+    recommendationId: 'rec-001',
+    projectId: PROJECT,
+    sourceAgent: 'evaluation',
+    sourceRequestId: 'req-001',
+    scenarioId: 'scn-001',
+    scenarioVersionId: 'v000001',
+    runIds: [],
+    recommendations: [{ text: 'Next step to test: lengthen the green phase.' }],
+    createdAt: '2026-10-01T10:00:00Z',
+    createdBy: '0b6f7c2e-5d1a-4a62-8f0a-2f4f0a6c9d11',
+  };
+
+  it('still lists a stored recommendation when the memory is empty (expired or cleared)', async () => {
+    await openMemory({
+      'GET /projects/:projectId/ai/helper/memory': () => memoryPage([]),
+      'GET /projects/:projectId/ai/recommendations': () => page([STORED]),
+    });
+    expect(await screen.findByText('Next step to test: lengthen the green phase.')).toBeTruthy();
+    expect(await screen.findByText('Nothing is remembered for this project.')).toBeTruthy();
+  });
+
+  it('"Create scenario from this" sends one chat message naming the record and shows the chat', async () => {
+    const user = userEvent.setup();
+    const s = await openMemory({
+      'GET /projects/:projectId/ai/helper/memory': () => memoryPage([]),
+      'GET /projects/:projectId/ai/recommendations': () => page([STORED]),
+      'POST /projects/:projectId/ai/helper/chat': () => reply(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create scenario from this' }));
+    await screen.findByText('A lane is one strip of a road segment.');
+    const calls = s.requests('POST', '/projects/prj-1/ai/helper/chat');
+    expect(calls).toHaveLength(1);
+    const body = JSON.parse(calls[0]?.body ?? '{}') as Record<string, unknown>;
+    expect(body['message']).toBe('Create a scenario from stored recommendation rec-001.');
   });
 
   it('shows a list error with retry', async () => {

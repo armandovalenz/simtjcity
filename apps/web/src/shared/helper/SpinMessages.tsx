@@ -11,12 +11,15 @@ import {
   useState,
   type ReactElement,
 } from 'react';
+import type { ApiClient } from '../api/api-client';
 import { useT } from '../i18n/i18n';
 import { Icon } from '../icons/Icon';
 import type { HelperBridge, HelperReviewAction } from './helper-bridge';
+import { delegationRefOf } from './delegation-model';
 import { citationDisplay } from './helper-citations';
 import { Markdown } from './markdown';
 import { SpinLogo } from './SpinLogo';
+import { SpinDelegationCard } from './SpinDelegationCard';
 import { SpinProposalCard } from './SpinProposalCard';
 import {
   proposalKey,
@@ -36,6 +39,14 @@ export interface SpinProposalWiring {
   readonly proposals: ReadonlyMap<string, ProposalRecord>;
   readonly onDecide: (action: HelperReviewAction, intent: ProposalIntent) => void;
   readonly onPreview: (action: HelperReviewAction) => void;
+  /** Lets a Delegation card read its request. Without it the card is not drawn. */
+  readonly delegation?: {
+    readonly client: ApiClient;
+    readonly projectId: string;
+    /** Sends "create a scenario from this" for a stored recommendation as a chat message. */
+    readonly onCreateScenario?: (recommendationId: string) => void;
+    readonly busy?: boolean;
+  };
 }
 function AssistantMessage({
   message,
@@ -49,6 +60,10 @@ function AssistantMessage({
 }): ReactElement {
   const t = useT();
   const card = reviewActionOf(message.uiActions);
+  const delegationRef = delegationRefOf({
+    delegation: message.delegation,
+    uiActions: message.uiActions,
+  });
   const highlighted = (message.uiActions ?? []).reduce(
     (sum, action) =>
       action.type === 'highlightTransitRoutes' ? sum + action.routeIds.length : sum,
@@ -79,6 +94,22 @@ function AssistantMessage({
             record={wiring?.proposals.get(proposalKey(card))}
             onDecide={wiring?.onDecide ?? noop}
             onPreview={wiring?.onPreview ?? noop}
+          />
+        )}
+        {delegationRef === undefined || wiring?.delegation === undefined ? null : (
+          <SpinDelegationCard
+            key={`${delegationRef.target}:${delegationRef.requestId}`}
+            target={delegationRef.target}
+            requestId={delegationRef.requestId}
+            delegation={message.delegation}
+            client={wiring.delegation.client}
+            projectId={wiring.delegation.projectId}
+            bridge={wiring.bridge}
+            proposals={wiring.proposals}
+            onDecide={wiring.onDecide}
+            onPreview={wiring.onPreview}
+            onCreateScenario={wiring.delegation.onCreateScenario}
+            busy={wiring.delegation.busy}
           />
         )}
         {(message.citations ?? []).length > 0 ? (

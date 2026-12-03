@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
 #
 # create-demo-users.sh — create the dev demo users (OPERATOR script, dev-only).
-# ADR-016 (exception to D-03); see docs/runbooks/demo-users.md.
+# ADR-016 (exception to D-03), amended by ADR-018; see docs/runbooks/demo-users.md.
 #
-# Creates two password-capable users with non-deliverable placeholder emails in
-# the simtj-dev-users pool, one per role (simtj-scenario-runner, simtj-player),
-# and makes each a member of the demo project through the Members API
+# Creates every password-capable user in DEMO_USERS (scripts/lib/demo-users.sh),
+# one per role (simtj-scenario-runner, simtj-player, simtj-scenario-admin), with
+# non-deliverable placeholder emails in the simtj-dev-users pool, and makes each
+# a member of the demo project through the Members API
 # (PUT /projects/{projectId}/members/{userSub}) with an Admin access token.
-# DynamoDB is never written directly. No admin or scenario-admin user is ever
-# created. Idempotent: an existing user keeps its password (use
-# rotate-demo-user-passwords.sh) and is only re-checked, grouped and re-added.
+# DynamoDB is never written directly. No simtj-admin user is ever created, and
+# simtj-scenario-admin is given only to the user configured for it.
 #
-# Credentials live in the Secrets Manager secret /simtj/dev/auth/demo-users,
-# created here with generated passwords when absent. Passwords are never printed.
-# The one unavoidable exposure is admin-set-user-password, whose value goes into
-# the aws process argv for that single call (same as create-e2e-users.sh).
+# Idempotent: an existing user keeps its password (use
+# rotate-demo-user-passwords.sh) and is only re-checked, grouped and re-added.
+# Credentials live in the Secrets Manager secret /simtj/dev/auth/demo-users. When
+# the secret is absent it is created with generated passwords. When it exists but
+# has no entry for a DEMO_USERS user (for example a user added to the list
+# later), a password is generated for that user only and merged into the secret
+# (put-secret-value); existing entries keep their passwords. A user that exists
+# in Cognito but has no secret entry is refused, because its password is
+# unknown. Passwords are never printed. The one unavoidable exposure is
+# admin-set-user-password, whose value goes into the aws process argv for that
+# single call (same as create-e2e-users.sh).
 #
 # Human-at-a-terminal only: refused under CI or any non-TTY session. Development
 # agents write and syntax-check this script; they never run it against AWS.
@@ -40,8 +47,10 @@ source "${SCRIPT_DIR}/lib/demo-users.sh"
 usage() {
   cat >&2 <<'EOF'
 usage: create-demo-users.sh dev
-Create the dev demo users (Scenario Runner and 3D Player), add them to the demo
-project, and keep their credentials in /simtj/dev/auth/demo-users. Dev-only.
+Create the dev demo users (Scenario Runner, 3D Player and Scenario Admin), add
+them to the demo project, and keep their credentials in
+/simtj/dev/auth/demo-users. Adds a missing user to an existing secret without
+changing the other passwords. Dev-only.
 Needs SIMTJ_API_BASE_URL and SIMTJ_ADMIN_ACCESS_TOKEN in the environment.
 Interactive TTY only; refuses CI and agents. No password is printed.
 EOF
@@ -75,6 +84,7 @@ readonly ENV_NAME
 
 require_interactive
 require_env "${ENV_NAME}" --dev-only
+demo_validate_config
 demo_require_api_env
 PROJECT_ID="${SIMTJ_DEMO_PROJECT_ID:-${DEMO_DEFAULT_PROJECT_ID}}"
 readonly PROJECT_ID
@@ -89,17 +99,73 @@ esac
 USER_POOL_ID="$(demo_resolve_pool)"
 readonly USER_POOL_ID
 
-# --- Secret: read, or create with generated passwords -------------------------
+# --- Secret: read, then create it or add the missing users ------------------
 secret_json="$(demo_secret_get_json)"
+secret_exists=1
 if [ -z "${secret_json}" ] || [ "${secret_json}" = "None" ]; then
-  # The secret value goes in on stdin (file:///dev/stdin), not argv.
-  demo_secret_json_new |
-    aws secretsmanager create-secret \
-      --name "${DEMO_SECRET_ID}" \
-      --description 'Dev demo-user credentials (ADR-016). Placeholder emails; no real mailbox.' \
-      --secret-string file:///dev/stdin >/dev/null
+  secret_exists=0
+  secret_json=""
+fi
+
+# Classify every user before anything is written.
+missing=()
+for entry in "${DEMO_USERS[@]}"; do
+  username="${entry%:*}"
+  if ! status="$(demo_secret_user_status "${secret_json}" "${username}")"; then
+    demo_err "secret ${DEMO_SECRET_ID} is not a JSON object with a users list; fix or delete the secret."
+    exit 1
+  fi
+  case "${status}" in
+    ok) ;;
+    missing) missing+=("${entry}") ;;
+    *)
+      demo_err "secret has no valid password for ${username}; fix or delete the secret."
+      exit 1
+      ;;
+  esac
+done
+
+if [ "${#missing[@]}" -gt 0 ]; then
+  # A Cognito user with no secret entry has a password nobody can read; refuse
+  # rather than overwrite it silently.
+  for entry in "${missing[@]}"; do
+    username="${entry%:*}"
+    sub="$(demo_user_sub "${USER_POOL_ID}" "${username}")"
+    if [ -n "${sub}" ] && [ "${sub}" != "None" ]; then
+      demo_err "${username} exists in Cognito but has no entry in ${DEMO_SECRET_ID}; refusing to replace its unknown password."
+      if [ "${secret_exists}" -eq 1 ]; then
+        demo_err "fix: run rotate-demo-user-passwords.sh dev (resets every demo password) or remove-demo-users.sh dev, then re-run."
+      else
+        demo_err "fix: run remove-demo-users.sh dev, then re-run."
+      fi
+      exit 1
+    fi
+  done
+
+  # The secret value goes in on stdin (file:///dev/stdin), never on argv. It is
+  # built first so a failed build writes nothing.
+  if [ "${secret_exists}" -eq 0 ]; then
+    new_json="$(demo_secret_json_new)"
+    printf '%s' "${new_json}" |
+      aws secretsmanager create-secret \
+        --name "${DEMO_SECRET_ID}" \
+        --description 'Dev demo-user credentials (ADR-016, ADR-018). Placeholder emails; no real mailbox.' \
+        --secret-string file:///dev/stdin >/dev/null
+    demo_err "created secret ${DEMO_SECRET_ID}."
+  else
+    if ! new_json="$(demo_secret_json_merge "${secret_json}" "${missing[@]}")" || [ -z "${new_json}" ]; then
+      demo_err "could not merge the new users into ${DEMO_SECRET_ID}; nothing was written."
+      exit 1
+    fi
+    printf '%s' "${new_json}" |
+      aws secretsmanager put-secret-value \
+        --secret-id "${DEMO_SECRET_ID}" --secret-string file:///dev/stdin >/dev/null
+    for entry in "${missing[@]}"; do
+      demo_err "added ${entry%:*} to secret ${DEMO_SECRET_ID}; other passwords unchanged."
+    done
+  fi
+  new_json=""
   secret_json="$(demo_secret_get_json)"
-  demo_err "created secret ${DEMO_SECRET_ID}."
 fi
 
 # --- Per-user ------------------------------------------------------------------

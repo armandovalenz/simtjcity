@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
 # rotate-demo-user-passwords.sh — rotate the dev demo-user passwords (OPERATOR
-# script, dev-only). ADR-016. Generates new passwords, writes them to the secret
-# FIRST (Secrets Manager keeps the previous version as AWSPREVIOUS), then sets
-# them in Cognito and signs every demo user out of all sessions. Passwords are
-# never printed.
+# script, dev-only). ADR-016, amended by ADR-018. Covers every user in
+# DEMO_USERS (scripts/lib/demo-users.sh), including the Scenario Admin demo
+# user. Checks that each exists and is only in its configured group, generates
+# new passwords, writes them to the secret FIRST (Secrets Manager keeps the
+# previous version as AWSPREVIOUS), then sets them in Cognito and signs every
+# demo user out of all sessions. Passwords are never printed.
 #
 # Usage:
 #   rotate-demo-user-passwords.sh dev
@@ -21,8 +23,8 @@ source "${SCRIPT_DIR}/lib/demo-users.sh"
 usage() {
   cat >&2 <<'EOF'
 usage: rotate-demo-user-passwords.sh dev
-Rotate the dev demo-user passwords in /simtj/dev/auth/demo-users and Cognito,
-then sign the users out everywhere. Dev-only, interactive TTY only.
+Rotate the passwords of every dev demo user in /simtj/dev/auth/demo-users and
+Cognito, then sign them all out everywhere. Dev-only, interactive TTY only.
 EOF
 }
 
@@ -54,6 +56,7 @@ readonly ENV_NAME
 
 require_interactive
 require_env "${ENV_NAME}" --dev-only
+demo_validate_config
 USER_POOL_ID="$(demo_resolve_pool)"
 readonly USER_POOL_ID
 

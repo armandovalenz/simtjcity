@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
 # remove-demo-users.sh — remove the dev demo users (OPERATOR script, dev-only).
-# ADR-016. For each demo user: sign out all sessions, remove the project
+# ADR-016, amended by ADR-018. For each user in DEMO_USERS
+# (scripts/lib/demo-users.sh), including the Scenario Admin demo user: check it
+# is only in its configured group, sign out all sessions, remove the project
 # membership through the Members API, then AdminDeleteUser. Optionally deletes
 # the credentials secret (asks first). Safe to re-run: absent users are skipped.
 #
@@ -23,7 +25,7 @@ source "${SCRIPT_DIR}/lib/demo-users.sh"
 usage() {
   cat >&2 <<'EOF'
 usage: remove-demo-users.sh dev
-Sign out, remove from the demo project, and delete the dev demo users. Asks
+Sign out, remove from the demo project, and delete every dev demo user. Asks
 before deleting the /simtj/dev/auth/demo-users secret. Dev-only, interactive
 TTY only. Needs SIMTJ_API_BASE_URL and SIMTJ_ADMIN_ACCESS_TOKEN.
 EOF
@@ -57,6 +59,7 @@ readonly ENV_NAME
 
 require_interactive
 require_env "${ENV_NAME}" --dev-only
+demo_validate_config
 demo_require_api_env
 PROJECT_ID="${SIMTJ_DEMO_PROJECT_ID:-${DEMO_DEFAULT_PROJECT_ID}}"
 readonly PROJECT_ID

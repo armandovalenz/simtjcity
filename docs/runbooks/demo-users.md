@@ -1,16 +1,18 @@
 # Demo users runbook (dev only)
 
-Procedure for the two password-capable demo accounts in the **dev** Environment
-(ADR-016, an exception to D-03). A human operator runs every command here. A
-development agent or CI never does.
+Procedure for the three password-capable demo accounts in the **dev**
+Environment (ADR-016, an exception to D-03, amended by ADR-018). A human operator
+runs every command here. A development agent or CI never does.
 
 | Username (placeholder email, cannot receive mail) | Role group | Role |
 |---|---|---|
 | `demo.runner.01@demo.simtj.invalid` | `simtj-scenario-runner` | Scenario Runner |
 | `demo.player.01@demo.simtj.invalid` | `simtj-player` | 3D Player |
+| `demo@company.invalid` | `simtj-scenario-admin` | Scenario Admin (ADR-018) |
 
-Both are members of project `prj-01m864vk8759tdznerd17vxw9z` only. There is no
-Admin or Scenario Admin demo account. Credentials live in Secrets Manager secret
+All three are members of project `prj-01m864vk8759tdznerd17vxw9z` ("Tijuana
+Happy") only. There is no Admin demo account, and only `demo@company.invalid` may
+be in `simtj-scenario-admin`. Credentials live in Secrets Manager secret
 `/simtj/dev/auth/demo-users`. Everyone else keeps email one-time-code sign-in.
 
 ## What these roles can and cannot do
@@ -20,9 +22,18 @@ Admin or Scenario Admin demo account. Credentials live in Secrets Manager secret
   evaluations.
 - **3D Player:** view the project, replay results (REPLAY), view comparisons and
   evaluations.
-- **Neither can:** edit scenarios, save versions, edit demand or zones, prepare
-  study areas, request or approve AI proposals, request evaluations, use the AI
-  Helper (Spín stays withheld), manage members or users, or see any other project.
+- **Scenario Admin:** everything the Scenario Runner can do, plus create
+  scenarios and save scenario versions, prepare study areas, edit demand (traffic
+  inputs, OD table, build and switch demand revisions), request and approve AI
+  proposals, request evaluations (each one is a Bedrock call and costs money) and
+  cancel any run in the project.
+- **All three can** use the AI Helper (Spín), as every role holds `helper.use`.
+- **Scenario Runner and 3D Player cannot:** edit scenarios, save versions, edit
+  demand, prepare study areas, request or approve AI proposals, or request
+  evaluations.
+- **No demo account can:** manage members or users, draw or edit traffic zones
+  (`zones.manage` is Admin only), create or delete projects, or see any other
+  project.
 
 The full matrix is in `docs/ACCESS_CONTROL.md`.
 
@@ -55,10 +66,14 @@ project).
    ```
 
    The script is idempotent. It creates the secret with generated passwords if it
-   is absent, creates each user (email verified, invitation suppressed, permanent
-   password), adds the role group and calls
-   `PUT /projects/{projectId}/members/{userSub}`. It prints usernames and roles
-   only.
+   is absent. If the secret exists but has no entry for a listed user (for example
+   `demo@company.invalid` after an upgrade from two users), it generates a password
+   for that user only and merges it into the secret; the other passwords stay as
+   they are. It refuses a user that already exists in Cognito without a secret
+   entry, because that password is unknown. It then creates each missing user
+   (email verified, invitation suppressed, permanent password), adds the role
+   group and calls `PUT /projects/{projectId}/members/{userSub}`. It prints
+   usernames and roles only.
 
 3. Read the passwords yourself:
 
@@ -70,9 +85,11 @@ project).
 ## Sign in (presenters)
 
 1. Open the dev web app and choose **Sign in**.
-2. Use the demo password sign-in on the web app. It appears only when
-   `/config.json` contains `demoPasswordLogin: true`. The web app then calls
-   Cognito `InitiateAuth` / `RespondToAuthChallenge` directly at
+2. When `/config.json` contains `demoPasswordLogin: true`, the sign-in page opens
+   directly on the **Demo account sign-in** form (username and password). **Sign
+   in with email code instead** sits below the form as the secondary option; do
+   not use it for these users. The web app calls Cognito `InitiateAuth` /
+   `RespondToAuthChallenge` directly at
    `https://cognito-idp.<region>.amazonaws.com`.
 3. Username: the placeholder email from the table. Password: from the secret.
 
@@ -92,15 +109,18 @@ Do not use "email me a code" for these users. The address cannot receive mail.
 scripts/rotate-demo-user-passwords.sh dev
 ```
 
-It writes new passwords to the secret first (the previous version stays as
-`AWSPREVIOUS`), sets them in Cognito and signs both users out everywhere. Rotate
-after each demo round and whenever credentials were shared widely.
+It checks that every demo user exists and is only in its own role group, writes
+new passwords for all three to the secret first (the previous version stays as
+`AWSPREVIOUS`), sets them in Cognito and signs every demo user out everywhere.
+Run `create-demo-users.sh` first if a user is missing. Rotate after each demo
+round and whenever credentials were shared widely.
 
 ## Revoke sessions without rotating
 
 ```bash
 scripts/revoke-user-sessions.sh dev demo.runner.01@demo.simtj.invalid
 scripts/revoke-user-sessions.sh dev demo.player.01@demo.simtj.invalid
+scripts/revoke-user-sessions.sh dev demo@company.invalid
 ```
 
 ## Remove
@@ -111,9 +131,9 @@ With `SIMTJ_API_BASE_URL` and `SIMTJ_ADMIN_ACCESS_TOKEN` set as in Create:
 scripts/remove-demo-users.sh dev
 ```
 
-Per user it signs out all sessions, deletes the project membership through the
-Members API, then deletes the Cognito user. It then asks whether to delete the
-secret (type `delete`; deletion is immediate, with no recovery window). Safe to
+It covers all three users. Per user it checks the role group, signs out all
+sessions, deletes the project membership through the Members API, then deletes
+the Cognito user. It then asks whether to delete the secret (type `delete`; deletion is immediate, with no recovery window). Safe to
 re-run.
 
 ## Audit
@@ -123,8 +143,17 @@ events appear in CloudTrail. Review them after each demo round.
 
 ## Limits and risks
 
-- Shared credentials, no MFA and no email recovery for these two users.
-- Dev only. The scripts refuse any Environment other than `dev` and refuse to
-  touch a user in `simtj-admin` or `simtj-scenario-admin`.
+- Shared credentials, no MFA and no email recovery for these three users. The
+  addresses cannot receive mail, so there is no email code and no password
+  reset.
+- The Scenario Admin account (ADR-018) holds broader write rights than the other
+  two: it can create scenarios, save versions, prepare study areas, edit demand,
+  request and approve AI proposals and request evaluations, which spend Bedrock
+  money. Anyone with the shared password can do all of that in "Tijuana Happy".
+  Rotate after every demo round, and check CloudTrail and the project's
+  scenario versions afterwards.
+- Dev only. The scripts refuse any Environment other than `dev`, refuse to touch
+  a user in `simtj-admin`, and refuse the runner or the player if either is in
+  `simtj-scenario-admin`. Only `demo@company.invalid` may hold that group.
 - The Cognito pool, groups and clients are unchanged. The pool already allows
   `PASSWORD` as a first factor and the web client uses choice-based `USER_AUTH`.

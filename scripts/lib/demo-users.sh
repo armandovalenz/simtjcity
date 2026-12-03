@@ -2,8 +2,9 @@
 #
 # lib/demo-users.sh — shared helpers for the dev demo-user operator scripts
 # (create-demo-users.sh, remove-demo-users.sh, rotate-demo-user-passwords.sh).
-# ADR-016 (exception to D-03). SOURCED, never executed. Makes no aws call at
-# source time. Passwords are never printed by any function here.
+# ADR-016 (exception to D-03), amended by ADR-018 (one Scenario Admin demo
+# user). SOURCED, never executed. Makes no aws call at source time. Passwords
+# are never printed by any function here.
 
 # The Secrets Manager secret holding the demo credentials (dev only).
 readonly DEMO_SECRET_ID='/simtj/dev/auth/demo-users'
@@ -12,13 +13,19 @@ readonly DEMO_USER_POOL_NAME='simtj-dev-users'
 # shellcheck disable=SC2034 # used by the sourcing scripts
 readonly DEMO_DEFAULT_PROJECT_ID='prj-01m864vk8759tdznerd17vxw9z'
 # username:group. Placeholder emails on the reserved `.invalid` TLD (RFC 2606):
-# they can never receive mail. One user per role; no admin or scenario-admin.
+# they can never receive mail. One user per role, never admin. The Scenario
+# Admin user (ADR-018) is the only demo user allowed in simtj-scenario-admin.
 readonly DEMO_USERS=(
   'demo.runner.01@demo.simtj.invalid:simtj-scenario-runner'
   'demo.player.01@demo.simtj.invalid:simtj-player'
+  'demo@company.invalid:simtj-scenario-admin'
 )
-# Groups a demo user must never be in.
-readonly DEMO_FORBIDDEN_GROUPS=('simtj-admin' 'simtj-scenario-admin')
+# Groups no demo user may ever be in.
+readonly DEMO_FORBIDDEN_GROUPS=('simtj-admin')
+# Groups a demo user may be configured for. Each is held by at most one demo
+# user, and a user may be in its own configured group only: the runner and the
+# player are refused if they turn up in simtj-scenario-admin.
+readonly DEMO_ALLOWED_GROUPS=('simtj-scenario-runner' 'simtj-player' 'simtj-scenario-admin')
 
 demo_err() {
   printf '%s: %s\n' "${DEMO_PROG:-demo-users}" "$*" >&2
@@ -93,10 +100,90 @@ demo_user_sub() {
     --query "UserAttributes[?Name=='sub'].Value | [0]" --output text 2>/dev/null || true
 }
 
-# demo_check_groups <poolId> <username> <expectedGroup> — fail when the user is
-# in a forbidden group or in any group other than the expected one.
+# demo_configured_group <username> — print the group DEMO_USERS sets for the
+# user; fail when the user is not a demo user.
+demo_configured_group() {
+  local entry
+  for entry in "${DEMO_USERS[@]}"; do
+    if [ "${entry%:*}" = "$1" ]; then
+      printf '%s' "${entry##*:}"
+      return 0
+    fi
+  done
+  return 1
+}
+# demo_validate_config — check DEMO_USERS before any aws call: every username is
+# on the .invalid TLD and unique, every group is allowed and never forbidden,
+# and no two users share a group (one user per role).
+demo_validate_config() {
+  local entry other username group f a allowed count_user count_group
+  for entry in "${DEMO_USERS[@]}"; do
+    username="${entry%:*}"
+    group="${entry##*:}"
+    case "${username}" in
+      *.invalid) ;;
+      *)
+        demo_err "config: ${username} is not on the reserved .invalid TLD."
+        return 1
+        ;;
+    esac
+    for f in "${DEMO_FORBIDDEN_GROUPS[@]}"; do
+      if [ "${group}" = "${f}" ]; then
+        demo_err "config: ${username} is configured for forbidden group ${f}."
+        return 1
+      fi
+    done
+    allowed=0
+    for a in "${DEMO_ALLOWED_GROUPS[@]}"; do
+      if [ "${group}" = "${a}" ]; then
+        allowed=1
+      fi
+    done
+    if [ "${allowed}" -ne 1 ]; then
+      demo_err "config: ${username} is configured for unknown group ${group}."
+      return 1
+    fi
+    count_user=0
+    count_group=0
+    for other in "${DEMO_USERS[@]}"; do
+      if [ "${other%:*}" = "${username}" ]; then
+        count_user=$((count_user + 1))
+      fi
+      if [ "${other##*:}" = "${group}" ]; then
+        count_group=$((count_group + 1))
+      fi
+    done
+    if [ "${count_user}" -ne 1 ]; then
+      demo_err "config: ${username} is listed more than once."
+      return 1
+    fi
+    if [ "${count_group}" -ne 1 ]; then
+      demo_err "config: more than one demo user is configured for ${group}."
+      return 1
+    fi
+  done
+}
+# demo_check_groups <poolId> <username> <expectedGroup> — fail when the expected
+# group is not the user's configured group, or when the user is in a forbidden
+# group, in another demo user's group (e.g. the runner in simtj-scenario-admin)
+# or in any group other than the expected one. The checks on the expected group
+# run before the one aws call.
 demo_check_groups() {
-  local groups g f
+  local groups g f configured
+  if ! configured="$(demo_configured_group "$2")"; then
+    demo_err "refusing: $2 is not a configured demo user."
+    return 1
+  fi
+  if [ "$3" != "${configured}" ]; then
+    demo_err "refusing: $2 is configured for ${configured}, not $3."
+    return 1
+  fi
+  for f in "${DEMO_FORBIDDEN_GROUPS[@]}"; do
+    if [ "$3" = "${f}" ]; then
+      demo_err "refusing: ${f} is forbidden for every demo user."
+      return 1
+    fi
+  done
   groups="$(
     aws cognito-idp admin-list-groups-for-user \
       --user-pool-id "$1" --username "$2" \
@@ -109,13 +196,16 @@ demo_check_groups() {
         return 1
       fi
     done
+    if [ "${g}" = 'simtj-scenario-admin' ] && [ "$3" != 'simtj-scenario-admin' ]; then
+      demo_err "refusing: $2 is in simtj-scenario-admin, which only the configured Scenario Admin demo user may hold."
+      return 1
+    fi
     if [ "${g}" != "$3" ]; then
       demo_err "refusing: $2 is in unexpected group ${g}."
       return 1
     fi
   done
 }
-
 # demo_gen_password — print a strong random password (24 chars, all four
 # classes; the pool policy minimum is 12).
 demo_gen_password() {
@@ -170,6 +260,69 @@ sys.exit(1)
 ' "$2"
 }
 
+# demo_secret_user_status <json> <username> — print `ok` (one entry with a
+# valid password), `missing` (no entry; also for an empty or absent secret) or
+# `invalid` (a malformed or duplicated entry). Exits 2 when the secret is not a
+# JSON object with a `users` list. The JSON goes in on stdin, not argv.
+demo_secret_user_status() {
+  printf '%s' "$1" | python3 -c '
+import json, sys
+want = sys.argv[1]
+raw = sys.stdin.read()
+if raw.strip() in ("", "None"):
+    users = []
+else:
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        sys.exit(2)
+    users = doc.get("users") if isinstance(doc, dict) else None
+    if not isinstance(users, list):
+        sys.exit(2)
+found = [u for u in users if isinstance(u, dict) and u.get("username") == want]
+if not found:
+    print("missing")
+elif len(found) == 1 and isinstance(found[0].get("password"), str) and len(found[0]["password"]) >= 12:
+    print("ok")
+else:
+    print("invalid")
+' "$2"
+}
+# demo_secret_json_merge <json> <username:group...> — print the secret JSON with
+# one new entry and a fresh password for each listed user. Existing entries,
+# their passwords and any other keys are kept unchanged. Fails, printing
+# nothing, when the JSON is malformed or a listed user already has an entry.
+# The JSON and the new passwords reach python3 on stdin (NUL-separated), never
+# on argv, and are not printed except as the merged document on stdout.
+demo_secret_json_merge() {
+  local json="$1" entry pwlist=""
+  shift
+  for entry in "$@"; do
+    pwlist+="${entry}"$'\t'"$(demo_gen_password)"$'\n'
+  done
+  printf '%s\0%s' "${json}" "${pwlist}" | python3 -c '
+import json, sys
+doc_raw, sep, add_raw = sys.stdin.buffer.read().partition(b"\0")
+if not sep:
+    sys.exit(1)
+try:
+    doc = json.loads(doc_raw.decode("utf-8"))
+except ValueError:
+    sys.exit(1)
+users = doc.get("users") if isinstance(doc, dict) else None
+if not isinstance(users, list):
+    sys.exit(1)
+have = {u.get("username") for u in users if isinstance(u, dict)}
+for line in add_raw.decode("utf-8").splitlines():
+    entry, pw = line.split("\t")
+    username, group = entry.rsplit(":", 1)
+    if username in have:
+        sys.exit(1)
+    have.add(username)
+    users.append({"username": username, "password": pw, "group": group})
+sys.stdout.write(json.dumps(doc))
+'
+}
 # demo_set_password <poolId> <username> <password> — permanent password.
 demo_set_password() {
   aws cognito-idp admin-set-user-password \

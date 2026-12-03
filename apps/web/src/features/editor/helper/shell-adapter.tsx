@@ -28,11 +28,16 @@ const NO_CONTEXT: HelperContextValue = {};
 /** Pure mapping of the editor's context to the shell's registration. `null` registers nothing. */
 export function toShellContext(context: EditorHelperContext | null): HelperContextValue {
   if (context === null) return NO_CONTEXT;
-  // `scenarioId` (DC-51) may not be on the shell's HelperContextValue yet. Building through a
-  // wider type keeps this compiling either way; once the shell field lands the value is typed.
+  // `scenarioId` (DC-51) and the DC-58 zone fields may not be on the shell's HelperContextValue
+  // yet. Building through a wider type keeps this compiling either way; once the shell fields
+  // land the value is typed.
   const value: HelperContextValue & {
     scenarioId?: string | undefined;
     selectedSignalIds?: string[] | undefined;
+    selectedZoneIds?: readonly string[] | undefined;
+    selectedDesireLines?:
+      readonly { originZoneId: string; destinationZoneId: string }[] | undefined;
+    zoneSetRevisionId?: string | undefined;
   } = {
     networkRevisionId: context.networkRevisionId,
     areaId: context.areaId,
@@ -43,6 +48,12 @@ export function toShellContext(context: EditorHelperContext | null): HelperConte
     selectedJunctionIds: context.context.selectedJunctionIds,
     selectedSignalIds: context.context.selectedSignalIds,
     selectedTransitRouteIds: context.context.selectedTransitRouteIds,
+    // A zone or trip line names a zone set (contract refinement): never one without it.
+    zoneSetRevisionId: context.zoneSetRevisionId,
+    selectedZoneIds:
+      context.zoneSetRevisionId === undefined ? undefined : context.context.selectedZoneIds,
+    selectedDesireLines:
+      context.zoneSetRevisionId === undefined ? undefined : context.context.selectedDesireLines,
     activeTool: context.context.activeTool,
   };
   return value;
@@ -133,10 +144,10 @@ export function EditorHelperBridge(): ReactElement | null {
   const state = useEditorState();
   const { tool, activeRouteId } = useTool();
   const highlight = useRouteHighlight();
-  const { area, version, selection } = state;
+  const { area, version, selection, zones } = state;
 
   const context = deriveHelperContext({
-    state: { area, version, selection },
+    state: { area, version, selection, zones },
     tool,
     activeRouteId,
     geometry: area?.geometry ?? null,

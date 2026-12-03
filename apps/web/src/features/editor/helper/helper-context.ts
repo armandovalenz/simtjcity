@@ -1,17 +1,21 @@
 // Pure: what the AI Helper may know about the editor (DC-49 `HelperChatContext` plus the scope
-// IDs of `HelperChatRequest`). Bounded to MAX_HELPER_ID_LIST, de-duplicated, order kept, and only
+// IDs of `HelperChatRequest`; DC-58 zones, trip lines and the Active_Zone_Set). Bounded to MAX_HELPER_ID_LIST, de-duplicated, order kept, and only
 // IDs that are valid SUMO IDs. Nothing here reads the DOM, time or randomness.
 import {
+  ID_SCHEMAS,
   MAX_HELPER_ID_LIST,
   SUMO_ID_PATTERN,
   type HelperActiveTool,
   HelperMapFocusSchema,
   type HelperChatContext,
+  type HelperDesireLine,
   type HelperMapFocus,
   type NetworkGeometry,
 } from '@simtj/contracts';
+import { zonesOfLine } from '../context-menu/menu-target';
 import type { EditorTool } from '../panels/tool-context';
-import type { EditorState } from '../session/editor-state';
+import type { EditorState, ZoneState } from '../session/editor-state';
+import { chooseActiveZoneSet } from '../zones/active-zone-set';
 
 /** The editor's context for one chat turn; the shell adds `projectId`, `locale` and the message. */
 export interface EditorHelperContext {
@@ -20,6 +24,8 @@ export interface EditorHelperContext {
   /** DC-51: the open scenario. `scenarioVersionId` is only ever set together with it. */
   readonly scenarioId?: string;
   readonly scenarioVersionId?: string;
+  /** DC-58: the Active_Zone_Set. Present whenever a zone set is active, selection or not. */
+  readonly zoneSetRevisionId?: string;
   readonly context: HelperChatContext;
 }
 
@@ -53,8 +59,54 @@ export function boundedIds(ids: readonly string[]): string[] {
   return out;
 }
 
+/**
+ * The decoded trip lines of `lineIds`: both ends valid SUMO IDs and different, unique by ordered
+ * pair, at most `MAX_HELPER_ID_LIST`. A line ID that does not decode is left out, never guessed.
+ */
+export function boundedDesireLines(lineIds: readonly string[]): HelperDesireLine[] {
+  const out: HelperDesireLine[] = [];
+  const seen = new Set<string>();
+  for (const lineId of lineIds) {
+    if (out.length >= MAX_HELPER_ID_LIST) break;
+    const ends = zonesOfLine(lineId);
+    if (ends === null) continue;
+    const [originZoneId, destinationZoneId] = ends;
+    if (originZoneId === destinationZoneId) continue;
+    if (!SUMO_ID_PATTERN.test(originZoneId) || !SUMO_ID_PATTERN.test(destinationZoneId)) continue;
+    const key = `${originZoneId}\u0000${destinationZoneId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ originZoneId, destinationZoneId });
+  }
+  return out;
+}
+
+/** The zone slice fields the Helper context reads. */
+export type HelperZoneInput = Pick<
+  ZoneState,
+  'reads' | 'userChoice' | 'demandZoneSet' | 'pointers' | 'selectedZoneId'
+>;
+
+/**
+ * The Active_Zone_Set as `chooseActiveZoneSet` picks it (the "Choose zone set" pick, else the
+ * version's demand zone set, else the newest `READY` pointer), once both zone reads answered, as
+ * the session decides it. `null` while undecided, when none is active, or for a malformed ID.
+ */
+export function activeZoneSetOf(zones: HelperZoneInput | undefined): string | null {
+  if (zones === undefined || !zones.reads.list || !zones.reads.demand) return null;
+  const id = chooseActiveZoneSet({
+    userChoice: zones.userChoice,
+    versionDemandZoneSet: zones.demandZoneSet,
+    readyPointers: zones.pointers,
+  });
+  return id !== null && ID_SCHEMAS.zones.safeParse(id).success ? id : null;
+}
+
 export interface HelperContextInput {
-  readonly state: Pick<EditorState, 'area' | 'version' | 'selection'>;
+  readonly state: Pick<EditorState, 'area' | 'version' | 'selection'> & {
+    /** DC-58: zones and trip lines. Absent, no zone context is published. */
+    readonly zones?: HelperZoneInput;
+  };
   readonly tool: EditorTool;
   /** The bus route the Routes and Stops tools edit, if any. */
   readonly activeRouteId: string | null;
@@ -80,6 +132,14 @@ export function deriveHelperContext(input: HelperContextInput): EditorHelperCont
   const signalId =
     selection?.kind === 'junction' ? signalIdOfJunction(geometry, selection.id) : null;
   const routes = activeRouteId === null ? [] : [activeRouteId];
+  // DC-58: a selected or highlighted zone, and the selected trip line, decoded into its two zones.
+  const zoneId = selection?.kind === 'zone' ? selection.id : (state.zones?.selectedZoneId ?? null);
+  const lines = selection?.kind === 'desireLine' ? [selection.id] : [];
+  const zoneSetRevisionId = activeZoneSetOf(state.zones) ?? undefined;
+  // A zone ID is only meaningful with its zone set (contract refinement).
+  const hasZoneSet = zoneSetRevisionId !== undefined;
+  const zoneIds = hasZoneSet && zoneId !== null ? boundedIds([zoneId]) : [];
+  const desireLines = hasZoneSet ? boundedDesireLines(lines) : [];
   const networkRevisionId = state.area?.context.networkRevisionId;
   const areaId = state.area?.area.areaId;
   const scenarioId = state.version?.scenario.scenarioId;
@@ -92,11 +152,15 @@ export function deriveHelperContext(input: HelperContextInput): EditorHelperCont
     ...(areaId === undefined ? {} : { areaId }),
     ...(scenarioId === undefined ? {} : { scenarioId }),
     ...(scenarioVersionId === undefined ? {} : { scenarioVersionId }),
+    ...(hasZoneSet ? { zoneSetRevisionId } : {}),
     context: {
       selectedEdgeIds: hasRevision ? boundedIds(edges) : [],
       selectedJunctionIds: hasRevision ? boundedIds(junctions) : [],
       selectedSignalIds: hasRevision && signalId !== null ? boundedIds([signalId]) : [],
       selectedTransitRouteIds: boundedIds(routes),
+      // Absent rather than empty when nothing is selected: the pre-DC-58 shape stays unchanged.
+      ...(zoneIds.length > 0 ? { selectedZoneIds: zoneIds } : {}),
+      ...(desireLines.length > 0 ? { selectedDesireLines: desireLines } : {}),
       activeTool: helperToolFor(tool),
     },
   };

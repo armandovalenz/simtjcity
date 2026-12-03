@@ -1,13 +1,13 @@
 {
   "caseId": "stage-one-completed-run-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:13Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:20Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "718f330c27717fcd903f73dcc7b499dde1fe172b544668bb89cda2f0752d89be",
+      "requestHash": "678cb911f4a3246c60ffd5b559bd3f893cd743ed53a9023569a449191237c32a",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "b1bfdd60a1dfc83d4f9bb987a05c37e7d49b3f99e9909c08f779145ae2e859fc",
+      "requestHash": "67508b4e26183ccca1dd96b152e6aefb00ea69b10860245f58ac9bb93c827b4d",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "34538b7c052d61d200051df11f2ab6b07e7a99d9a2ce0736ac823b4ba6958109",
+      "requestHash": "e8167b4d96253ee06124365e8db8faa8d02640a84272e020ab5b30bf7f970224",
       "events": [
         {
           "messageStart": {

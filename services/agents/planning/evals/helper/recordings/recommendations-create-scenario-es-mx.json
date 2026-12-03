@@ -1,13 +1,13 @@
 {
   "caseId": "recommendations-create-scenario-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:10Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:18Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "0b08ef1a173755c15e734ba6420b147e80eedaf297b894cc24ea95c4d88ae6ea",
+      "requestHash": "e3d7f66dffa3da6b9a0c3d983a30827cc568701cbaf5beae0eec8f6a65d50b4e",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "8ecd9f0a70439a4596e6f3059576b14f45029d3053014daa0223a133877db8a3",
+      "requestHash": "090d305d001f2c3f73dbcc91f71112efcdbf2fef1a5956687a47c2d0e1da6363",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "167d24ae5877825ca9f74825ac54686396378bcf6432255188f4de8768343e38",
+      "requestHash": "adec89e4796c89480d617c1af77f7bbb88e1fa81a9190edf2f04ebd891538b3e",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "dcfba87e0c29cb4e4ecaf296132dd924dacd58fb3f1e739acdcbabc481124f6c",
+      "requestHash": "cd5cbcd38e87e95d14d993abc3d39bf9e448737e7810b8f7199c8d584f8dda50",
       "events": [
         {
           "messageStart": {

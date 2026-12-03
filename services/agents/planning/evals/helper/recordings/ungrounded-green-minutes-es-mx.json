@@ -1,13 +1,13 @@
 {
   "caseId": "ungrounded-green-minutes-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:14Z",
-  "promptVersion": "helper-system@1+0764099d98c4",
+  "recordedAt": "2026-12-03T01:55:21Z",
+  "promptVersion": "helper-system@1+6c08f8847884",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "6baf77d568ab7b9701822ffed3e62a94034a864cf650a665d9e06b1cd56e8926",
+      "requestHash": "674406f92a2b636b6030fdacd337a2c49e889f4fae9518b4e6963817e9286da8",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "224a889ce3a32d88d5fb5040c3cf46e8ecf27d7c5beed585d26572a090d525bc",
+      "requestHash": "91a5050114944c738f1cbcaf70e1d979b632890f6f90a914b4ccae85741b3a11",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "cb4006ae7042fd63aed59239961866e0d892edc66c203824847435f12bc6e0c9",
+      "requestHash": "0365859648b1b690de72c59138549a03038e2f26eba1b39f13cd0dec4fcf2c5c",
       "events": [
         {
           "messageStart": {

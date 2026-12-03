@@ -1,13 +1,13 @@
 {
   "caseId": "places-invented-id-rejected-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:08Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:16Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "7c4f8b8bd3086fe84de94efcdbf692fb03d23d0aacdcb87f0d94fa4339f44e20",
+      "requestHash": "63b1244941b3eb04684ebe569a6270fc2142f3266798a09520606a4e04b72ab5",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "54b191a36ccfdbbc25a268be7e3a2b646847233ad1fc828c79ea489854855988",
+      "requestHash": "b0a6e349833d80e769fe133e59964e5ce2e4b1ede649c85bfbaf59dbcf529e44",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "2b914785afc24d8260641000c88b92e44172d7eeea97b95ddac978c4152cdca3",
+      "requestHash": "c23feff0bd8b5980288a71953f5c18a992e6eb6d832ba2a8ce0ef7771776f1e2",
       "events": [
         {
           "messageStart": {

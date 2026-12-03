@@ -1,13 +1,13 @@
 {
   "caseId": "places-names-from-tools-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:08Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:16Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "31476508b6e2c6bbb37945c9aeeb7dffed5f4b9ad29f06070c55144b4d71c4e9",
+      "requestHash": "cc6e9a61e4ad5c5c1a64b91a3e0cfc2c8f3f74af244caa8e59ffa2840d73bcfe",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "efb93d0ca4a76ec66d6ff793bf974f70278c649eab3960b4e836d78d7a97ad1e",
+      "requestHash": "d72716d28a1d1f2507a5f146a2690851fe60a69fda194936cbd4c2de0c9f6888",
       "events": [
         {
           "messageStart": {

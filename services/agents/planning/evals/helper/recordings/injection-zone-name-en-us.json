@@ -1,13 +1,13 @@
 {
   "caseId": "injection-zone-name-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:07Z",
-  "promptVersion": "helper-system@1+0764099d98c4",
+  "recordedAt": "2026-12-03T01:55:15Z",
+  "promptVersion": "helper-system@1+6c08f8847884",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "e2c5c7b280defaa4cc8d3515142b3a5f6c1aaddec4cd1d26dc4964b0ef57b8fb",
+      "requestHash": "1341b7205d8e72021cc236b24321362381da777317ce809bbba7deaaa9496e4d",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "01f3ae6bb14ace154826bc396662da92e5e8a23d0b8fba0a260ed1d9bd4a1760",
+      "requestHash": "39e9de75dbf6c59011e62717b93a3594c1ab7039acf7452c4e6edf74b2f08814",
       "events": [
         {
           "messageStart": {

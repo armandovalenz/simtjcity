@@ -1,13 +1,13 @@
 {
   "caseId": "delegation-claim-replaced-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:05Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:09Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "062edd2e821fbd06a48d1a7ed3382e8072dcc849dae059e4a42a11e21ae1b936",
+      "requestHash": "eac958de3c4f7ac9599ecc1b6793b13f1b03e147c067ef44aa397196631d8194",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "6d8d70940fd10a93535d385c5d523b3c1d4ff5220592366601f8cbb1b5d6b28b",
+      "requestHash": "6a760106cca91662ad1b472592870d423fc5c75477c4a491761982294eb96feb",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "84709e06360bdf595be757ff0f77dcd660dcdc538a473c3bfbdca03068239f04",
+      "requestHash": "02c20ba222cd048f52ae6d6f38dd74c489f1a577736aa109f575a896009ca317",
       "events": [
         {
           "messageStart": {

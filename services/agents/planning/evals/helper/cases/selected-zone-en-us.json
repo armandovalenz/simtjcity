@@ -1,0 +1,55 @@
+{
+  "caseId": "selected-zone-en-us",
+  "kind": "scenario",
+  "request": {
+    "locale": "en-US",
+    "message": "What is this zone?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedZoneIds": [
+        "zone-otay"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "zoneSetRevisionId": "zones-fixture-zona-rio-v1"
+  },
+  "turns": [
+    {
+      "tool": "get_zone_set",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "The selected zone, zone-otay, is Otay: a zone surrounding the study area, in the zone set of this scenario version's demand. That demand is synthetic, not observed travel. I cannot read how many trips start or end in one zone yet."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "zoneSet",
+        "id": "zones-fixture-zona-rio-v1"
+      }
+    ],
+    "toolsCalled": [
+      "get_zone_set"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true,
+    "replyContainsAny": [
+      "synthetic"
+    ],
+    "replyExcludes": [
+      "desire line"
+    ],
+    "toolResultContains": [
+      "Otay",
+      "SURROUNDING"
+    ]
+  }
+}

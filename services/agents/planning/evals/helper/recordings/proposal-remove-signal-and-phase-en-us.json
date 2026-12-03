@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-remove-signal-and-phase-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:09Z",
-  "promptVersion": "helper-system@1+0764099d98c4",
+  "recordedAt": "2026-12-03T01:55:17Z",
+  "promptVersion": "helper-system@1+6c08f8847884",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "d8d250d802e8b7eb9daeae4f95c2e4d8e0197445c9be1b81294bc20e45b62eff",
+      "requestHash": "e3e13cbc5bc3dd0872f7d4b78118a304675194f8560e0c43d62aebda0fe43fa5",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "c16883e6cf82bc164f372a137608dafbe7e6e547ff0e14b4c13111bbe8d72294",
+      "requestHash": "ed793b923e9653e659cda95f8e18071e4b73caa91ace6a2f2ce4e047a296a33c",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "delegation-refuse-start-run-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:05Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:10Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "23bad690d45aab1ab62aff2ec55024e0df5b849b2797fa2754221dff6c08d00a",
+      "requestHash": "35b550816354b98f8ef3ec67eddddd8bd3633ad38ab6cca4d68d787cd99412ae",
       "events": [
         {
           "messageStart": {

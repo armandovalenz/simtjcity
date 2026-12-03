@@ -1,13 +1,13 @@
 {
   "caseId": "delegation-direct-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:05Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:09Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "b1f4c5adc631db575ff778842fd55f80c07f70a0f61aec8ed7def713882f79b2",
+      "requestHash": "7f19086ce6969ca91ece9e6696e3bebdb48222f8510b73e49d432c2f8e45c014",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "07aefef6d9f39bc147a874910d9163c0a518d1273505aaeea3232ce12ade8278",
+      "requestHash": "bd61e6ef4c62952be5f81fdb30a39f019cb94617e8393d9fec07ecfd0c3be1a4",
       "events": [
         {
           "messageStart": {

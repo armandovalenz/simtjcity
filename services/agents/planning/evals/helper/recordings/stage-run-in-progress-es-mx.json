@@ -1,13 +1,13 @@
 {
   "caseId": "stage-run-in-progress-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:13Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:20Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "16f19dd09cae138584c77abb6b70375921798c59bca744d4186f78e81859ffca",
+      "requestHash": "f75dd84dd7534a7cff606d36166efcc601c4c86c34b7db33e7dece7841b700dd",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "1c411458d3f9087ea94b0f6b9c7f395964b9f5bcf6d9eee984176c7b14f7651d",
+      "requestHash": "3e2d170561779a5583ab9ac5e6637299706cbc93902c5db66dbcc5e52113f45f",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "recommendations-stale-source-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:11Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:18Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "bedf0bf2ccc0dd58ebffbcb1fd172cddf47bc71731f8cd3b7648dd3489cdaa2e",
+      "requestHash": "f16a484e8ddecf3851bfd1ed02a7d76a27e48a3418a15508e3a4bc3ae7aa41a0",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "6a7a9db5484571c052bb08b2a0cd128af1bd8f1d127d7a5deb7e368fe58f0cfb",
+      "requestHash": "37d8f955a186f9cc9dc1b30f9574ee02c5c4f3a14d37751f941d9dcb70f942b7",
       "events": [
         {
           "messageStart": {

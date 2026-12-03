@@ -25,6 +25,8 @@ export default defineConfig({
       'react-dom',
       'react-dom/client',
       'react-router',
+      'react-is',
+      'recharts',
       '@testing-library/react',
       '@testing-library/user-event',
       'axe-core',

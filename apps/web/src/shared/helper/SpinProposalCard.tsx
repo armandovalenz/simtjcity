@@ -2,11 +2,13 @@
 // It shows what changes, why, the assumptions (demand is synthetic) and the fixed "not simulated"
 // notice, then offers Show on map, Accept and Reject. It shows no metric: the action has none.
 // It never calls an API; it asks the editor's port through `onDecide` (17.28). State comes from the
-// pure `proposalCardState`. No port means `NO_EDITOR`.
+// pure `proposalCardState`. No port means `NO_EDITOR`; the card then links to the editor at the
+// card's scenario version, where the editor registers its port.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { useInRouterContext, Link } from 'react-router';
 import { useT, type MessageKey } from '../i18n/i18n';
 import { Button } from '../ui/Button';
+import { editorScenarioVersionHref } from './editor-href';
 import type { HelperBridge, HelperReviewAction } from './helper-bridge';
 import {
   EMPTY_PROPOSAL_RECORD,
@@ -105,6 +107,8 @@ export interface SpinProposalCardProps {
   readonly record?: ProposalRecord | undefined;
   readonly onDecide: (action: HelperReviewAction, intent: ProposalIntent) => void;
   readonly onPreview: (action: HelperReviewAction) => void;
+  /** The project of the chat. With it, a `NO_EDITOR` card links to the editor. */
+  readonly projectId?: string | undefined;
 }
 
 function useAvailability(
@@ -118,6 +122,31 @@ function useAvailability(
   );
 }
 
+/** An in-app link: a router `Link` inside a router, a plain anchor outside one. */
+function CardLink({
+  href,
+  children,
+  label,
+}: {
+  readonly href: string;
+  readonly children: string;
+  /** The accessible name when it says more than the visible text; it starts with that text. */
+  readonly label?: string;
+}): ReactElement {
+  const inRouter = useInRouterContext();
+  const cls = 'font-semibold text-on-surface underline underline-offset-2';
+  const named = label === undefined ? {} : { 'aria-label': label };
+  return inRouter && href.startsWith('/') ? (
+    <Link to={href} className={cls} {...named}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} className={cls} {...named}>
+      {children}
+    </a>
+  );
+}
+
 function VersionLink({
   href,
   version,
@@ -126,17 +155,30 @@ function VersionLink({
   readonly version: string;
 }): ReactElement {
   const t = useT();
-  const inRouter = useInRouterContext();
-  const label = t('helper.proposal.openVersion', { version });
-  const cls = 'font-semibold text-on-surface underline underline-offset-2';
-  return inRouter && href.startsWith('/') ? (
-    <Link to={href} className={cls}>
-      {label}
-    </Link>
-  ) : (
-    <a href={href} className={cls}>
-      {label}
-    </a>
+  return <CardLink href={href}>{t('helper.proposal.openVersion', { version })}</CardLink>;
+}
+
+/**
+ * The way to the editor when none is open (`NO_EDITOR`): it opens the card's scenario at the
+ * version the card was drafted on, where the editor's port can mark it ready. The conversation
+ * stays in memory while the user moves inside the project.
+ */
+function OpenInEditorLink({
+  projectId,
+  action,
+}: {
+  readonly projectId: string;
+  readonly action: HelperReviewAction;
+}): ReactElement {
+  const t = useT();
+  const version = action.sourceScenarioVersionId;
+  return (
+    <CardLink
+      href={editorScenarioVersionHref(projectId, action.scenarioId, version)}
+      label={t('helper.proposal.openInEditorLabel', { version })}
+    >
+      {t('helper.proposal.openInEditor')}
+    </CardLink>
   );
 }
 
@@ -146,6 +188,7 @@ export function SpinProposalCard({
   record = EMPTY_PROPOSAL_RECORD,
   onDecide,
   onPreview,
+  projectId,
 }: SpinProposalCardProps): ReactElement {
   const t = useT();
   const titleId = useId();
@@ -271,6 +314,12 @@ export function SpinProposalCard({
           <>
             {' '}
             <VersionLink href={accepted.href} version={accepted.scenarioVersionId} />
+          </>
+        ) : null}
+        {state === 'NO_EDITOR' && projectId !== undefined ? (
+          <>
+            {' '}
+            <OpenInEditorLink projectId={projectId} action={action} />
           </>
         ) : null}
       </div>

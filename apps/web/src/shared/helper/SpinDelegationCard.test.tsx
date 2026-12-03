@@ -259,8 +259,13 @@ describe('planning candidates', () => {
     expect(within(card).getByText('Reverse the direction of road segment e12.')).toBeTruthy();
     expect(within(card).getByText('Reverse Av. Revolución to shorten the detour.')).toBeTruthy();
     expect(document.querySelector('[data-place-chip]')?.textContent).toContain('ID e12');
-    // No editor registered: the Proposal_Card cannot act and says so.
-    expect(within(card).getByText(/open the scenario in the editor|editor/i)).toBeTruthy();
+    // No editor registered: the Proposal_Card cannot act, says so, and links to the editor.
+    expect(within(card).getByText(/open the scenario in the editor/i)).toBeTruthy();
+    expect(
+      within(card)
+        .getByRole('link', { name: 'Open in editor at version v000001' })
+        .getAttribute('href'),
+    ).toBe('/projects/prj-delegation-test/editor?scenarioId=scn-delegation-test&versionId=v000001');
   });
 
   it('shows an unchecked candidate as text that cannot be accepted', async () => {

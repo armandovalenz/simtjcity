@@ -1212,6 +1212,8 @@
     "proposal.stateStale": "The scenario changed since this suggestion was made, so it can't be accepted. You can still reject it.",
     "proposal.stateNotAllowed": "Your role can't accept or reject suggestions.",
     "proposal.stateNoEditor": "Open the scenario in the editor to accept or reject this suggestion.",
+    "proposal.openInEditor": "Open in editor",
+    "proposal.openInEditorLabel": "Open in editor at version {version}",
     "proposal.stateAccepting": "Accepting…",
     "proposal.stateRejecting": "Rejecting…",
     "proposal.stateAccepted": "Accepted. A new scenario version was created: {version}.",

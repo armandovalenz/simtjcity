@@ -343,20 +343,29 @@ class HelperToolset:
 
     # ------------------------------------------------------------------ reads
     def _roads(self) -> Roads | None:
-        """The bound roads, ``None`` when the request names no area or revision."""
-        s = self.scope
-        if s.area_id is None or s.network_revision_id is None:
+        """The bound roads, ``None`` when the request names no revision or no study area.
+
+        The study area is the request's, or the bound scenario's when the page sent none (the
+        replay and comparison pages know the run's scenario, not its area). A failed scenario
+        read is a tool error, memoized like a failed roads read, never ``NO_NETWORK_REVISION``.
+        """
+        revision_id = self.scope.network_revision_id
+        if revision_id is None:
             return None
         if self._roads_memo is None:
             try:
-                self._roads_memo = ("ok", self._read_roads(s.area_id, s.network_revision_id))
+                area_id = self._scenario_reads.bound_area_id()
+                roads = None if area_id is None else self._read_roads(area_id, revision_id)
+                self._roads_memo = ("ok", roads)
+            except DataMissing:  # no scenario to take the area from: no area
+                self._roads_memo = ("ok", None)
             except _ToolError as error:
                 self._roads_memo = ("error", error.payload)
         kind, value = self._roads_memo
         if kind == "error":
             raise _ToolError(value)
-        roads: Roads = value
-        return roads
+        result: Roads | None = value
+        return result
 
     def _read_roads(self, area_id: str, revision_id: str) -> Roads:
         project_id = self.scope.project_id

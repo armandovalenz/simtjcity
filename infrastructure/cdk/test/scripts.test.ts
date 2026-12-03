@@ -104,6 +104,7 @@ const SCRIPT = {
   removeDemoUsers: join(SCRIPTS_DIR, 'remove-demo-users.sh'),
   rotateDemoUsers: join(SCRIPTS_DIR, 'rotate-demo-user-passwords.sh'),
   guard: join(SCRIPTS_DIR, 'lib', 'guard.sh'),
+  demoLib: join(SCRIPTS_DIR, 'lib', 'demo-users.sh'),
 } as const;
 
 // --- Fake-aws harness ---------------------------------------------------------
@@ -152,6 +153,7 @@ function makeHarness(): Harness {
     '    ;;',
     '  "cognito-idp admin-create-user") echo "11111111-2222-3333-4444-555555555555" ;;',
     '  "cognito-idp admin-add-user-to-group") echo "" ;;',
+    '  "cognito-idp admin-list-groups-for-user") echo "${FAKE_GROUPS:-}" ;;',
     '  "cognito-idp admin-set-user-password") echo "" ;;',
     '  "cognito-idp admin-user-global-sign-out") echo "" ;;',
     '  "secretsmanager get-secret-value") echo "${FAKE_SECRET_JSON:-{}}" ;;',
@@ -786,5 +788,180 @@ describe('deploy-gates.sh digest gating follows the stacks input', () => {
     });
     expect(r.status).toBe(5);
     expect(r.stderr).toMatch(/evaluationImageDigest/);
+  });
+});
+
+// =============================================================================
+// lib/demo-users.sh — the dev demo-user list and its group guard (ADR-016,
+// amended by ADR-018). The helpers are sourced and called directly, like
+// runGuard, against the fake aws: `FAKE_GROUPS` is what admin-list-groups-for-
+// user returns. simtj-admin is forbidden for every demo user; simtj-scenario-
+// admin is allowed only for the user configured for it. The secret helpers keep
+// existing passwords when a user is added (create-demo-users.sh idempotency).
+// =============================================================================
+function runDemoLib(
+  call: string,
+  h: Harness,
+  extraEnv: Record<string, string> = {},
+): SpawnSyncReturns<string> {
+  const src = `source ${JSON.stringify(SCRIPT.demoLib)}\n${call}\n`;
+  return spawnSync('bash', ['-c', src], {
+    env: baseEnv(h, extraEnv),
+    input: '',
+    encoding: 'utf8',
+    timeout: 15000,
+  });
+}
+const RUNNER = 'demo.runner.01@demo.simtj.invalid';
+const PLAYER = 'demo.player.01@demo.simtj.invalid';
+const SCENARIO_ADMIN = 'demo@company.invalid';
+describe('lib/demo-users.sh user list and group guard (ADR-018)', () => {
+  it('lists exactly the three demo users, one per role, and forbids only simtj-admin', () => {
+    const r = runDemoLib(
+      'printf "%s\\n" "${DEMO_USERS[@]}"; printf "forbidden=%s\\n" "${DEMO_FORBIDDEN_GROUPS[*]}"; demo_validate_config && echo CONFIG_OK',
+      h,
+    );
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().split('\n')).toEqual([
+      `${RUNNER}:simtj-scenario-runner`,
+      `${PLAYER}:simtj-player`,
+      `${SCENARIO_ADMIN}:simtj-scenario-admin`,
+      'forbidden=simtj-admin',
+      'CONFIG_OK',
+    ]);
+    expect(awsCalls(h)).toEqual([]);
+  });
+  it('accepts the Scenario Admin demo user in simtj-scenario-admin', () => {
+    const r = runDemoLib(
+      `demo_check_groups pool ${SCENARIO_ADMIN} simtj-scenario-admin && echo OK`,
+      h,
+      { FAKE_GROUPS: 'simtj-scenario-admin' },
+    );
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/OK/);
+  });
+  it.each([
+    [RUNNER, 'simtj-scenario-runner'],
+    [PLAYER, 'simtj-player'],
+  ])('refuses %s when it is in simtj-scenario-admin', (user, group) => {
+    const r = runDemoLib(`demo_check_groups pool ${user} ${group}`, h, {
+      FAKE_GROUPS: `${group} simtj-scenario-admin`,
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/in simtj-scenario-admin, which only the configured Scenario Admin/);
+  });
+  it.each([
+    [RUNNER, 'simtj-scenario-runner'],
+    [PLAYER, 'simtj-player'],
+    [SCENARIO_ADMIN, 'simtj-scenario-admin'],
+  ])('refuses %s when it is in simtj-admin', (user, group) => {
+    const r = runDemoLib(`demo_check_groups pool ${user} ${group}`, h, {
+      FAKE_GROUPS: `${group} simtj-admin`,
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/forbidden group simtj-admin/);
+  });
+  it('refuses an expected group other than the configured one, before any aws call', () => {
+    const asAdmin = runDemoLib(`demo_check_groups pool ${RUNNER} simtj-scenario-admin`, h);
+    expect(asAdmin.status).toBe(1);
+    expect(asAdmin.stderr).toMatch(
+      /configured for simtj-scenario-runner, not simtj-scenario-admin/,
+    );
+    const unknown = runDemoLib('demo_check_groups pool someone@example.invalid simtj-player', h);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toMatch(/not a configured demo user/);
+    expect(awsCalls(h)).toEqual([]);
+  });
+});
+describe('lib/demo-users.sh secret helpers keep existing passwords (ADR-018)', () => {
+  // Sentinel passwords: they must survive the merge byte for byte and never
+  // reach stderr or an aws argv.
+  const RUNNER_PW = 'Sentinel-Runner-Pw-0001';
+  const PLAYER_PW = 'Sentinel-Player-Pw-0002';
+  interface DemoSecretUser {
+    username: string;
+    password: string;
+    group: string;
+  }
+  const existingUsers: DemoSecretUser[] = [
+    { username: RUNNER, password: RUNNER_PW, group: 'simtj-scenario-runner' },
+    { username: PLAYER, password: PLAYER_PW, group: 'simtj-player' },
+  ];
+  const twoUsers = JSON.stringify({ users: existingUsers });
+  it('classifies users as ok, missing or invalid, and a malformed secret as exit 2', () => {
+    const r = runDemoLib(
+      [
+        `demo_secret_user_status "$J" ${RUNNER}`,
+        `demo_secret_user_status "$J" ${SCENARIO_ADMIN}`,
+        `demo_secret_user_status "" ${SCENARIO_ADMIN}`,
+        `demo_secret_user_status '{"users":[{"username":"${RUNNER}","password":"short"}]}' ${RUNNER}`,
+      ].join('\n'),
+      h,
+      { J: twoUsers },
+    );
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().split('\n')).toEqual(['ok', 'missing', 'missing', 'invalid']);
+    const bad = runDemoLib(`demo_secret_user_status 'not json' ${RUNNER}`, h);
+    expect(bad.status).toBe(2);
+  });
+  it('adds only the missing user with a fresh password and keeps the others unchanged', () => {
+    const r = runDemoLib(
+      `demo_secret_json_merge "$J" '${SCENARIO_ADMIN}:simtj-scenario-admin'`,
+      h,
+      {
+        J: twoUsers,
+      },
+    );
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
+    const doc = JSON.parse(r.stdout) as { users: DemoSecretUser[] };
+    expect(doc.users).toHaveLength(3);
+    expect(doc.users.slice(0, 2)).toEqual(existingUsers);
+    const [, , added] = doc.users;
+    expect(added?.username).toBe(SCENARIO_ADMIN);
+    expect(added?.group).toBe('simtj-scenario-admin');
+    expect(added?.password).toHaveLength(24);
+    expect(awsCalls(h)).toEqual([]);
+  });
+  it('fails and prints nothing when the user already has an entry or the JSON is malformed', () => {
+    const dup = runDemoLib(`demo_secret_json_merge "$J" '${RUNNER}:simtj-scenario-runner'`, h, {
+      J: twoUsers,
+    });
+    expect(dup.status).not.toBe(0);
+    expect(dup.stdout).toBe('');
+    expect(dup.stderr).not.toContain(RUNNER_PW);
+    const bad = runDemoLib(
+      `demo_secret_json_merge 'not json' '${SCENARIO_ADMIN}:simtj-scenario-admin'`,
+      h,
+    );
+    expect(bad.status).not.toBe(0);
+    expect(bad.stdout).toBe('');
+  });
+  it('create-demo-users.sh merges a missing user through put-secret-value on stdin (structural)', () => {
+    const src = readFileSync(SCRIPT.createDemoUsers, 'utf8');
+    expect(src).toMatch(/demo_secret_json_merge "\$\{secret_json\}" "\$\{missing\[@\]\}"/);
+    expect(src).toMatch(
+      /aws secretsmanager put-secret-value \\\s+--secret-id "\$\{DEMO_SECRET_ID\}" --secret-string file:\/\/\/dev\/stdin/,
+    );
+    // Every user is classified, and a Cognito user without a secret entry is
+    // refused, before the first secret write.
+    const classify = src.indexOf('demo_secret_user_status');
+    const refuse = src.indexOf('refusing to replace its unknown password');
+    const firstWrite = src.search(/aws secretsmanager (create-secret|put-secret-value)/);
+    expect(classify).toBeGreaterThan(0);
+    expect(refuse).toBeGreaterThan(classify);
+    expect(firstWrite).toBeGreaterThan(refuse);
+  });
+  it.each([
+    ['create-demo-users.sh', SCRIPT.createDemoUsers],
+    ['remove-demo-users.sh', SCRIPT.removeDemoUsers],
+    ['rotate-demo-user-passwords.sh', SCRIPT.rotateDemoUsers],
+  ])('%s validates DEMO_USERS after require_env and before any aws call', (_label, path) => {
+    const src = readFileSync(path, 'utf8');
+    const re = src.indexOf('require_env');
+    const validate = src.indexOf('demo_validate_config');
+    const firstAws = src.search(/\baws\s+(cognito-idp|secretsmanager)\b|demo_resolve_pool/);
+    expect(validate).toBeGreaterThan(re);
+    expect(validate).toBeLessThan(firstAws);
   });
 });

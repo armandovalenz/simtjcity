@@ -178,7 +178,7 @@ function Loaded(props: LoadedProps): ReactElement {
         <>
           {glance === null ? null : <GlanceSection groups={glance} />}
           {percentChart === null ? null : <PercentChart model={percentChart} />}
-          {valuesChart === null ? null : <ValuesChart panels={valuesChart} />}
+          {valuesChart === null ? null : <ValuesChart model={valuesChart} />}
           <ComparisonTable result={result} model={model} candidateNotices={candidateNotices} />
         </>
       )}

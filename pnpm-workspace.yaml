@@ -33,6 +33,7 @@ catalog:
   '@vitejs/plugin-react': 6.1.2
   react: 19.3.1
   react-dom: 19.3.1
+  react-is: 19.3.1 # recharts peer, must match react exactly
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
   aws-cdk-lib: 2.275.0
@@ -78,6 +79,7 @@ catalog:
   eslint-plugin-react: 7.37.5
   tailwindcss: 4.3.5
   '@tailwindcss/vite': 4.3.5
+  recharts: 3.11.3 # MIT, animated SVG charts for the comparison view
 
 minimumReleaseAgeExclude:
   - '@aws-sdk/checksums@3.1002.3'

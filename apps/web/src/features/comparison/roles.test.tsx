@@ -34,7 +34,9 @@ function renderIndex(role: Role) {
 }
 
 /** Ids from `useId` differ per render; the structure and text do not. */
-const normalized = (html: string): string => html.replace(/_r_[0-9a-z]+_/gu, '_id_');
+// React `useId` values and the Recharts clip-path counter differ between two renders.
+const normalized = (html: string): string =>
+  html.replace(/_r_[0-9a-z]+_/gu, '_id_').replace(/recharts\d+-/gu, 'recharts_id_-');
 
 describe('Feature: scenario-comparison', () => {
   describe('per-Role render (14.1, 14.3, 14.4, 14.8)', () => {

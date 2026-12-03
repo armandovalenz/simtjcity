@@ -1,103 +1,173 @@
-// Diverging bar chart of the stored `deltaPercent` values (Requirements 18.5, 18.7, 18.8). Hand-built
-// SVG: geometry in attributes, colors in `fill-*`/`stroke-*` classes over the theme tokens. The SVG
-// is `aria-hidden`; the Comparison_Table is the accessible equivalent, and the note says so. Every
-// bar is labeled with its percent text and its outcome text; color only adds to that text.
-import type { DeltaEntry } from '@simtj/contracts';
+// Diverging bar chart of the stored `deltaPercent` values (Requirements 18.5, 18.7, 18.8), drawn
+// with Recharts at real pixel size: 12px text that does not scale with the container. Colors are
+// token classes on the bar shapes and the guide lines. The plot is `aria-hidden` and has no focusable
+// element (`accessibilityLayer={false}`, no Tooltip); the Comparison_Table is the accessible
+// equivalent, and the note says so. Every bar is labeled with its percent text and outcome text;
+// color only adds to that text. A null percent draws no bar, only its n/a text at the zero axis.
 import type { ReactElement } from 'react';
+import {
+  Bar,
+  BarChart,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+  type BarShapeProps,
+  type LabelProps,
+  type XAxisTickContentProps,
+  type YAxisTickContentProps,
+} from 'recharts';
 import { useT } from '../../../../shared';
-import { PERCENT_LAYOUT, type PercentChartModel } from './chart-model';
+import {
+  PERCENT_LAYOUT,
+  type PercentBar,
+  type PercentChartModel,
+  type PercentRow,
+} from './chart-model';
+import {
+  ChartLegend,
+  FIGCAPTION_CLASS,
+  FIGURE_CLASS,
+  animationProps,
+  barRect,
+  guideLine,
+  labelBox,
+} from './chart-parts';
+import { useReducedMotion } from './use-reduced-motion';
 
-const BAR_CLASS: Readonly<Record<DeltaEntry['outcome'], string>> = {
-  IMPROVED: 'fill-on-success-container',
-  REGRESSED: 'fill-danger',
-  UNCHANGED: 'fill-muted',
-};
+/** Width Recharts lays out before it can measure (and the width unit tests render at). */
+const INITIAL_WIDTH = 640;
+const LINE_HEIGHT = 14;
 
-export const FIGURE_CLASS = 'm-0 space-y-3 rounded-lg border border-line bg-raised p-4';
-export const FIGCAPTION_CLASS = 'space-y-1';
+const barOf = (row: PercentRow | undefined, runId: string): PercentBar | undefined =>
+  row?.bars.find((b) => b.candidateRunId === runId);
 
 export function PercentChart({ model }: { readonly model: PercentChartModel }): ReactElement {
   const t = useT();
+  const reduced = useReducedMotion();
   const L = PERCENT_LAYOUT;
-  const last = model.ticks.length - 1;
-  const labelled = model.showRunLabels;
+
+  const xTick = (p: XAxisTickContentProps): ReactElement => {
+    const text = model.ticks[p.index]?.text ?? '';
+    return (
+      <text x={p.x} y={p.y} textAnchor="middle" className="fill-muted text-xs">
+        {text}
+      </text>
+    );
+  };
+
+  const rowTick = (p: YAxisTickContentProps): ReactElement => {
+    const row = model.rows[p.index];
+    if (row === undefined) return <g />;
+    const lines = row.showDirection ? [...row.nameLines, row.directionText] : row.nameLines;
+    const first = (1 - lines.length) * (LINE_HEIGHT / 2);
+    return (
+      <text x={0} y={Number(p.y)} className="text-xs">
+        {lines.map((line, i) => (
+          <tspan
+            key={`${row.metric}-${String(i)}`}
+            x={0}
+            dy={i === 0 ? first + 4 : LINE_HEIGHT}
+            className={
+              row.showDirection && i === lines.length - 1
+                ? 'fill-muted'
+                : 'fill-on-surface font-semibold'
+            }
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>
+    );
+  };
+
   return (
     <figure className={FIGURE_CLASS} data-chart="percent">
       <figcaption className={FIGCAPTION_CLASS}>
         <h3 className="m-0 text-base">{t('comparison.chart.percentHeading')}</h3>
         <p className="m-0 text-sm text-muted">{t('comparison.chart.percentNote')}</p>
       </figcaption>
-      <svg
-        aria-hidden="true"
-        viewBox={`0 0 ${String(L.width)} ${String(model.height)}`}
-        className="block h-auto w-full"
-      >
-        {model.ticks.map((tick, i) => (
-          <g key={`tick-${String(i)}`}>
-            <line
-              x1={tick.x}
-              x2={tick.x}
-              y1={L.axisHeight - 6}
-              y2={model.height}
-              className={i === 2 ? 'stroke-line-strong' : 'stroke-line'}
-              strokeWidth={i === 2 ? 1.5 : 1}
-              strokeDasharray={i === 2 ? undefined : '2 3'}
+      <div aria-hidden="true" className="space-y-2">
+        {model.showRunLabels ? <ChartLegend entries={model.legend} swatches={false} /> : null}
+        <ResponsiveContainer
+          width="100%"
+          height={model.height}
+          initialDimension={{ width: INITIAL_WIDTH, height: model.height }}
+        >
+          <BarChart
+            data={[...model.rows]}
+            layout="vertical"
+            accessibilityLayer={false}
+            margin={{ top: 0, right: 0, bottom: L.bottom, left: 0 }}
+            barSize={L.barSize}
+            barGap={4}
+          >
+            <XAxis
+              type="number"
+              orientation="top"
+              domain={[model.domain[0], model.domain[1]]}
+              ticks={model.ticks.map((tick) => tick.value)}
+              interval={0}
+              allowDataOverflow
+              height={L.axisHeight}
+              padding={{ left: model.labelSpace.left, right: model.labelSpace.right }}
+              axisLine={false}
+              tickLine={false}
+              tick={xTick}
             />
-            <text
-              x={tick.x}
-              y={12}
-              textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'}
-              className="fill-muted text-xs"
-            >
-              {tick.text}
-            </text>
-          </g>
-        ))}
-        {model.rows.map((row) => (
-          <g key={row.metric}>
-            <text x={0} y={row.y + 14} className="fill-on-surface text-[13px] font-semibold">
-              {row.metricLabel}
-            </text>
-            <text x={0} y={row.y + 30} className="fill-muted text-xs">
-              {row.directionText}
-            </text>
-            {row.bars.map((bar) => {
-              const barY = labelled ? bar.y + 14 : bar.y + 4;
-              const textY = labelled ? bar.y + 24 : bar.y + 15;
-              return (
-                <g key={bar.candidateRunId}>
-                  {labelled ? (
-                    <text x={L.plotLeft} y={bar.y + 10} className="fill-muted text-xs">
-                      {bar.runLabel}
-                    </text>
-                  ) : null}
-                  {bar.bar === null ? null : (
-                    <rect
-                      x={bar.bar.x}
-                      y={barY}
-                      width={bar.bar.width}
-                      height={labelled ? 12 : 14}
-                      rx={2}
-                      className={BAR_CLASS[bar.outcome]}
-                    />
-                  )}
-                  <text
-                    x={bar.textX}
-                    y={textY}
-                    textAnchor={bar.textAnchor}
-                    className="fill-on-surface text-xs"
-                  >
-                    {bar.percentText}
-                    <tspan dx={8} className="font-semibold">
-                      {bar.outcomeText}
-                    </tspan>
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        ))}
-      </svg>
+            <YAxis
+              type="category"
+              dataKey="metric"
+              width={L.axisWidth}
+              interval={0}
+              axisLine={false}
+              tickLine={false}
+              tick={rowTick}
+            />
+            {model.ticks.map((tick) => (
+              <ReferenceLine
+                key={`guide-${String(tick.value)}`}
+                x={tick.value}
+                shape={guideLine(tick.value === 0)}
+              />
+            ))}
+            {model.legend.map((candidate, i) => (
+              <Bar
+                key={candidate.runId}
+                dataKey={(row: PercentRow) => barOf(row, candidate.runId)?.plotValue ?? 0}
+                shape={(p: BarShapeProps) => {
+                  const bar = barOf(model.rows[p.index], candidate.runId);
+                  return bar?.drawn === true ? barRect(p, bar.fillClass) : <g />;
+                }}
+                {...animationProps(reduced, i)}
+              >
+                <LabelList
+                  content={(p: LabelProps) => {
+                    const box = labelBox(p);
+                    const bar = barOf(model.rows[box.index], candidate.runId);
+                    if (bar === undefined) return <g />;
+                    const left = box.width < 0;
+                    const end = box.x + box.width;
+                    return (
+                      <text
+                        x={left ? end - 6 : end + 6}
+                        y={box.y + box.height / 2}
+                        dy="0.35em"
+                        textAnchor={left ? 'end' : 'start'}
+                        className="fill-on-surface text-xs"
+                        data-bar-label=""
+                      >
+                        {bar.labelText}
+                      </text>
+                    );
+                  }}
+                />
+              </Bar>
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </figure>
   );
 }

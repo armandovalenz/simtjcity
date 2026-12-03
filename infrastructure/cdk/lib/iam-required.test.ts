@@ -525,6 +525,7 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     ddb('ConditionCheckItem project (transaction)', 'dynamodb:ConditionCheckItem', 'Projects', P),
     getObject(evaluationReportKey({ projectId: PRJ, reportId: REPORT })),
     limit('maxAiRequestsPerUserPerDay'),
+    ssm('evaluation/apiBaseUrl'),
     lambdaInvoke('evaluation-worker'),
   ],
   'evaluation-worker': [

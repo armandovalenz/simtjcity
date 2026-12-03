@@ -1773,6 +1773,14 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'evaluation-api',
+    actions: ['ssm:GetParameter'],
+    resources: [{ kind: 'apiBaseUrlParameter', agent: 'evaluation' }],
+    requestingSpec: 'ai-evaluation-agent',
+    requestId: 'IR-016',
+    reason: 'Read the evaluation API base URL parameter (api/handler.py _build_deps).',
+  },
+  {
+    component: 'evaluation-api',
     actions: ['lambda:InvokeFunction'],
     resources: [{ kind: 'function', id: 'evaluation-worker' }],
     requestingSpec: 'ai-evaluation-agent',

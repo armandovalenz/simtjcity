@@ -8,7 +8,7 @@ from typing import Final
 
 TOOL_MAX_RESPONSE_BYTES: Final = 32_768  # 8.7
 MAX_TOOL_CALLS: Final = 6  # 10.1
-MAX_TOTAL_TOKENS: Final = 40_000  # 10.2
+MAX_TOTAL_TOKENS: Final = 300_000  # 10.2
 AGENT_ATTEMPT_TIMEOUT_SECONDS: Final = 120  # 9.2, worker side
 RUNTIME_ATTEMPT_DEADLINE_SECONDS: Final = 115  # the runtime stops itself first
 EVALUATION_REQUEST_TIMEOUT_SECONDS: Final = 300  # 9.6

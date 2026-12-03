@@ -218,7 +218,88 @@ describe('product agent environment contract', () => {
       `/simtj/${env}/evaluation/apiBaseUrl`,
     );
   });
+  // The env var only names the parameter; the handler then calls
+  // `ssm:GetParameter` on it at cold start. A function that carries the name but
+  // not the grant fails every cold start with AccessDeniedException (the
+  // evaluation-api regression this guards).
+  it.each(ENVS)(
+    'grants ssm:GetParameter on the exact API_BASE_URL_PARAMETER of every function that carries it in %s',
+    (env) => {
+      const { api } = build(env);
+      const carriers = apiBaseUrlCarriers(api);
+      // Self-check: the guard must see the functions that read the parameter.
+      const p = configFor(env).envPrefix;
+      expect(carriers.map((c) => c.name)).toEqual(
+        expect.arrayContaining([`${p}evaluation-api`, `${p}evaluation-worker`]),
+      );
+      for (const { name, roleId, parameter } of carriers) {
+        const granted = roleStatements(api, roleId).some(
+          (s) =>
+            s.Effect === 'Allow' &&
+            asList(s.Action).includes('ssm:GetParameter') &&
+            asList(s.Resource).some((r) => flattenArn(r).endsWith(`:parameter${parameter}`)),
+        );
+        expect(granted, `${name} reads ${parameter} but its role lacks ssm:GetParameter`).toBe(
+          true,
+        );
+      }
+    },
+  );
 });
+interface PolicyStatementJson {
+  Effect: string;
+  Action: string | string[];
+  Resource: unknown;
+}
+const asList = <T>(v: T | T[]): T[] => (Array.isArray(v) ? v : [v]);
+/** Render a template ARN (`Fn::Join` with `Ref` tokens) as a string; tokens become `*`. */
+function flattenArn(value: unknown): string {
+  if (typeof value === 'string') return value;
+  const join = (value as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join'];
+  if (join !== undefined) return join[1].map(flattenArn).join(join[0]);
+  return '*';
+}
+/** The Lambda functions whose env carries `API_BASE_URL_PARAMETER`, with their role logical id. */
+function apiBaseUrlCarriers(
+  template: Template,
+): { name: string; roleId: string; parameter: string }[] {
+  const out: { name: string; roleId: string; parameter: string }[] = [];
+  for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
+    const props = (fn as { Properties: Record<string, unknown> }).Properties;
+    const vars =
+      (props['Environment'] as { Variables?: Record<string, unknown> } | undefined)?.Variables ??
+      {};
+    const parameter = vars['API_BASE_URL_PARAMETER'];
+    if (typeof parameter !== 'string') continue;
+    const role = props['Role'] as { 'Fn::GetAtt'?: [string, string] };
+    const roleId = role['Fn::GetAtt']?.[0];
+    if (roleId === undefined) throw new Error(`${String(props['FunctionName'])} has no stack role`);
+    out.push({ name: String(props['FunctionName']), roleId, parameter });
+  }
+  return out;
+}
+/** Every policy statement attached to a role: inline `Policies` and `AWS::IAM::Policy` resources. */
+function roleStatements(template: Template, roleId: string): PolicyStatementJson[] {
+  const statements: PolicyStatementJson[] = [];
+  const role = template.findResources('AWS::IAM::Role')[roleId] as
+    | { Properties?: { Policies?: { PolicyDocument: { Statement: PolicyStatementJson[] } }[] } }
+    | undefined;
+  for (const p of role?.Properties?.Policies ?? []) statements.push(...p.PolicyDocument.Statement);
+  for (const policy of Object.values(template.findResources('AWS::IAM::Policy'))) {
+    const props = (
+      policy as {
+        Properties: {
+          Roles?: { Ref?: string }[];
+          PolicyDocument: { Statement: PolicyStatementJson[] };
+        };
+      }
+    ).Properties;
+    if ((props.Roles ?? []).some((r) => r.Ref === roleId)) {
+      statements.push(...props.PolicyDocument.Statement);
+    }
+  }
+  return statements;
+}
 
 // ---------------------------------------------------------------------------
 // Route table versus dispatchers

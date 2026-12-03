@@ -164,6 +164,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | evaluation-api | UpdateItem | `EVALREQ#` FAILED writes | **no** | added |
 | evaluation-api | GetObject | `…/ai/evaluations/<id>/report.json` | **no** | added |
 | evaluation-api | GetParameter, Invoke | limits, evaluation worker | yes | none |
+| evaluation-api | GetParameter | `evaluation/apiBaseUrl` (`api/handler.py` `_build_deps`) | **no** | added |
 | evaluation-worker | GetItem, UpdateItem, ConditionCheckItem | `EVALREQ#`, `PROJECT#` | yes | none |
 | evaluation-worker | PutItem | evaluation key + list entry (persist transaction) | **no** | added |
 | evaluation-worker | Put/DeleteObject, InvokeAgentRuntime, GetParameter | report key, evaluation runtime, API base URL | yes | none |

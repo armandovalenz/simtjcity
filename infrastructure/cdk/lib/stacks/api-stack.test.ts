@@ -893,14 +893,31 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
-  it.each(ENVS)('scopes the AI API limit grant to maxAiRequestsPerUserPerDay only in %s', (env) => {
-    const template = templateFor(env);
-    for (const agent of ['planning', 'evaluation'] as const) {
-      const statements = statementsForComponent(template, env, `${agent}-api`);
-      const get = only(statements.filter((s) => actionsOf(s).includes('ssm:GetParameter')));
-      expect(resourceTexts(get).join(' ')).toContain('limits/maxAiRequestsPerUserPerDay');
-    }
-  });
+  it.each(ENVS)(
+    'scopes the AI API SSM reads to maxAiRequestsPerUserPerDay plus the evaluation apiBaseUrl in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const agent of ['planning', 'evaluation'] as const) {
+        const statements = statementsForComponent(template, env, `${agent}-api`);
+        const gets = statements.filter((s) => actionsOf(s).includes('ssm:GetParameter'));
+        const limitGet = only(gets.filter((s) => resourceTexts(s).join(' ').includes('limits/')));
+        expect(resourceTexts(limitGet)).toHaveLength(1);
+        expect(resourceTexts(limitGet).join(' ')).toContain('limits/maxAiRequestsPerUserPerDay');
+        // The evaluation API also reads its API base URL parameter (IR-016,
+        // api/handler.py _build_deps); exactly that one parameter, nothing else.
+        const otherGets = gets.filter((s) => s !== limitGet);
+        if (agent === 'planning') {
+          expect(otherGets).toEqual([]);
+        } else {
+          const baseUrlGet = only(otherGets);
+          expect(resourceTexts(baseUrlGet)).toHaveLength(1);
+          expect(resourceTexts(baseUrlGet).join(' ')).toContain(
+            `parameter/simtj/${lowerWord(env)}/evaluation/apiBaseUrl`,
+          );
+        }
+      }
+    },
+  );
 
   // ---- Project deletion (22.1–22.5, 22.11) ---------------------------------
 

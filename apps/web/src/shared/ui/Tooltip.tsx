@@ -7,6 +7,8 @@
 //     side when they would leave the viewport, and are centred horizontally. `left`/`right` flip to
 //     the other horizontal side, are centred vertically and clamped into the viewport, and fall
 //     back to below/above when neither horizontal side fits. Never over the trigger.
+//   - `suppressed` keeps it closed, for example while the trigger's own menu is open and the
+//     bubble would cover it.
 //   - Rendered into the nearest open <dialog> or fullscreen element so it stays visible in the
 //     top layer, and into <body> otherwise.
 // The single child is the trigger (a button, link or input). The wrapper is an inline-flex <span>
@@ -37,6 +39,8 @@ export interface TooltipProps {
   readonly side?: TooltipSide;
   /** Classes for the wrapper, for example `w-full`. */
   readonly className?: string;
+  /** Keep the tooltip closed, for example while the trigger's menu is open. Default `false`. */
+  readonly suppressed?: boolean;
 }
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function'
@@ -121,6 +125,7 @@ export function Tooltip({
   children,
   side = 'bottom',
   className,
+  suppressed = false,
 }: TooltipProps): ReactElement {
   const id = useId();
   const wrapper = useRef<HTMLSpanElement>(null);
@@ -140,8 +145,11 @@ export function Tooltip({
     setOpen(false);
     setPosition(null);
   }, [clearTimers]);
+  const suppressedRef = useRef(suppressed);
+  suppressedRef.current = suppressed;
   const showNow = (): void => {
     clearTimers();
+    if (suppressedRef.current) return;
     setOpen(true);
   };
   const scheduleShow = (): void => {
@@ -160,6 +168,9 @@ export function Tooltip({
     if (hideTimer.current === null) hideTimer.current = setTimeout(hide, HIDE_GRACE_MS);
   };
   useEffect(() => clearTimers, [clearTimers]);
+  useEffect(() => {
+    if (suppressed) hide();
+  }, [suppressed, hide]);
   // Escape dismisses wherever focus is, including when only the pointer is on the trigger.
   useEffect(() => {
     if (!open) return;

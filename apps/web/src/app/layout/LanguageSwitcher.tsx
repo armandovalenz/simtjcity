@@ -1,6 +1,6 @@
-// Language switcher (Requirement 15.8): a menu button that opens a listbox of locales, each with
-// its flag and name. The button's accessible name is "Language: <current>" so it contains the
-// visible text. Keyboard: Enter, Space or ArrowDown opens; ArrowUp/ArrowDown/Home/End move;
+// Language switcher (Requirement 15.8): a compact menu button (flag and two-letter code, e.g.
+// "ES") that opens a listbox of locales, each with its flag and full name. The button's accessible
+// name is "Language: <current name>", and the tooltip shows the full name. Keyboard: Enter, Space or ArrowDown opens; ArrowUp/ArrowDown/Home/End move;
 // Enter or Space picks; Escape closes and returns focus to the button; Tab closes. Focus stays on
 // the listbox and `aria-activedescendant` names the active option.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
@@ -8,12 +8,17 @@ import { createPortal } from 'react-dom';
 import { useLocale, useT, type MessageKey } from '../../shared/i18n/i18n';
 import { isSupportedLocale, type Locale } from '../../shared/i18n/locale';
 import { Flag, Icon } from '../../shared/icons';
-import { useAnchoredPosition } from '../../shared/ui';
+import { Tooltip, cx, useAnchoredPosition } from '../../shared/ui';
+import { HEADER_GHOST } from './header-classes';
 const NAME_KEY: Readonly<Record<Locale, MessageKey>> = {
   'es-MX': 'locale.esMX',
   'en-US': 'locale.enUS',
 };
 const ORDER: readonly Locale[] = ['es-MX', 'en-US'];
+/** The language subtag, upper-cased: "ES", "EN". A code, not translated text. */
+function shortCode(locale: Locale): string {
+  return locale.slice(0, 2).toUpperCase();
+}
 export function LanguageSwitcher(): ReactElement {
   const t = useT();
   const [locale, setLocale] = useLocale();
@@ -102,24 +107,28 @@ export function LanguageSwitcher(): ReactElement {
   const currentName = t(NAME_KEY[locale]);
   return (
     <div ref={root} className="relative">
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={`${baseId}-list`}
-        aria-label={t('nav.languageCurrent', { name: currentName })}
-        onClick={() => {
-          if (open) close(false);
-          else openList();
-        }}
-        onKeyDown={onButtonKeyDown}
-        className="inline-flex min-h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm font-medium text-on-surface hover:bg-hover"
-      >
-        <Flag locale={locale} />
-        <span>{currentName}</span>
-        <Icon name="chevron-down" size={14} />
-      </button>
+      <Tooltip label={currentName} suppressed={open}>
+        <button
+          ref={button}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={`${baseId}-list`}
+          aria-label={t('nav.languageCurrent', { name: currentName })}
+          onClick={() => {
+            if (open) close(false);
+            else openList();
+          }}
+          onKeyDown={onButtonKeyDown}
+          className={cx(HEADER_GHOST, 'gap-1.5 px-2')}
+        >
+          <Flag locale={locale} />
+          <span aria-hidden="true" className="text-xs font-semibold tracking-wide">
+            {shortCode(locale)}
+          </span>
+          <Icon name="chevron-down" size={14} className="text-muted" />
+        </button>
+      </Tooltip>
       {createPortal(
         <ul
           ref={listbox}

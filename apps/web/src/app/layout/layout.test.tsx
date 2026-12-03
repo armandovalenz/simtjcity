@@ -24,6 +24,7 @@ import {
   type SessionClaims,
   type SignInMethod,
 } from '../../shared/session/session-store';
+import { tabPath } from '../paths';
 import { LayoutShell } from './LayoutShell';
 import type { TitleRouteId } from './RouteFocus';
 
@@ -397,5 +398,84 @@ describe('Header and page layout (design 01/02)', () => {
     expect(container.querySelector('[data-shell-layout]')?.getAttribute('data-shell-layout')).toBe(
       'page',
     );
+  });
+});
+describe('Header row: breadcrumb, stepper, compact utilities', () => {
+  function renderAt(path: string, locale: Locale = 'en-US') {
+    return render(
+      <I18nProvider environment={env(locale)}>
+        <MemoryRouter initialEntries={[path]}>
+          <Harness />
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+  }
+  it.each([
+    ['en-US', ['1. Plan 2D', '2. Simulate 3D', '3. Compare']],
+    ['es-MX', ['1. Plan 2D', '2. Simular 3D', '3. Comparar']],
+  ] as const)(
+    'shows the workflow tabs as numbered steps named by the full label, %s',
+    (locale, names) => {
+      setup('simtj-admin');
+      renderShell(locale);
+      names.forEach((name, index) => {
+        const link = screen.getByRole('link', { name });
+        const badge = link.querySelector('[aria-hidden="true"]');
+        expect(badge?.textContent).toBe(String(index + 1));
+        // The visible label drops the number the badge already shows.
+        expect(badge?.nextElementSibling?.textContent).toBe(name.replace(/^\d\. /u, ''));
+        expect(link.getAttribute('aria-current')).toBeNull();
+      });
+    },
+  );
+  it('marks the current step with aria-current="page", and only that one', () => {
+    setup('simtj-admin');
+    renderAt(tabPath('plan', 'p1'));
+    expect(screen.getByRole('link', { name: '1. Plan 2D' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+  it('keeps the order and routes: overview, the three steps, members', () => {
+    setup('simtj-admin');
+    renderShell();
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(
+      (['overview', 'plan', 'simulate', 'compare', 'members'] as const).map((tab) =>
+        tabPath(tab, 'p1'),
+      ),
+    );
+  });
+  it('shows the language as flag and short code, named by the full language', () => {
+    setup('simtj-admin');
+    renderShell('es-MX');
+    const trigger = screen.getByRole('button', { name: 'Idioma: Español (México)' });
+    expect(trigger.textContent).toBe('ES');
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+  });
+  it('shows the account button as initials and a chevron, named "Account menu"', () => {
+    setup('simtj-admin');
+    renderShell();
+    const button = screen.getByRole('button', { name: 'Account menu' });
+    expect(button.textContent).toBe('AE');
+  });
+  it('is one sticky row whose tab order matches the visual order', () => {
+    setup('simtj-admin');
+    renderShell();
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('sticky');
+    const order = [
+      screen.getByRole('link', { name: 'SimTJ City, home' }),
+      screen.getByRole('link', { name: /Change project/u }),
+      screen.getByRole('navigation', { name: 'Primary navigation' }),
+      screen.getByRole('button', { name: /^Language:/u }),
+      screen.getByRole('button', { name: 'Account menu' }),
+    ];
+    for (let i = 1; i < order.length; i += 1) {
+      const before = order[i - 1] as Element;
+      const after = order[i] as Element;
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    }
   });
 });

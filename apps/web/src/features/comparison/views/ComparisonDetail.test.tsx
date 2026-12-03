@@ -136,7 +136,9 @@ describe('Feature: scenario-comparison', () => {
         expect(figure.querySelector('figcaption')).not.toBeNull();
         const svgs = figure.querySelectorAll('svg');
         expect(svgs.length).toBeGreaterThan(0);
-        for (const svg of svgs) expect(svg.getAttribute('aria-hidden')).toBe('true');
+        // Every chart SVG sits in an aria-hidden plot; the caption stays readable.
+        for (const svg of svgs) expect(svg.closest('[aria-hidden="true"]')).not.toBeNull();
+        expect(figure.querySelector('figcaption')?.closest('[aria-hidden="true"]')).toBeNull();
       }
       expect(figures[0]?.querySelector('figcaption')?.textContent).toContain(
         'Percent difference from the baseline',
@@ -151,6 +153,113 @@ describe('Feature: scenario-comparison', () => {
       ).toBeTruthy();
     });
 
+    it('draws compact Recharts bars with outcome labels, token classes and nothing focusable (18.5 to 18.8, 18.11)', () => {
+      show(comparableFixture());
+      const percent = document.querySelector('[data-chart="percent"]');
+      const values = document.querySelector('[data-chart="values"]');
+      if (percent === null || values === null) throw new Error('both charts render');
+      // Real pixel size: one candidate and two metrics is 24 + 2 × 32 + 4 = 92px tall.
+      expect(percent.querySelector('svg.recharts-surface')?.getAttribute('height')).toBe('92');
+      // D-02 order on the Y axis, the direction under each name, ticks at ±max, ±max/2 and 0.
+      const axisText = [...percent.querySelectorAll('.recharts-yAxis-tick-labels text')].map(
+        (n) => n.textContent,
+      );
+      expect(axisText).toEqual([
+        'Mean travel timeLower is better',
+        'Vehicles completedHigher is better',
+      ]);
+      expect(
+        [...percent.querySelectorAll('.recharts-xAxis-tick-labels text')].map((n) => n.textContent),
+      ).toEqual(['-10.0%', '-5.0%', '0.0%', '+5.0%', '+10.0%']);
+      // Every bar label carries the outcome text; color only adds to it (11.3).
+      const labels = [...percent.querySelectorAll('[data-bar-label]')].map((n) => n.textContent);
+      expect(labels).toEqual(['-10.0% · Better', '+10.0% · Better']);
+      const bars = [...percent.querySelectorAll('path.recharts-rectangle')];
+      expect(bars.map((b) => b.getAttribute('class'))).toEqual([
+        'recharts-rectangle fill-on-success-container',
+        'recharts-rectangle fill-on-success-container',
+      ]);
+      // Values: one card per metric, baseline then candidate, each labeled with value and unit.
+      const panels = [...values.querySelectorAll('[data-values-panel]')];
+      expect(panels.map((p) => p.getAttribute('data-values-panel'))).toEqual([
+        'meanTravelTimeSeconds',
+        'throughputVehicles',
+      ]);
+      expect(
+        [...(panels[0]?.querySelectorAll('[data-bar-label]') ?? [])].map((n) => n.textContent),
+      ).toEqual(['Baseline · 120.0 seconds', 'Candidate · 108.0 seconds']);
+      expect(
+        [...(panels[0]?.querySelectorAll('path.recharts-rectangle') ?? [])].map((b) =>
+          b.getAttribute('class'),
+        ),
+      ).toEqual(['recharts-rectangle fill-muted', 'recharts-rectangle fill-primary']);
+      expect(panels[0]?.querySelector('svg.recharts-surface')?.getAttribute('height')).toBe('120');
+      for (const figure of [percent, values]) {
+        // No focusable element inside an aria-hidden chart (accessibilityLayer off, no Tooltip).
+        const focusable = figure.querySelectorAll(
+          'a[href], button, input, select, textarea, [tabindex]:not([tabindex^="-"]), [contenteditable="true"]',
+        );
+        expect(focusable).toHaveLength(0);
+        // Our chart code adds no inline style and no hex color.
+        for (const node of figure.querySelectorAll('text, path.recharts-rectangle, line')) {
+          expect(node.getAttribute('fill') ?? '').not.toMatch(/#/u);
+          expect(node.getAttribute('stroke') ?? '').not.toMatch(/#/u);
+          expect(node.getAttribute('style')).toBeNull();
+        }
+      }
+    });
+    it('labels several candidates by number and keeps comparisonRunIds order in each row (18.5, 18.6)', () => {
+      const base = comparableFixture();
+      const [d0, d1] = base.deltas;
+      const [baselineRun, cand] = base.provenance;
+      if (d0 === undefined || d1 === undefined || baselineRun === undefined || cand === undefined) {
+        throw new Error('fixture has two deltas and two provenance entries');
+      }
+      const second = 'run-candidate1';
+      show(
+        parsed('ComparisonResult', {
+          ...base,
+          comparisonRunIds: ['run-candidate0', second],
+          deltas: [d0, d1, { ...d0, candidateRunId: second }, { ...d1, candidateRunId: second }],
+          disclosures: [],
+          provenance: [
+            baselineRun,
+            cand,
+            {
+              ...cand,
+              runId: second,
+              scenarioVersionId: 'v000003',
+              resultManifestS3Key: `projects/prj-tijuana/runs/${second}/result-manifest.json`,
+              metricsKey: `projects/prj-tijuana/runs/${second}/metrics.json`,
+            },
+          ],
+        }),
+      );
+      const percent = document.querySelector('[data-chart="percent"]');
+      if (percent === null) throw new Error('percent chart renders');
+      expect([...percent.querySelectorAll('[data-legend-run]')].map((n) => n.textContent)).toEqual([
+        '1Candidaterun-candidate0',
+        `2Candidate${second}`,
+      ]);
+      expect([...percent.querySelectorAll('[data-bar-label]')].map((n) => n.textContent)).toEqual([
+        '1 · -10.0% · Better',
+        '1 · +10.0% · Better',
+        '2 · -10.0% · Better',
+        '2 · +10.0% · Better',
+      ]);
+      // Two candidates: 56px per row.
+      expect(percent.querySelector('svg.recharts-surface')?.getAttribute('height')).toBe('140');
+      const values = document.querySelector('[data-values-panel="meanTravelTimeSeconds"]');
+      expect(
+        [...(values?.querySelectorAll('path.recharts-rectangle') ?? [])].map((b) =>
+          b.getAttribute('class'),
+        ),
+      ).toEqual([
+        'recharts-rectangle fill-muted',
+        'recharts-rectangle fill-primary',
+        'recharts-rectangle fill-primary/70',
+      ]);
+    });
     it('describes each outcome with the non-causal sentence (11.7)', () => {
       show(comparableFixture());
       expect(
@@ -210,6 +319,12 @@ describe('Feature: scenario-comparison', () => {
       // The glance card shows the same text, and the chart draws no bar for it (18.7).
       const glance = screen.getByRole('region', { name: 'At a glance' });
       expect(within(glance).getByText('n/a (baseline is 0)')).toBeTruthy();
+      // The percent chart draws one bar (the other metric) and labels the null entry at zero.
+      const percent = document.querySelector('[data-chart="percent"]');
+      expect(percent?.querySelectorAll('path.recharts-rectangle')).toHaveLength(1);
+      expect(
+        [...(percent?.querySelectorAll('[data-bar-label]') ?? [])].map((n) => n.textContent),
+      ).toEqual(['n/a (baseline is 0) · Worse', '+10.0% · Better']);
       // Only the chart's zero axis tick reads 0.0%; no value is shown as 0.
       expect(within(table).queryByText('0.0%')).toBeNull();
       expect(within(glance).queryByText('0.0%')).toBeNull();

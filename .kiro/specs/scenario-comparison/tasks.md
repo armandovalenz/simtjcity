@@ -567,6 +567,10 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `report-panel/ReportDialog.tsx` (native `<dialog>`, `showModal()`, title focus, `dialog-focus.ts` `wrapTab`, Escape and Close, scrolling body) and the Report_Panel "Open report" control; focus returns to "Open report" after close; an evidence link closes the viewer, then focuses `run-{runId}`; `ReportView` text-only narrative paragraphs (`paragraphsOf`), named versions, Findings table in D-02 order (`findingsInD02Order`) with display rounding only.
     - Tests: the panel holds no report body until "Open report"; dialog named "Evaluation report" opens with focus on its title; Tab and Shift+Tab wrap; Close and Escape return focus; evidence link closes and focuses the column header; HTML in the narrative stays text; the boundary test opens the viewer first; browser axe and keyboard tests cover the open viewer.
     - _Requirements: 17.1, 17.5, 17.6, 17.7, 17.8, 17.18, 17.19_
+  - [x] 20.7 Replace the hand-built SVG charts with compact, animated Recharts charts (A-22)
+    - Recharts 3.11.3 (MIT) imported only from `views/charts/`. `chart-model.ts` (pure): symmetric domain and five ticks, `labelText` with the outcome text, `OUTCOME_FILL` / `CANDIDATE_FILL` token classes with opacity steps, `PERCENT_LAYOUT` (150px Y axis, 14px bars, max(32, 28 × candidates) px rows), `wrapLabel`, legend entries, `VALUES_LAYOUT` (about 120px card charts). `chart-parts.tsx` (figure classes, `barRect` shape, guide lines, legend, `animationProps`), `use-reduced-motion.ts`. `PercentChart.tsx` (vertical `BarChart`, bar-end `LabelList`, `ReferenceLine` at 0) and `ValuesChart.tsx` (grid of cards). `accessibilityLayer={false}`, no Tooltip, plot and legend `aria-hidden`; no `style`, no hex. The old `divergingX`, `divergingBar`, `linearBar` and SVG layout are removed.
+    - Tests: Property 44 updated to the domain, ticks, labels, classes and heights; `ComparisonDetail.test.tsx` checks figure and caption, the aria-hidden SVGs, no tabbable element, the 92px and 140px chart heights, Y-axis names, tick texts, outcome bar labels, token classes, the n/a label for a null percent, numbered labels and opacity steps with two candidates, and no chart when not compared; `use-reduced-motion.test.tsx` covers the query, its change event and the jsdom fallback; `roles.test.tsx` normalizes the Recharts clip-path counter.
+    - _Requirements: 18.5, 18.6, 18.7, 18.8, 18.11_
   - Missing catalog keys: none. Every string uses keys already in `apps/web/src/shared/i18n/*.json` (added by `web-shell-agent` in `feat(web-shell): i18n keys for named comparison runs, charts and report viewer`).
   - Browser tests (`*.browser.test.tsx`) were updated but not run in this task; they run in CI (`pnpm --filter @simtj/web test:browser`).
 ## Notes
@@ -596,7 +600,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 10, "tasks": ["17.1", "18.1"] },
     { "id": 11, "tasks": ["17.2", "18.2"] },
     { "id": 12, "tasks": ["20.1", "20.3", "20.5", "20.6"] },
-    { "id": 13, "tasks": ["20.2", "20.4"] }
+    { "id": 13, "tasks": ["20.2", "20.4"] },
+    { "id": 14, "tasks": ["20.7"] }
   ]
 }
 ```

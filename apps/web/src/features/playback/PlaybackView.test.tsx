@@ -16,7 +16,9 @@ import {
   STYLE_WITH_BUILDINGS,
   renderPlayback,
   type Harness,
+  type HarnessOptions,
 } from './testing/harness';
+import type { PlaybackDeps } from './deps';
 
 const webgl = vi.hoisted(() => ({ available: true }));
 const captured = vi.hoisted(() => ({
@@ -24,6 +26,8 @@ const captured = vi.hoisted(() => ({
     onError: (e: unknown) => void;
     onFrameStats: (s: Record<string, unknown>) => void;
   }>,
+  /** Reports the vehicle models as loaded (box fallback), so the Loading_Overlay releases the clock. */
+  modelsReady: false,
 }));
 
 vi.mock('../../shared/map/maplibre', async () => {
@@ -39,8 +43,14 @@ vi.mock('./layers/vehicle-layer', () => ({
     id: string;
     onError: (e: unknown) => void;
     onFrameStats: (s: Record<string, unknown>) => void;
+    onModelsState?: (s: Record<string, unknown>) => void;
   }) => {
     captured.options.push(o);
+    if (captured.modelsReady) {
+      queueMicrotask(() =>
+        o.onModelsState?.({ status: 'fallback', loaded: 0, failed: 0, durationMs: 0 }),
+      );
+    }
     return {
       id: o.id,
       type: 'custom',
@@ -62,6 +72,7 @@ beforeEach(() => {
   FakeMap.styleLayers = STYLE_WITH_BUILDINGS;
   webgl.available = true;
   captured.options = [];
+  captured.modelsReady = false;
 });
 afterEach(() => {
   cleanup();
@@ -357,6 +368,176 @@ describe('live to replay hand-off', () => {
   });
 });
 
+describe('Open replay autoplay (7.5, 15.7)', () => {
+  /** A live run that just finished: the view offers "Open replay" and has not loaded the replay. */
+  async function offerOpenReplay(
+    o: Omit<HarnessOptions, 'role' | 'api'> & { api?: HarnessOptions['api'] } = {},
+  ): Promise<Harness> {
+    let runReads = 0;
+    const { api, ...rest } = o;
+    const h = renderPlayback({
+      ...rest,
+      role: 'simtj-admin',
+      api: (call) => {
+        const custom = api?.(call);
+        if (custom !== undefined) return custom;
+        if (!/\/runs\/[^/]+$/.test(call.url)) return undefined;
+        runReads += 1;
+        return runReads === 1
+          ? jsonResponse(
+              200,
+              fakeRun({
+                status: 'RUNNING',
+                resultManifestS3Key: undefined,
+                runFingerprint: undefined,
+              }),
+            )
+          : jsonResponse(200, fakeRun());
+      },
+    });
+    await settle();
+    emitSample(h);
+    await settle();
+    act(() => {
+      h.bus.emit('realtime.replayReady', {
+        runId: FAKE_RUN_ID,
+        projectId: PROJECT_ID,
+        correlationId: CORRELATION_ID,
+      });
+    });
+    await settle();
+    expect(screen.getByRole('button', { name: 'Open replay' })).toBeTruthy();
+    return h;
+  }
+  /** A manual requestAnimationFrame: `run(ts)` fires the queued frames at timestamp `ts` (ms). */
+  function manualFrames(): {
+    deps: Pick<PlaybackDeps, 'raf' | 'caf'>;
+    run: (timestampMs: number) => void;
+  } {
+    const queue: Array<(ts: number) => void> = [];
+    return {
+      deps: {
+        raf: (cb) => queue.push(cb),
+        caf: () => undefined,
+      },
+      run: (ts) => {
+        act(() => {
+          for (const cb of queue.splice(0)) cb(ts);
+        });
+      },
+    };
+  }
+  const timeSlider = (): HTMLInputElement =>
+    screen.getByRole<HTMLInputElement>('slider', { name: 'Simulation time' });
+  /** Lets the 4 Hz controls refresh read the clock. */
+  const refresh = async (): Promise<void> => {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+  };
+
+  it('does not play before the user opens the replay, nor on a direct page load', async () => {
+    captured.modelsReady = true;
+    const h = await offerOpenReplay();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(h.calls.some((c) => c.url.includes('/results'))).toBe(false);
+    cleanup();
+    installEventBus(null);
+    // A page load of a SUCCEEDED run opens paused (PB-8), even once the data is ready.
+    renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  });
+
+  it('opening plays from 0 at the current speed once the chunk is decoded, with REPLAY shown', async () => {
+    captured.modelsReady = true;
+    const frames = manualFrames();
+    const h = await offerOpenReplay({ deps: frames.deps });
+    fireEvent.click(screen.getByRole('button', { name: 'Open replay' }));
+    await settle();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(timeSlider().value).toBe('0');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Playback speed' }).value).toBe(
+      '1',
+    );
+    expect(h.bus.get('labels.dataMode').playback).toBe('REPLAY');
+    expect(screen.getAllByText('REPLAY').length).toBeGreaterThan(0);
+    // Twenty frames 250 ms apart at 1x: the clock advances, so it is really playing.
+    for (let i = 0; i <= 20; i += 1) frames.run(i * 250);
+    await refresh();
+    expect(Number(timeSlider().value)).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  it('pausing after autoplay stops the clock and it does not restart', async () => {
+    captured.modelsReady = true;
+    const frames = manualFrames();
+    await offerOpenReplay({ deps: frames.deps });
+    fireEvent.click(screen.getByRole('button', { name: 'Open replay' }));
+    await settle();
+    for (let i = 0; i <= 20; i += 1) frames.run(i * 250);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    const pausedAt = timeSlider().value;
+    expect(Number(pausedAt)).toBeGreaterThan(0);
+    for (let i = 21; i <= 40; i += 1) frames.run(i * 250);
+    await settle();
+    await refresh();
+    expect(timeSlider().value).toBe(pausedAt);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+  });
+
+  it('does not play when /results fails after Open replay, and shows the failure', async () => {
+    captured.modelsReady = true;
+    await offerOpenReplay({
+      api: (call) =>
+        call.url.includes('/results')
+          ? jsonResponse(404, {
+              code: 'NOT_FOUND',
+              message: 'x',
+              correlationId: CORRELATION_ID,
+              retryable: false,
+            })
+          : undefined,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open replay' }));
+    await settle();
+    expect(screen.getByText("We couldn't find what you asked for.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(map().hasLayer('simtj-pb-vehicles')).toBe(false);
+  });
+
+  it('does not play when the chunk fails verification after Open replay, and shows the failure', async () => {
+    captured.modelsReady = true;
+    const h = await offerOpenReplay();
+    vi.mocked(h.worker.decode).mockResolvedValue({
+      id: 1,
+      ok: false,
+      category: 'PLAYBACK_CHECKSUM_MISMATCH',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open replay' }));
+    await settle();
+    expect(screen.getByText('Replay data failed verification.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(map().hasLayer('simtj-pb-vehicles')).toBe(false);
+  });
+
+  it('opens paused when the system asks for reduced motion (10.5)', async () => {
+    captured.modelsReady = true;
+    await offerOpenReplay({
+      matchMedia: () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open replay' }));
+    await settle();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  });
+});
 describe('editor links', () => {
   it('Open 2D view, Run simulation and Edit in 2D open the editor of the run scenario version', async () => {
     renderPlayback({ role: 'simtj-admin' });

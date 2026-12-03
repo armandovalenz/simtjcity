@@ -66,7 +66,7 @@ export function Header({
           ) : null}
         </div>
         {showProject ? <PrimaryNav role={role} projectId={projectId} /> : null}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div data-tour="account" className="ml-auto flex shrink-0 items-center gap-2">
           <LanguageSwitcher />
           <AccountMenu onSignOut={onSignOut} />
         </div>

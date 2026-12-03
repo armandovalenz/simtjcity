@@ -14,7 +14,11 @@ export function ProjectSelector({ name }: { readonly name: string | null }): Rea
   const t = useT();
   return (
     <Tooltip label={t('nav.changeProject')} className="min-w-0">
-      <Link to={HOME_PATH} className={cx(HEADER_GHOST, 'min-w-0 max-w-60 gap-1.5 px-2')}>
+      <Link
+        to={HOME_PATH}
+        data-tour="project-selector"
+        className={cx(HEADER_GHOST, 'min-w-0 max-w-60 gap-1.5 px-2')}
+      >
         <span className="min-w-0 truncate">{name ?? t('projects.pickerHeading')}</span>
         <Icon name="chevrons-up-down" size={14} className="text-muted" />
         <span className="sr-only">{t('nav.changeProject')}</span>

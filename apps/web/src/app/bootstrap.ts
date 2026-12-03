@@ -27,6 +27,7 @@ import type { AppServices } from './app-context';
 import { loadRealtimeController } from './features/registry';
 import { createRealtimeHost, type RealtimeHost } from '../shared/realtime-host/realtime-host';
 import { newCorrelationId } from '../shared/ids';
+import { browserTourStorage } from '../shared/tour/tour-storage';
 import { createAuthModule } from './auth/auth-module';
 import { systemClock } from './auth/refresh';
 import { maybeInstallSessionHook } from './auth/test-build';
@@ -219,7 +220,16 @@ export async function bootstrap(
   // Test builds only: installs `window.__simtjSessionHook` (Requirement 16.4).
   maybeInstallSessionHook(auth);
 
-  const services: AppServices = { auth, session: writer, bus, realtimeHost };
+  // The guided tour auto-starts only in production builds: in test builds (Playwright E2E) its
+  // modal overlay would cover the screens the suites drive.
+  const tourStorage = __SIMTJ_TEST_BUILD__ ? null : browserTourStorage();
+  const services: AppServices = {
+    auth,
+    session: writer,
+    bus,
+    realtimeHost,
+    ...(tourStorage === null ? {} : { tourStorage }),
+  };
   render(
     root,
     createElement(App, {

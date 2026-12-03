@@ -76,7 +76,12 @@ export function PrimaryNav({ role, projectId }: PrimaryNavProps): ReactElement |
             return (
               <li key={tab} className="flex items-center gap-1">
                 {joint}
-                <NavLink to={tabPath(tab, projectId)} end={tab === 'overview'} className={ITEM}>
+                <NavLink
+                  to={tabPath(tab, projectId)}
+                  end={tab === 'overview'}
+                  data-tour={`nav-${tab}`}
+                  className={ITEM}
+                >
                   {step === undefined ? (
                     <>
                       {icon === undefined ? null : (

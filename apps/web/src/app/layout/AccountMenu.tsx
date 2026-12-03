@@ -1,12 +1,14 @@
 // Account_Menu (Requirements 1.14, 1.17, 1.18, 17.9, 19.1, 19.2). A disclosure button with a list.
 // The button is compact: the decorative initials avatar and a chevron, named "Account menu" by
 // `aria-label` and the tooltip. The menu stays in the DOM and is hidden while closed, so "Sign
-// out" is always present.
+// out" is always present. On a project screen it also offers "Take the tour", which restarts the
+// guided tour and returns focus to the menu button when the tour closes.
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
 import { useCurrentRole, useSessionClaims } from '../../shared/session/permission-check';
+import { useOptionalTour } from '../../shared/tour/tour-context';
 import { Icon } from '../../shared/icons';
 import { Button, Tooltip, cx, useAnchoredPosition } from '../../shared/ui';
 import { decideRoute } from '../guard/route-decision';
@@ -31,6 +33,7 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
   const t = useT();
   const claims = useSessionClaims();
   const role = useCurrentRole();
+  const tour = useOptionalTour();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -137,6 +140,22 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
                     {t('nav.users')}
                   </span>
                 </Link>
+              </li>
+            ) : null}
+            {tour?.available === true ? (
+              <li>
+                <button
+                  type="button"
+                  data-tour-start=""
+                  onClick={() => {
+                    setOpen(false);
+                    tour.start(button.current);
+                  }}
+                  className="inline-flex min-h-6 items-center gap-2 text-left text-on-primary-container underline underline-offset-3"
+                >
+                  <Icon name="signpost" />
+                  {t('tour.start')}
+                </button>
               </li>
             ) : null}
             <li>

@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactElement, type ReactNode } from 're
 import type { BusAdmin } from '../shared/events/event-bus';
 import type { RealtimeHost } from '../shared/realtime-host/realtime-host';
 import type { SessionWriter } from '../shared/session/session-store';
+import type { TourStorage } from '../shared/tour/tour-storage';
 import type { AuthModule } from './auth/auth-module';
 
 export interface AppServices {
@@ -12,6 +13,9 @@ export interface AppServices {
   readonly bus: Pick<BusAdmin, 'setProjectActive'>;
   /** Absent in screen tests that do not exercise live runs (Requirement 20). */
   readonly realtimeHost?: RealtimeHost;
+  /** Where the guided tour keeps its "seen" flag. Absent in screen tests and test builds, so the
+   *  tour never auto-starts there; "Take the tour" in the Account_Menu still opens it. */
+  readonly tourStorage?: TourStorage;
 }
 
 const AppContext = createContext<AppServices | null>(null);

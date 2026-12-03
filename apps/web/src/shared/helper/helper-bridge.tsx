@@ -36,6 +36,15 @@ export interface HelperContextValue {
   /** SUMO traffic-light (`tlLogic`) IDs (DC-53). Needs `networkRevisionId`; the request drops them otherwise. */
   selectedSignalIds?: readonly string[] | undefined;
   selectedTransitRouteIds?: readonly string[] | undefined;
+  /** Zone IDs of `zoneSetRevisionId`, internal or surrounding (DC-58). Needs `zoneSetRevisionId`; the request drops them otherwise. */
+  selectedZoneIds?: readonly string[] | undefined;
+  /**
+   * Selected trip lines (Desire_Lines, DC-58) as ordered zone pairs of `zoneSetRevisionId`. Needs
+   * `zoneSetRevisionId`; the request drops them otherwise, and drops a pair whose two IDs are equal.
+   */
+  selectedDesireLines?: readonly { originZoneId: string; destinationZoneId: string }[] | undefined;
+  /** The editor's active zone set (DC-58), the one the selected zones and trip lines belong to. */
+  zoneSetRevisionId?: string | undefined;
   /**
    * Where the map camera looks (DC-53), 2D or 3D. It changes on every camera move, so like
    * `playback` it is NOT part of the content comparison: the bridge reads the latest value only
@@ -166,6 +175,9 @@ const FIELDS = [
   'selectedJunctionIds',
   'selectedSignalIds',
   'selectedTransitRouteIds',
+  'selectedZoneIds',
+  'selectedDesireLines',
+  'zoneSetRevisionId',
   'focus',
   'activeTool',
 ] as const satisfies readonly (keyof HelperContextValue)[];

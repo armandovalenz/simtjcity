@@ -299,6 +299,19 @@ export function buildChatRequest(args: {
   const playback =
     hasRun && context.playback !== undefined ? snapshotPlayback(context.playback) : null;
   const focus = hasRevision && context.focus !== undefined ? snapshotFocus(context.focus) : null;
+  // DC-58: a zone ID is meaningless without its zone set, so without one both lists are dropped.
+  // A trip line joins two different zones; a pair with equal IDs is dropped before the cap.
+  const hasZoneSet = context.zoneSetRevisionId !== undefined;
+  const zoneIds = hasZoneSet ? cap(context.selectedZoneIds) : [];
+  const desireLines = hasZoneSet
+    ? (context.selectedDesireLines ?? [])
+        .filter((line) => line.originZoneId !== line.destinationZoneId)
+        .slice(0, MAX_HELPER_ID_LIST)
+        .map((line) => ({
+          originZoneId: line.originZoneId,
+          destinationZoneId: line.destinationZoneId,
+        }))
+    : [];
   return {
     projectId: args.projectId,
     ...(context.areaId === undefined ? {} : { areaId: context.areaId }),
@@ -310,6 +323,8 @@ export function buildChatRequest(args: {
     ...(context.networkRevisionId === undefined
       ? {}
       : { networkRevisionId: context.networkRevisionId }),
+    // Sent whenever known, with or without a selection, like `networkRevisionId` (DC-58).
+    ...(hasZoneSet ? { zoneSetRevisionId: context.zoneSetRevisionId } : {}),
     // A run is meaningless without its scenario (contract invariant).
     ...(hasRun ? { runId: context.runId } : {}),
     sessionId: args.sessionId,
@@ -324,6 +339,9 @@ export function buildChatRequest(args: {
         ? { selectedSignalIds: cap(context.selectedSignalIds) }
         : {}),
       selectedTransitRouteIds: cap(context.selectedTransitRouteIds),
+      // Optional on the wire (DC-58): an empty list is omitted, so the old shape is unchanged.
+      ...(zoneIds.length > 0 ? { selectedZoneIds: zoneIds } : {}),
+      ...(desireLines.length > 0 ? { selectedDesireLines: desireLines } : {}),
       ...(context.activeTool === undefined ? {} : { activeTool: context.activeTool }),
       ...(playback === null ? {} : { playback }),
       ...(focus === null ? {} : { focus }),

@@ -21,6 +21,20 @@ export const EVALUATION_KEYS = [
   'caveatsHeading',
   'recommendationHeading',
   'demandKind',
+  // Report viewer and named-run findings (comparison-report usability change).
+  'openReport',
+  'viewerTitle',
+  'close',
+  'baselineVersionNamed',
+  'candidateVersionNamed',
+  'findingNamed',
+  'findings.caption',
+  'findings.metric',
+  'findings.candidate',
+  'findings.baselineValue',
+  'findings.candidateValue',
+  'findings.delta',
+  'findings.outcome',
 ] as const;
 
 export type EvaluationKey = (typeof EVALUATION_KEYS)[number];

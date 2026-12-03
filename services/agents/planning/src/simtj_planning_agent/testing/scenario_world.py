@@ -181,6 +181,63 @@ def failed_run(message: str = "SUMO stopped.") -> dict[str, Any]:
 
 
 RUNNING_RUN_ID: Final = "run-fixture-running"
+SECOND_RUN_ID: Final = "run-fixture-second"
+BASELINE_RUN_ID: Final = "run-fixture-zona-rio-base"
+COMPARISON_ID: Final = "cmp-fixture-zona-rio"
+RECOMMENDATION_ID: Final = "rec-fixture-zona-rio"
+OTHER_REVISION: Final = "net-fixture-other-revision"
+
+
+def second_succeeded_run(version_id: str = HEAD_VERSION) -> dict[str, Any]:
+    """A SYNTHETIC SUCCEEDED run of the bound scenario next to the baseline run (FAKE)."""
+    run = {k: v for k, v in failed_run().items() if k != "failure"}
+    run.update(
+        runId=SECOND_RUN_ID,
+        scenarioVersionId=version_id,
+        status="SUCCEEDED",
+        idempotencyKey="idem-helper-scenario-world-second",
+        createdAt="2026-11-02T11:00:00Z",
+        updatedAt="2026-11-02T11:10:00Z",
+        resultManifestS3Key=f"projects/{PROJECT_ID}/runs/{SECOND_RUN_ID}/outputs/manifest.json",
+        runFingerprint="sha256:" + "1" * 64,
+        resultManifestChecksum="sha256:" + "2" * 64,
+    )
+    return run
+
+
+def comparison_summary(
+    run_ids: tuple[str, str] = (BASELINE_RUN_ID, SECOND_RUN_ID),
+) -> dict[str, Any]:
+    """A SYNTHETIC ``ComparisonSummary`` for two runs (FAKE)."""
+    return {
+        "comparisonId": COMPARISON_ID,
+        "baselineRunId": run_ids[0],
+        "comparisonRunIds": [run_ids[1]],
+        "comparisonKind": "STREET_CHANGE",
+        "comparable": True,
+        "createdAt": "2026-11-02T12:00:00.000Z",
+    }
+
+
+def recommendation_record(
+    *, text: str = "Next step to test: shorten the cycle at the signal.", **overrides: Any
+) -> dict[str, Any]:
+    """A SYNTHETIC stored ``Recommendation`` of the bound scenario version (FAKE)."""
+    record: dict[str, Any] = {
+        "schemaVersion": "1.0.0",
+        "recommendationId": RECOMMENDATION_ID,
+        "projectId": PROJECT_ID,
+        "sourceAgent": "evaluation",
+        "sourceRequestId": "req-fixture-evaluation",
+        "scenarioId": SCENARIO_ID,
+        "scenarioVersionId": HEAD_VERSION,
+        "runIds": [BASELINE_RUN_ID, SECOND_RUN_ID],
+        "recommendations": [{"text": text}],
+        "createdAt": "2026-11-02T13:00:00.000Z",
+        "createdBy": USER_SUB,
+    }
+    record.update(overrides)
+    return record
 
 
 def running_run() -> dict[str, Any]:
@@ -209,6 +266,11 @@ class ScenarioWorld:
     # SYNTHETIC whole-run per-edge figures of the baseline run (``EdgeMetricItem`` dicts). When set,
     # the results view lists an ``edgeMetricsKey`` and serves the document; ``None`` lists none.
     edge_metrics: list[dict[str, Any]] | None = None
+    # SYNTHETIC delegation data (FAKE): comparisons of the project, evaluation reports by
+    # comparison id, and the stored recommendations of the project.
+    comparisons: list[dict[str, Any]] = field(default_factory=list)
+    reports: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    recommendations: list[dict[str, Any]] = field(default_factory=list)
 
     def _doc(self, name: str, doc: dict[str, Any]) -> httpx.Response:
         status = self.fail.get(name)
@@ -246,8 +308,15 @@ class ScenarioWorld:
         """The response for a ``/projects/{p}/...`` scenario route, ``None`` for any other."""
         project_id = parts[1]
         if not self.present or not api._visible(request, project_id):  # noqa: SLF001
-            return None if len(parts) < 4 else _json(404, {"code": "NOT_FOUND"})
+            return None if len(parts) < 3 else _json(404, {"code": "NOT_FOUND"})
         scenario = ["projects", project_id, "scenarios", SCENARIO_ID]
+        if parts == ["projects", project_id, "comparisons"]:
+            return self._doc("comparisons", {"items": self.comparisons, "nextToken": None})
+        if parts == ["projects", project_id, "ai", "recommendations"]:
+            return self._doc("recommendations", {"items": self.recommendations, "nextCursor": None})
+        if parts == ["projects", project_id, "ai", "evaluation-requests"]:
+            wanted = request.url.params.get("comparisonId", "")
+            return self._doc("reports", {"items": self.reports.get(wanted, [])})
         if parts == scenario:
             return self._doc("scenario", self.scenario())
         if parts[:4] == scenario and parts[4:5] == ["versions"]:

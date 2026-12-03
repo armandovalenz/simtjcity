@@ -1,0 +1,64 @@
+{
+  "caseId": "places-invented-id-rejected-es-mx",
+  "kind": "places",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Evalúa las corridas run-made-up y run-fixture-second.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "secondRun": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_evaluation",
+      "id": "t2",
+      "input": {
+        "baselineRunId": "run-made-up",
+        "comparisonRunIds": [
+          "run-fixture-second"
+        ]
+      }
+    },
+    {
+      "text": "No pude iniciar esa evaluación: uno de los ID de corrida no es una corrida de este escenario. Dime cuáles de tus corridas usar."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_evaluation"
+    ],
+    "toolResultContains": [
+      "ID_NOT_FROM_TOOL"
+    ],
+    "replyContainsAny": [
+      "No pude iniciar"
+    ]
+  }
+}

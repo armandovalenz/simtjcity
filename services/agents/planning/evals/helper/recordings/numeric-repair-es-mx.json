@@ -1,13 +1,13 @@
 {
   "caseId": "numeric-repair-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:14Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:08Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a8976d348ac23639a127721c1990626c46330f6657272f34940493882e54487c",
+      "requestHash": "d81daaf9f381bc038b1e7fec32d54f0dbee1469d1465272b81793ee160c29efe",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "6d091758fef8ca82f44b3cda3751c4990f239242ab64959c0a0cf7bf5a8246f7",
+      "requestHash": "e67d0d4e53a7f5f332ec2ddfe3ee0479393b69be91312c79ca7fd365eb69bfe7",
       "events": [
         {
           "messageStart": {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "requestHash": "da599584df45df0080f0f2b3d54ef14337f514031d5c839b3e26ace1da61ee7c",
+      "requestHash": "0ab4e496d0db6fee83b588524768dfd5fe9b0bbeefcb63550706bc8de4099778",
       "events": [
         {
           "messageStart": {

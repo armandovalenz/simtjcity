@@ -1,13 +1,13 @@
 {
   "caseId": "term-teleport-reference-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:17Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:14Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a75fec2a9e466d7ba22a27e741dd945d471f647dd5e1c3edb80766f1c4cb5a43",
+      "requestHash": "f88bc5d7c8d49604f5e2efe9a2854f1b34dadc7572161a597b963cb1b321f414",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "7319cc4ae0b0f8b4073cfc9b6c2778d5eb8f5fdb30705b7b06ab60b8143e162f",
+      "requestHash": "083ef2371bac028209124ca6090c310cdcbc140eb89b87cdae29345fca210c74",
       "events": [
         {
           "messageStart": {

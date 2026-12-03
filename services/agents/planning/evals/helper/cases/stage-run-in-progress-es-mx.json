@@ -1,0 +1,44 @@
+{
+  "caseId": "stage-run-in-progress-es-mx",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Evalúa mis corridas.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "runningRun": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Una corrida de esta versión del escenario sigue en ejecución, así que aún no puedo pedir una evaluación. Pregúntame de nuevo cuando termine."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "RUN_IN_PROGRESS"
+    ],
+    "replyContainsAny": [
+      "en ejecución"
+    ]
+  }
+}

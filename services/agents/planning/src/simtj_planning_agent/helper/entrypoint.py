@@ -5,12 +5,16 @@ existing planning runtime. A payload whose ``operation`` starts with ``helper.``
 other payload is a planning ``AgentInvocationPayload`` and is untouched. The API
 (``services/api/src/adapters/aws/helper-agent.ts``) sends exactly this closed envelope:
 
-    {"operation": "helper.chat" | "helper.memory.list" | "helper.memory.clear",
+    {"operation": "helper.chat" | "helper.memory.list" | "helper.memory.clear"
+                  | "helper.memory.write",
      "requestId": "...", "correlationId": "<uuid>", "projectId": "prj-...",
      "caller": {"sub": "<JWT sub>"}, "request": {...}}
 
 ``request`` is a ``HelperChatRequest``, ``HelperMemoryListRequest`` or
-``HelperMemoryClearRequest`` and is validated strictly (unknown fields are rejected). The
+``HelperMemoryClearRequest`` and is validated strictly (unknown fields are rejected). For
+``helper.memory.write`` it is the closed pair ``{"kind": "DELEGATION_RECOMMENDATION", "text"}``
+(spin-agent-delegation 4a.2): a pointer and a summary the Helper_API wrote from a stored result,
+saved as one memory event of the caller in the project. It has no ``projectId`` of its own. The
 bearer token arrives only in the allowlisted access-token header, never in the payload. The
 payload ``caller.sub`` is a claim to verify, not an identity: it must equal the ``sub`` of the
 token, else the call is rejected (403). ``projectId`` must equal ``request.projectId``. The
@@ -34,6 +38,7 @@ from simtj_planning_agent.helper.chat import (
     run_helper_chat,
     run_memory_clear,
     run_memory_list,
+    run_memory_write,
     unexpected_result,
 )
 from simtj_planning_agent.helper.config import HelperConfig
@@ -41,7 +46,12 @@ from simtj_planning_agent.helper.identity import InvalidIdentity, caller_subject
 from simtj_planning_agent.tools.simtj_client import MissingAccessToken, access_token_from_context
 
 OPERATION_PREFIX: Final = "helper."
-OPERATIONS: Final = ("helper.chat", "helper.memory.list", "helper.memory.clear")
+OPERATIONS: Final = (
+    "helper.chat",
+    "helper.memory.list",
+    "helper.memory.clear",
+    "helper.memory.write",
+)
 ENVELOPE_KEYS: Final = frozenset(
     {"operation", "requestId", "correlationId", "projectId", "caller", "request"}
 )
@@ -50,6 +60,14 @@ _UUID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 _PROJECT_ID: Final = re.compile(r"prj-[a-z0-9][a-z0-9-]{0,47}")
 # The API sends the API Gateway request id (base64 alphabet, e.g. "HYyJJjMWvHcESUA=").
 _REQUEST_ID: Final = re.compile(r"[A-Za-z0-9._:=+/-]{1,128}")
+
+
+DELEGATION_FLAG_ENV: Final = "SPIN_DELEGATION_ENABLED"
+
+
+def delegation_enabled(env: Mapping[str, str]) -> bool:
+    """Spín delegation is on only for the exact value ``true``; unset or anything else is off."""
+    return env.get(DELEGATION_FLAG_ENV, "").strip() == "true"
 
 
 def is_helper_invocation(payload: Any) -> bool:
@@ -113,7 +131,8 @@ def handle_helper_invocation(
         or _valid_correlation(payload["correlationId"]) is None
         or not isinstance(project_id, str)
         or _PROJECT_ID.fullmatch(project_id) is None
-        or request.get("projectId") != project_id
+        or (request.get("projectId") != project_id and operation != "helper.memory.write")
+        or (operation == "helper.memory.write" and "projectId" in request)
         or not isinstance(caller, Mapping)
         or set(caller) != {"sub"}
         or not isinstance(caller["sub"], str)
@@ -129,6 +148,8 @@ def handle_helper_invocation(
         return run_helper_chat(request, access_token, correlation_id, deps, cache)
     if operation == "helper.memory.list":
         return run_memory_list(request, access_token, correlation_id, deps)
+    if operation == "helper.memory.write":
+        return run_memory_write(request, access_token, project_id, correlation_id, deps)
     return run_memory_clear(request, access_token, correlation_id, deps, cache)
 
 
@@ -192,6 +213,11 @@ def build_live_deps(env: Mapping[str, str] | None = None) -> HelperDeps:  # prag
     def client_factory(_project_id: str, token: str, correlation_id: str) -> SimtjReadClient:
         return SimtjReadClient(base_url, token, correlation_id, config.region)
 
+    def memory_records() -> BotoMemoryRecords:
+        return BotoMemoryRecords(
+            boto3.client("bedrock-agentcore", region_name=config.region), config.memory_id
+        )
+
     return HelperDeps(
         model=lambda: BedrockModel(**config.bedrock_model_kwargs()),
         client_factory=client_factory,
@@ -201,9 +227,9 @@ def build_live_deps(env: Mapping[str, str] | None = None) -> HelperDeps:  # prag
             session_id=session_id,
             actor_id=actor,
         ),
-        memory_port=lambda: BotoMemoryRecords(
-            boto3.client("bedrock-agentcore", region_name=config.region), config.memory_id
-        ),
+        memory_port=memory_records,
+        memory_writer=memory_records,
         model_id=config.model_id,
         random_bytes=os.urandom,
+        delegation_enabled=delegation_enabled(os.environ if env is None else env),
     )

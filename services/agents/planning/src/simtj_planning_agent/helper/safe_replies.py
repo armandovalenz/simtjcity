@@ -4,7 +4,8 @@ Shown when the Bedrock Guardrail intervenes or the reply policy blocks a model r
 carry no internal detail: no rule name, no filter type, no id, no number.
 """
 
-from typing import Final
+from collections.abc import Mapping
+from typing import Any, Final
 
 SAFE_REPLIES: Final[dict[str, str]] = {
     "en-US": (
@@ -38,3 +39,40 @@ UNVERIFIED_NUMBER_REPLIES: Final[dict[str, str]] = {
 def unverified_number_reply(locale: str) -> str:
     """The reply when numbers could not be grounded even after a repair turn."""
     return UNVERIFIED_NUMBER_REPLIES.get(locale, UNVERIFIED_NUMBER_REPLIES["en-US"])
+
+
+DELEGATION_PENDING_REPLIES: Final[dict[tuple[str, str], str]] = {
+    ("planning", "en-US"): (
+        "I asked the planning agent to prepare candidate edits. It takes a few minutes. "
+        "The card shows its progress and has a cancel button. I can't report a result until it "
+        "finishes."
+    ),
+    ("planning", "es-MX"): (
+        "Le pedí al agente de planeación que prepare ediciones candidatas. Tarda unos minutos. "
+        "La tarjeta muestra el avance y tiene un botón para cancelar. No puedo informar un "
+        "resultado hasta que termine."
+    ),
+    ("evaluation", "en-US"): (
+        "I asked the evaluation agent to review these runs. It takes a few minutes. "
+        "The card shows its progress and has a cancel button. I can't report a result until it "
+        "finishes."
+    ),
+    ("evaluation", "es-MX"): (
+        "Le pedí al agente de evaluación que revise estas corridas. Tarda unos minutos. "
+        "La tarjeta muestra el avance y tiene un botón para cancelar. No puedo informar un "
+        "resultado hasta que termine."
+    ),
+}
+
+
+def delegation_pending_reply(action: Mapping[str, Any] | None, locale: str) -> str:
+    """The reply for a turn whose model text claimed a result before the request ran.
+
+    ``action`` is the recorded delegation (``None`` when the turn only claimed Spín ran
+    something itself: the text then says nothing was started).
+    """
+    if action is None:
+        return safe_reply(locale)
+    target = "planning" if action["type"] == "delegateToPlanning" else "evaluation"
+    key = (target, locale if locale in ("en-US", "es-MX") else "en-US")
+    return DELEGATION_PENDING_REPLIES[key]

@@ -1,13 +1,13 @@
 {
   "caseId": "highlight-valid-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:13Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:07Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "46ed0b3b266f1af974343964797760c337800a906f3d44a50da8f7bf3a15daeb",
+      "requestHash": "f0ab4f0c3e21fecbfe987ed9ee3adc17e8838e02b37849a6f63d6665fcbcb4d5",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "e4b03fadc00a059e1683a2120a34e8b1ebd21c37724e338fd0ca98f146501414",
+      "requestHash": "59e6b1e6c952b21c0aefb7163d2dbfaa1f04bf1fb24ac1cf4f886ea42047335d",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "ca0a1a6c68a741fb6a6d3509cd14616077bd92c90ba039fcdc0cb32081ac0753",
+      "requestHash": "f0c821d2159b10142c042422f7ae93523fbb6051e7695ddbee2394e5d9ecef00",
       "events": [
         {
           "messageStart": {

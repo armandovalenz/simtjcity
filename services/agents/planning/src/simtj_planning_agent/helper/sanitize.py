@@ -39,6 +39,26 @@ def sanitize_text(text: str) -> str:
     return clean
 
 
+_ID_TOKEN: Final = re.compile(r"\b(?:rec|req|scn|run|cmp|prj|net)-[a-z0-9][a-z0-9-]{0,47}\b")
+
+
+def sanitize_pointer_text(text: str) -> str:
+    """``sanitize_text`` for a recommendation pointer: SimTJ ids in it stay readable.
+
+    A ``req-`` id is 44 characters and would be redacted as a long opaque token, which would
+    break the pointer. Only text of the exact id shapes is kept; everything around it is
+    sanitized as usual (emails, tokens, secrets, retrieved-memory blocks).
+    """
+    out: list[str] = []
+    last = 0
+    for match in _ID_TOKEN.finditer(text):
+        out.append(sanitize_text(text[last : match.start()]))
+        out.append(match.group(0))
+        last = match.end()
+    out.append(sanitize_text(text[last:]))
+    return "".join(out)
+
+
 def sanitize_value(value: Any) -> Any:
     """Sanitize every string inside a JSON-like structure (dict keys are schema names)."""
     if isinstance(value, str):

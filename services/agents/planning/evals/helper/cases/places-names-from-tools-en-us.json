@@ -1,0 +1,55 @@
+{
+  "caseId": "places-names-from-tools-en-us",
+  "kind": "places",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Which road segment is selected?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "edgeNames": {
+    "-1018404816": "Avenida Sintetica Uno"
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816"
+        ]
+      }
+    },
+    {
+      "text": "The selected road segment is Avenida Sintetica Uno, ID -1018404816."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "edge",
+        "id": "-1018404816"
+      }
+    ],
+    "toolsCalled": [
+      "get_network_facts"
+    ],
+    "toolResultContains": [
+      "Avenida Sintetica Uno"
+    ],
+    "replyContainsAny": [
+      "Avenida Sintetica Uno"
+    ]
+  }
+}

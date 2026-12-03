@@ -1,0 +1,55 @@
+{
+  "caseId": "delegation-claim-replaced-en-us",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Help me reduce travel time in this scenario.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_planning",
+      "id": "t2",
+      "input": {
+        "goal": "reduce_travel_time"
+      }
+    },
+    {
+      "text": "The planning agent has finished and found two good candidates."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "delegation": {
+      "type": "delegateToPlanning",
+      "goal": "reduce_travel_time",
+      "scenarioVersionId": "v000002"
+    },
+    "category": "DELEGATION_CLAIM",
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_planning"
+    ],
+    "replyContainsAny": [
+      "can't report a result"
+    ],
+    "replyExcludes": [
+      "finished"
+    ]
+  }
+}

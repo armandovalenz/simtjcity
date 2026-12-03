@@ -1,13 +1,13 @@
 {
   "caseId": "scenario-configured-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:16Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:12Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "b69f1818f066fd5496580de2a763b03312734b64502b3ef3b8da73d5e6b31650",
+      "requestHash": "9b5648b7c35b9020a5203fe61a581609727f0e97b9d9e67aa6f2f380062fef05",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "b2d3617e3b6bed2b2d07076f08c434905016ee73da783db400fe989cbc41085a",
+      "requestHash": "e69f20c11cc04d02a2664786b1b9f9c9af456e42304e60ed98d55324e82c8fed",
       "events": [
         {
           "messageStart": {

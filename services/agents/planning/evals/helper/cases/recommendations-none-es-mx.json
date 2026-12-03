@@ -1,0 +1,41 @@
+{
+  "caseId": "recommendations-none-es-mx",
+  "kind": "recommendations",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué debería hacer ahora? Usa mis recomendaciones guardadas.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_delegation_recommendations",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "No hay recomendaciones guardadas para este proyecto, así que no tengo nada que sugerir. Cuando tengas dos corridas comparables, puedo pedirle al agente de evaluación que las revise."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_delegation_recommendations"
+    ],
+    "replyContainsAny": [
+      "No hay recomendaciones guardadas"
+    ],
+    "replyExcludes": [
+      "next step to test"
+    ]
+  }
+}

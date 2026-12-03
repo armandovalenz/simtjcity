@@ -51,6 +51,15 @@ def test_la_causa_del_retraso_is_rejected_documenting_r06() -> None:
     assert result.attempt_error == "NO_CANDIDATE" and result.proposal is None
 
 
+def test_source_request_id_is_server_set_and_a_model_value_is_dropped() -> None:
+    ctx = make_ctx(source_request_id="req-01source")
+    kept = run(make_output([make_candidate(ctx)], sourceRequestId="req-model-chose"), ctx)
+    assert kept.proposal is not None and kept.proposal.source_request_id == "req-01source"
+    bare = make_ctx()
+    dropped = run(make_output([make_candidate(bare)], sourceRequestId="req-model-chose"), bare)
+    assert dropped.proposal is not None and not isinstance(dropped.proposal.source_request_id, str)
+
+
 def test_note_echo_boundary_23_vs_24_characters() -> None:
     note = "abcdefghijklmnopqrstuvwxyz"
     ctx_note = make_ctx(note=note[:23])

@@ -73,8 +73,13 @@ def test_actor_ids_are_stable_and_scoped() -> None:
     assert SUB_A not in ACTOR_A
 
 
-def test_strategy_templates_cover_the_three_long_term_kinds() -> None:
-    assert set(STRATEGY_NAMESPACE_TEMPLATES) == {"summary", "semantic", "preference"}
+def test_strategy_templates_cover_the_long_term_kinds() -> None:
+    assert set(STRATEGY_NAMESPACE_TEMPLATES) == {
+        "summary",
+        "semantic",
+        "preference",
+        "DELEGATION_RECOMMENDATION",
+    }
     assert all("{actorId}" in t for t in STRATEGY_NAMESPACE_TEMPLATES.values())
 
 

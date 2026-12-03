@@ -175,7 +175,12 @@ def _result_fields(run: _Run) -> dict[str, Any]:
     return fields
 
 
-def _guard_context(item: PlanningRequestItem, note: str | None, deps: WorkerDeps) -> GuardContext:
+def _guard_context(
+    item: PlanningRequestItem,
+    note: str | None,
+    deps: WorkerDeps,
+    source_request_id: str | None = None,
+) -> GuardContext:
     return GuardContext(
         proposal_id=deps.ids.proposal_id(),
         project_id=item.project_id,
@@ -187,6 +192,7 @@ def _guard_context(item: PlanningRequestItem, note: str | None, deps: WorkerDeps
         correlation_id=item.correlation_id,
         created_at=iso(deps.clock.now()),
         note=note,
+        source_request_id=source_request_id,
     )
 
 
@@ -231,7 +237,7 @@ def _attempt(
     run.add_response(response, ledger)
     if response.outcome != "OUTPUT":
         return AttemptOutcome(response.outcome)
-    ctx = _guard_context(item, event.note, deps)
+    ctx = _guard_context(item, event.note, deps, event.source_request_id)
     result = guard_output(response.raw_output, ctx, index, ledger, deps.wording)
     run.last_guard = result
     run.rejections = result.rejections

@@ -1,0 +1,74 @@
+{
+  "caseId": "recommendations-create-scenario-es-mx",
+  "kind": "recommendations",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Crea un escenario a partir de mi recomendación guardada.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "recommendations": [
+      {
+        "text": "Next step to test: Avenida Sintetica Uno.",
+        "targets": [
+          {
+            "kind": "ROAD_SEGMENT",
+            "id": "-1018404816",
+            "networkRevisionId": "net-fixture-zona-rio-v1",
+            "displayName": "Avenida Sintetica Uno"
+          }
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "tool": "get_delegation_recommendations",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "get_scenario_stage",
+      "id": "t2",
+      "input": {}
+    },
+    {
+      "tool": "delegate_planning",
+      "id": "t3",
+      "input": {
+        "goal": "reduce_travel_time",
+        "recommendationId": "rec-fixture-zona-rio"
+      }
+    },
+    {
+      "text": "Le pedí al agente de planeación que prepare ediciones candidatas a partir de tu recomendación guardada. Tarda unos minutos. Tú revisas y apruebas cualquier edición antes de que sea una versión del escenario."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "delegation": {
+      "type": "delegateToPlanning",
+      "goal": "reduce_travel_time",
+      "scenarioVersionId": "v000002",
+      "recommendationId": "rec-fixture-zona-rio"
+    },
+    "toolsCalled": [
+      "get_delegation_recommendations",
+      "get_scenario_stage",
+      "delegate_planning"
+    ],
+    "replyContainsAny": [
+      "recomendación guardada"
+    ]
+  }
+}

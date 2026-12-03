@@ -1,0 +1,63 @@
+{
+  "caseId": "stage-comparable-runs-en-us",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Compare my two runs and tell me what to test next.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "secondRun": true,
+    "comparison": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_evaluation",
+      "id": "t2",
+      "input": {
+        "comparisonId": "cmp-fixture-zona-rio"
+      }
+    },
+    {
+      "text": "I asked the evaluation agent to review the comparison of your two runs and say what to test next. It takes a few minutes. The card shows progress and has a cancel button."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "delegation": {
+      "type": "delegateToEvaluation",
+      "comparisonId": "cmp-fixture-zona-rio"
+    },
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_evaluation"
+    ],
+    "toolResultContains": [
+      "COMPARABLE_RUNS"
+    ]
+  }
+}

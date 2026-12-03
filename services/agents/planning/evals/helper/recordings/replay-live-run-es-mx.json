@@ -1,13 +1,13 @@
 {
   "caseId": "replay-live-run-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:16Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:11Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "0d9bf4e3e466742c55b00ebc70714ac5c50215422892610dd39c471126b628ad",
+      "requestHash": "669f80a039996e9325a876ac80786538ccee78a068b6b4ae54c9d7a740eaea18",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "b04e97d97dd628023032d7bc28604277a8848852fb2b82df9715f5245b85ac87",
+      "requestHash": "caec593c94e1db892736b3cb332a429d4da3710c63553de011e1e1c8ae0572b6",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "635f3a047076900cc4c733c6d10b742b1dc8f7be2f641b3c4476337d1722d6a1",
+      "requestHash": "a81617e4398e0555a494a10dbeb8d91627d7c5624fb04f80f6ecea8820baae3d",
       "events": [
         {
           "messageStart": {

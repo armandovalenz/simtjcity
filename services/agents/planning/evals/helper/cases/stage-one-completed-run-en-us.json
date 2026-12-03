@@ -1,0 +1,56 @@
+{
+  "caseId": "stage-one-completed-run-en-us",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Which run is better?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "noBaselineRun": true,
+    "secondRun": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "list_runs",
+      "id": "t2",
+      "input": {}
+    },
+    {
+      "text": "Only one run is completed on this scenario version. An evaluation needs a comparison, so a second comparable run is needed. You can start it from the editor."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario_stage",
+      "list_runs"
+    ],
+    "toolResultContains": [
+      "ONE_COMPLETED_RUN"
+    ],
+    "replyContainsAny": [
+      "second comparable run"
+    ]
+  }
+}

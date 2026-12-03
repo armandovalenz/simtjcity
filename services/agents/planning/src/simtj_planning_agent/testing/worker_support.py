@@ -114,7 +114,12 @@ class WorkerWorld:
 
 
 def admitted(
-    script: list[Any], *, locale: str = "en-US", note: str | None = None, goal: str | None = None
+    script: list[Any],
+    *,
+    locale: str = "en-US",
+    note: str | None = None,
+    goal: str | None = None,
+    source_request_id: str | None = None,
 ) -> tuple[WorkerWorld, dict[str, Any]]:
     """A world with one admitted request and the worker event the API sent."""
     api = seeded_world()
@@ -123,6 +128,8 @@ def admitted(
         overrides["note"] = note
     if goal is not None:
         overrides["goal"] = goal
+    if source_request_id is not None:
+        overrides["sourceRequestId"] = source_request_id
     status, out = call(api, post_event(body(**overrides)))
     assert status == 202, out
     (event,) = api.worker.events

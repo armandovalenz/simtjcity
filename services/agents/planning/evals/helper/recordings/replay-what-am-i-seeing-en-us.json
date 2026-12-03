@@ -1,13 +1,13 @@
 {
   "caseId": "replay-what-am-i-seeing-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:16Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:12Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "dc8754b53fad1b9b196ffb607fbc6d61f0c80e772aad72057fc700e447ab2ff0",
+      "requestHash": "c4e5c4a0d0d2182ab30009f08f3d54ff61503736636deedec21e3b1262b09431",
       "events": [
         {
           "messageStart": {

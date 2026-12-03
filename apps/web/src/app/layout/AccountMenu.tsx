@@ -1,15 +1,18 @@
 // Account_Menu (Requirements 1.14, 1.17, 1.18, 17.9, 19.1, 19.2). A disclosure button with a list.
-// The menu stays in the DOM and is hidden while closed, so "Sign out" is always present.
+// The button is compact: the decorative initials avatar and a chevron, named "Account menu" by
+// `aria-label` and the tooltip. The menu stays in the DOM and is hidden while closed, so "Sign
+// out" is always present.
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
 import { useCurrentRole, useSessionClaims } from '../../shared/session/permission-check';
 import { Icon } from '../../shared/icons';
-import { Button, useAnchoredPosition } from '../../shared/ui';
+import { Button, Tooltip, cx, useAnchoredPosition } from '../../shared/ui';
 import { decideRoute } from '../guard/route-decision';
 import { ADMIN_ROUTE } from '../guard/route-permissions';
 import { ABOUT_PATH } from '../paths';
+import { HEADER_GHOST } from './header-classes';
 
 export interface AccountMenuProps {
   onSignOut: () => void;
@@ -72,27 +75,33 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
     }
   };
   const canManageUsers = decideRoute(role, ADMIN_ROUTE.permission) === 'render';
+  const accountMenu = t('nav.accountMenu');
+  const avatar = initials(claims?.name ?? claims?.email);
 
   return (
     <div onKeyDown={onKeyDown} className="relative">
-      <Button
-        ref={button}
-        aria-expanded={open}
-        aria-controls={menuId}
-        onKeyDown={onButtonTab}
-        onClick={() => {
-          setOpen((value) => !value);
-        }}
-      >
-        <span
-          aria-hidden="true"
-          className="grid size-6 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary"
+      <Tooltip label={accountMenu} suppressed={open}>
+        <button
+          ref={button}
+          type="button"
+          aria-label={accountMenu}
+          aria-expanded={open}
+          aria-controls={menuId}
+          onKeyDown={onButtonTab}
+          onClick={() => {
+            setOpen((value) => !value);
+          }}
+          className={cx(HEADER_GHOST, 'gap-1 pl-1 pr-1.5')}
         >
-          {initials(claims?.name ?? claims?.email)}
-        </span>
-        {t('nav.accountMenu')}
-        <Icon name="chevron-down" size={14} />
-      </Button>
+          <span
+            aria-hidden="true"
+            className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary"
+          >
+            {avatar === '' ? <Icon name="user-circle" size={16} /> : avatar}
+          </span>
+          <Icon name="chevron-down" size={14} className="text-muted" />
+        </button>
+      </Tooltip>
       {createPortal(
         <div
           ref={menu}

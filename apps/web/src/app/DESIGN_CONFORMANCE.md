@@ -17,17 +17,29 @@ Action key: **Done** = implemented in this change. **Omit** = deliberately not b
 | Primary action                | "Simular propuesta" (blue button)  | None                       | **Done**: "Run simulation" on the overview. **Disabled with a visible reason** (`aria-describedby`): no run-launch flow exists in the web app yet (screen 04 is missing). It becomes a link to that flow when it ships. |
 | Secondary action              | "Sincronizar red"                  | None                       | **Omit**: no endpoint.                                                                                                                                                                                                  |
 | Notifications, help, settings | Icon buttons                       | None                       | **Omit**: no backing feature; unlabeled icon buttons would be dead controls.                                                                                                                                            |
-| Avatar                        | Initials circle                    | "Account menu" text button | **Done**: decorative initials circle added to the existing button. The visible text and accessible name stay "Account menu".                                                                                            |
-| Language switcher             | Not in mockup                      | Present                    | Kept (es-MX / en-US requirement).                                                                                                                                                                                       |
+| Avatar                        | Initials circle                    | "Account menu" text button | **Done**: compact ghost button, decorative initials circle (a user icon when there are no initials) and a chevron. "Account menu" is the `aria-label` and the tooltip.                                                 |
+| Language switcher             | Not in mockup                      | Present                    | Kept (es-MX / en-US requirement). Compact ghost button: flag and two-letter code ("ES", "EN"). The accessible name stays "Language: <full name>"; the tooltip shows the full name.                                     |
+
+### Header row (top-nav refresh)
+
+One sticky row, 56 px high, white surface with the `border` hairline at the bottom. DOM, visual and
+tab order are the same: brand home link, slanted hairline, project selector, hairline, Primary_Navigation,
+then the language switcher and the Account_Menu at the right. The brand and project read as a
+breadcrumb ("SimTJ City / project"). Every control is a 36 px ghost (`app/layout/header-classes.ts`):
+no border or fill at rest, the `border` hairline and `surface-hover` on hover and while its menu is
+open, the shared `focus-ring` outline on keyboard focus, and `motion-safe` 150 ms color transitions.
+Tooltips on the two menu buttons stay closed while their menu is open (`Tooltip suppressed`), so
+they never cover it. Below 1,280 px the row scrolls horizontally, as before. No new tokens, colors
+or fonts; there is no translucent surface token, so the header stays opaque (no backdrop blur).
 
 ## Secondary navigation tabs
 
 | Region                                        | Mockup                                            | Before                   | Action                                                                                                                               |
 | --------------------------------------------- | ------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Tab row                                       | Second row under the title, active tab underlined | Tabs in the app bar row  | **Done**: tabs moved to their own row in the header. Underline for the current page, `aria-current="page"`.                          |
-| Resumen / 1. Plan 2D / 2. Simular 3D / 3. Comparar (+ Miembros) | Four tabs                                         | Same four, role-filtered | Kept.                                                                                                                                |
+| Tab row                                       | Second row under the title, active tab underlined | Tabs in their own row    | **Changed**: the navigation moved into the single header row, after the project. Current page: `aria-current="page"`, semibold text and a 2 px `primary` underline on the row's bottom edge. |
+| Resumen / 1. Plan 2D / 2. Simular 3D / 3. Comparar (+ Miembros) | Four tabs                                         | Same four, role-filtered | Kept, same order and routes. Overview and Members are plain items with an icon, split off by hairlines. The three workflow tabs are a stepper: a number badge (outlined; filled `primary` when current), the label without its number, and a chevron between steps. The full catalog label ("1. Plan 2D") stays the accessible name. |
 | Escenarios                                    | Fifth tab                                         | Not present              | **Omit**: there is no scenarios route. The overview carries the scenarios table instead. Members stays for roles that may manage it. |
-| Tab icons                                     | Material Symbols                                  | None                     | **Omit**: icon font not loaded in the shell; text tabs are complete. Add with the icon-font setup.                                   |
+| Tab icons                                     | Material Symbols                                  | None                     | **Done, different icons**: Lucide icons (bundled SVG) on Overview and Members; the steps show number badges instead.               |
 
 ## Status chips
 
@@ -77,7 +89,7 @@ Product owner decision: the chrome is light, after the palette in `design/screen
 - Token names are unchanged. Values: `surface` / `surface-raised` #ffffff, `surface-sunken` #f8f9fa, `surface-overlay` / `surface-hover` #f1f3f4, `on-surface` #202124, `on-surface-muted` #5f6368, `border` #dadce0, `border-strong` #80868b (3:1 for form borders), `primary` #1a73e8, `primary-hover` #1557b0, `danger` #d93025, `danger-text` #c5221f, `focus-ring` #1a73e8.
 - New tokens: `surface-hover`, `primary-container`, `on-primary-container`, `danger-container`, `on-danger-container`, `warning-container` (#fcecb5), `on-warning-container`, `success-container`, `on-success-container`, `map-overlay-bg/fg/border`, and `--elevation-raised` / `--elevation-overlay` (Tailwind `shadow-raised`, `shadow-overlay`).
 - Chips: LIVE green, REPLAY purple, SYNTHETIC amber (#fcecb5), SIMULATED blue, each a light tint with dark text, pill-shaped, with a text label and a dot.
-- Cards are flat with a 1 px border and gain a shadow on hover. The header is white with a bottom border, and the active tab has a 3 px primary underline. Primary buttons are filled, secondary are outlined with primary text.
+- Cards are flat with a 1 px border and gain a shadow on hover. The header is white with a bottom border, and the active tab has a 2 px primary underline. Primary buttons are filled, secondary are outlined with primary text.
 - Fonts: Inter (OFL, self-hosted) for body and headings. Google Sans is proprietary, so it is not used. Links use `on-primary-container` (#174ea6) so they pass 4.5:1 on every surface.
 - Dialog backdrop is black at 40%. `color-scheme` is `light`.
 

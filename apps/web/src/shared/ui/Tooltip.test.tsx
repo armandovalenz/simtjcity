@@ -186,3 +186,36 @@ describe('Tooltip side placement', () => {
     expect(tip.style.top).toBe('244px');
   });
 });
+describe('Tooltip suppressed', () => {
+  function MenuButton({ expanded }: { readonly expanded: boolean }) {
+    return (
+      <Tooltip label="Account menu" suppressed={expanded}>
+        <button type="button" aria-expanded={expanded}>
+          {'AE'}
+        </button>
+      </Tooltip>
+    );
+  }
+  it('closes and stays closed while suppressed, and opens again after', () => {
+    const { rerender } = render(<MenuButton expanded={false} />);
+    const button = screen.getByRole('button');
+    fireEvent.mouseEnter(button.parentElement as HTMLElement);
+    act(() => {
+      vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    });
+    expect(screen.getByRole('tooltip').textContent).toBe('Account menu');
+    rerender(<MenuButton expanded />);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    act(() => {
+      button.focus();
+    });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    rerender(<MenuButton expanded={false} />);
+    act(() => {
+      button.blur();
+      button.focus();
+    });
+    expect(screen.getByRole('tooltip').textContent).toBe('Account menu');
+  });
+});

@@ -94,14 +94,22 @@ A `Recommendation` record (docs/DATA_MODEL.md) is read with `evaluation.view`, s
 - Helper cost is bounded by the chat route throttle (1 rps, burst 3) and the per-turn tool/token caps.
   Confirm.
 
-## Dev demo accounts (exception to D-03, ADR-016)
+## Dev demo accounts (exception to D-03, ADR-016, amended by ADR-018)
 
-In the `dev` Environment only, two demo accounts can sign in with a password
+In the `dev` Environment only, three demo accounts can sign in with a password
 instead of an email one-time code: one `simtj-scenario-runner` and one
-`simtj-player`, both with non-deliverable placeholder emails on the reserved
-`demo.simtj.invalid` domain, and both members of the demo project only. There
-is no Admin or Scenario Admin demo account. Credentials live in Secrets Manager
+`simtj-player` with non-deliverable placeholder emails on the reserved
+`demo.simtj.invalid` domain, and one `simtj-scenario-admin`,
+`demo@company.invalid` (ADR-018), also on the reserved `.invalid` TLD. All three
+are members of the demo project "Tijuana Happy"
+(`prj-01m864vk8759tdznerd17vxw9z`) only. There is still no Admin demo account:
+`simtj-admin` is forbidden for every demo user, and `simtj-scenario-admin` is
+allowed only for `demo@company.invalid`. Credentials live in Secrets Manager
 (`/simtj/dev/auth/demo-users`). Risks are shared credentials, no MFA and no email
-recovery; the mitigations are least-privilege roles, dev only, rotation,
-CloudTrail and session revocation. Procedures are in `docs/runbooks/demo-users.md`.
+recovery, and for the Scenario Admin account broader write rights in that one
+project (create scenarios, save versions, prepare study areas, edit demand,
+request and approve AI proposals, request evaluations, which cost Bedrock
+money). The mitigations are dev only, one project, addresses that cannot receive
+mail (no email code, no password reset), rotation, CloudTrail, session
+revocation and scripted removal. Procedures are in `docs/runbooks/demo-users.md`.
 Every other user still signs in with an email one-time code.

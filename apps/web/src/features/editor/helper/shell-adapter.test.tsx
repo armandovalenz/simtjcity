@@ -68,6 +68,28 @@ describe('Feature: 2d-editor shell Helper adapter (pure)', () => {
     expect(value.scenarioVersionId).toBeUndefined();
     expect('scenarioId' in value && value.scenarioId !== undefined).toBe(false);
   });
+  it('maps the zone set, selected zones and trip lines (DC-58)', () => {
+    const base = {
+      selectedEdgeIds: [],
+      selectedJunctionIds: [],
+      selectedTransitRouteIds: ['r1'],
+      selectedZoneIds: ['zone-a'],
+      selectedDesireLines: [{ originZoneId: 'zone-a', destinationZoneId: 'zone-b' }],
+      activeTool: 'SELECT' as const,
+    };
+    expect(toShellContext({ zoneSetRevisionId: 'zones-1', context: base })).toMatchObject({
+      zoneSetRevisionId: 'zones-1',
+      selectedZoneIds: ['zone-a'],
+      selectedDesireLines: [{ originZoneId: 'zone-a', destinationZoneId: 'zone-b' }],
+      selectedTransitRouteIds: ['r1'],
+    });
+    // Never a zone or trip line without the zone set it belongs to.
+    const orphan: Record<string, unknown> = { ...toShellContext({ context: base }) };
+    expect(orphan['zoneSetRevisionId']).toBeUndefined();
+    expect(orphan['selectedZoneIds']).toBeUndefined();
+    expect(orphan['selectedDesireLines']).toBeUndefined();
+    expect(orphan['selectedTransitRouteIds']).toEqual(['r1']);
+  });
   it('maps null to an empty registration', () => {
     expect(toShellContext(null)).toEqual({});
   });

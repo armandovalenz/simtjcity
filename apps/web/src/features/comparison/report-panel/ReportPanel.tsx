@@ -1,11 +1,15 @@
-// Report_Panel (Requirement 17): lists and shows the AI evaluation reports of the displayed
-// comparison and requests new ones. It computes no number: every value is read from a report the
-// Evaluation_API returned. Any failure stays inside the panel (local error boundary, 17.11, 17.16).
+// Report_Panel (Requirement 17): lists the AI evaluation reports of the displayed comparison,
+// requests new ones and opens the displayed report in the modal Report_Viewer (17.1). The panel
+// itself shows the summaries, the request controls and the status, in-progress, failed and error
+// messages; the report body is only in the Report_Viewer, behind "Open report". It computes no
+// number: every value is read from a report the Evaluation_API returned. Any failure stays inside
+// the panel (local error boundary, 17.11, 17.16).
 import type { ComparisonResult } from '@simtj/contracts';
 import { Component, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import {
   Banner,
+  Button,
   ErrorMessage,
   announce,
   newIdempotencyKey,
@@ -23,6 +27,7 @@ import {
   deriveReportPanelState,
   panelReducer,
 } from './panel-state';
+import { ReportDialog } from './ReportDialog';
 import { RequestControls, type RequestChoice } from './RequestControls';
 import { ReportView } from './ReportView';
 import { buildEvaluationRequest, createActivation } from './request-body';
@@ -153,11 +158,37 @@ function Panel(props: ReportPanelProps): ReactElement {
       });
   };
 
+  // The Report_Viewer. Closing it returns focus to "Open report", or, after an evidence link, to
+  // the run's column header in the Comparison_Table (17.18). Focus moves once the dialog is gone,
+  // so the modal state never swallows it.
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const focusAfterClose = useRef<(() => void) | null>(null);
+  const closeViewer = (then: () => void): void => {
+    focusAfterClose.current = then;
+    setViewerOpen(false);
+  };
+  const { body } = state;
+  const viewerShown = viewerOpen && body.kind === 'report';
+  useEffect(() => {
+    if (viewerShown) return;
+    const then = focusAfterClose.current;
+    focusAfterClose.current = null;
+    then?.();
+  }, [viewerShown]);
+  // Another displayed request closes a viewer that shows the previous one.
+  useEffect(() => {
+    setViewerOpen(false);
+  }, [displayed]);
+  const focusOpener = (): void => {
+    opener.current?.focus();
+  };
   const focusRun = (runId: string): void => {
-    document.getElementById(`run-${runId}`)?.focus();
+    closeViewer(() => {
+      document.getElementById(`run-${runId}`)?.focus();
+    });
   };
 
-  const { body } = state;
   return (
     <section
       aria-labelledby="evaluation-panel-heading"
@@ -166,7 +197,7 @@ function Panel(props: ReportPanelProps): ReactElement {
       <h3 id="evaluation-panel-heading" className="m-0">
         {t('evaluation.listHeading')}
       </h3>
-      {tableVisible || body.kind === 'report' ? null : (
+      {tableVisible ? null : (
         <Banner role={null}>
           <p role="note" className="m-0">
             {t('evaluation.notComparable')}
@@ -225,7 +256,34 @@ function Panel(props: ReportPanelProps): ReactElement {
         </div>
       ) : null}
       {body.kind === 'error' ? <ErrorMessage error={asClientError(body.envelope)} /> : null}
-      {body.kind === 'report' ? <ReportView view={body.view} onEvidence={focusRun} /> : null}
+      {body.kind === 'report' ? (
+        <Button
+          ref={opener}
+          icon="external-link"
+          variant="primary"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setViewerOpen(true);
+          }}
+        >
+          {t('evaluation.openReport')}
+        </Button>
+      ) : null}
+      {viewerShown ? (
+        <ReportDialog
+          title={t('evaluation.viewerTitle')}
+          subtitle={
+            <p className="m-0 font-mono text-xs text-muted">
+              {t('comparison.detailHeading', { comparisonId })}
+            </p>
+          }
+          onClose={() => {
+            closeViewer(focusOpener);
+          }}
+        >
+          <ReportView view={body.view} onEvidence={focusRun} />
+        </ReportDialog>
+      ) : null}
     </section>
   );
 }

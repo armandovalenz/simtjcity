@@ -45,7 +45,9 @@ describe('Feature: scenario-comparison', () => {
         expect(within(table).getAllByRole('rowheader')).toHaveLength(5);
         // 5 metrics x (1 baseline + 4 candidate cells) numeric cells, each with a Source control.
         expect(
-          within(table).getAllByRole('button', { name: locale === 'en-US' ? 'Source' : 'Fuente' }),
+          within(table).getAllByRole('button', {
+            name: locale === 'en-US' ? /^Source: / : /^Fuente: /,
+          }),
         ).toHaveLength(25);
         expect(within(table).getAllByText(/[+-]\d/u).length).toBeGreaterThanOrEqual(5);
         const bar = screen.getByRole('region', {

@@ -4,6 +4,7 @@ import type { ComparisonResult } from '@simtj/contracts';
 import type { ReactElement } from 'react';
 import { useLocale, useT } from '../../../shared';
 import { buildDemandTotalsTable } from '../model/demand-totals';
+import { useRunLabel } from './run-labels';
 import { SourceDisclosure } from './SourceDisclosure';
 import {
   CAPTION_CLASS,
@@ -23,10 +24,11 @@ export function DemandTotalsTable({
 }): ReactElement | null {
   const t = useT();
   const [locale] = useLocale();
+  const labelOf = useRunLabel();
   const model = buildDemandTotalsTable(result, t, locale);
   if (model === null) return null;
   return (
-    <div className={`${TABLE_WRAP_CLASS} mt-6`}>
+    <div className={TABLE_WRAP_CLASS}>
       <table className={TABLE_CLASS}>
         <caption className={CAPTION_CLASS}>{t('comparison.demandTotals.caption')}</caption>
         <thead>
@@ -36,6 +38,9 @@ export function DemandTotalsTable({
             </th>
             {model.columns.map((c) => (
               <th key={c.runId} scope="col" className={TH_NUM_CLASS}>
+                {labelOf(c.runId).named ? (
+                  <span className="block font-normal">{labelOf(c.runId).label}</span>
+                ) : null}
                 {c.demandRevisionId}
                 <SourceDisclosure
                   groups={[

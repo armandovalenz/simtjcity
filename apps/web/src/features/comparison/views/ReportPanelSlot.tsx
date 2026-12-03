@@ -1,5 +1,6 @@
-// Places the Report_Panel beside the displayed comparison (Requirement 17.1), in both the comparable
-// and the "Not compared" state. Only a Role that may view or request evaluations sees it. The
+// Places the Report_Panel in the bottom-right area of the displayed comparison (Requirement 17.1),
+// in both the comparable and the "Not compared" state; the selected report opens in the modal
+// Report_Viewer. Only a Role that may view or request evaluations sees it. The
 // panel gets a deep-frozen copy of the result, so it cannot change what the table shows.
 import type { ComparisonResult } from '@simtj/contracts';
 import { Suspense, lazy, useMemo, type ReactElement } from 'react';
@@ -33,7 +34,7 @@ export function ReportPanelSlot({
   const frozen = useMemo(() => deepFreeze(structuredClone(result)), [result]);
   if (!canView && !canRequest) return null;
   return (
-    <aside className="w-full shrink-0 lg:w-88">
+    <aside className="w-full min-w-0 lg:flex-1">
       <Suspense fallback={<p>{t('common.loading')}</p>}>
         <ReportPanel
           key={result.comparisonId}

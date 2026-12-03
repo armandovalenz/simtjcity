@@ -83,9 +83,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Activates "Open report" and returns the report article inside the Report_Viewer. */
+async function openReport(
+  button = 'Open report',
+  article = 'Interpretation',
+): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: button }));
+  return screen.findByRole('article', { name: article });
+}
+
 describe('Feature: scenario-comparison', () => {
   describe('Report_Panel against a scripted fake Evaluation_API (17)', () => {
-    it('lists the summaries of this comparison and shows the first report, labelled as AI interpretation (17.1, 17.2, 17.3, 17.6, 17.7, 17.8)', async () => {
+    it('lists the summaries of this comparison and opens the first report in the Report_Viewer, labelled as AI interpretation (17.1, 17.2, 17.3, 17.6, 17.7, 17.8)', async () => {
       const result = comparableFixture();
       const view = evaluationViewFixture('view-succeeded.json', retarget(result));
       const h = show(
@@ -96,7 +105,14 @@ describe('Feature: scenario-comparison', () => {
           view: () => view,
         }),
       );
-      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      // The panel holds no report body: the report opens in the modal Report_Viewer.
+      const evaluations = await screen.findByRole('region', { name: 'Evaluations' });
+      expect(await within(evaluations).findByRole('button', { name: 'Open report' })).toBeTruthy();
+      expect(screen.queryByRole('article', { name: 'Interpretation' })).toBeNull();
+      const panel = await openReport();
+      const dialog = panel.closest('dialog');
+      expect(dialog?.getAttribute('aria-labelledby')).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Evaluation report' })).toBe(dialog);
       const list = h.calls.find((c) => c.method === 'GET' && c.url.includes('comparisonId='));
       expect(new URL(list?.url ?? 'x:').pathname).toBe(LIST_PATH);
       expect(new URL(list?.url ?? 'x:').searchParams.get('comparisonId')).toBe(result.comparisonId);
@@ -109,9 +125,23 @@ describe('Feature: scenario-comparison', () => {
       const text = panel.textContent;
       expect(text.indexOf('AI interpretation of simulated results')).toBeGreaterThan(-1);
       expect(text.indexOf('AI interpretation')).toBeLessThan(text.indexOf('The candidate lowers'));
+      // The Findings are a table of the stored numbers, display rounding only (17.5).
+      const findings = within(panel).getByRole('table', {
+        name: 'Computed numbers this report cites',
+      });
+      const row = within(findings).getByRole('row', { name: /Mean travel time/u });
       expect(
-        within(panel).getByText(/210\.0 seconds.*195\.0 seconds.*-15\.0 seconds.*Better/u),
-      ).toBeTruthy();
+        within(row)
+          .getAllByRole('cell')
+          .map((c) => c.textContent),
+      ).toEqual([
+        retarget(result).candidateRunId,
+        '210.0 seconds',
+        '195.0 seconds',
+        '-15.0 seconds',
+        'Better',
+        `${result.baselineRunId}${retarget(result).candidateRunId}`,
+      ]);
       expect(
         within(panel).getByText('Demand is synthetic, so the change is a simulated effect only.'),
       ).toBeTruthy();
@@ -121,7 +151,7 @@ describe('Feature: scenario-comparison', () => {
       expect(document.querySelector('[data-in-progress]')).toBeNull();
     });
 
-    it('an evidence link moves focus to the run column header of the Comparison_Table (17.18, SC-14)', async () => {
+    it('an evidence link closes the Report_Viewer and moves focus to the run column header of the Comparison_Table (17.18, SC-14)', async () => {
       const result = comparableFixture();
       const view = evaluationViewFixture('view-succeeded.json', retarget(result));
       show(
@@ -129,11 +159,12 @@ describe('Feature: scenario-comparison', () => {
         'simtj-player',
         responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
       );
-      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      const panel = await openReport();
       const link = within(panel).getAllByRole('link', { name: retarget(result).candidateRunId })[0];
       if (link === undefined) throw new Error('evidence link');
       expect(link.getAttribute('href')).toBe(`#run-${retarget(result).candidateRunId}`);
       fireEvent.click(link);
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(document.activeElement?.id).toBe(`run-${retarget(result).candidateRunId}`);
     });
 
@@ -191,7 +222,7 @@ describe('Feature: scenario-comparison', () => {
         await vi.advanceTimersByTimeAsync(2000);
       });
       expect(gets()).toBe(3);
-      expect(screen.getByRole('article', { name: 'Interpretation' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Open report' })).toBeTruthy();
       // Terminal: polling stopped, and the list was refetched once (initial + once).
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10_000);
@@ -297,7 +328,10 @@ describe('Feature: scenario-comparison', () => {
         responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
       );
       expect(await screen.findByRole('heading', { name: 'Not compared' })).toBeTruthy();
-      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      // The panel says so next to "Open report", and the report repeats it.
+      const evaluations = await screen.findByRole('region', { name: 'Evaluations' });
+      expect(within(evaluations).getByText(/cannot give a causal reading/u)).toBeTruthy();
+      const panel = await openReport();
       expect(within(panel).getByText(/cannot give a causal reading/u)).toBeTruthy();
       expect(within(panel).queryByRole('heading', { name: 'Findings' })).toBeNull();
       // Before any report, the panel itself says so.
@@ -326,7 +360,7 @@ describe('Feature: scenario-comparison', () => {
         'simtj-player',
         responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => bad }),
       );
-      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      const panel = await openReport();
       expect(panel.textContent).not.toContain('will reduce');
       expect(within(panel).getByText(/was withheld/u)).toBeTruthy();
     });
@@ -340,8 +374,82 @@ describe('Feature: scenario-comparison', () => {
         responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
         'es-MX',
       );
-      const panel = await screen.findByRole('article', { name: 'Interpretación' });
+      const panel = await openReport('Abrir informe', 'Interpretación');
+      expect(screen.getByRole('dialog', { name: 'Informe de evaluación' })).toBeTruthy();
       expect(panel.textContent).toContain('Interpretación de IA de resultados simulados');
+    });
+
+    it('the Report_Viewer opens with focus on its title, wraps Tab, and Close or Escape return focus to "Open report" (17.1)', async () => {
+      const result = comparableFixture();
+      const view = evaluationViewFixture('view-succeeded.json', retarget(result));
+      show(
+        result,
+        'simtj-player',
+        responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
+      );
+      const opener = await screen.findByRole('button', { name: 'Open report' });
+      expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
+      fireEvent.click(opener);
+      const dialog = await screen.findByRole('dialog', { name: 'Evaluation report' });
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole('heading', { name: 'Evaluation report' }),
+      );
+      expect(within(dialog).getByText(`Comparison ${result.comparisonId}`)).toBeTruthy();
+      // Tab from the last control wraps to the first (Close); Shift+Tab from the first wraps back.
+      const close = within(dialog).getByRole('button', { name: 'Close' });
+      const links = within(dialog).getAllByRole('link');
+      const last = links.at(-1);
+      if (last === undefined) throw new Error('evidence links');
+      last.focus();
+      fireEvent.keyDown(dialog, { key: 'Tab' });
+      expect(document.activeElement).toBe(close);
+      fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(last);
+      // Close returns focus to the opener.
+      fireEvent.click(close);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open report' }));
+      // Escape does the same.
+      fireEvent.click(screen.getByRole('button', { name: 'Open report' }));
+      const again = await screen.findByRole('dialog', { name: 'Evaluation report' });
+      fireEvent.keyDown(again, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open report' }));
+      // The comparison stays rendered behind it the whole time.
+      expect(screen.getByRole('table', { name: /Comparison against baseline/u })).toBeTruthy();
+    });
+
+    it('the Report_Viewer splits the narrative into text paragraphs, never HTML, and names the scenario versions (17.6, 18.2)', async () => {
+      const result = comparableFixture();
+      const view = evaluationViewFixture('view-succeeded.json', retarget(result));
+      const report = view.report;
+      if (report === undefined) throw new Error('fixture has a report');
+      const narrative = 'First paragraph <b>not bold</b>.\n\n  Second paragraph.\n\n\n';
+      show(
+        result,
+        'simtj-player',
+        responder({
+          list: () => [{ requestId: 'req-001', goal: null }],
+          view: () => ({ ...view, report: { ...report, narrative } }),
+        }),
+      );
+      const panel = await openReport();
+      const paragraphs = panel.querySelectorAll('[data-narrative] > p');
+      expect([...paragraphs].map((p) => p.textContent)).toEqual([
+        'First paragraph <b>not bold</b>.',
+        'Second paragraph.',
+      ]);
+      expect(panel.querySelector('b')).toBeNull();
+      // The label stays above the first paragraph.
+      const label = within(panel).getByText(/^AI interpretation of simulated results/u);
+      expect(
+        label.compareDocumentPosition(paragraphs[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // Scenario reads answer 404 here, so the versions keep the runId form.
+      expect(
+        within(panel).getByText(new RegExp(`${result.baselineRunId}.*v000001`, 'u')),
+      ).toBeTruthy();
     });
 
     it('reuses one Idempotency-Key across an Api_Client retry of the same activation (17.13)', async () => {

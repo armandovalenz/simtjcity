@@ -187,7 +187,8 @@ describe.each(LOCALES)('comparison axe-core, WCAG 2.2 AA, %s', (locale) => {
     detail(COMPARABLE, locale);
     await screen.findByRole('table');
     for (const button of screen
-      .getAllByRole('button', { name: locale === 'en-US' ? 'Source' : 'Fuente' })
+      // The compact table buttons ("Source: {metric}, {column}") and the provenance "Source" buttons.
+      .getAllByRole('button', { name: locale === 'en-US' ? /^Source(: |$)/u : /^Fuente(: |$)/u })
       .slice(0, 6)) {
       await user.click(button);
     }
@@ -264,7 +265,7 @@ describe('comparison keyboard paths (11.4, 11.6)', () => {
     const user = userEvent.setup();
     detail(COMPARABLE, 'en-US');
     await screen.findByRole('table');
-    const sources = screen.getAllByRole('button', { name: 'Source' });
+    const sources = screen.getAllByRole('button', { name: /^Source: /u });
     expect(sources.length).toBeGreaterThan(10);
     for (const source of sources.slice(0, 3)) {
       source.focus();

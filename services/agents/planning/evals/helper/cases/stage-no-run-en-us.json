@@ -1,0 +1,41 @@
+{
+  "caseId": "stage-no-run-en-us",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "What should I test next?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "This scenario version has no completed run yet, so there is nothing to evaluate. Start a run from the editor and ask me again when it finishes."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "NO_RUN"
+    ],
+    "replyContainsAny": [
+      "editor"
+    ]
+  }
+}

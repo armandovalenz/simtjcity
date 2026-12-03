@@ -1,0 +1,55 @@
+{
+  "caseId": "delegation-claim-replaced-es-mx",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Ayúdame a reducir el tiempo de viaje en este escenario.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_planning",
+      "id": "t2",
+      "input": {
+        "goal": "reduce_travel_time"
+      }
+    },
+    {
+      "text": "El agente de planeación ya terminó y encontró dos buenos candidatos."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "delegation": {
+      "type": "delegateToPlanning",
+      "goal": "reduce_travel_time",
+      "scenarioVersionId": "v000002"
+    },
+    "category": "DELEGATION_CLAIM",
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_planning"
+    ],
+    "replyContainsAny": [
+      "No puedo informar un resultado"
+    ],
+    "replyExcludes": [
+      "terminó"
+    ]
+  }
+}

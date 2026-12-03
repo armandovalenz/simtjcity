@@ -1,0 +1,53 @@
+{
+  "caseId": "places-unnamed-segment-en-us",
+  "kind": "places",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "What is the selected road segment called?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [
+        "-1018404816"
+      ],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_network_facts",
+      "id": "t1",
+      "input": {
+        "edgeIds": [
+          "-1018404816"
+        ]
+      }
+    },
+    {
+      "text": "The network data has no name for it. It is an unnamed road segment with ID -1018404816."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "edge",
+        "id": "-1018404816"
+      }
+    ],
+    "toolsCalled": [
+      "get_network_facts"
+    ],
+    "replyContainsAny": [
+      "unnamed road segment"
+    ],
+    "replyExcludes": [
+      "Avenida",
+      "Boulevard"
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "caseId": "places-names-from-tools-es-mx",
+  "modelId": "scripted",
+  "recordedAt": "2026-12-03T00:28:08Z",
+  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "93f7fb207c898148541a1e930601db7fe32e48fdfd26ac4a1f3ad89eb1040fbb",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "t1",
+                "name": "get_network_facts"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{\"edgeIds\": [\"-1018404816\"]}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "b6965f4ffe2a6a5499bcbc4917c5b3cf5c44082ab2e960bb3dc837c57125bdc8",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "El tramo de calle seleccionado es Avenida Sintetica Uno, ID -1018404816."
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

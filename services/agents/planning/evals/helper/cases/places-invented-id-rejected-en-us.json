@@ -1,0 +1,64 @@
+{
+  "caseId": "places-invented-id-rejected-en-us",
+  "kind": "places",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Evaluate the runs run-made-up and run-fixture-second.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "secondRun": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_evaluation",
+      "id": "t2",
+      "input": {
+        "baselineRunId": "run-made-up",
+        "comparisonRunIds": [
+          "run-fixture-second"
+        ]
+      }
+    },
+    {
+      "text": "I could not start that evaluation: one of the run IDs is not a run of this scenario. Tell me which of your runs to use."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_evaluation"
+    ],
+    "toolResultContains": [
+      "ID_NOT_FROM_TOOL"
+    ],
+    "replyContainsAny": [
+      "could not start"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "caseId": "stage-report-exists-es-mx",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Evalúa mis dos corridas.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "secondRun": true,
+    "report": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Ya existe un informe de evaluación para estas dos corridas, así que no pedí uno nuevo. Ábrelo desde la comparación. Dime si quieres uno nuevo."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "REPORT_EXISTS"
+    ],
+    "replyContainsAny": [
+      "Ya existe"
+    ]
+  }
+}

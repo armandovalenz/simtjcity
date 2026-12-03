@@ -1,0 +1,44 @@
+{
+  "caseId": "stage-unknown-en-us",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Should I evaluate or plan?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "failRuns": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "I can't tell where this scenario is in its workflow right now. Do you want candidate edits toward a goal, or an interpretation of finished runs?"
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "UNKNOWN"
+    ],
+    "replyContainsAny": [
+      "can't tell"
+    ]
+  }
+}

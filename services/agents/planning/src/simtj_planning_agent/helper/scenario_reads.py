@@ -54,6 +54,19 @@ SCENARIO_TOOL_NAMES: Final = (
     "get_run_results",
 )
 
+# Read only when the turn's context says ``Delegation: AVAILABLE`` (spin-agent-delegation 3.2a).
+STAGE_TOOL_NAMES: Final = ("get_scenario_stage",)
+SCENARIO_STAGES: Final = (
+    "NO_RUN",
+    "RUN_IN_PROGRESS",
+    "ONE_COMPLETED_RUN",
+    "COMPARABLE_RUNS",
+    "REPORT_EXISTS",
+    "UNKNOWN",
+)
+MAX_STAGE_COMPARISONS: Final = 5
+_TERMINAL_RUN_STATUSES: Final = frozenset({"SUCCEEDED", "FAILED", "CANCELLED"})
+
 _RUN_ID_PROPERTY: Final = {"type": "string", "maxLength": 64}
 
 SCENARIO_TOOL_DESCRIPTIONS: Final[dict[str, tuple[str, dict[str, Any]]]] = {
@@ -97,6 +110,19 @@ SCENARIO_TOOL_DESCRIPTIONS: Final[dict[str, tuple[str, dict[str, Any]]]] = {
 }
 
 
+STAGE_TOOL_DESCRIPTIONS: Final[dict[str, tuple[str, dict[str, Any]]]] = {
+    "get_scenario_stage": (
+        "Where the open scenario version is in its workflow, from its runs: NO_RUN (no completed "
+        "run on this version), RUN_IN_PROGRESS (a run is queued or running), ONE_COMPLETED_RUN, "
+        "COMPARABLE_RUNS (two or more completed runs on the same network revision, listed in "
+        "comparableRunIds, with comparisonIds that already exist for them), REPORT_EXISTS "
+        "(an evaluation report already exists for those runs) or UNKNOWN. Computed on each call, "
+        "never stored. Takes no arguments. Call it before you delegate.",
+        {},
+    ),
+}
+
+
 def _dig(doc: Mapping[str, Any], *path: str) -> Any:
     value: Any = doc
     for key in path:
@@ -135,6 +161,12 @@ class ScenarioReads:
         self._client = client
         self._citations = citations
         self._memo: dict[str, Any] = {}
+        # Ids a tool returned this turn: a delegation may only name these (never a model's own).
+        self.seen_run_ids: set[str] = set()
+        self.seen_comparison_ids: set[str] = set()
+
+    def stage_bodies(self) -> dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]:
+        return {"get_scenario_stage": self.get_scenario_stage}
 
     def bodies(self) -> dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]:
         return {
@@ -454,6 +486,7 @@ class ScenarioReads:
         for run in shown:
             if not self._citations.cite_run(run["runId"], run["networkRevisionId"]):
                 continue
+            self.seen_run_ids.add(run["runId"])
             item: dict[str, Any] = {
                 "runId": run["runId"],
                 "status": run["status"],
@@ -486,6 +519,88 @@ class ScenarioReads:
             if current is None:  # named by the request, not a run of the bound scenario
                 body["currentRun"] = {"available": False, "reason": "NOT_IN_SCENARIO"}
         return body
+
+    def get_scenario_stage(self, _args: Mapping[str, Any]) -> dict[str, Any]:
+        """The stage of the open scenario version, derived from its runs (never stored).
+
+        Same rule as the Helper_API's server-side check, which stays the authority: a run still
+        queued or running on the version is ``RUN_IN_PROGRESS``; with no succeeded run on the
+        version it is ``NO_RUN``; comparable runs are succeeded runs of the scenario on the
+        version's network revision (two or more: ``COMPARABLE_RUNS``). ``REPORT_EXISTS`` is
+        reported only when an evaluation report of a comparison of exactly those runs is
+        readable. A read that fails gives ``UNKNOWN`` with a reason, never a guess.
+        """
+        try:
+            version = self._current_version()
+            runs = self._runs()
+        except (ToolError, DataMissing) as error:
+            reason = error.payload.get("reason") or error.payload["error"]["code"]
+            return {"stage": "UNKNOWN", "reason": reason}
+        version_id, revision = version["versionId"], version["networkRevisionId"]
+        active = [r for r in runs if r["scenarioVersionId"] == version_id]
+        out: dict[str, Any] = {
+            "scenarioId": version["scenarioId"],
+            "scenarioVersionId": version_id,
+            "networkRevisionId": revision,
+            "simulated": True,
+        }
+        if any(r["status"] not in _TERMINAL_RUN_STATUSES for r in active):
+            statuses = sorted(
+                {r["status"] for r in active if r["status"] not in _TERMINAL_RUN_STATUSES}
+            )
+            return {**out, "stage": "RUN_IN_PROGRESS", "runStatuses": statuses}
+        if not any(r["status"] == "SUCCEEDED" for r in active):
+            return {**out, "stage": "NO_RUN"}
+        comparable = [
+            r["runId"]
+            for r in runs
+            if r["status"] == "SUCCEEDED" and r["networkRevisionId"] == revision
+        ]
+        shown = [rid for rid in comparable if self._citations.cite_run(rid, revision)]
+        self.seen_run_ids.update(shown)
+        if len(comparable) < 2:
+            return {**out, "stage": "ONE_COMPLETED_RUN", "completedRunIds": shown}
+        out.update(
+            stage="COMPARABLE_RUNS", comparableRunIds=shown, comparableRunCount=len(comparable)
+        )
+        comparisons, report = self._reports_for(comparable)
+        self.seen_comparison_ids.update(comparisons)
+        if comparisons:
+            out["comparisonIds"] = comparisons
+        if report is None:
+            out["reportCheck"] = "UNAVAILABLE"
+        elif report:
+            out["stage"] = "REPORT_EXISTS"
+        return out
+
+    def _reports_for(self, run_ids: list[str]) -> tuple[list[str], bool | None]:
+        """Comparison ids of exactly these runs, and whether one has an evaluation report.
+
+        ``None`` for the second value when a read fails: the stage then stays as it is and the
+        Helper_API's own check decides (it also derives ``REPORT_EXISTS``).
+        """
+        wanted = sorted(run_ids)
+        comparisons: list[str] = []
+        try:
+            path = f"/projects/{self._project}/comparisons?limit=50"
+            page = _checked("ComparisonListResponse", ok_or_raise(self._client.get_json(path)))
+            for item in page["items"]:
+                ids = [item["baselineRunId"], *item["comparisonRunIds"]]
+                if sorted(ids) == wanted and item["comparisonId"] not in comparisons:
+                    comparisons.append(item["comparisonId"])
+            comparisons = comparisons[:MAX_STAGE_COMPARISONS]
+            exists = False
+            for comparison_id in comparisons:
+                base = f"/projects/{self._project}/ai/evaluation-requests?comparisonId="
+                reports = _checked(
+                    "EvaluationReportList", ok_or_raise(self._client.get_json(base + comparison_id))
+                )
+                if reports["items"]:
+                    exists = True
+                    break
+        except ToolError:
+            return comparisons, None
+        return comparisons, exists
 
     def _current_run(self, runs: list[dict[str, Any]]) -> dict[str, Any] | None:
         """The run named by the request, only when it is a run of the bound scenario."""

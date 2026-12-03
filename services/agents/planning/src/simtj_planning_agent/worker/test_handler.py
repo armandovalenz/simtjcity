@@ -61,6 +61,19 @@ def test_succeeded_item_records_model_prompt_and_tool_set_versions() -> None:
     assert status == 200 and view["proposal"]["candidates"][0]["validated"] is False
 
 
+def test_source_request_id_reaches_the_stored_proposal_and_only_then() -> None:
+    world, event = admitted([_good()], source_request_id="req-01source")
+    assert event["sourceRequestId"] == "req-01source"
+    run_worker(world, event)
+    status, view = call(world.api, get_event(event["requestId"]))
+    assert status == 200 and view["proposal"]["sourceRequestId"] == "req-01source"
+    plain, plain_event = admitted([_good()])
+    assert "sourceRequestId" not in plain_event
+    run_worker(plain, plain_event)
+    _, plain_view = call(plain.api, get_event(plain_event["requestId"]))
+    assert "sourceRequestId" not in plain_view["proposal"]
+
+
 def test_duplicate_event_exits_with_no_write() -> None:
     world, event = admitted([_good()])
     run_worker(world, event)

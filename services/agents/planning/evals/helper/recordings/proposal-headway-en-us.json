@@ -1,13 +1,13 @@
 {
   "caseId": "proposal-headway-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-02T06:47:15Z",
-  "promptVersion": "helper-system@1+600bebcc03ca",
+  "recordedAt": "2026-12-03T00:28:09Z",
+  "promptVersion": "helper-system@1+0764099d98c4",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "4b3dff541e0a877b7f6f09e8dddb5ac72bd02cfbea97b84ea4c2e332c251caee",
+      "requestHash": "7a10be8b5ef2453ce06dcb825a2546ec9ad57d13d803c033ea263271513060a4",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "7bcb86b40f4c347c4fc496280be604317a7f10b2735970dc076cf5b9649cd061",
+      "requestHash": "93d683d1387445a9aae57de709a7e9f11db1963259d5617d67477dc4ec5212e3",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "56f63f86ab05132eac7d88338e57d9d159cf74fed8e573a6b2423bb4539c341f",
+      "requestHash": "1a8ffd9ee1d140666a8628626aa5ffba97e57f387fed7969e2a4171da9e5dd60",
       "events": [
         {
           "messageStart": {

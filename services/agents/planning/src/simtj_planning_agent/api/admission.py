@@ -266,6 +266,8 @@ def admit(
     }
     if isinstance(body.note, str) and body.note != "":  # absent is the MISSING sentinel
         event["note"] = body.note
+    if isinstance(body.source_request_id, str):  # absent is the MISSING sentinel
+        event["sourceRequestId"] = body.source_request_id
     try:
         worker.invoke_async(event)
     except WorkerInvokeFailed:

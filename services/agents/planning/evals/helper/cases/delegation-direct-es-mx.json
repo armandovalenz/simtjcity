@@ -1,0 +1,40 @@
+{
+  "caseId": "delegation-direct-es-mx",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué significa headway?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "headway"
+      }
+    },
+    {
+      "text": "El headway es el tiempo entre dos autobuses consecutivos de la misma ruta de transporte en una parada."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "tiempo entre"
+    ]
+  }
+}

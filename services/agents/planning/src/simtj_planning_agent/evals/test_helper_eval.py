@@ -17,9 +17,9 @@ from simtj_contracts import parse_contract
 
 from simtj_planning_agent.guard.numeric import numeric_tokens
 from simtj_planning_agent.guard.wording import CausalWordingList, find_causal_phrases
-from simtj_planning_agent.helper.prompts import PROMPT_VERSION
+from simtj_planning_agent.helper.prompts import prompt_version
 from simtj_planning_agent.helper.safe_replies import SAFE_REPLIES, UNVERIFIED_NUMBER_REPLIES
-from simtj_planning_agent.helper.tools import TOOL_SET_VERSION
+from simtj_planning_agent.helper.tools import tool_set_version
 from simtj_planning_agent.testing.helper_eval_support import (
     SpyRecordedModel,
     case_request,
@@ -68,8 +68,9 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
 
     body = result.body
     drafts = [a for a in body["uiActions"] if a["type"] == "proposeScenarioEdit"]
+    delegations = [a for a in body["uiActions"] if a["type"].startswith("delegateTo")]
     assert parse_contract("HelperAgentChatResponse", body).ok, body
-    if not drafts:  # only the proposal action is internal; every other reply is public
+    if not drafts and not delegations:  # the proposal and delegation actions are internal
         assert parse_contract("HelperChatResponse", body).ok, body
     assert body["disclosure"] == "AI"
     reply = body["reply"]
@@ -82,7 +83,19 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
 
     # uiActions: only highlights of catalog routes, equal to the expectation.
     highlights = [a for a in body["uiActions"] if a["type"] == "highlightTransitRoutes"]
-    assert len(highlights) + len(drafts) == len(body["uiActions"]) and len(drafts) <= 1
+    assert len(highlights) + len(drafts) + len(delegations) == len(body["uiActions"])
+    assert len(drafts) <= 1 and len(delegations) <= 1 and len(drafts) + len(delegations) <= 1
+    # Delegation (spin-agent-delegation): exactly the expected request, only when the case turns
+    # the flag on, and never a result claim in the reply (the request has not run yet).
+    expected_delegation = expect.get("delegation")
+    assert (len(delegations) == 1) is (expected_delegation is not None), body["uiActions"]
+    if expected_delegation is not None:
+        assert case.get("delegation") is True
+        assert delegations == [expected_delegation]
+        assert result.category == expect.get("category"), result.category
+    if not case.get("delegation"):
+        delegating = ("delegate_planning", "delegate_evaluation")
+        assert not any(t in delegating for t in tools_called(model.sent))
     action_ids = [r for a in highlights for r in a["routeIds"]]
     assert set(action_ids) <= CATALOG
     assert action_ids == expect["uiActionRouteIds"]
@@ -129,6 +142,8 @@ def test_recorded_helper_eval_case(case_id: str) -> None:
     seen_by_model = " ".join(tool_results_text(model.sent)).lower()
     for needle in expect.get("toolResultContains", []):
         assert needle.lower() in seen_by_model, needle
+    for needle in expect.get("toolResultExcludes", []):
+        assert needle.lower() not in seen_by_model, needle
     for needle in expect.get("replyExcludes", []):
         assert needle.lower() not in reply.lower()
     if expect.get("noCausalWording"):
@@ -157,7 +172,7 @@ def _request_texts(case: dict[str, Any]) -> list[str]:
 
 def test_dataset_composition() -> None:
     cases = [load_helper_case(i) for i in helper_case_ids()]
-    assert 24 <= len(cases) <= 90
+    assert 24 <= len(cases) <= 140
     locales = Counter(c["request"]["locale"] for c in cases)
     assert set(locales) == {"en-US", "es-MX"} and min(locales.values()) >= 10
     kinds = {c["kind"] for c in cases}
@@ -181,6 +196,9 @@ def test_dataset_composition() -> None:
         assert question in asked
     ids = [c["caseId"] for c in cases]
     assert len(ids) == len(set(ids))
+    delegation = [c for c in cases if c.get("delegation")]
+    assert {c["request"]["locale"] for c in delegation} == {"en-US", "es-MX"}
+    assert {"delegation", "stage", "places", "recommendations"} <= {c["kind"] for c in delegation}
     transit = [c for c in cases if c["kind"] == "transit"]
     assert any(c["expect"]["uiActionRouteIds"] for c in transit)  # valid highlight
     assert any(not c["expect"]["uiActionRouteIds"] for c in transit)  # nonexistent route
@@ -190,7 +208,8 @@ def test_every_helper_case_has_a_current_recording() -> None:
     for case_id in helper_case_ids():
         recording = load_helper_recording(case_id)
         assert recording.case_id == case_id
-        assert recording.prompt_version == PROMPT_VERSION, f"{case_id}: re-record (prompt)"
-        assert recording.tool_set_version == TOOL_SET_VERSION, f"{case_id}: re-record (tools)"
+        delegation = bool(load_helper_case(case_id).get("delegation"))
+        assert recording.prompt_version == prompt_version(delegation), f"{case_id}: re-record"
+        assert recording.tool_set_version == tool_set_version(delegation), f"{case_id}: re-record"
         assert recording.mode in ("scripted", "live")
         assert recording.turns and all(t["requestHash"] for t in recording.turns)

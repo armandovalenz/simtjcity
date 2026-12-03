@@ -1,0 +1,63 @@
+{
+  "caseId": "stage-comparable-runs-es-mx",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "Compara mis dos corridas y dime qué probar después.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "secondRun": true,
+    "comparison": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_evaluation",
+      "id": "t2",
+      "input": {
+        "comparisonId": "cmp-fixture-zona-rio"
+      }
+    },
+    {
+      "text": "Le pedí al agente de evaluación que revise la comparación de tus dos corridas y diga qué probar después. Tarda unos minutos. La tarjeta muestra el avance y tiene un botón para cancelar."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "delegation": {
+      "type": "delegateToEvaluation",
+      "comparisonId": "cmp-fixture-zona-rio"
+    },
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_evaluation"
+    ],
+    "toolResultContains": [
+      "COMPARABLE_RUNS"
+    ]
+  }
+}

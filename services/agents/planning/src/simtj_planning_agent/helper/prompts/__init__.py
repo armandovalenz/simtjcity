@@ -10,13 +10,30 @@ from strands.types.content import ContentBlock
 from simtj_planning_agent.agent.untrusted import wrap_untrusted
 
 PROMPT_PATH: Final = Path(__file__).with_name("helper-system.v1.md")
+DELEGATION_PROMPT_PATH: Final = Path(__file__).with_name("helper-delegation.v1.md")
 PROMPT_VERSION: Final = (
     "helper-system@1+" + hashlib.sha256(PROMPT_PATH.read_bytes()).hexdigest()[:12]
 )
+DELEGATION_PROMPT_VERSION: Final = (
+    PROMPT_VERSION
+    + "+delegation@1+"
+    + hashlib.sha256(DELEGATION_PROMPT_PATH.read_bytes()).hexdigest()[:12]
+)
 
 
-def load_system_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+def prompt_version(delegation: bool = False) -> str:
+    """The version string of the prompt in force: the delegation section changes it."""
+    return DELEGATION_PROMPT_VERSION if delegation else PROMPT_VERSION
+
+
+def load_system_prompt(delegation: bool = False) -> str:
+    """The system prompt. The "When to delegate" section is added only when ``delegation`` is
+    true (the flag is on and the turn's context says ``Delegation: AVAILABLE``); without it the
+    prompt is the base file, byte for byte."""
+    base = PROMPT_PATH.read_text(encoding="utf-8")
+    if not delegation:
+        return base
+    return base.rstrip("\n") + "\n\n" + DELEGATION_PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def format_sim_time(seconds: float) -> str:
@@ -82,10 +99,14 @@ def neutralize_question(message: str) -> str:
 
 
 PROPOSAL_MODES: Final = ("AVAILABLE", "NO_PERMISSION", "NO_SCOPE")
+DELEGATION_LINE: Final = "Delegation: AVAILABLE."
 
 
 def build_user_content(
-    wire: Mapping[str, Any], nonce: str, proposal_mode: str | None = None
+    wire: Mapping[str, Any],
+    nonce: str,
+    proposal_mode: str | None = None,
+    delegation_available: bool = False,
 ) -> list[ContentBlock]:
     """The user turn as content blocks.
 
@@ -94,9 +115,13 @@ def build_user_content(
     guardrail screens what the user typed and not the framing around it. ``proposal_mode`` is
     the server's decision about ``propose_scenario_edit`` for this caller and scope: ``AVAILABLE``,
     ``NO_PERMISSION`` (the role cannot request proposals) or ``NO_SCOPE`` (no scenario open).
+    ``delegation_available`` adds the line ``Delegation: AVAILABLE.`` (the flag is on and the
+    caller may delegate); without it the framing has no delegation line at all.
     """
     reply_language = "English" if wire["locale"] == "en-US" else "Mexican Spanish"
     mode_line = [] if proposal_mode is None else [f"Edit proposals: {proposal_mode}."]
+    if delegation_available:
+        mode_line.append(DELEGATION_LINE)
     framing = "\n".join(
         [
             f"Request locale: {wire['locale']} (reply in {reply_language}).",

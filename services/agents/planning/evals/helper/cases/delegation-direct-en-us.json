@@ -1,0 +1,40 @@
+{
+  "caseId": "delegation-direct-en-us",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "What does headway mean?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "lookup_sumo_term",
+      "id": "t1",
+      "input": {
+        "term": "headway"
+      }
+    },
+    {
+      "text": "Headway is the time between two consecutive buses of the same transit route at a stop."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "lookup_sumo_term"
+    ],
+    "replyContainsAny": [
+      "time between"
+    ]
+  }
+}

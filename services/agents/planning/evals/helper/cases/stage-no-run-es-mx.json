@@ -1,0 +1,41 @@
+{
+  "caseId": "stage-no-run-es-mx",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué debería probar después?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "Esta versión del escenario aún no tiene una corrida completada, así que no hay nada que evaluar. Inicia una corrida desde el editor y pregúntame de nuevo cuando termine."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "NO_RUN"
+    ],
+    "replyContainsAny": [
+      "editor"
+    ]
+  }
+}

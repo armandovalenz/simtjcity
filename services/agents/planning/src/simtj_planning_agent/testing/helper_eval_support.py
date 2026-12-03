@@ -25,7 +25,13 @@ from simtj_planning_agent.testing.helper_support import (
     make_deps,
     make_token,
 )
-from simtj_planning_agent.testing.scenario_world import failed_run, running_run
+from simtj_planning_agent.testing.scenario_world import (
+    comparison_summary,
+    failed_run,
+    recommendation_record,
+    running_run,
+    second_succeeded_run,
+)
 from simtj_planning_agent.testing.scripted_model import ScriptedModel
 
 HELPER_EVALS_DIR: Final = EVALS_DIR / "helper"
@@ -94,10 +100,44 @@ def run_helper_case(case: dict[str, Any], model: Any) -> HelperResult:
         api.world.edge_metrics = world["edgeMetrics"]
     if world.get("noBaselineRun"):
         api.with_baseline_run = False
+    _delegation_world(api, world)
     deps, _ = make_deps(api, [])
     deps.model = lambda: model
+    deps.delegation_enabled = bool(case.get("delegation"))  # SPIN_DELEGATION_ENABLED of the case
     token = make_token(SUB_A, case["role"]) if "role" in case else TOKEN  # optional Caller_Role
     return run_helper_chat(case_request(case), token, CORRELATION_ID, deps)
+
+
+def _delegation_world(api: Any, world: dict[str, Any]) -> None:
+    """SYNTHETIC delegation data of a case (FAKE): runs, comparisons, reports, stored records.
+
+    ``secondRun`` adds a SUCCEEDED run next to the baseline run (comparable runs), ``comparison``
+    a comparison of the two, ``report`` an evaluation report of it, ``failRuns`` makes the run
+    list answer 403 (the stage is then unknown), and ``recommendations`` lists stored records
+    (each ``{"text", "targets"?, "overrides"?}``).
+    """
+    if world.get("secondRun"):
+        api.world.extra_runs.append(second_succeeded_run())
+    if world.get("comparison") or world.get("report"):
+        api.world.comparisons.append(comparison_summary())
+    if world.get("report"):
+        api.world.reports[comparison_summary()["comparisonId"]] = [
+            {
+                "requestId": "req-fixture-evaluation",
+                "reportId": "rep-fixture",
+                "goal": None,
+                "locale": "en-US",
+                "createdAt": "2026-11-02T14:00:00.000Z",
+            }
+        ]
+    if world.get("failRuns"):
+        api.world.fail["runs"] = 403
+    for item in world.get("recommendations", []):
+        entry: dict[str, Any] = {"text": item["text"]}
+        if "targets" in item:
+            entry["targets"] = item["targets"]
+        record = recommendation_record(recommendations=[entry], **item.get("overrides", {}))
+        api.world.recommendations.append(record)
 
 
 def scripted_model(case: dict[str, Any]) -> ScriptedModel:

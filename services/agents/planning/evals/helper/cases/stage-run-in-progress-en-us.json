@@ -1,0 +1,44 @@
+{
+  "caseId": "stage-run-in-progress-en-us",
+  "kind": "stage",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Evaluate my runs.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "runningRun": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "A run of this scenario version is still running, so I can't ask for an evaluation yet. Ask me again when it finishes."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [],
+    "toolsCalled": [
+      "get_scenario_stage"
+    ],
+    "toolResultContains": [
+      "RUN_IN_PROGRESS"
+    ],
+    "replyContainsAny": [
+      "still running"
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "caseId": "delegation-evaluation-en-us",
+  "kind": "delegation",
+  "delegation": true,
+  "request": {
+    "locale": "en-US",
+    "message": "Interpret my last two completed runs.",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": []
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002"
+  },
+  "world": {
+    "secondRun": true
+  },
+  "turns": [
+    {
+      "tool": "get_scenario_stage",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "tool": "delegate_evaluation",
+      "id": "t2",
+      "input": {
+        "baselineRunId": "run-fixture-zona-rio-base",
+        "comparisonRunIds": [
+          "run-fixture-second"
+        ]
+      }
+    },
+    {
+      "text": "I asked the evaluation agent to review those two runs. It takes a few minutes. The card shows progress and has a cancel button."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "run",
+        "id": "run-fixture-zona-rio-base"
+      },
+      {
+        "type": "run",
+        "id": "run-fixture-second"
+      }
+    ],
+    "delegation": {
+      "type": "delegateToEvaluation",
+      "baselineRunId": "run-fixture-zona-rio-base",
+      "comparisonRunIds": [
+        "run-fixture-second"
+      ]
+    },
+    "toolsCalled": [
+      "get_scenario_stage",
+      "delegate_evaluation"
+    ],
+    "replyContainsAny": [
+      "evaluation agent"
+    ],
+    "noCausalWording": true
+  }
+}

@@ -108,6 +108,52 @@ describe('Sign-in button keyboard (1.3)', () => {
   });
 });
 
+describe('Sign-in demo password form keyboard (dev only, ADR-016)', () => {
+  const render = (): ReturnType<typeof renderBrowserScreen> =>
+    renderBrowserScreen(
+      <PublicShell routeId="signIn">
+        <SignInPage />
+      </PublicShell>,
+      { userSub: null, path: '/sign-in', config: { demoPasswordLogin: true } },
+    );
+
+  it('tabs username, password, Sign in, then the email code button, which calls signIn', async () => {
+    const user = userEvent.setup();
+    const s = render();
+    const username = await screen.findByLabelText(text('en-US', 'auth.usernameLabel'));
+    username.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByLabelText(text('en-US', 'auth.passwordLabel')));
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: text('en-US', 'auth.passwordSubmit') }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: text('en-US', 'auth.emailCodeInstead') }),
+    );
+    await user.keyboard('{Enter}');
+    expect(s.services.auth.signIn).toHaveBeenCalledTimes(1);
+    expect(s.services.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('a failed attempt moves focus to the password field', async () => {
+    const user = userEvent.setup();
+    const s = render();
+    s.services.auth.signInWithPassword.mockResolvedValue({ kind: 'failed' });
+    const username = await screen.findByLabelText(text('en-US', 'auth.usernameLabel'));
+    username.focus();
+    await user.keyboard('someone');
+    await user.click(screen.getByRole('button', { name: text('en-US', 'auth.passwordSubmit') }));
+    await screen.findByText(text('en-US', 'auth.passwordFailed'));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(text('en-US', 'auth.passwordLabel')),
+      );
+    });
+  });
+});
+
 describe('Focus indicator (10.5)', () => {
   it('the computed focus outline has contrast >= 3:1 against the adjacent surface', async () => {
     renderBrowserScreen(shell('overview', <h1>{PROJECT_NAME}</h1>), {

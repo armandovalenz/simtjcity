@@ -24,14 +24,13 @@
     "notFound": "Page not found."
   },
   "auth": {
-    "passwordOption": "Sign in with password (demo accounts)",
     "passwordHeading": "Demo account sign-in",
     "passwordHint": "For development demo accounts only. Everyone else signs in with an email code.",
     "usernameLabel": "Username",
     "passwordLabel": "Password",
     "passwordSubmit": "Sign in",
     "passwordSubmitting": "Signing in…",
-    "passwordCancel": "Use email code instead",
+    "emailCodeInstead": "Sign in with email code instead",
     "passwordFailed": "We couldn't sign you in with those details. Check them and try again, or wait a few minutes if you tried several times.",
     "signInButton": "Sign in with email",
     "callbackFailed": "Sign-in was cancelled or failed. Try again.",

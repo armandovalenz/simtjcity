@@ -24,14 +24,13 @@
     "notFound": "Página no encontrada."
   },
   "auth": {
-    "passwordOption": "Iniciar sesión con contraseña (cuentas demo)",
     "passwordHeading": "Inicio de sesión de cuenta demo",
     "passwordHint": "Solo para cuentas demo de desarrollo. El resto inicia sesión con un código por correo.",
     "usernameLabel": "Usuario",
     "passwordLabel": "Contraseña",
     "passwordSubmit": "Iniciar sesión",
     "passwordSubmitting": "Iniciando sesión…",
-    "passwordCancel": "Usar código por correo",
+    "emailCodeInstead": "Iniciar sesión con código por correo",
     "passwordFailed": "No pudimos iniciar tu sesión con esos datos. Revísalos e inténtalo de nuevo, o espera unos minutos si lo intentaste varias veces.",
     "signInButton": "Iniciar sesión con correo electrónico",
     "callbackFailed": "El inicio de sesión se canceló o falló. Inténtalo de nuevo.",

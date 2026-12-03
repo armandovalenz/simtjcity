@@ -3,8 +3,9 @@
 MODEL MODE: SYNTHETIC scripted model; the tools, reference resolution, numeric guard and response
 parse are the real code over the Fixture_Api FAKE.
 
-*For all* caller roles (the four Roles and an absent role), request scopes (the four scope ids
-present or absent), operation sets (direction change, signal phase, transit headway, an operation
+*For all* caller roles (the four Roles and an absent role), request scopes (the scope ids
+present or absent; ``areaId`` alone may be absent, the study area then comes from the bound
+scenario as on the replay and comparison pages), operation sets (direction change, signal phase, transit headway, an operation
 naming an unresolved edge, an operation with an out-of-range parameter) and reply kinds (clean,
 ungrounded then clean on the repair turn, ungrounded twice), a Helper_Chat turn:
 
@@ -52,10 +53,12 @@ ROLES: Final = (
 )
 SCOPES: Final = {  # name -> the request keys removed (every combination here is a valid request)
     "full": (),
+    "no-area": ("areaId",),  # the replay and comparison pages: area from the bound scenario
     "no-scenario": ("scenarioId", "scenarioVersionId"),
     "no-version": ("scenarioVersionId",),
     "no-network": ("areaId", "networkRevisionId", "scenarioId", "scenarioVersionId"),
 }
+COMPLETE_SCOPES: Final = ("full", "no-area")
 OPERATIONS: Final[dict[str, list[dict[str, Any]]]] = {
     "direction": [{"type": "REVERSE_DIRECTION", "edgeId": EDGE_ID}],
     "signal": [
@@ -119,7 +122,7 @@ def _request(scope: str) -> dict[str, Any]:
     )
     for key in SCOPES[scope]:
         req.pop(key, None)
-    if "areaId" in SCOPES[scope]:  # a selection needs a network revision to resolve in
+    if "networkRevisionId" in SCOPES[scope]:  # a selection needs a network revision
         req["context"] = {**req["context"], "selectedEdgeIds": []}
     return req
 
@@ -135,7 +138,7 @@ def test_property_31_helper_proposal_turn(
 ) -> None:
     api = helper_api()
     can_chat = _holds(role, "helper.use")
-    can_propose = can_chat and _holds(role, "proposal.request") and scope == "full"
+    can_propose = can_chat and _holds(role, "proposal.request") and scope in COMPLETE_SCOPES
     call = tool_turn(
         PROPOSE_TOOL_NAME,
         "tp",

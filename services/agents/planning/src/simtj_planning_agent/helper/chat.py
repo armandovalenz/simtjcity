@@ -353,10 +353,17 @@ def _ungrounded_fallback(request: Any, correlation_id: str, offending: int = 0) 
 
 
 def _proposal_mode(caller: Caller, wire: Mapping[str, Any]) -> str:
-    """``AVAILABLE`` only with ``proposal.request`` and the four scope ids (17.1 to 17.3)."""
+    """``AVAILABLE`` only with ``proposal.request`` and the scenario, version and revision ids.
+
+    ``areaId`` is not required (17.1 to 17.3 as widened for the replay and comparison pages,
+    which send no study area). The toolset takes the area from the request, else from the bound
+    scenario (``ScenarioReads.bound_area_id``, the memoized scope-checked read), so deciding the
+    mode reads nothing. An area that does not resolve makes ``propose_scenario_edit`` answer
+    ``NO_NETWORK_REVISION`` or a tool error, never a draft.
+    """
     if not decide_access(caller.role, PLANNING_PERMISSION, True, True).allowed:
         return "NO_PERMISSION"
-    scope_keys = ("scenarioId", "scenarioVersionId", "networkRevisionId", "areaId")
+    scope_keys = ("scenarioId", "scenarioVersionId", "networkRevisionId")
     return "AVAILABLE" if all(wire.get(k) for k in scope_keys) else "NO_SCOPE"
 
 

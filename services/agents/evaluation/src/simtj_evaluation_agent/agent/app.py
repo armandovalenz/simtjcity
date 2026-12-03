@@ -5,10 +5,15 @@ Requirements 1.13, 8.1, 10, 11.2, 12.2.
 ``invoke`` is what AgentCore calls. It parses the six-field payload strictly, takes the caller's
 token from the allowlisted request header, binds the three read-only tools to the payload scope,
 runs the Strands loop under the budget and returns the raw final message with the Tool_Ledger.
-It logs no payload, prompt or output, and it never repairs or edits the model's text.
+It logs no payload, prompt or output, and it never repairs or edits the model's text, with one
+narrow exception: ``extract_final_json`` unwraps a single outer Markdown code fence. The deployed
+Bedrock model fences its JSON reply despite the prompt (live repro on the comparable-en-us case),
+and the user approved this as an MVP exception to EA-18. Nothing else is repaired. The model name
+stays out of source (10.4).
 """
 
 import os
+import re
 import secrets
 import time
 from collections.abc import Callable
@@ -46,22 +51,50 @@ from simtj_evaluation_agent.worker.invoke import (
 
 configure_third_party_loggers()
 
-MAX_TOKENS_PER_CALL: Final = 4096
+MAX_TOKENS_PER_CALL: Final = 32_000
 TEMPERATURE: Final = 0
 
 app = BedrockAgentCoreApp()
 
+# The one EA-18 exception (user-approved, MVP): an opening fence line of ``` or ```json, in any
+# case and with optional trailing whitespace, paired with a closing ``` line that ends the message.
+_FENCE_OPEN: Final = re.compile(r"```(?:json)?[ \t]*\r?", re.IGNORECASE)
+_FENCE: Final = "```"
+
+
+def _unwrap_one_fence(candidate: str) -> str | None:
+    """The content of one outer fence, stripped; ``candidate`` unchanged when it is unfenced.
+
+    A message that starts with ``` but is not exactly one well-formed fence gives ``None``.
+    """
+    if not candidate.startswith(_FENCE):
+        return candidate
+    first, last = candidate.find("\n"), candidate.rfind("\n")
+    if first == -1 or first == last:
+        return None  # no closing line
+    if not _FENCE_OPEN.fullmatch(candidate[:first]):
+        return None
+    if candidate[last + 1 :] != _FENCE:
+        return None
+    return candidate[first + 1 : last].strip()
+
 
 def extract_final_json(text: str | None) -> str | None:
-    """The final message as one JSON object, or ``None``. No repair (EA-18).
+    """The final message as one JSON object, or ``None``. No repair (EA-18), with one exception.
 
-    The whole message, trimmed, must be exactly one JSON object: trailing commas, two objects and
-    prose around an object all give ``None``.
+    The exception: if the trimmed message is wrapped in exactly one Markdown code fence (an opening
+    ``` or ```json line, any case, and a closing ``` line at the very end), the content between the
+    fence lines is taken and trimmed. The deployed Bedrock model fences its reply; the user
+    approved this as a narrow MVP exception to EA-18.
+
+    After that, the rules are unchanged: the text must start with ``{`` and be exactly one JSON
+    object. Trailing commas, two objects, prose around an object or a fence, two fenced blocks,
+    nested fences and a fence without its closing line all give ``None``.
     """
     if text is None:
         return None
-    candidate = text.strip()
-    if not candidate.startswith("{"):
+    candidate = _unwrap_one_fence(text.strip())
+    if candidate is None or not candidate.startswith("{"):
         return None
     try:
         document = load_json(candidate)

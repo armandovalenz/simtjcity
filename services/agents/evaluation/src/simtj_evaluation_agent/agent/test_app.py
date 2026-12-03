@@ -5,10 +5,13 @@ from typing import Any
 
 import pytest
 from bedrock_agentcore.runtime import RequestContext
+from hypothesis import given
+from hypothesis import strategies as st
 from strands.types.exceptions import ModelThrottledException
 
 from simtj_evaluation_agent.agent import app as agent_app
 from simtj_evaluation_agent.agent.app import (
+    MAX_TOKENS_PER_CALL,
     build_agent,
     build_model,
     extract_final_json,
@@ -22,6 +25,7 @@ from simtj_evaluation_agent.contracts import SUPPORTED_LOCALES, canonical_json
 from simtj_evaluation_agent.evidence import EvidenceReader
 from simtj_evaluation_agent.guard.sentences import FIXED_SENTENCES
 from simtj_evaluation_agent.guard.wording import PREDICTION_WORDING, WINNER_WORDING
+from simtj_evaluation_agent.limits import MAX_TOTAL_TOKENS
 from simtj_evaluation_agent.testing.fixture_api import FixtureApi, load_case
 from simtj_evaluation_agent.testing.fixtures import complete_comparison_fixture
 from simtj_evaluation_agent.testing.generators import accepted_output, context_for
@@ -70,7 +74,7 @@ def test_the_agent_registers_exactly_the_three_tools() -> None:
     toolset = EvaluationToolset(
         BoundScope(PROJECT_ID, "cmp-zonario01", CORRELATION), reader, ToolLedger(), NONCE
     )
-    hook = BudgetHook(BudgetTracker(started_at=0.0), lambda: 0.0, 4096)
+    hook = BudgetHook(BudgetTracker(started_at=0.0), lambda: 0.0, MAX_TOKENS_PER_CALL)
     agent = build_agent(ScriptedModel(), toolset, hook)
     assert tuple(agent.tool_names) == (
         "get_comparison_result",
@@ -87,7 +91,7 @@ def test_the_model_id_comes_from_the_environment_and_a_missing_variable_fails(mo
         build_model()
     monkeypatch.setenv("BEDROCK_MODEL_ID", "FAKE-model-from-env")
     build_model()
-    assert seen == {"model_id": "FAKE-model-from-env", "temperature": 0, "max_tokens": 4096}
+    assert seen == {"model_id": "FAKE-model-from-env", "temperature": 0, "max_tokens": 32_000}
 
 
 def test_the_system_prompt_holds_both_locales_fixed_sentences_and_the_demand_sentence() -> None:
@@ -137,10 +141,24 @@ def test_tool_text_that_asks_for_a_new_tool_is_returned_as_data_and_changes_noth
         '{"a": 1} {"b": 2}',  # two objects
         'Here you go: {"a": 1} and also {"b": 2}',  # prose around two objects
         'Here you go: {"a": 1}',  # prose around one object: no repair
-        '```json\n{"a": 1}\n```',
         "[1, 2]",
         "",
         None,
+        # the one-fence exception stays narrow
+        'Here you go:\n```json\n{"a": 1}\n```',  # prose before the fence
+        '```json\n{"a": 1}\n```\nHope this helps.',  # prose after the fence
+        '```json\n{"a": 1}\n```\n```json\n{"b": 2}\n```',  # two fenced blocks
+        '```json\n{"a": 1}\n```\n\n```\n{"b": 2}\n```',  # two fenced blocks, blank line between
+        "```json\n[1, 2]\n```",  # a fence around a non-object
+        '```json\n"text"\n```',  # a fence around a non-object
+        '```json\n{"a": 1}',  # no closing line
+        '```json\n{"a": 1}```',  # the closing fence is not on its own line
+        '```json {"a": 1}\n```',  # content on the opening line
+        '```python\n{"a": 1}\n```',  # another language label
+        '```\n```json\n{"a": 1}\n```\n```',  # nested fences
+        '```json\n{"a": 1,}\n```',  # a fence does not excuse a trailing comma
+        "```json\n```",  # an empty fence
+        "```",
     ],
 )
 def test_extract_final_json_never_repairs(text: str | None) -> None:
@@ -149,6 +167,56 @@ def test_extract_final_json_never_repairs(text: str | None) -> None:
 
 def test_extract_final_json_accepts_exactly_one_object() -> None:
     assert extract_final_json('  {"a": 1}\n') == '{"a": 1}'
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '```json\n{"a": 1}\n```',
+        '```\n{"a": 1}\n```',
+        '```JSON\n{"a": 1}\n```',
+        '```Json  \n  {"a": 1}  \n\n```',  # trailing whitespace on the opener, padded content
+        '\n  ```json\r\n{"a": 1}\r\n```  \n',  # CRLF lines and whitespace around the message
+    ],
+)
+def test_extract_final_json_unwraps_exactly_one_outer_fence(text: str) -> None:
+    assert extract_final_json(text) == '{"a": 1}'
+
+
+def test_a_fence_marker_inside_a_json_string_is_content_not_a_fence() -> None:
+    document = '{"narrative": "```json\\n{}\\n```"}'
+    assert extract_final_json(f"```json\n{document}\n```") == document
+
+
+_JSON_SCALARS = st.none() | st.booleans() | st.integers(-(2**53) + 1, 2**53 - 1) | st.text()
+_JSON_VALUES = st.recursive(
+    _JSON_SCALARS,
+    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(st.text(), inner, max_size=4),
+    max_leaves=12,
+)
+
+
+@given(
+    document=st.dictionaries(st.text(), _JSON_VALUES, max_size=5),
+    opener=st.sampled_from(["```", "```json", "```JSON", "```Json", "```json \t"]),
+    padding=st.sampled_from(["", " ", "\n", "  \n"]),
+)
+def test_wrapping_an_accepted_object_in_one_fence_gives_the_same_result(
+    document: dict[str, Any], opener: str, padding: str
+) -> None:
+    text = canonical_json(document)
+    assert extract_final_json(text) == text
+    fenced = f"{padding}{opener}\n{padding}{text}{padding}\n```{padding}"
+    assert extract_final_json(fenced) == extract_final_json(text)
+    assert extract_final_json(f"Here it is:\n{fenced}") is None  # prose stays rejected
+
+
+def test_a_fenced_final_message_reaches_the_worker_as_the_unwrapped_object() -> None:
+    _, reader = world()
+    output = final_output()
+    model = ScriptedModel([all_tools_turn(), Say(f"```json\n{output}\n```")])
+    response = run_invocation(PAYLOAD, reader, model, model_id="FAKE")
+    assert response.outcome == "OUTPUT" and response.raw_output == output
 
 
 def test_every_fixture_api_request_carries_the_token_and_the_correlation_id() -> None:
@@ -208,19 +276,20 @@ def test_the_seventh_tool_call_is_cancelled_and_the_attempt_is_a_tool_limit() ->
 
 def test_the_token_budget_stops_the_loop_and_lowers_max_tokens() -> None:
     _, reader = world()
-    model = ScriptedModel([CallTools((("get_comparison_result", {}),), 38_000, 3_000), Say("{}")])
+    over = MAX_TOTAL_TOKENS - 2_000  # plus 3,000 output reaches the total
+    model = ScriptedModel([CallTools((("get_comparison_result", {}),), over, 3_000), Say("{}")])
     response = run_invocation(PAYLOAD, reader, model, model_id="FAKE")
-    assert response.outcome == "TOKEN_LIMIT" and response.usage.input_tokens == 38_000
+    assert response.outcome == "TOKEN_LIMIT" and response.usage.input_tokens == over
     assert len(model.requests) == 1  # the second model call never happened
     ok_model = ScriptedModel(
         [CallTools((("get_comparison_result", {}),), 20_000, 5_000), Say(final_output())]
     )
     run_invocation(PAYLOAD, reader, ok_model, model_id="FAKE")
-    assert (
-        ok_model.requests[1]["config"]["max_tokens"] == 4096
-    )  # remaining (15,000) is above the cap
+    assert MAX_TOTAL_TOKENS - 25_000 > MAX_TOKENS_PER_CALL  # the remaining budget is above the cap
+    assert ok_model.requests[1]["config"]["max_tokens"] == MAX_TOKENS_PER_CALL
+    low_input = MAX_TOTAL_TOKENS - 6_000  # plus 3,000 output leaves 3,000
     low = ScriptedModel(
-        [CallTools((("get_comparison_result", {}),), 34_000, 3_000), Say(final_output())]
+        [CallTools((("get_comparison_result", {}),), low_input, 3_000), Say(final_output())]
     )
     run_invocation(PAYLOAD, reader, low, model_id="FAKE")
     assert low.requests[1]["config"]["max_tokens"] == 3_000  # lowered to the remaining budget

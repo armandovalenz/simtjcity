@@ -3,7 +3,6 @@
 SimTJ City is our [Kiroween 2026](https://kiroween.devpost.com/) entry. This page covers what we built, the category we entered, and how we used Kiro to build it.
 
 - **Category:** Frankenstein
-- **Live app:** https://dev.simtjcity.forkork.com (judges get login details in the Devpost form)
 - **Build window:** first commit 2026-10-30, inside the submission period. Up to 2026-12-02 the repo had 827 commits and 320 merged pull requests on `main`.
 
 ## The idea
@@ -110,7 +109,7 @@ SimTJ City itself is licensed under [AGPL-3.0](LICENSE). Attribution and third-p
 
 ## Try it
 
-1. Sign in at https://dev.simtjcity.forkork.com.
+1. Sign in to the hosted app. Judges get the URL and login details in the Devpost submission.
 2. Open the **Tijuana Zona Rio** project and drag a study area inside Zona Río.
 3. When the study area is `Ready`, create a scenario, edit a street or signal, and save a version.
 4. Run it, watch the live progress, then replay the run in 3D.

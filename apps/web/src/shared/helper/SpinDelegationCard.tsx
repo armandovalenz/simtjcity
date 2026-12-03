@@ -457,6 +457,7 @@ export function SpinDelegationCard({
           proposals={proposals}
           onDecide={onDecide}
           onPreview={onPreview}
+          projectId={projectId}
         />
       ) : null}
       {href === null ? null : (
@@ -475,6 +476,7 @@ function PlanningCandidates({
   proposals,
   onDecide,
   onPreview,
+  projectId,
 }: {
   readonly view: PlanningRequestView;
   readonly items: readonly RecommendationView[];
@@ -482,6 +484,7 @@ function PlanningCandidates({
   readonly proposals: ReadonlyMap<string, ProposalRecord> | undefined;
   readonly onDecide: (action: HelperReviewAction, intent: ProposalIntent) => void;
   readonly onPreview: (action: HelperReviewAction) => void;
+  readonly projectId: string;
 }): ReactElement | null {
   const t = useT();
   const candidates = view.proposal?.candidates ?? [];
@@ -507,6 +510,7 @@ function PlanningCandidates({
                   record={proposals?.get(proposalKey(action))}
                   onDecide={onDecide}
                   onPreview={onPreview}
+                  projectId={projectId}
                 />
               </li>
             );

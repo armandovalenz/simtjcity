@@ -263,6 +263,80 @@ describe('without an editor (17.27)', () => {
   });
 });
 
+describe('Open in editor (NO_EDITOR only)', () => {
+  const OPEN = 'Open in editor at version v000001';
+  const axeViolations = async (): Promise<string[]> =>
+    (
+      await axe.run(document.body, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        rules: { 'color-contrast': { enabled: false } },
+      })
+    ).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
+
+  it('links to the editor at the card scenario and source version, inside the status text', async () => {
+    mount();
+    await askForCard();
+    const link = within(card()).getByRole('link', { name: OPEN });
+    expect(link.textContent).toBe('Open in editor');
+    expect(link.getAttribute('href')).toBe(
+      `/projects/${PROJECT}/editor?scenarioId=scn-001&versionId=v000001`,
+    );
+    expect(within(card()).getByRole('status').contains(link)).toBe(true);
+    expect(within(card()).getAllByRole('link')).toHaveLength(1);
+  });
+  it('has no axe violation in the NO_EDITOR state', async () => {
+    mount();
+    await askForCard();
+    expect(card().getAttribute('data-proposal-state')).toBe('NO_EDITOR');
+    expect(await axeViolations()).toEqual([]);
+  });
+  it('is gone once an editor registers its port, and back when the editor leaves', async () => {
+    const bridge = mount();
+    await askForCard();
+    let off = (): void => undefined;
+    act(() => {
+      off = bridge.registerProposalPort(fakePort());
+    });
+    expect(card().getAttribute('data-proposal-state')).toBe('PROPOSED');
+    expect(within(card()).queryByRole('link')).toBeNull();
+    act(off);
+    expect(card().getAttribute('data-proposal-state')).toBe('NO_EDITOR');
+    expect(within(card()).getByRole('link', { name: OPEN })).toBeTruthy();
+  });
+  it.each(['READY', 'STALE', 'NOT_ALLOWED'] as const)(
+    'is not offered when the editor reports %s',
+    async (availability) => {
+      bridgeWith(availability);
+      await askForCard();
+      expect(card().getAttribute('data-proposal-state')).not.toBe('NO_EDITOR');
+      expect(within(card()).queryByRole('link', { name: /Open in editor/ })).toBeNull();
+    },
+  );
+  it('is not offered after the card is accepted (only the new version link shows)', async () => {
+    bridgeWith();
+    const user = await askForCard();
+    await user.click(within(card()).getByRole('button', { name: 'Accept' }));
+    await waitFor(() => {
+      expect(card().getAttribute('data-proposal-state')).toBe('ACCEPTED');
+    });
+    expect(
+      within(card())
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Open version v000002 in the editor']);
+  });
+  it('reads in Spanish', async () => {
+    mount({ locale: 'es-MX' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Spín' }));
+    await user.type(screen.getByLabelText('Mensaje a Spín'), 'invierte e1{Enter}');
+    const c = await screen.findByRole('group', { name: 'Cambio sugerido' });
+    const link = within(c).getByRole('link', {
+      name: 'Abrir en el editor en la versión v000001',
+    });
+    expect(link.textContent).toBe('Abrir en el editor');
+  });
+});
 describe('with an editor port', () => {
   it('previews a card on arrival, and again on Show on map', async () => {
     bridgeWith();

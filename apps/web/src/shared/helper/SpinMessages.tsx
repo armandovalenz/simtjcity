@@ -39,6 +39,8 @@ export interface SpinProposalWiring {
   readonly proposals: ReadonlyMap<string, ProposalRecord>;
   readonly onDecide: (action: HelperReviewAction, intent: ProposalIntent) => void;
   readonly onPreview: (action: HelperReviewAction) => void;
+  /** The project of the chat: a card with no editor open links to the editor in it. */
+  readonly projectId?: string;
   /** Lets a Delegation card read its request. Without it the card is not drawn. */
   readonly delegation?: {
     readonly client: ApiClient;
@@ -94,6 +96,7 @@ function AssistantMessage({
             record={wiring?.proposals.get(proposalKey(card))}
             onDecide={wiring?.onDecide ?? noop}
             onPreview={wiring?.onPreview ?? noop}
+            projectId={wiring?.projectId}
           />
         )}
         {delegationRef === undefined || wiring?.delegation === undefined ? null : (

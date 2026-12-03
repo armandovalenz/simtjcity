@@ -1212,6 +1212,8 @@
     "proposal.stateStale": "El escenario cambió desde que se hizo esta sugerencia, así que ya no se puede aceptar. Todavía puedes rechazarla.",
     "proposal.stateNotAllowed": "Tu rol no puede aceptar ni rechazar sugerencias.",
     "proposal.stateNoEditor": "Abre el escenario en el editor para aceptar o rechazar esta sugerencia.",
+    "proposal.openInEditor": "Abrir en el editor",
+    "proposal.openInEditorLabel": "Abrir en el editor en la versión {version}",
     "proposal.stateAccepting": "Aceptando…",
     "proposal.stateRejecting": "Rechazando…",
     "proposal.stateAccepted": "Aceptada. Se creó una nueva versión del escenario: {version}.",

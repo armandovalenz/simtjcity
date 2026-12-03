@@ -50,7 +50,7 @@ describe.each(SUPPORTED_LOCALES)('axe-core, WCAG 2.2 AA, %s', (locale) => {
     await expectNoViolations();
   });
 
-  describe('/sign-in with the demo password option (dev only)', () => {
+  describe('/sign-in with the demo password form (dev only)', () => {
     const open = async (): Promise<ReturnType<typeof renderBrowserScreen>> => {
       const screenUnderTest = renderBrowserScreen(
         <PublicShell routeId="signIn">
@@ -58,28 +58,25 @@ describe.each(SUPPORTED_LOCALES)('axe-core, WCAG 2.2 AA, %s', (locale) => {
         </PublicShell>,
         { locale, userSub: null, path: '/sign-in', config: { demoPasswordLogin: true } },
       );
-      await screen.findByRole('button', { name: text(locale, 'auth.passwordOption') });
+      await screen.findByRole('button', { name: text(locale, 'auth.emailCodeInstead') });
       return screenUnderTest;
     };
-    it('option has no violations', async () => {
+    it('form on first render has no violations', async () => {
       await open();
+      expect(screen.getByLabelText(text(locale, 'auth.passwordLabel'))).toBeTruthy();
       await expectNoViolations();
     });
     it('form, keyboard-only, with the generic error has no violations', async () => {
       const user = userEvent.setup();
       const s = await open();
       s.services.auth.signInWithPassword.mockResolvedValue({ kind: 'failed' });
-      screen.getByRole('button', { name: text(locale, 'auth.signInButton') }).focus();
-      await user.tab();
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: text(locale, 'auth.passwordOption') }),
-      );
-      await user.keyboard('{Enter}');
       const username = screen.getByLabelText(text(locale, 'auth.usernameLabel'));
-      expect(document.activeElement).toBe(username);
-      await expectNoViolations();
+      username.focus();
       await user.keyboard('demo.runner.01@demo.simtj.invalid');
       await user.tab();
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(text(locale, 'auth.passwordLabel')),
+      );
       await user.keyboard('not-the-password{Enter}');
       await screen.findByText(text(locale, 'auth.passwordFailed'));
       expect(document.activeElement).toBe(

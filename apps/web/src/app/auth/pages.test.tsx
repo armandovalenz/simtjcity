@@ -100,10 +100,9 @@ describe('SignInPage', () => {
   });
 });
 
-describe('SignInPage demo password option (dev only)', () => {
+describe('SignInPage demo password form (dev only, ADR-016)', () => {
   const on = { demoPasswordLogin: true };
-  const passwordOption = /Sign in with password \(demo accounts\)/;
-  it('is absent when demoPasswordLogin is false or unset', () => {
+  it('renders only the email button and no input when demoPasswordLogin is false or unset', () => {
     for (const config of [{}, { demoPasswordLogin: false }]) {
       const { container, unmount } = renderScreen(<SignInPage storage={noStorage} />, {
         userSub: null,
@@ -111,28 +110,71 @@ describe('SignInPage demo password option (dev only)', () => {
         responder,
         config,
       });
-      expect(screen.queryByRole('button', { name: passwordOption })).toBeNull();
-      expect(container.querySelectorAll('input')).toHaveLength(0);
+      expect(container.querySelectorAll('input, textarea')).toHaveLength(0);
+      expect(container.querySelector('input[type=password]')).toBeNull();
+      expect(screen.queryByRole('form')).toBeNull();
+      const buttons = screen.getAllByRole('button');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0]?.textContent).toBe('Sign in with email');
+      expect(screen.queryByRole('button', { name: 'Sign in with email code instead' })).toBeNull();
       unmount();
     }
   });
-  it('keeps email code primary and reveals labeled fields with focus on username', async () => {
-    const user = userEvent.setup();
+  it('opens on the labeled form with Sign in primary and the email code button below', () => {
     renderScreen(<SignInPage storage={noStorage} />, {
       userSub: null,
       path: '/sign-in',
       responder,
       config: on,
     });
-    const buttons = screen.getAllByRole('button');
-    expect(buttons[0]?.textContent).toBe('Sign in with email');
-    await user.click(screen.getByRole('button', { name: passwordOption }));
+    expect(screen.getByRole('form', { name: 'Demo account sign-in' })).toBeTruthy();
     const username = screen.getByLabelText<HTMLInputElement>('Username');
     const password = screen.getByLabelText<HTMLInputElement>('Password');
-    expect(document.activeElement).toBe(username);
     expect(username.autocomplete).toBe('username');
     expect(password.autocomplete).toBe('current-password');
     expect(password.type).toBe('password');
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'Sign in',
+      'Sign in with email code instead',
+    ]);
+    expect(buttons[0]?.getAttribute('type')).toBe('submit');
+    expect(buttons[1]?.getAttribute('type')).toBe('button');
+    expect(screen.queryByRole('button', { name: 'Sign in with email' })).toBeNull();
+  });
+  it('the email code button calls signIn with the return target and not the password flow', async () => {
+    const user = userEvent.setup();
+    const s = renderScreen(<SignInPage storage={{ getItem: () => '/projects/prj-a' }} />, {
+      userSub: null,
+      path: '/sign-in',
+      responder,
+      config: on,
+    });
+    await user.click(screen.getByRole('button', { name: 'Sign in with email code instead' }));
+    expect(s.services.auth.signIn).toHaveBeenCalledTimes(1);
+    expect(s.services.auth.signIn).toHaveBeenCalledWith('/projects/prj-a');
+    expect(s.services.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['en-US', 'Demo account sign-in', 'Sign in', 'Sign in with email code instead'],
+    [
+      'es-MX',
+      'Inicio de sesión de cuenta demo',
+      'Iniciar sesión',
+      'Iniciar sesión con código por correo',
+    ],
+  ] as const)('renders the form in %s', (locale, heading, submit, emailCode) => {
+    renderScreen(<SignInPage storage={noStorage} />, {
+      userSub: null,
+      path: '/sign-in',
+      locale,
+      responder,
+      config: on,
+    });
+    expect(screen.getByRole('form', { name: heading })).toBeTruthy();
+    expect(screen.getByRole('button', { name: submit })).toBeTruthy();
+    expect(screen.getByRole('button', { name: emailCode })).toBeTruthy();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
   });
   it('signs in with the typed credentials and navigates to the return target', async () => {
     const user = userEvent.setup();
@@ -146,7 +188,6 @@ describe('SignInPage demo password option (dev only)', () => {
       kind: 'signedIn',
       returnTo: '/projects/prj-a',
     });
-    await user.click(screen.getByRole('button', { name: passwordOption }));
     await user.type(screen.getByLabelText('Username'), 'demo.runner.01@demo.simtj.invalid');
     await user.type(screen.getByLabelText('Password'), 'pw-123');
     await user.keyboard('{Enter}');
@@ -158,6 +199,7 @@ describe('SignInPage demo password option (dev only)', () => {
       'pw-123',
       '/projects/prj-a',
     );
+    expect(s.services.auth.signIn).not.toHaveBeenCalled();
     expect(s.location()).not.toContain('pw-123');
   });
   it.each([
@@ -175,7 +217,6 @@ describe('SignInPage demo password option (dev only)', () => {
         config: on,
       });
       s.services.auth.signInWithPassword.mockResolvedValue({ kind: 'failed' });
-      await user.click(screen.getByRole('button', { name: /\((demo accounts|cuentas demo)\)/ }));
       const typed = async (name: string, value: string): Promise<void> => {
         const el = document.querySelector<HTMLInputElement>(`input[name=${name}]`);
         if (el === null) throw new Error(`missing ${name}`);
@@ -197,17 +238,23 @@ describe('SignInPage demo password option (dev only)', () => {
       expect(JSON.stringify(s.logger)).not.toContain('wrong');
     },
   );
-  it('returns focus to the option when cancelled', async () => {
+  it('a rejected password call is treated as a failure and refocuses the password', async () => {
     const user = userEvent.setup();
-    renderScreen(<SignInPage storage={noStorage} />, {
+    const s = renderScreen(<SignInPage storage={noStorage} />, {
       userSub: null,
       path: '/sign-in',
       responder,
       config: on,
     });
-    await user.click(screen.getByRole('button', { name: passwordOption }));
-    await user.click(screen.getByRole('button', { name: 'Use email code instead' }));
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: passwordOption }));
+    s.services.auth.signInWithPassword.mockRejectedValue(new Error('network'));
+    await user.type(screen.getByLabelText('Username'), 'someone');
+    await user.type(screen.getByLabelText('Password'), 'wrong');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('alert');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Password'));
+    });
+    expect(s.location()).toBe('/sign-in');
   });
 });
 describe('CallbackPage', () => {

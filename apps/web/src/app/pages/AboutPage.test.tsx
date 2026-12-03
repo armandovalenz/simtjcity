@@ -81,6 +81,135 @@ describe('AboutPage', () => {
     expect(img?.getAttribute('src')).toMatch(/logo-192/);
   });
 
+  it.each([
+    [
+      'en-US',
+      [
+        'What you can do',
+        'What you get',
+        'Spín, your AI helper',
+        "What results mean and don't mean",
+        'Software and data credits',
+      ],
+    ],
+    [
+      'es-MX',
+      [
+        'Qué puedes hacer',
+        'Qué obtienes',
+        'Spín, tu asistente de IA',
+        'Qué significan los resultados y qué no',
+        'Créditos de software y datos',
+      ],
+    ],
+  ] as const)('shows the %s section headings in order, credits last', (locale, headings) => {
+    renderAbout(locale);
+    const found = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(found).toEqual(headings);
+    for (const name of headings) {
+      expect(screen.getByRole('region', { name })).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ['en-US', ['Plan.', 'Save.', 'Simulate.', 'Replay.', 'Compare.']],
+    ['es-MX', ['Planea.', 'Guarda.', 'Simula.', 'Reproduce.', 'Compara.']],
+  ] as const)('lists the %s workflow in order', (locale, terms) => {
+    renderAbout(locale);
+    const name = locale === 'en-US' ? 'What you can do' : 'Qué puedes hacer';
+    const list = within(screen.getByRole('region', { name })).getByRole('list');
+    expect(list.tagName).toBe('OL');
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((li) => li.querySelector('strong')?.textContent)).toEqual(terms);
+  });
+
+  it('names the outcomes, the five metrics and provenance in both locales', () => {
+    const { unmount } = renderAbout('en-US');
+    const en = screen.getByRole('region', { name: 'What you get' }).textContent;
+    expect(en).toMatch(/Immutable scenario versions that you can branch/u);
+    expect(en).toMatch(/SUMO microsimulation run for each scenario version/u);
+    expect(en).toMatch(/3D replay of the simulated vehicle trajectories/u);
+    for (const metric of [
+      'mean travel time',
+      'mean waiting time',
+      'total delay',
+      'throughput',
+      'mean stops per vehicle',
+    ]) {
+      expect(en).toContain(metric);
+    }
+    expect(en).toMatch(/Provenance for every number/u);
+    unmount();
+    renderAbout('es-MX');
+    const es = screen.getByRole('region', { name: 'Qué obtienes' }).textContent;
+    for (const metric of [
+      'tiempo de viaje promedio',
+      'tiempo de espera promedio',
+      'demora total',
+      'flujo',
+      'paradas promedio por vehículo',
+    ]) {
+      expect(es).toContain(metric);
+    }
+    expect(es).toMatch(/El origen de cada número/u);
+  });
+
+  it('states what Spín can do and that nothing applies without approval, in both locales', () => {
+    const { unmount } = renderAbout('en-US');
+    const en = screen.getByRole('region', { name: 'Spín, your AI helper' }).textContent;
+    expect(en).toMatch(/proposes changes to streets and traffic-signal cycles/u);
+    expect(en).toMatch(/explains measured results by citing the computed metrics/u);
+    expect(en).toMatch(/Nothing Spín proposes is applied until you review it and approve it/u);
+    expect(en).toMatch(/not simulation results/u);
+    unmount();
+    renderAbout('es-MX');
+    const es = screen.getByRole('region', { name: 'Spín, tu asistente de IA' }).textContent;
+    expect(es).toMatch(/Nada de lo que Spín propone se aplica hasta que lo revisas y lo apruebas/u);
+    expect(es).toMatch(/Rafael Cal y Mayor/u);
+  });
+
+  it.each([
+    [
+      'en-US',
+      "What results mean and don't mean",
+      [
+        /potential effects inside a simulation\. They are not predictions/u,
+        /synthetic.*always labeled SYNTHETIC DEMAND/u,
+        /Simulated output is not observed congestion/u,
+        /compared only when they share the same street network, demand, seed, duration and engine version/u,
+        /shown as failed/u,
+      ],
+    ],
+    [
+      'es-MX',
+      'Qué significan los resultados y qué no',
+      [
+        /efectos posibles dentro de una simulación\. No son pronósticos/u,
+        /sintética.*DEMANDA SINTÉTICA/u,
+        /no son congestión observada/u,
+        /misma red vial, demanda, semilla, duración y versión del motor/u,
+        /se muestra como fallida/u,
+      ],
+    ],
+  ] as const)('states the %s truthfulness limits', (locale, name, patterns) => {
+    renderAbout(locale);
+    const items = within(screen.getByRole('region', { name }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(items).toHaveLength(patterns.length);
+    patterns.forEach((pattern, i) => {
+      expect(items[i]).toMatch(pattern);
+    });
+  });
+
+  it('uses road-network wording in the new sections, not "edge" or "junction"', () => {
+    for (const locale of ['en-US', 'es-MX'] as const) {
+      const { container, unmount } = renderAbout(locale);
+      expect(container.textContent).not.toMatch(/\b(edges?|junctions?)\b/iu);
+      unmount();
+    }
+  });
+
   it('labels each credit group with a heading', () => {
     renderAbout('en-US');
     for (const name of ['Software', 'Map data', 'Cloud services and AI', '3D models']) {

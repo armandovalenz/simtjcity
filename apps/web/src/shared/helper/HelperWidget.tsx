@@ -14,6 +14,9 @@
 // `shared/helper`). The launcher lifts itself, with a transform only and no motion under
 // prefers-reduced-motion, so its bottom edge sits at least 12 px above the highest such element in
 // its column, and never leaves the viewport. The hover menu moves with it. See `launcher-avoid.ts`.
+//
+// The launcher button and the open panel both carry `data-tour="spin"`, the guided tour's anchor
+// for its Spín step (`shared/tour`).
 import {
   useEffect,
   useId,
@@ -332,6 +335,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
           aria-modal="false"
           aria-labelledby={titleId}
           data-spin-layout={docked ? 'docked' : 'overlay'}
+          data-tour="spin"
           style={panelStyle}
           className="spin-panel"
         >
@@ -459,6 +463,7 @@ export function HelperWidget({ client, projectId, routeId }: HelperWidgetProps):
             type="button"
             aria-expanded={false}
             aria-label={t('helper.toggle')}
+            data-tour="spin"
             data-thinking={chat.pending ? 'true' : 'false'}
             className="spin-launcher motion-safe:transition-[box-shadow,background-color]"
             onClick={() => {

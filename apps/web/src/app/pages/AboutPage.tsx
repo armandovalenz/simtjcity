@@ -1,6 +1,8 @@
-// About page: logo, one-line description with the synthetic/simulated disclosure, the creator and
-// the software and data credits. Public, so it is reachable from the sign-in screen and from the
-// Account_Menu. The credits are data (`shared/about/credits.ts`); this component only renders them.
+// About page: logo, one-line description with the synthetic/simulated disclosure, the creator, then
+// what you can do (plan, save, simulate, replay, compare), what you get, Spín and its approval
+// rule, what results mean and don't mean, and the software and data credits. Public, so it is
+// reachable from the sign-in screen and from the Account_Menu. The credits are data
+// (`shared/about/credits.ts`); this component only renders them.
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { DECORATIVE_ALT, LOGO_LARGE_URL } from '../../shared/brand';
@@ -13,6 +15,7 @@ import {
   type CreditGroup,
   type CreditId,
 } from '../../shared/about/credits';
+import { SpinLogo } from '../../shared/helper/SpinLogo';
 import { useT, type MessageKey } from '../../shared/i18n/i18n';
 import { Banner, PageHeader, Panel } from '../../shared/ui';
 import { HOME_PATH } from '../paths';
@@ -23,6 +26,35 @@ const GROUP_HEADING = {
   services: 'about.groupServices',
   assets: 'about.groupAssets',
 } as const satisfies Record<CreditGroup, MessageKey>;
+
+/** The workflow, in order: a short bold term and its sentence. */
+const FLOW_STEPS = [
+  ['about.doPlanTerm', 'about.doPlanBody'],
+  ['about.doSaveTerm', 'about.doSaveBody'],
+  ['about.doSimulateTerm', 'about.doSimulateBody'],
+  ['about.doReplayTerm', 'about.doReplayBody'],
+  ['about.doCompareTerm', 'about.doCompareBody'],
+] as const satisfies readonly (readonly [MessageKey, MessageKey])[];
+
+const OUTCOMES = [
+  'about.outcomeVersions',
+  'about.outcomeRun',
+  'about.outcomeReplay',
+  'about.outcomeDeltas',
+  'about.outcomeProvenance',
+] as const satisfies readonly MessageKey[];
+
+/** Truthfulness limits (product.md): potential effects only, synthetic, simulated, comparability
+ *  gate, failed runs shown as failed. */
+const MEANING = [
+  'about.meaningPotential',
+  'about.meaningSynthetic',
+  'about.meaningSimulated',
+  'about.meaningComparable',
+  'about.meaningFailed',
+] as const satisfies readonly MessageKey[];
+
+const LIST = 'm-0 flex max-w-[70ch] flex-col gap-2 pl-5 leading-relaxed';
 
 function roleKey(id: CreditId): MessageKey {
   return `about.role_${id}`;
@@ -69,6 +101,54 @@ export function AboutPage(): ReactElement {
         <Banner tone="info" role={null} className="mt-4">
           {t('about.disclaimer')}
         </Banner>
+      </Panel>
+      <Panel aria-labelledby="about-do-heading">
+        <h2 id="about-do-heading" className="mt-0">
+          {t('about.doHeading')}
+        </h2>
+        <p className="mt-0 max-w-[70ch] text-muted">{t('about.doIntro')}</p>
+        <ol className={LIST}>
+          {FLOW_STEPS.map(([term, body]) => (
+            <li key={term}>
+              <strong className="font-semibold">{t(term)}</strong> {t(body)}
+            </li>
+          ))}
+        </ol>
+      </Panel>
+      <Panel aria-labelledby="about-outcomes-heading">
+        <h2 id="about-outcomes-heading" className="mt-0">
+          {t('about.outcomesHeading')}
+        </h2>
+        <ul className={LIST}>
+          {OUTCOMES.map((key) => (
+            <li key={key}>{t(key)}</li>
+          ))}
+        </ul>
+      </Panel>
+      <Panel aria-labelledby="about-spin-heading">
+        <div className="flex items-start gap-4">
+          <SpinLogo size={48} />
+          <div className="min-w-0">
+            <h2 id="about-spin-heading" className="mt-0">
+              {t('about.spinHeading')}
+            </h2>
+            <p className="mt-0 max-w-[70ch] leading-relaxed">{t('about.spinBody')}</p>
+            <p className="max-w-[70ch] font-medium leading-relaxed">{t('about.spinApproval')}</p>
+            <p className="mb-0 max-w-[70ch] text-sm leading-relaxed text-muted">
+              {t('helper.aboutBody')}
+            </p>
+          </div>
+        </div>
+      </Panel>
+      <Panel aria-labelledby="about-meaning-heading">
+        <h2 id="about-meaning-heading" className="mt-0">
+          {t('about.meaningHeading')}
+        </h2>
+        <ul className={LIST}>
+          {MEANING.map((key) => (
+            <li key={key}>{t(key)}</li>
+          ))}
+        </ul>
       </Panel>
       <Panel aria-labelledby="about-credits-heading">
         <h2 id="about-credits-heading" className="mt-0">

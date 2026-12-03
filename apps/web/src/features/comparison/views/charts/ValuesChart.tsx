@@ -27,12 +27,12 @@ export function ValuesChart({ panels }: { readonly panels: readonly ValuesPanel[
               <text x={0} y={14} className="fill-on-surface text-[13px] font-semibold">
                 {panel.metricLabel}
               </text>
-              <text x={0} y={30} className="fill-muted text-[11px]">
+              <text x={0} y={30} className="fill-muted text-xs">
                 {panel.directionText}
               </text>
               {panel.bars.map((bar) => (
                 <g key={bar.runId}>
-                  <text x={0} y={bar.y + 10} className="fill-on-surface text-[11px]">
+                  <text x={0} y={bar.y + 10} className="fill-on-surface text-xs">
                     <tspan className="font-semibold">
                       {bar.role === 'BASELINE'
                         ? t('comparison.runs.baseline')
@@ -48,7 +48,7 @@ export function ValuesChart({ panels }: { readonly panels: readonly ValuesPanel[
                     rx={2}
                     className={bar.role === 'BASELINE' ? 'fill-line-strong' : 'fill-primary'}
                   />
-                  <text x={bar.textX} y={bar.y + 24} className="fill-on-surface text-[11px]">
+                  <text x={bar.textX} y={bar.y + 24} className="fill-on-surface text-xs">
                     {bar.valueText}
                   </text>
                 </g>

@@ -47,7 +47,7 @@ export function PercentChart({ model }: { readonly model: PercentChartModel }): 
               x={tick.x}
               y={12}
               textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'}
-              className="fill-muted text-[11px]"
+              className="fill-muted text-xs"
             >
               {tick.text}
             </text>
@@ -58,7 +58,7 @@ export function PercentChart({ model }: { readonly model: PercentChartModel }): 
             <text x={0} y={row.y + 14} className="fill-on-surface text-[13px] font-semibold">
               {row.metricLabel}
             </text>
-            <text x={0} y={row.y + 30} className="fill-muted text-[11px]">
+            <text x={0} y={row.y + 30} className="fill-muted text-xs">
               {row.directionText}
             </text>
             {row.bars.map((bar) => {
@@ -67,7 +67,7 @@ export function PercentChart({ model }: { readonly model: PercentChartModel }): 
               return (
                 <g key={bar.candidateRunId}>
                   {labelled ? (
-                    <text x={L.plotLeft} y={bar.y + 10} className="fill-muted text-[10px]">
+                    <text x={L.plotLeft} y={bar.y + 10} className="fill-muted text-xs">
                       {bar.runLabel}
                     </text>
                   ) : null}
@@ -85,7 +85,7 @@ export function PercentChart({ model }: { readonly model: PercentChartModel }): 
                     x={bar.textX}
                     y={textY}
                     textAnchor={bar.textAnchor}
-                    className="fill-on-surface text-[11px]"
+                    className="fill-on-surface text-xs"
                   >
                     {bar.percentText}
                     <tspan dx={8} className="font-semibold">

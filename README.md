@@ -117,3 +117,9 @@ All estimates assume `us-west-2`, a small active tester group, and MVP-scale usa
 - **Bedrock model choice has an outsized effect.** A smaller model such as Claude Haiku costs roughly a tenth of Claude Sonnet per token. Model ARNs are set per environment in `cdk.json` (`bedrockModelArns`).
 - **S3 trajectory accumulation is a slow-burn risk.** Each run writes trajectory chunks to S3. Add a lifecycle expiry rule (e.g. 90 days) before you have hundreds of stored runs.
 - **No costs are measured yet.** Every number above is a hypothesis. See the [AWS Pricing Calculator](https://calculator.aws/pricing/2/calculator.html) for current per-unit rates. Record the real first-month cost in `infrastructure/cdk/README.md`.
+
+## License
+
+Copyright (C) 2026 Armando Valenzuela Castillo.
+
+SimTJ City is licensed under the [GNU Affero General Public License v3.0](LICENSE). You may use, modify and share it, but you must keep the copyright notices and credit the project. If you run a modified version as a network service, you must also publish its complete source code under the same license. Commercial licenses without the AGPL obligations are available from the copyright holder. Attribution details and third-party licenses are in [NOTICE](NOTICE).

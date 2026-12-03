@@ -1,0 +1,42 @@
+SimTJ City
+Copyright (C) 2026 Armando Valenzuela Castillo
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, version 3 of the License. See the LICENSE file for the
+full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+Attribution
+-----------
+If you use, modify or redistribute this software, or run a modified version as
+a network service, keep this NOTICE file and the copyright notices in the
+source, and credit the project visibly, for example:
+
+    Based on SimTJ City by Armando Valenzuela Castillo
+    https://github.com/armandovalenz/simtjcity
+
+Commercial licensing
+--------------------
+The AGPL-3.0 requires anyone who runs a modified version of this software as a
+network service to make their complete source code available under the same
+license. If you want to use SimTJ City in a product or service without those
+obligations, a separate commercial license is available from the copyright
+holder. Contact Armando Valenzuela Castillo through
+https://github.com/armandovalenz.
+
+Third-party components
+----------------------
+Third-party code keeps its own license:
+
+- .kiro/skills/ MapLibre skills: vendored from maplibre/maplibre-agent-skills,
+  MIT License. See .kiro/skills/_vendor/maplibre-agent-skills/.
+- .kiro/skills/game-camera-systems and game-vehicle-feel: adapted from
+  gamedev-skills/awesome-gamedev-agent-skills, Apache License 2.0. See
+  .kiro/skills/_vendor/awesome-gamedev-agent-skills/.
+- Open-source libraries installed through pnpm and uv are covered by their own
+  licenses, listed in each package's metadata.
+- Map data: (c) OpenStreetMap contributors, Open Database License (ODbL).

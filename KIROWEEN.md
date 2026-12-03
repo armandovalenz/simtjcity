@@ -97,6 +97,17 @@ Typical properties:
 
 We found that agents tended to lower `numRuns` or add `@settings` overrides to make slow properties pass. A cleanup across specs, tagged `WS-PBT` in the commit history, removed those overrides so every property runs at the library default.
 
+## Pre-existing work and licenses
+
+The project was built during the submission period, starting with an empty repository on 2026-10-30. It uses these pre-existing resources:
+
+- **Open-source frameworks and libraries,** installed through pnpm and uv, such as React, MapLibre GL JS, Three.js, Zod, Pydantic, AWS CDK and Strands Agents.
+- **SUMO,** the traffic simulator, which runs unmodified inside the runner container.
+- **OpenStreetMap data** for Zona Río, © OpenStreetMap contributors (ODbL).
+- **Kiro skills:** 7 MapLibre skills vendored from `maplibre/maplibre-agent-skills` (MIT) and 2 game skills adapted from `gamedev-skills/awesome-gamedev-agent-skills` (Apache-2.0), as described under [Skills](#skills).
+
+SimTJ City itself is licensed under [AGPL-3.0](LICENSE). Attribution and third-party license details are in [NOTICE](NOTICE).
+
 ## Try it
 
 1. Sign in at https://dev.simtjcity.forkork.com.

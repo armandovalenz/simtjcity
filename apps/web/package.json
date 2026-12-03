@@ -23,7 +23,9 @@
     "mqtt": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-is": "catalog:",
     "react-router": "catalog:",
+    "recharts": "catalog:",
     "three": "catalog:",
     "zod": "catalog:"
   },

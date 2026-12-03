@@ -4,7 +4,6 @@
 
 SimTJ City explores the *potential* effects of a change. It does not predict or certify real-world outcomes: the traffic demand is synthetic and every result is a simulation, and the app labels both.
 
-- **Live app (dev):** https://dev.simtjcity.forkork.com. Accounts are created by an Admin; there is no self sign-up.
 - **Kiroween 2026 write-up:** [KIROWEEN.md](KIROWEEN.md) explains how the project was built with Kiro.
 
 ## What you can do

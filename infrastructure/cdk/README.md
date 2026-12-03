@@ -51,9 +51,11 @@ these steps is performed by CDK synth or by a development agent.
 - [ ] **Bedrock model access.** Enable Amazon Bedrock model access for every ARN
       in `bedrockModelArns` (the latest Claude Sonnet inference profile plus every
       routed foundation-model ARN) in the deployment account and region. For
-      `dev` the list is the profile `us.anthropic.claude-sonnet-5-5` plus
-      `anthropic.claude-sonnet-5-5` in `us-east-1`, `us-east-2` and `us-west-2`,
+      `dev` the list is the profile `us.anthropic.claude-sonnet-4-6` plus
+      `anthropic.claude-sonnet-4-6` in `us-east-1`, `us-east-2` and `us-west-2`,
       the three regions the profile routes to (`aws bedrock get-inference-profile`).
+      `dev` moved from Claude Sonnet 5.5 to Sonnet 4.6 because account
+      `925307898120` has no access to Sonnet 5.5 (IR-050).
       A cross-region profile needs `bedrock:InvokeModel*` on the profile and on
       each routed model, so the profile ARN alone is not enough. `demo` still
       holds the placeholder. Confirm access with:

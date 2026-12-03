@@ -19,11 +19,13 @@ must be recorded at the first deploy.
 - Route 53 public zone `forkork.com` = `Z0866965NX6RGEXNCQ00`. [verified]
 - SES identity `forkork.com` does not exist in `us-west-2`, and the SES account is
   in the sandbox (200 messages/day). [verified]
-- Bedrock inference profile `us.anthropic.claude-sonnet-5-5` (`SYSTEM_DEFINED`)
-  routes to `anthropic.claude-sonnet-5-5` in `us-east-1`, `us-east-2` and
+- Bedrock inference profile `us.anthropic.claude-sonnet-4-6` (`SYSTEM_DEFINED`)
+  routes to `anthropic.claude-sonnet-4-6` in `us-east-1`, `us-east-2` and
   `us-west-2`. `cdk.json` `dev.bedrockModelArns` lists the profile ARN and those
   three foundation-model ARNs, because a cross-region profile needs
   `bedrock:InvokeModel*` on the profile and on each routed model. [verified]
+  The account cannot invoke Claude Sonnet 5.5 (Bedrock returns
+  `AccessDeniedException`), so `dev` uses Sonnet 4.6 (IR-050).
 
 ## Safe local deploy (built code is mandatory)
 

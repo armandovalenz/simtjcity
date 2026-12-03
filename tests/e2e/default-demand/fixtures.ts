@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { test as base } from '@playwright/test';
+import { test as base } from '../src/base-test.js';
 import {
   DD_RUN_ID,
   startDefaultDemandStack,
@@ -31,5 +31,5 @@ export const test = base.extend<object, { dd: DefaultDemandStack }>({
     { scope: 'worker', timeout: 15 * 60 * 1000 },
   ],
 });
-export { expect } from '@playwright/test';
+export { expect } from '../src/base-test.js';
 export const RUN_ID = DD_RUN_ID;

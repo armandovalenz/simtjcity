@@ -14,7 +14,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../src/base-test.js';
 import {
   CURRENT_SCHEMA_VERSION,
   checkPatchSetReferences,

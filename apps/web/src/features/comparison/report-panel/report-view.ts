@@ -1,6 +1,7 @@
 // Report view and summary rows (Requirements 17.3, 17.5 to 17.9, 17.18). Pure. A Finding's numbers
 // are copied from the stored report and only formatted (display rounding in `model/format.ts`);
 // nothing here computes a delta, a percent or an outcome.
+import { D02_METRICS } from '@simtj/contracts';
 import type {
   D02Metric,
   EvaluationReport,
@@ -115,6 +116,22 @@ export function buildReportView(r: EvaluationReport, t: Translator, locale: Loca
     recommendation,
     withheld,
   };
+}
+
+/**
+ * The Findings in D-02 metric order for the Report_Viewer table; within one metric they keep report
+ * order. Nothing is dropped, so REGRESSED and IMPROVED stay in the same table (17.7).
+ */
+export function findingsInD02Order(findings: readonly FindingView[]): FindingView[] {
+  return D02_METRICS.flatMap((m) => findings.filter((f) => f.metric === m));
+}
+
+/** AI text split on blank lines into paragraphs, rendered as text and never as HTML. */
+export function paragraphsOf(text: string): string[] {
+  return text
+    .split(/\n\s*\n/u)
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
 }
 
 export interface SummaryRow {

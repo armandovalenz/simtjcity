@@ -97,6 +97,17 @@ export function formatDeltaPercent(
   return `${number}%`;
 }
 
+/** The percent text of a stored delta entry, as the table, glance cards and charts show it. */
+export function formatEntryPercent(entry: DeltaEntry, locale: Locale, t: Translator): string {
+  return formatDeltaPercent(
+    entry.deltaPercent,
+    // A zero baseline is the only way a bare null percent arises (RF-06).
+    entry.deltaPercentReason ?? (entry.baseline === 0 ? 'ZERO_BASELINE' : undefined),
+    locale,
+    t,
+  );
+}
+
 export function outcomeLabelKey(outcome: DeltaEntry['outcome']): MessageKey {
   return `comparison.outcome.${outcome}`;
 }

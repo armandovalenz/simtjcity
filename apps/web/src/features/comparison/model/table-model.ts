@@ -10,7 +10,7 @@ import type { Locale } from '../../../shared/i18n/locale';
 import type { MessageKey } from '../../../shared/i18n/i18n';
 import {
   formatDelta,
-  formatDeltaPercent,
+  formatEntryPercent,
   formatMetric,
   metricLabelKey,
   outcomeLabelKey,
@@ -89,13 +89,7 @@ export function buildComparisonTable(
             unrounded: entry.delta,
           },
           {
-            text: formatDeltaPercent(
-              entry.deltaPercent,
-              // A zero baseline is the only way a bare null percent arises (RF-06).
-              entry.deltaPercentReason ?? (entry.baseline === 0 ? 'ZERO_BASELINE' : undefined),
-              locale,
-              t,
-            ),
+            text: formatEntryPercent(entry, locale, t),
             sourceRunIds: both,
             ...(entry.deltaPercent === null ? {} : { unrounded: entry.deltaPercent }),
           },

@@ -541,8 +541,34 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 8.3, 8.5, 8.6, 9.3_
 
 - [-] 19. Gate G4 checkpoint
-  - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/comparison test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G4 tests of tasks 18.1 and 18.2 passed against committed run fixtures and in-memory stores, with no deployment: two comparable runs show deltas, and incomparable runs are disclosed, not compared. Record the property count that ran (42), the axe violation counts and the `EVIDENCE.md` numbers as measured, and report the integration suite as run or skipped with its stated reason. List every open request (G-01 to G-05, G-08 to G-12, the steering ownership row) and report only what actually ran. Ensure all tests pass, ask the user if questions arise.
+  - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/comparison test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G4 tests of tasks 18.1 and 18.2 passed against committed run fixtures and in-memory stores, with no deployment: two comparable runs show deltas, and incomparable runs are disclosed, not compared. Record the property count that ran (44, with Properties 43 and 44 of task 20), the axe violation counts and the `EVIDENCE.md` numbers as measured, and report the integration suite as run or skipped with its stated reason. List every open request (G-01 to G-05, G-08 to G-12, the steering ownership row) and report only what actually ran. Ensure all tests pass, ask the user if questions arise.
 
+- [x] 20. Named runs, glance cards, charts and the modal Report_Viewer (Requirement 18, amended 17.1, A-21)
+  - [x] 20.1 Implement the run labels
+    - `model/run-labels.ts` (`parseVersionNumber`, `runLabelFor`, `buildRunLabels`, `unnamedRun`), `api/run-names.ts` (`createRunNameSource` over the new `scenarios.get` and `runs.get` endpoints, one cached read per ID, every failure → `null`) and `views/run-labels.tsx` (`RunLabelsProvider`, `useRunLabel`, `useComparisonRunLabels`, progressive `useRunRefs` and `useScenarioNames`). Labels in the detail title, run cards, table caption and headers, provenance, Lineage_Panel, Demand_Totals_Table, "Not compared" lines, Report_Viewer versions and Findings; the Comparison_List shows the baseline and first candidate by label ("{first} and {n} more").
+    - Tests: list IDs first, then labels, one read per run and scenario; a failed run or scenario read keeps the ID; the Report_Viewer versions keep the runId form after a failed read.
+    - _Requirements: 18.1, 18.2, 18.9_
+  - [x] 20.2 Write property test for run labels
+    - **Property 43: Run labels name the scenario and version, or keep the runId**
+    - **Validates: Requirements 18.1, 18.2**
+  - [x] 20.3 Implement the run cards, glance cards and charts
+    - `views/RunCards.tsx`; `model/glance.ts` and `views/GlanceSection.tsx` (one outcome-text class, tone classes only add color); `views/charts/scale.ts`, `chart-model.ts` (`PERCENT_FLOOR = 1`, `null` percent → no bar, `null` charts when not comparable), `PercentChart.tsx` and `ValuesChart.tsx` (`figure`, `figcaption`, `aria-hidden` SVG, theme classes, no `style`). `ComparisonDetail` order: title, notices, run cards, glance, charts, full-width table, bottom row (provenance, demand totals, lineage | Report_Panel from `lg`).
+    - Tests: two figures with captions and `aria-hidden` SVGs before the table; no figure and no glance section in the "Not compared" state; glance outcome texts in report order with one class.
+    - _Requirements: 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.10_
+  - [x] 20.4 Write property test for the charts
+    - **Property 44: Charts draw every stored entry on a symmetric scale with a 1% floor**
+    - **Validates: Requirements 18.5, 18.6, 18.7, 18.8**
+    - Examples: the ±1% floor with -0.5% and +0.25% entries, a `null` percent draws no bar, two candidates with run labels in `comparisonRunIds` order, label truncation.
+  - [x] 20.5 Implement the compact Source button
+    - `SourceDisclosure` `label` prop: an info-icon `button` with `aria-label` and tooltip `comparison.source.buttonFor` ("Source: {metric}, {column}") on every Comparison_Table numeric cell; same details region and keyboard behavior.
+    - Tests: 10 named Source buttons in the fixture table, names for a baseline and a candidate cell; browser keyboard test updated to the named buttons.
+    - _Requirements: 7.3, 18.10_
+  - [x] 20.6 Implement the modal Report_Viewer
+    - `report-panel/ReportDialog.tsx` (native `<dialog>`, `showModal()`, title focus, `dialog-focus.ts` `wrapTab`, Escape and Close, scrolling body) and the Report_Panel "Open report" control; focus returns to "Open report" after close; an evidence link closes the viewer, then focuses `run-{runId}`; `ReportView` text-only narrative paragraphs (`paragraphsOf`), named versions, Findings table in D-02 order (`findingsInD02Order`) with display rounding only.
+    - Tests: the panel holds no report body until "Open report"; dialog named "Evaluation report" opens with focus on its title; Tab and Shift+Tab wrap; Close and Escape return focus; evidence link closes and focuses the column header; HTML in the narrative stays text; the boundary test opens the viewer first; browser axe and keyboard tests cover the open viewer.
+    - _Requirements: 17.1, 17.5, 17.6, 17.7, 17.8, 17.18, 17.19_
+  - Missing catalog keys: none. Every string uses keys already in `apps/web/src/shared/i18n/*.json` (added by `web-shell-agent` in `feat(web-shell): i18n keys for named comparison runs, charts and report viewer`).
+  - Browser tests (`*.browser.test.tsx`) were updated but not run in this task; they run in CI (`pnpm --filter @simtj/web test:browser`).
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional; example and render tests are part of the implementation tasks under the handler and copy checklists.
@@ -568,7 +594,9 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 8, "tasks": ["9.3", "10.1", "16.2", "16.4", "16.5"] },
     { "id": 9, "tasks": ["9.4", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10", "16.6"] },
     { "id": 10, "tasks": ["17.1", "18.1"] },
-    { "id": 11, "tasks": ["17.2", "18.2"] }
+    { "id": 11, "tasks": ["17.2", "18.2"] },
+    { "id": 12, "tasks": ["20.1", "20.3", "20.5", "20.6"] },
+    { "id": 13, "tasks": ["20.2", "20.4"] }
   ]
 }
 ```

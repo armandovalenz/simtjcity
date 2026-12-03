@@ -1,7 +1,7 @@
 // A render exception inside the Report_Panel stays inside it (17.11, 17.16): the comparison is
 // still shown. The report view is replaced by a component that throws; the Evaluation_API is a
 // scripted fake served from a committed contract fixture.
-import { screen, configure } from '@testing-library/react';
+import { configure, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../shared/api/testing';
 import { comparableFixture, evaluationViewFixture } from '../testing/fixtures';
@@ -50,6 +50,8 @@ describe('Feature: scenario-comparison', () => {
             : jsonResponse(200, view),
       },
     );
+    // The report body renders only in the Report_Viewer, behind "Open report".
+    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }));
     expect(await screen.findByText('Something went wrong.')).toBeTruthy();
     expect(screen.getByRole('table', { name: /Comparison against baseline/u })).toBeTruthy();
   });

@@ -17,6 +17,7 @@ describe('Feature: scenario-comparison', () => {
           expect(row?.comparisonId).toBe(item.comparisonId);
           expect(row?.createdAt).toBe(item.createdAt);
           expect(row?.baselineRunId).toBe(item.baselineRunId);
+          expect(row?.candidateRunIds).toEqual(item.comparisonRunIds);
           expect(row?.candidateCount).toBe(item.comparisonRunIds.length);
           expect(row?.comparable).toBe(item.comparable);
           expect(row?.demand).toBe(item.comparisonKind === 'DEMAND');

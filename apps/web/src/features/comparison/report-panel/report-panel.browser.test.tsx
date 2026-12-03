@@ -111,6 +111,7 @@ function hasVisibleFocus(el: Element | null): boolean {
 const TEXT = {
   'en-US': {
     report: 'Interpretation',
+    openReport: 'Open report',
     inProgress: 'Evaluation in progress',
     failed: 'The evaluation failed.',
     insufficient: 'There is not enough data to evaluate these runs.',
@@ -118,6 +119,7 @@ const TEXT = {
   },
   'es-MX': {
     report: 'Interpretación',
+    openReport: 'Abrir informe',
     inProgress: 'Evaluación en curso',
     failed: 'La evaluación falló.',
     insufficient: 'No hay datos suficientes para evaluar estas ejecuciones.',
@@ -125,11 +127,20 @@ const TEXT = {
   },
 } as const;
 
+/** Opens the modal Report_Viewer and waits for the report inside it (17.1). */
+async function openViewer(text: (typeof TEXT)[Locale]): Promise<HTMLElement> {
+  (await screen.findByRole('button', { name: text.openReport })).click();
+  return screen.findByRole('article', { name: text.report });
+}
+
 describe.each(LOCALES)('Report_Panel axe-core, WCAG 2.2 AA, %s', (locale) => {
   const text = TEXT[locale];
   it('report state has no violations', async () => {
     panel(COMPARABLE, locale, 'simtj-scenario-admin', viewFor(succeededFixture, COMPARABLE));
-    await screen.findByRole('article', { name: text.report });
+    // The panel with its "Open report" button, then the open Report_Viewer.
+    await screen.findByRole('button', { name: text.openReport });
+    await expectNoViolations();
+    await openViewer(text);
     await expectNoViolations();
   });
   it('in-progress state has no violations', async () => {
@@ -154,7 +165,7 @@ describe.each(LOCALES)('Report_Panel axe-core, WCAG 2.2 AA, %s', (locale) => {
       'simtj-scenario-admin',
       viewFor(incomparableViewFixture, INCOMPARABLE),
     );
-    await screen.findByRole('article', { name: text.report });
+    await openViewer(text);
     await expectNoViolations();
   });
   it('request-not-allowed state has no violations', async () => {
@@ -164,34 +175,56 @@ describe.each(LOCALES)('Report_Panel axe-core, WCAG 2.2 AA, %s', (locale) => {
   });
 });
 
-describe('Report_Panel keyboard path (17.18)', () => {
-  it('reaches the summary, selectors, request control and evidence links by Tab with a visible focus', async () => {
-    const user = userEvent.setup();
-    panel(COMPARABLE, 'en-US', 'simtj-scenario-admin', viewFor(succeededFixture, COMPARABLE));
-    const article = await screen.findByRole('article', { name: 'Interpretation' });
-    const wanted = [
-      screen.getByRole('button', { name: /English/u }),
-      screen.getByRole('combobox', { name: 'Report language' }),
-      screen.getByRole('combobox', { name: 'Goal' }),
-      screen.getByRole('button', { name: 'Request evaluation' }),
-      ...Array.from(article.querySelectorAll('a')),
-    ];
-    expect(wanted.length).toBeGreaterThan(4);
+describe('Report_Panel keyboard path (17.1, 17.18)', () => {
+  /** Tabs until every wanted element was focused once, each with a visible focus indicator. */
+  async function tabThrough(
+    user: ReturnType<typeof userEvent.setup>,
+    wanted: readonly Element[],
+  ): Promise<void> {
     const reached = new Set<Element>();
     for (let i = 0; i < 80 && reached.size < wanted.length; i += 1) {
       await user.tab();
       const active = document.activeElement;
-      if (active !== null && wanted.includes(active as HTMLElement)) {
+      if (active !== null && wanted.includes(active)) {
         expect(hasVisibleFocus(active)).toBe(true);
         reached.add(active);
       }
     }
     expect([...reached]).toHaveLength(wanted.length);
-    // Activating an evidence link with the keyboard moves focus to the run column header.
-    const link = article.querySelector('a');
+  }
+
+  it('reaches the summary, selectors, request control, "Open report" and, in the Report_Viewer, Close and the evidence links by Tab with a visible focus', async () => {
+    const user = userEvent.setup();
+    panel(COMPARABLE, 'en-US', 'simtj-scenario-admin', viewFor(succeededFixture, COMPARABLE));
+    const opener = await screen.findByRole('button', { name: 'Open report' });
+    await tabThrough(user, [
+      screen.getByRole('button', { name: /English/u }),
+      screen.getByRole('combobox', { name: 'Report language' }),
+      screen.getByRole('combobox', { name: 'Goal' }),
+      screen.getByRole('button', { name: 'Request evaluation' }),
+      opener,
+    ]);
+    // Enter on "Open report" opens the modal Report_Viewer with focus on its title.
+    opener.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Evaluation report' });
+    const article = await screen.findByRole('article', { name: 'Interpretation' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const links = Array.from(article.querySelectorAll('a'));
+    expect(links.length).toBeGreaterThan(0);
+    await tabThrough(user, [screen.getByRole('button', { name: 'Close' }), ...links]);
+    // Escape closes it and returns focus to "Open report".
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open report' }));
+    // An evidence link activated by keyboard closes the viewer and moves focus to the run column.
+    await user.keyboard('{Enter}');
+    const again = await screen.findByRole('article', { name: 'Interpretation' });
+    const link = again.querySelector('a');
     if (link === null) throw new Error('evidence link');
     link.focus();
     await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement?.id).toBe(link.getAttribute('href')?.slice(1));
     expect(hasVisibleFocus(document.activeElement)).toBe(true);
   });

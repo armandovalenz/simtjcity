@@ -480,7 +480,8 @@ One JSON line per request (12.4). The builder is an allowlist, so a token, a cla
 features/comparison/
 ├── index.tsx                   default export ComparisonFeature(props: FeatureEntryProps)
 ├── api/endpoints.ts            defineEndpoint: comparisons.create/get/list, runs.listByScenario,
-│                               scenarios.list, versions.get
+│                               scenarios.list, versions.get, scenarios.get, runs.get
+├── api/run-names.ts            createRunNameSource: cached scenario-name and run reads (Req. 18)
 ├── model/                      pure, property-tested
 │   ├── controls.ts             deriveComparisonControls
 │   ├── selection.ts            selectionReducer, defaultBaseline, canSubmit
@@ -492,17 +493,24 @@ features/comparison/
 │   ├── lineage.ts              walkLineage, nearestSharedAncestor
 │   ├── list-model.ts           buildListRows
 │   ├── sentence.ts             differenceSentence
+│   ├── run-labels.ts           runLabelFor, buildRunLabels, parseVersionNumber (Req. 18)
+│   ├── glance.ts               buildGlance (Req. 18)
 │   └── announce-message.ts     loadedAnnouncement
 ├── views/
 │   ├── ComparisonRoutes.tsx    nested routes: list + new, detail
 │   ├── RunPicker.tsx           scenario select, run table, baseline radios, candidate checkboxes
 │   ├── ComparisonList.tsx
-│   ├── ComparisonDetail.tsx    header (comparisonId, createdAt), notices, table or not-compared
+│   ├── ComparisonDetail.tsx    named title, notices, run cards, glance, charts, table or
+│   │                           not-compared, bottom row (provenance, demand, lineage | panel)
+│   ├── run-labels.tsx          RunLabelsProvider, useRunLabel, useComparisonRunLabels (Req. 18)
+│   ├── RunCards.tsx            one card per provenance entry (Req. 18)
+│   ├── GlanceSection.tsx       "At a glance" cards (Req. 18)
+│   ├── charts/                 scale.ts, chart-model.ts (pure), PercentChart.tsx, ValuesChart.tsx
 │   ├── ComparisonTable.tsx
-│   ├── SourceDisclosure.tsx    "Source" button + details region
+│   ├── SourceDisclosure.tsx    "Source" button, or compact icon button with `label`, + details
 │   ├── DemandTotalsTable.tsx
 │   ├── LineagePanel.tsx        LineageChain per provenance entry
-│   └── ReportPanelSlot.tsx     places the Report_Panel beside the displayed comparison
+│   └── ReportPanelSlot.tsx     places the Report_Panel in the bottom-right column
 ├── report-panel/               Report_Panel (Requirement 17)
 │   ├── endpoints.ts            defineEndpoint: evaluation.list, evaluation.get, evaluation.create
 │   ├── panel-state.ts          deriveReportPanelState, panelReducer (pure)
@@ -510,7 +518,9 @@ features/comparison/
 │   ├── request-body.ts         buildEvaluationRequest (pure)
 │   ├── ReportPanel.tsx
 │   ├── SummaryList.tsx
-│   ├── ReportView.tsx
+│   ├── ReportView.tsx          the report body, shown only inside the Report_Viewer
+│   ├── ReportDialog.tsx        Report_Viewer: native <dialog> with showModal() (17.1)
+│   ├── dialog-focus.ts         wrapTab: Tab and Shift+Tab stay inside the Report_Viewer
 │   └── RequestControls.tsx     "Request evaluation", locale and goal selectors
 ├── copy-check.test.ts          11.8 scan
 └── *.test.ts(x)                colocated unit, property and render tests
@@ -717,6 +727,20 @@ Activating "Request evaluation" creates one `Idempotency-Key` with `crypto.rando
 
 **Catalog (SC-13).** Strings live in the shell namespace `evaluation`: `label`, `inProgress`, `requestNotAllowed`, `requestButton`, `listHeading`, `noGoal`, `localeLabel`, `goalLabel`, `goals.<goal>` for the five goals, `locales.es-MX`, `locales.en-US`, `comparabilityNotesHeading`, `limitationsHeading`, `caveatsHeading`, `recommendationHeading`, `demandKind`. Outcome texts reuse `comparison.outcome.*`.
 
+### Named runs, glance cards, charts and the Report_Viewer (Requirement 18, amended 17.1, A-21)
+
+**Run_Labels (`model/run-labels.ts`, `api/run-names.ts`, `views/run-labels.tsx`).** `runLabelFor({ runId, scenarioName, scenarioVersionId }, t)` returns `comparison.runLabel` ("{scenarioName} · v{n}") when the name is known and `parseVersionNumber` reads `n ≥ 1` from a `v000001`-form ID, otherwise the `runId` with `named: false` (18.1). `createRunNameSource(api, projectId)` reads `GET /projects/{projectId}/scenarios/{scenarioId}` (`Scenario`) and `GET /runs/{runId}` (`Run`) through the Api_Client, caches one promise per ID and maps every failure to `null`, so a label read never fails a view. The detail view resolves the `provenance` scenario IDs once and shares the labels through `RunLabelsProvider`; every part, the lazy Report_Panel included, reads them with `useRunLabel()`, which falls back to the `runId` outside a provider (18.2). The Comparison_List resolves only the shown runs (baseline and first candidate) progressively: IDs render first and are replaced as `runs.get` and then `scenarios.get` resolve (18.9). The playback feature declares the same two routes; they are declared again here because a feature never imports a sibling.
+
+**Detail layout.** Title from the labels, then the comparison ID and creation time, the simulated note and notices; the run cards (`RunCards.tsx`); in the comparable state the "At a glance" section, the two charts and the full-width Comparison_Table; in the "Not compared" state the mismatch lines instead, with no glance card and no chart (18.8). Below, a bottom row that is one column under `lg` and two flexible columns from `lg`: provenance, Demand_Totals_Table and Lineage_Panel on the left, the Report_Panel on the right (17.1, 18.10).
+
+**Glance (`model/glance.ts`).** `buildGlance(r, t, locale)` returns `null` unless `comparable`; otherwise one group per candidate in `comparisonRunIds` order with the outcome counts and one card per D-02 metric in D-02 order. Every text is a stored value through `model/format.ts` (`formatEntryPercent` is shared with the table). The outcome text has one class for every outcome; the card's tone class only adds color (18.3, 18.4).
+
+**Charts (`views/charts/`).** `scale.ts` is the only arithmetic: `symmetricMax(values, floor)`, `divergingX`, `divergingBar`, `divergingTicks`, `linearMax`, `linearBar` map stored numbers to SVG coordinates. `buildPercentChart` uses `PERCENT_FLOOR = 1`, so the scale is ±max(1, largest |deltaPercent|); a `null` percent gets `bar: null` and keeps its text; the percent and outcome text sit on the other side of the zero axis from the bar. `buildValuesChart` gives one panel per D-02 metric with its own scale from 0, baseline first. Both return `null` for an incomparable result, never filter or re-order entries, and truncate run labels above `CHART_LABEL_MAX = 44` characters (the table has them in full). `PercentChart` and `ValuesChart` render a `figure` with a `figcaption` (heading and the "the table below has the same numbers" note) and `aria-hidden` SVGs; geometry is in SVG attributes and colors in theme `fill-*`/`stroke-*` classes, with no `style` (18.5 to 18.8).
+
+**Comparison_Table.** Column headers read "Baseline: {label}" and "Candidate: {label}"; the caption uses `comparison.table.captionNamed` with the baseline label and `runId` once the baseline is named. Each numeric cell has `SourceDisclosure` with `label` = `comparison.source.buttonFor` ("Source: {metric}, {column}"), which renders a compact info-icon button with that accessible name and a tooltip; the details region and keyboard behavior are unchanged (7.3, 18.10). The provenance list keeps the text "Source" button.
+
+**Report_Viewer (`report-panel/ReportDialog.tsx`).** The Report_Panel shows the summaries, request controls and status; with a `report` body it shows "Open report" (`aria-haspopup="dialog"`). Activating it mounts `ReportDialog`, a native `<dialog>` opened with `showModal()`, named by its title "Evaluation report", sized `min(960px, 95vw)` by at most `90vh` with a scrolling body. Focus moves to the title; `wrapTab` keeps Tab inside; Escape (`keydown` and `cancel`) and "Close" close it, and focus returns to "Open report" after the dialog unmounts. An evidence link closes the viewer, then focuses `run-{runId}` (17.18). A change of the displayed request closes the viewer. `ReportView` keeps the AI label above the narrative, renders `paragraphsOf(narrative)` as text paragraphs, names the versions with `evaluation.baselineVersionNamed`/`candidateVersionNamed` when the run is named, and renders `findingsInD02Order(findings)` as a table with the Finding values formatted by display rounding only (17.5 to 17.8).
+
 ## Data Models
 
 ### Contract requests for `data-contracts` (one serialized contracts PR before implementation)
@@ -842,7 +866,7 @@ Goal labels name a target, not an outcome, so they pass the Banned_Wording_List 
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one property each (`testing.md`). Properties 10 to 36 come from the prework and cover the other testable criteria through the pure function each names. Properties 37 to 42 were added after the 2026-10-31 requirements amendment (Requirement 17 and the project deletion rulings). Requirement 17 has no `FOR ALL` criterion, so these properties cover its testable criteria through the pure Report_Panel functions. The amended criteria 4.4, 5.7 and 16.18 stay covered by Properties 32, 10 and 33. Generators come from `@simtj/contracts/testing` and `services/comparison/src/testing/arbitraries.ts`. They are bounded by Contract_Constants, so no generated document fails the contract for size alone. Run_Snapshot generators draw each Comparability_Fields member, `interventionsChecksum`, `scenarioId`, `scenarioVersionId` and `routability` independently "equal to the baseline" or "different", with metric values from 0 to `MAX_METRIC_VALUE` and forced zeros at a 10% rate.
+Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one property each (`testing.md`). Properties 10 to 36 come from the prework and cover the other testable criteria through the pure function each names. Properties 37 to 42 were added after the 2026-10-31 requirements amendment (Requirement 17 and the project deletion rulings). Properties 43 and 44 were added with Requirement 18 (A-21) for its `FOR ALL` criteria 18.1 and 18.7, and cover 18.2, 18.5, 18.6 and 18.8 through the same pure functions. Requirement 17 has no `FOR ALL` criterion, so these properties cover its testable criteria through the pure Report_Panel functions. The amended criteria 4.4, 5.7 and 16.18 stay covered by Properties 32, 10 and 33. Generators come from `@simtj/contracts/testing` and `services/comparison/src/testing/arbitraries.ts`. They are bounded by Contract_Constants, so no generated document fails the contract for size alone. Run_Snapshot generators draw each Comparability_Fields member, `interventionsChecksum`, `scenarioId`, `scenarioVersionId` and `routability` independently "equal to the baseline" or "different", with metric values from 0 to `MAX_METRIC_VALUE` and forced zeros at a 10% rate.
 
 ### Property 1: The comparability gate is exact
 
@@ -1095,6 +1119,12 @@ Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one prope
 *For any* generated Input_Set run through `createComparison` against the in-memory models, with `deleting = true` set on the `Project` item before the request, after step 5, after the S3 write or never, and with a concurrent duplicate request in some cases, the response is 404 `NOT_FOUND` with the step 5 message whenever `deleting` was set before the pointer transaction. No Comparison_Pointer is written in that case. The BlobStore holds no object that this request wrote, unless an existing pointer references it. When `deleting` is never set, the result equals the Property 5 outcome and the pointer carries `ProjectItemsPK = projectItemsPartitionValue(projectId)`.
 
 **Validates: Requirements 1.6, 6.3, 6.4**
+### Property 43: Run labels name the scenario and version, or keep the runId
+*For any* list of runs with scenario names that are loaded, still loading or failed, and any Supported_Locale, `buildRunLabels` returns for each run the `comparison.runLabel` text with the scenario name and the parsed version number exactly when the name was read, and the `runId` otherwise. `parseVersionNumber` inverts the zero-padded `v000001` form and returns `null` for every other string, `v000000` included.
+**Validates: Requirements 18.1, 18.2**
+### Property 44: Charts draw every stored entry on a symmetric scale with a 1% floor
+*For any* generated comparable `ComparisonResult` and Supported_Locale, `buildPercentChart` uses a scale whose half-width is max(1, the largest stored |deltaPercent|), centered between the plot edges with symmetric ticks; it draws every delta entry in D-02 then `comparisonRunIds` order, with the stored percent and its formatted text and outcome; an entry with a `null` percent has no bar; every other bar starts or ends at the zero axis on the side of its sign, stays inside the plot and has the width of its magnitude on that scale. `buildValuesChart` gives one panel per D-02 metric present, the baseline first and then every candidate, with widths inside the plot. *For any* incomparable result, both builders return `null`.
+**Validates: Requirements 18.5, 18.6, 18.7, 18.8**
 
 ## Error Handling
 

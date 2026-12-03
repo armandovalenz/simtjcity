@@ -5,6 +5,7 @@ export interface ListRow {
   readonly comparisonId: string;
   readonly createdAt: string;
   readonly baselineRunId: string;
+  readonly candidateRunIds: readonly string[];
   readonly candidateCount: number;
   readonly comparable: boolean;
   readonly demand: boolean;
@@ -16,6 +17,7 @@ export function buildListRows(page: ComparisonListResponse, projectId: string): 
     comparisonId: item.comparisonId,
     createdAt: item.createdAt,
     baselineRunId: item.baselineRunId,
+    candidateRunIds: [...item.comparisonRunIds],
     candidateCount: item.comparisonRunIds.length,
     comparable: item.comparable,
     demand: item.comparisonKind === 'DEMAND',

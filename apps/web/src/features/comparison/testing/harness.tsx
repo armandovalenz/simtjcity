@@ -79,7 +79,35 @@ export interface Harness extends RenderResult {
   location(): string;
 }
 
+/**
+ * Gives jsdom's `<dialog>` the `open` state, `showModal()` and `close()` it lacks, for the modal
+ * Report_Viewer. The editor test helpers do the same; a feature never imports a sibling feature.
+ */
+export function polyfillDialog(): void {
+  const proto = HTMLDialogElement.prototype as unknown as {
+    showModal?: () => void;
+    close?: () => void;
+  };
+  if (typeof proto.showModal === 'function') return;
+  if (!('open' in HTMLDialogElement.prototype)) {
+    Object.defineProperty(HTMLDialogElement.prototype, 'open', {
+      configurable: true,
+      get(this: HTMLDialogElement) {
+        return this.hasAttribute('open');
+      },
+    });
+  }
+  proto.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  proto.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 export function renderComparison(ui: ReactElement, o: HarnessOptions): Harness {
+  polyfillDialog();
   const { reader, writer } = createSessionStore();
   installSessionReader(reader);
   writer.setClaims({

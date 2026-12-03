@@ -5,6 +5,7 @@ import { MAX_LINEAGE_DEPTH, type ComparisonResult, type ScenarioVersion } from '
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Panel, useApiClient, useT } from '../../../shared';
 import { versionsGet } from '../api/endpoints';
+import { useRunLabel } from './run-labels';
 import { H3_CLASS, LIST_CLASS } from './styles';
 import { SourceDisclosure, type SourceDetail } from './SourceDisclosure';
 import {
@@ -39,6 +40,7 @@ function versionDetails(v: ScenarioVersion, t: ReturnType<typeof useT>): SourceD
 export function LineagePanel({ result, reader }: LineagePanelProps): ReactElement {
   const t = useT();
   const api = useApiClient();
+  const labelOf = useRunLabel();
   const [chains, setChains] = useState<readonly Loaded[] | null>(null);
   const cacheKey = result.comparisonId;
   const read = useMemo<VersionReader>(() => {
@@ -76,7 +78,7 @@ export function LineagePanel({ result, reader }: LineagePanelProps): ReactElemen
   if (chains === null) return <p role="status">{t('comparison.lineage.loading')}</p>;
   const baseline = chains.find((c) => c.runId === result.baselineRunId);
   return (
-    <Panel aria-labelledby="lineage-heading" className="mt-4">
+    <Panel aria-labelledby="lineage-heading">
       <h3 id="lineage-heading" className={`${H3_CLASS} mt-0`}>
         {t('comparison.lineage.heading')}
       </h3>
@@ -87,9 +89,18 @@ export function LineagePanel({ result, reader }: LineagePanelProps): ReactElemen
           isCandidate && sameScenario ? nearestSharedAncestor(baseline.chain, entry.chain) : null;
         return (
           <div key={entry.runId} className="mb-4 last:mb-0">
-            <h4 className="mb-2 font-mono text-sm">
-              {t('comparison.lineage.chain', { runId: entry.runId })}
-            </h4>
+            {labelOf(entry.runId).named ? (
+              <>
+                <h4 className="m-0 text-sm">{labelOf(entry.runId).label}</h4>
+                <p className="mb-2 mt-0 font-mono text-xs text-muted">
+                  {t('comparison.lineage.chain', { runId: entry.runId })}
+                </p>
+              </>
+            ) : (
+              <h4 className="mb-2 font-mono text-sm">
+                {t('comparison.lineage.chain', { runId: entry.runId })}
+              </h4>
+            )}
             <ol className={`${LIST_CLASS} border-l-2 border-line-strong pl-4`}>
               {entry.chain.versions.map((v) => (
                 <li key={v.versionId} className="font-mono text-sm">

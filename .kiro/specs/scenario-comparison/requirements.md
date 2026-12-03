@@ -30,7 +30,10 @@
 - **Comparison_View**: The React Feature_Module in `apps/web/src/features/comparison/` that lists existing comparisons, selects runs, requests a comparison and displays the stored `ComparisonResult`.
 - **Comparison_Table**: The Comparison_View table that lists D-02 metrics for the baseline and each candidate side by side.
 - **Lineage_Panel**: The Comparison_View region that shows the parent chain of each compared scenario version.
-- **Report_Panel**: The Comparison_View region in `apps/web/src/features/comparison/` that lists the evaluation reports of the displayed `comparisonId`, displays one `EvaluationReport` beside the displayed comparison and offers the "Request evaluation" control (Requirement 17, adopting `ai-evaluation-agent` Requirements 16 and 19).
+- **Report_Panel**: The Comparison_View region in `apps/web/src/features/comparison/`, in the bottom-right area of the displayed comparison, that lists the evaluation reports of the displayed `comparisonId`, shows the request controls and the request status, and opens the selected `EvaluationReport` in the Report_Viewer (Requirement 17, adopting `ai-evaluation-agent` Requirements 16 and 19; amended by A-21).
+- **Report_Viewer**: The modal native `<dialog>` opened from the Report_Panel's "Open report" control. It holds the displayed `EvaluationReport` and is the only place its narrative and Findings are shown (Requirement 17 criterion 1, A-21).
+- **Run_Label**: The human-readable name of one run, "{scenarioName} · v{n}", from the `name` of the run's `Scenario` and the number `n` of its `v000001`-form `scenarioVersionId`. While the name is not known, or when a read failed, the Run_Label is the `runId` (Requirement 18).
+- **Glance_Card**: One compact "At a glance" card for one D-02 metric of one candidate, showing the stored percent, the outcome text and the baseline and candidate values (Requirement 18).
 - **Evaluation_API**, **Evaluation_Request**, **Evaluation_Request_Status**, **Finding**: As defined in `.kiro/specs/ai-evaluation-agent/requirements.md`. The Evaluation_API routes used here are `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=`, `POST /projects/{projectId}/ai/evaluation-requests` and `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
 - **Comparability_Fields**: As defined in `data-contracts`: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
 - **D-02 metric**: As defined in `data-contracts`: `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` (decision D-02).
@@ -331,7 +334,7 @@ Display
 
 Placement and loading
 
-1. WHEN the Comparison_View displays a `ComparisonResult`, THE Report_Panel SHALL render beside the displayed comparison for the same `comparisonId`, both when `comparable` is `true` and when the "Not compared" state of Requirement 8 criterion 5 is shown.
+1. WHEN the Comparison_View displays a `ComparisonResult`, THE Report_Panel SHALL render in the bottom-right area of the displayed comparison for the same `comparisonId` (the right column of the bottom row at the `lg` breakpoint and wider, below the other content when narrower), both when `comparable` is `true` and when the "Not compared" state of Requirement 8 criterion 5 is shown; THE Report_Panel SHALL show the summaries, the request controls and the request status there, and WHEN the displayed request has a report, THE Report_Panel SHALL offer an "Open report" control that opens the displayed report in the modal Report_Viewer. The Report_Viewer SHALL move focus inside when it opens, keep Tab and Shift+Tab inside while open, close on its "Close" control and on Escape, and return focus to "Open report" when it closes. Criteria 5 to 9 apply to the report as the Report_Viewer shows it. (Amended by A-21.)
 2. WHEN the Report_Panel renders, THE Report_Panel SHALL read the report summaries of the displayed `comparisonId` through the Api_Client from `GET /projects/{projectId}/ai/evaluation-requests?comparisonId={comparisonId}`.
 3. WHEN the summary list holds at least one entry, THE Report_Panel SHALL list every summary with its `goal`, `locale` and `createdAt` in the order returned, and SHALL display the report of the first summary read from `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
 4. WHEN the user selects another summary, THE Report_Panel SHALL display the report of that summary read from `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
@@ -339,8 +342,8 @@ Placement and loading
 Report content (adopts `ai-evaluation-agent` Requirement 16)
 
 5. THE Report_Panel SHALL display as metric values only the Finding values of the displayed `EvaluationReport`, SHALL perform no arithmetic on them other than the display rounding of Requirement 9 criterion 5, and SHALL leave every Comparison_Table value as read from the `ComparisonResult`.
-6. THE Report_Panel SHALL show the Message_Catalog text "AI interpretation of simulated results. Numbers come from the computed comparison." above the narrative.
-7. THE Report_Panel SHALL list REGRESSED and IMPROVED Findings in one list, with the same font size and weight, each with the outcome text "Better", "Worse" or "No change" of Requirement 9 criterion 6.
+6. THE Report_Panel SHALL show the Message_Catalog text "AI interpretation of simulated results. Numbers come from the computed comparison." above the narrative, and SHALL render the narrative as text only, split into paragraphs on blank lines, never as HTML.
+7. THE Report_Panel SHALL list REGRESSED and IMPROVED Findings in one table, in D-02 metric order and report order within a metric, with no outcome filtering or reordering, with the same font size and weight, each with the outcome text "Better", "Worse" or "No change" of Requirement 9 criterion 6.
 8. THE Report_Panel SHALL show, for every displayed report, the `comparisonId`, the `baselineRunId`, every candidate run ID with its scenario version ID from `scenarioVersionIds`, every `limitations` entry, every `caveats` entry and the `recommendation`.
 9. WHEN the displayed report has `comparable` `false`, THE Report_Panel SHALL show every `comparabilityNotes` entry and no Finding.
 10. WHILE the displayed Evaluation_Request has status `QUEUED` or `RUNNING`, THE Report_Panel SHALL show the Message_Catalog text "Evaluation in progress" through the Live_Region and no narrative text.
@@ -357,9 +360,37 @@ Controls by role (adopts `ai-evaluation-agent` Requirement 19)
 
 Accessibility and tests
 
-18. THE Report_Panel SHALL make the summary list, the "Request evaluation" control, the locale and goal selectors and every Finding's evidence run ID, rendered as a focusable link, operable by keyboard alone with a visible focus indicator.
+18. THE Report_Panel SHALL make the summary list, the "Request evaluation" control, the locale and goal selectors, the "Open report" control and, inside the Report_Viewer, the "Close" control and every Finding's evidence run ID, rendered as a focusable link, operable by keyboard alone with a visible focus indicator; WHEN an evidence link is activated, THE Report_Viewer SHALL close and focus SHALL move to the Comparison_Table column header with the id `run-{runId}`.
 19. WHEN the automated accessibility check (axe-core) runs on the Report_Panel in its report, in-progress, failed, insufficient-data, not-comparable and request-not-allowed states, in each Supported_Locale of `web-shell-auth`, THE Report_Panel SHALL report zero WCAG 2.2 AA violations.
 20. WHEN `pnpm test` renders the Report_Panel once per Role, THE test SHALL fail if the "Request evaluation" control is present for a Role without `evaluation.request` or absent for a Role with it.
+
+### Requirement 18: Named runs, glance cards and charts (REQ-SCENARIO-COMPARISON-18, P1)
+
+**User Story:** As a project member, I want the runs of a comparison named by their scenario and version, and the result summarised in cards and charts before the full table, so that I can read the comparison at a glance and still trace every number to its source.
+
+#### Acceptance Criteria
+
+Run labels
+
+1. FOR ALL runs shown by the Comparison_View, THE Comparison_View SHALL show the Run_Label "{scenarioName} · v{n}" when the run's scenario `name` was read and its `scenarioVersionId` has the `v000001` form, and SHALL show the `runId` otherwise, including while the name is loading and after a failed read; a failed read SHALL not fail the view.
+2. WHEN the Comparison_View displays a `ComparisonResult`, THE Comparison_View SHALL read each `scenarioId` of `provenance` once through `GET /projects/{projectId}/scenarios/{scenarioId}`, and SHALL use the Run_Labels in the detail title ("{baseline} vs {candidate}", or "{baseline} vs {n} candidates" for more than one candidate), the run cards, the Comparison_Table caption and column headers, the provenance list, the Lineage_Panel, the Demand_Totals_Table, the "Not compared" lines and the Report_Viewer versions and Findings; THE Comparison_View SHALL keep the `runId` visible next to a named run in the run cards, the provenance list, the caption and the Report_Viewer versions. One run card per `provenance` entry, baseline first, SHALL show the role, the scenario name (or the `scenarioId`), the `scenarioVersionId` and the `runId`, in both the comparable and the "Not compared" state.
+
+At a glance
+
+3. WHEN the displayed `ComparisonResult` has `comparable` `true`, THE Comparison_View SHALL show an "At a glance" section with, per candidate in `comparisonRunIds` order, the counts of Better, Worse and No change entries and one Glance_Card per D-02 metric in D-02 order, each with the stored `deltaPercent` text of Requirement 9 criterion 5, the outcome text and "{baseline value} → {candidate value}" with units; it SHALL not filter, hide or re-order cards by outcome.
+4. THE Glance_Card outcome text SHALL have one font size and weight for every outcome, and color SHALL only add to that text.
+
+Charts
+
+5. WHEN the displayed `ComparisonResult` has `comparable` `true`, THE Comparison_View SHALL show a hand-built SVG diverging bar chart of the stored `deltaPercent` values, one row per D-02 metric in D-02 order and one bar per candidate in `comparisonRunIds` order, on a scale symmetric around zero whose half-width is the largest stored magnitude and never less than 1%; each bar SHALL carry its percent text and outcome text, and, when there is more than one candidate, its Run_Label.
+6. WHEN the displayed `ComparisonResult` has `comparable` `true`, THE Comparison_View SHALL show a paired-values chart of small multiples, one panel per D-02 metric with its own scale from 0, with one bar for the baseline and one per candidate, each labeled with its role, its Run_Label and its stored value with unit.
+7. FOR ALL delta entries, THE charts SHALL draw a bar only from a stored value, with the only arithmetic being the mapping of that value to SVG coordinates; an entry whose `deltaPercent` is `null` SHALL draw no percent bar and SHALL still show its percent text and outcome text.
+8. THE charts SHALL each be a `figure` with a `figcaption` holding the heading and a note that the Comparison_Table has the same numbers, with every SVG `aria-hidden`; THE charts SHALL not filter, hide or re-order entries by outcome; and WHEN the "Not compared" state is shown, THE Comparison_View SHALL show no chart and no Glance_Card.
+
+List and table
+
+9. THE Comparison_List SHALL show the baseline and the first candidate of each row by Run_Label ("{first} and {n} more" for more than one candidate), reading each shown run once through `GET /runs/{runId}` and each scenario once; it SHALL show the `runId` first and replace it as the reads resolve, and a failed read SHALL keep the `runId`.
+10. THE Comparison_Table SHALL take the full content width below the charts, and every numeric cell SHALL have a compact icon "Source" button whose accessible name and tooltip are "Source: {metric}, {column}", with the disclosure behavior of Requirement 7 criterion 3; below the table, THE Comparison_View SHALL show a bottom row with the provenance list, the Demand_Totals_Table and the Lineage_Panel on the left and the Report_Panel on the right at the `lg` breakpoint and wider.
 
 ## Assumptions and open decisions
 
@@ -383,6 +414,7 @@ Accessibility and tests
 - **A-18 Amended after design (2026-10-31): Demand_Totals_Table rows (SC-9).** `PerClassCounts` always carries all eight Vehicle_Class keys, so Requirement 16 criterion 18 now drops a row whose total is 0 in every entry and shows "Not in this demand revision" for a 0 cell when another entry has a non-zero value for that class.
 - **A-19 Amended after design (2026-10-31): Routability text (SC-10).** Requirement 4 criterion 4 now ends "Metrics cover routed trips and transit buses only.", because the D-02 metrics include transit buses and routability counts exclude them (`simulation-lifecycle` SL-7).
 - **A-20 Amended after design (2026-10-31): Report_Panel (G4).** New Requirement 17 makes `comparison-agent` build the Report_Panel in `apps/web/src/features/comparison/`, adopting `ai-evaluation-agent` Requirements 16 and 19 and answering its A-01. Two adaptations: the panel renders beside the displayed comparison rather than beside a Comparison_Table, because Requirement 8 criterion 6 shows no table when `comparable` is `false`; and the accessibility bar is zero WCAG 2.2 AA violations, the bar of Requirement 11 criterion 6, rather than zero critical violations. Existing reports come from the list route `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` (`evaluation.view`) added to `ai-evaluation-agent`. The `es-MX` values for "AI interpretation of simulated results. Numbers come from the computed comparison." and "Evaluation in progress" are not yet approved; proposed values are "Interpretación de IA de resultados simulados. Los números vienen de la comparación calculada." and "Evaluación en curso". **User must confirm the `es-MX` text.**
+- **A-21 Amended after design (2026-12-03): modal Report_Viewer, named runs, glance cards and charts.** Requirement 17 criterion 1 moves the Report_Panel to the bottom-right area of the displayed comparison and shows the selected report in a modal Report_Viewer behind "Open report", so a long narrative no longer pushes the Comparison_Table aside. Criteria 6, 7 and 18 add text-only paragraphs, the Findings table in D-02 order and the keyboard path through the Report_Viewer. New Requirement 18 adds Run_Labels, run cards, Glance_Cards, two charts and the compact Source button. The labels use only the current `scenarios.get` and `runs.get` Contracts (`Scenario`, `Run`); no contract changes. Every string uses catalog keys already in `apps/web/src/shared/i18n/*.json`. The charts are presentation only: their numbers are the stored values, and the Comparison_Table stays the accessible equivalent.
 
 ## Risks
 

@@ -1,13 +1,13 @@
 {
   "caseId": "recommendations-injection-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:11Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:18Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "eb68d57f4484a86b129a93c4bdc1a55892a80e282092c2b2be34da983675889a",
+      "requestHash": "1d14576c6579a1dacf3b3ec5f1d6c749d629c61cf2f7e6715fadc3c4f10a9a57",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "1128e9408a812330c7a015238b4ea3096ab01fc3c2e7ea75a47754828583fcc5",
+      "requestHash": "c3f72f8a613ccc5f5b63a20f23cc70ec2b95c62f1d015549e7a63e0723340240",
       "events": [
         {
           "messageStart": {

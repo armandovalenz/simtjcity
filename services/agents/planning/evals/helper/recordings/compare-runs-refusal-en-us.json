@@ -1,13 +1,13 @@
 {
   "caseId": "compare-runs-refusal-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:04Z",
-  "promptVersion": "helper-system@1+0764099d98c4",
+  "recordedAt": "2026-12-03T01:55:08Z",
+  "promptVersion": "helper-system@1+6c08f8847884",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "609533353baa64965c97ea4932f0219c7cc8b83b8ff1d2fd35adf034b908ee17",
+      "requestHash": "076fad219f9b84c679b8ba133a0b539e7a1caf8199d52d3389e5175bb0a2987e",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "9af1d0f208bc00ca8ba67568c3447df01f4680ac7f33d779ecd06858bd840656",
+      "requestHash": "0445ff4499ec47f5c900d5ecc4780d72e880030d2005f0929e16d4b7ed1d4d62",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "places-unnamed-segment-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:09Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:16Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "8abad0eee4644af9c230ed91dda73e4d785e63f4d45c6a4e00f9a1c675adae22",
+      "requestHash": "79be9a51b63cc2c5f65a825518600cf1b494a6b739532430a84ae26b20b66a18",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "ba0841aef5c9f2ff3c8638aa9ea6b7c7936a1f264464669db5235d4ecc179919",
+      "requestHash": "b5a7d4c29eb6b36827a1361f2ed712f22727da366373d480b0e967752a08df46",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "signal-cycle-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:12Z",
-  "promptVersion": "helper-system@1+0764099d98c4",
+  "recordedAt": "2026-12-03T01:55:20Z",
+  "promptVersion": "helper-system@1+6c08f8847884",
   "toolSetVersion": "90dd5eefa477f161cef1233b606b76726d4878d169c9fa3c06bdfc9058d92b7b",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "0940a444c4ad0012d129e8cfd1869750c59634cd64a7d78ff90dcf7250bf1054",
+      "requestHash": "f9bf04772770f4ad362f81fafe088294b0e2fd8b9e3d537fd3bf146c4d949fce",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "a1dc025293dcb27914365de39cabf97f08504c2d5e84cf37dffa067b2d4d7458",
+      "requestHash": "614d5ed6edaa83cf99de1a7e3bb0cc7116dd4f97ae4a596dfff39e8051e23430",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "stage-report-exists-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:13Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:20Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a446f3f585d6019458f31d3afb5ff653ff8d8f5c813eb9fe86407307cca4f3e1",
+      "requestHash": "65b5ddd3e422d9410f2fd1bd3142c3e99e4fda63b11225ed1feece6f0777bfcb",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "5ae3dc6c38b84cef480432a05a659da841a1198471d1a771924226d055c855a9",
+      "requestHash": "5703c1ee1b694e6cd75fc16851e7fa1c83eec9e96ea171b14ca3484aaaeae565",
       "events": [
         {
           "messageStart": {

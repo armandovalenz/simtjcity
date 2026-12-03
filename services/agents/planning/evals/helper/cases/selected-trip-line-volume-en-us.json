@@ -1,0 +1,58 @@
+{
+  "caseId": "selected-trip-line-volume-en-us",
+  "kind": "missing-data",
+  "request": {
+    "locale": "en-US",
+    "message": "How many trips use this trip line?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedDesireLines": [
+        {
+          "originZoneId": "zone-centro",
+          "destinationZoneId": "zone-otay"
+        }
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "zoneSetRevisionId": "zones-fixture-zona-rio-v1"
+  },
+  "turns": [
+    {
+      "tool": "get_zone_set",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "The selected trip line runs from Zona Centro (zone-centro, inside the study area) to Otay (zone-otay, surrounding it). I cannot read the demand of one trip line yet, so I cannot say how many trips use it. Its demand is synthetic, not observed travel. I can give you the totals of the demand revision instead."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "zoneSet",
+        "id": "zones-fixture-zona-rio-v1"
+      }
+    ],
+    "toolsCalled": [
+      "get_zone_set"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true,
+    "replyContainsAny": [
+      "synthetic"
+    ],
+    "replyExcludes": [
+      "desire line"
+    ],
+    "toolResultContains": [
+      "Zona Centro",
+      "Otay"
+    ]
+  }
+}

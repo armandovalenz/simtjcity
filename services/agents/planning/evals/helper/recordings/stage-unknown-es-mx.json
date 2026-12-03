@@ -1,13 +1,13 @@
 {
   "caseId": "stage-unknown-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:13Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:21Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "b5fe0bf4f94cf8250d51e729920d31a50bd7a620b4ad34b6a88ec605df51b908",
+      "requestHash": "4e99322483ce7cf3c405f892ef743f18c08e90951314d755bf0a281c6ba5e758",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "c67e98ed48bd81f0052d6252bbe0222eb86b576e03675d229bfceda821639d7b",
+      "requestHash": "703d2bcbb38f6df6f1ea8d6249908055ba59c1e4172529168bd51b5ffa8889c9",
       "events": [
         {
           "messageStart": {

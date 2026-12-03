@@ -10,8 +10,11 @@ from typing import Any
 
 from hypothesis import given
 from hypothesis import strategies as st
-from simtj_contracts import parse_contract
+from simtj_contracts import MAX_HELPER_ID_LIST, MAX_SUMO_ID_LENGTH, parse_contract
+from simtj_contracts.strategies import ids
+from simtj_contracts.validation import to_wire
 
+from simtj_planning_agent.agent.untrusted import unwrap_untrusted, wrap_untrusted
 from simtj_planning_agent.guard.numeric import numeric_tokens
 from simtj_planning_agent.helper.chat import run_helper_chat
 from simtj_planning_agent.helper.citations import MAX_CITATIONS, CitationLedger
@@ -22,9 +25,11 @@ from simtj_planning_agent.helper.memory import (
     clear_memory,
     list_memory,
 )
+from simtj_planning_agent.helper.prompts import map_context
 from simtj_planning_agent.helper.reply_guard import disallowed_numbers
 from simtj_planning_agent.helper.sanitize import sanitize_text
 from simtj_planning_agent.helper.tools import HelperScope, HelperToolset
+from simtj_planning_agent.helper.untrusted_text import neutralize_id
 from simtj_planning_agent.testing.fakes import AREA_ID, NETWORK_REVISION_ID, PROJECT_ID
 from simtj_planning_agent.testing.helper_eval_support import tool_results_text
 from simtj_planning_agent.testing.helper_support import (
@@ -287,3 +292,62 @@ def test_property_h7_the_final_reply_never_holds_a_number_absent_from_tools_and_
         for n in numeric_tokens(text)
     }
     assert set(numeric_tokens(result.body["reply"])) <= supplied
+
+
+# Every SumoIdSchema character (printable ASCII but "/"), so "<", ">", '"' and "\\" are generated.
+_ZONE_ID = st.text(
+    alphabet=st.characters(min_codepoint=0x21, max_codepoint=0x7E, exclude_characters="/"),
+    min_size=1,
+    max_size=40,
+)
+_TRIP_LINE = st.tuples(_ZONE_ID, _ZONE_ID).filter(lambda pair: pair[0] != pair[1])
+_ARROW = " \u2192 "
+
+
+@given(
+    zones=st.none() | st.lists(_ZONE_ID, max_size=MAX_HELPER_ID_LIST),
+    lines=st.none() | st.lists(_TRIP_LINE, max_size=MAX_HELPER_ID_LIST),
+    zone_set=st.none() | ids("zones"),
+)
+def test_property_h8_map_context_shows_any_valid_zone_selection_sanitized(
+    zones: list[str] | None, lines: list[tuple[str, str]] | None, zone_set: str | None
+) -> None:
+    """Property H8: for any valid request context with selected zones, trip lines and a zone
+    set, ``map_context`` never raises, every zone and zone set id it shows is a fixed point of
+    the tool-result id rule (``neutralize_id``) and equals the id sent, each trip line is exactly
+    "origin → destination", and the nonce block holds no raw angle bracket.
+    Validates: DC-58 (#308) "planning-agent: add the fields to map_context"; ai-agents.md
+    untrusted data; task brief "IDs are user-influenced, sanitize them".
+    """
+    context = dict(chat_request()["context"])
+    if zones is not None:
+        context["selectedZoneIds"] = zones
+    if lines is not None:
+        context["selectedDesireLines"] = [
+            {"originZoneId": o, "destinationZoneId": d} for o, d in lines
+        ]
+    overrides: dict[str, Any] = {"context": context}
+    if zone_set is not None or zones or lines:
+        overrides["zoneSetRevisionId"] = zone_set or "zones-kprop"
+    parsed = parse_contract("HelperChatRequest", chat_request(**overrides))
+    assert parsed.ok, parsed.issues
+    wire = to_wire(parsed.value)
+
+    block = map_context(wire)
+
+    halves = [half for line in block["selectedTripLines"] for half in line.split(_ARROW)]
+    assert len(halves) == 2 * len(block["selectedTripLines"])
+    assert halves == [zone for pair in (lines or []) for zone in pair]
+    assert block["selectedZoneIds"] == (zones or [])
+    assert block["zoneSetRevisionId"] == wire.get("zoneSetRevisionId")
+    shown = [*block["selectedZoneIds"], *halves]
+    if block["zoneSetRevisionId"] is not None:
+        shown.append(block["zoneSetRevisionId"])
+    for value in shown:
+        assert neutralize_id(value, max_chars=MAX_SUMO_ID_LENGTH) == value
+    nonce = "ef" * 16
+    wrapped = wrap_untrusted("map_context", block, nonce)
+    body = wrapped[wrapped.index(">") + 1 : wrapped.rindex("</simtj-data")]
+    assert "<" not in body and ">" not in body
+    assert unwrap_untrusted(wrapped, nonce) == ("map_context", block)
+    assert not any("desire" in key.lower() for key in block)

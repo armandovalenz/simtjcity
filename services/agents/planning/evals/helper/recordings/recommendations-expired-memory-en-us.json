@@ -1,13 +1,13 @@
 {
   "caseId": "recommendations-expired-memory-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:11Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:18Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "83de6fc984d491c73100e06beb48607887843edb2054e4269f7187b8683b24e0",
+      "requestHash": "cc813a8e969b245a08bfc921d30c633e803a21e2a2a987f6cbba474dd2b3912c",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "73a5e921eb568b20a209eb4bfd0bb45cf9162ce6324e6c58609e47d0c0c950b0",
+      "requestHash": "326064e32b022c46964d513c3cb0ec17957458f44b1226940123615a01ce877b",
       "events": [
         {
           "messageStart": {

@@ -1,0 +1,60 @@
+{
+  "caseId": "selected-trip-line-volume-es-mx",
+  "kind": "missing-data",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Cuántos viajes usan esta línea de viajes?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedDesireLines": [
+        {
+          "originZoneId": "zone-centro",
+          "destinationZoneId": "zone-otay"
+        }
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "zoneSetRevisionId": "zones-fixture-zona-rio-v1"
+  },
+  "turns": [
+    {
+      "tool": "get_zone_set",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "La línea de viajes seleccionada va de Zona Centro (zone-centro, dentro del área de estudio) a Otay (zone-otay, zona circundante). Todavía no puedo leer la demanda de una sola línea de viajes, así que no puedo decir cuántos viajes la usan. Su demanda es sintética, no viajes observados. Puedo darte en su lugar los totales de la revisión de demanda."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "zoneSet",
+        "id": "zones-fixture-zona-rio-v1"
+      }
+    ],
+    "toolsCalled": [
+      "get_zone_set"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true,
+    "replyContainsAny": [
+      "sintética"
+    ],
+    "replyExcludes": [
+      "línea de deseo",
+      "líneas de deseo",
+      "desire line"
+    ],
+    "toolResultContains": [
+      "Zona Centro",
+      "Otay"
+    ]
+  }
+}

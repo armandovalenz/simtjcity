@@ -5,9 +5,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final
 
+from simtj_contracts import MAX_HELPER_ID_LIST, MAX_SUMO_ID_LENGTH
 from strands.types.content import ContentBlock
 
 from simtj_planning_agent.agent.untrusted import wrap_untrusted
+from simtj_planning_agent.helper.untrusted_text import neutralize_id
 
 PROMPT_PATH: Final = Path(__file__).with_name("helper-system.v1.md")
 DELEGATION_PROMPT_PATH: Final = Path(__file__).with_name("helper-delegation.v1.md")
@@ -74,9 +76,31 @@ def _focus_context(focus: Mapping[str, Any] | None) -> dict[str, Any] | None:
     return out
 
 
+def _shown_id(value: Any) -> str:
+    """A user-influenced id as the model sees it (the tool-result id rule, capped to a SUMO id)."""
+    return neutralize_id(str(value), max_chars=MAX_SUMO_ID_LENGTH)
+
+
+def _zone_ids(context: Mapping[str, Any]) -> list[str]:
+    """The selected zones (DC-58), at most ``MAX_HELPER_ID_LIST``; absent and empty are ``[]``."""
+    return [_shown_id(z) for z in (context.get("selectedZoneIds") or [])[:MAX_HELPER_ID_LIST]]
+
+
+def _trip_lines(context: Mapping[str, Any]) -> list[str]:
+    """The selected trip lines (DC-58 ``selectedDesireLines``) as "origin zone → destination
+    zone", at most ``MAX_HELPER_ID_LIST``. A zone id is printable ASCII, so the arrow cannot be
+    part of one."""
+    lines = (context.get("selectedDesireLines") or [])[:MAX_HELPER_ID_LIST]
+    return [
+        f"{_shown_id(line['originZoneId'])} \u2192 {_shown_id(line['destinationZoneId'])}"
+        for line in lines
+    ]
+
+
 def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
     """The request fields the model may see, in one JSON-able mapping."""
     context = wire["context"]
+    zone_set = wire.get("zoneSetRevisionId")
     return {
         "areaId": wire.get("areaId"),
         "networkRevisionId": wire.get("networkRevisionId"),
@@ -89,6 +113,9 @@ def map_context(wire: Mapping[str, Any]) -> dict[str, Any]:
         "selectedJunctionIds": context["selectedJunctionIds"],
         "selectedSignalIds": context.get("selectedSignalIds", []),
         "selectedTransitRouteIds": context["selectedTransitRouteIds"],
+        "zoneSetRevisionId": None if zone_set is None else _shown_id(zone_set),
+        "selectedZoneIds": _zone_ids(context),
+        "selectedTripLines": _trip_lines(context),
         "focus": _focus_context(context.get("focus")),
     }
 

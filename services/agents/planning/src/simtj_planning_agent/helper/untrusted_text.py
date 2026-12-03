@@ -39,6 +39,14 @@ def neutralize_text(
     return clean
 
 
+def neutralize_id(text: str, *, max_chars: int = MAX_TEXT_CHARS) -> str:
+    """An id as the model may see it: a plain printable id passes unchanged, so the id the model
+    reads is the id a tool accepts back; anything else is free text and is neutralized."""
+    if _PLAIN_ID.fullmatch(text):
+        return text
+    return neutralize_text(text, max_chars=max_chars)
+
+
 def _is_id_key(key: str) -> bool:
     return key.endswith(("Id", "Ids"))
 
@@ -51,9 +59,7 @@ def neutralize_payload(value: Any, *, id_field: bool = False) -> Any:
     anyway). An id-keyed value that is not a plain id is free text and is neutralized.
     """
     if isinstance(value, str):
-        if id_field and _PLAIN_ID.fullmatch(value):
-            return value
-        return neutralize_text(value)
+        return neutralize_id(value) if id_field else neutralize_text(value)
     if isinstance(value, dict):
         return {
             key: neutralize_payload(item, id_field=_is_id_key(key)) for key, item in value.items()

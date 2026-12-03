@@ -1,13 +1,13 @@
 {
   "caseId": "recommendations-card-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:10Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:17Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "1b8fafc061394f704ded942f661b99bbd7d58f9a899cf476c808c14d27fc1d25",
+      "requestHash": "83c111c4023545a5b1713a77f084a59cfb181370fa643eb57e16c42360f20d82",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "9c47863fc81ad1e4c74b8595656a36085073282e5d07481c404394da33098ba8",
+      "requestHash": "09a190e248a0d4c923d9e3f7c90e938e327629dd2e15f7076ed94f331c7ba997",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "stage-no-run-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:13Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:20Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "a61b299251cbf7dc38dc313628019463d5adaaea6ba0d21a9537e3111107b2ac",
+      "requestHash": "53743462743fadd949ab6da6301b5a0951c2ef1d203f8d53c852605f8d3901a8",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "78b3c2d952ba0b6a8a59c84d9ae80b3328ce78351e6bff9d3a2e8be5674593c1",
+      "requestHash": "81e115948bec376b84c8f475dd3dc4b741f044305b448c8f062faad98bf7a66d",
       "events": [
         {
           "messageStart": {

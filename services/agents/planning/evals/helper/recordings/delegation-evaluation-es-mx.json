@@ -1,13 +1,13 @@
 {
   "caseId": "delegation-evaluation-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:05Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:09Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "6f4b088991cd8b1021b7204ee949153f657c1cb0cc707f6495bc0a5efa8462ee",
+      "requestHash": "094fed8314f37c9d878e337ff3dc058abcab261883f17a4eebc0b1f1fed4572a",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "30eac3097f838eccdc89ec218b87477471dbe0c288f05a3d2bac41c7a407b441",
+      "requestHash": "4a1078ab468848e86976f305a8530e3be90e64b6747dcd0ebe81be4da3c339b0",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "4308cae4c1a6d7ca24e20ee48a18cf456f59da4b49a95b32934e639c71b64233",
+      "requestHash": "714d68f797c077f8dd9a28ef6b8c03bceb298a58f7a91264d85f39754865bb56",
       "events": [
         {
           "messageStart": {

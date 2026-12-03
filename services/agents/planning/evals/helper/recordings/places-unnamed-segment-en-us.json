@@ -1,13 +1,13 @@
 {
   "caseId": "places-unnamed-segment-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-12-03T00:28:08Z",
-  "promptVersion": "helper-system@1+0764099d98c4+delegation@1+d67c538d82a2",
+  "recordedAt": "2026-12-03T01:55:16Z",
+  "promptVersion": "helper-system@1+6c08f8847884+delegation@1+d67c538d82a2",
   "toolSetVersion": "27b3c9c1bcc5c7a3fc256644eb69927491d50eb8ea59b9f45f8bc9feaf5d440e",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "e3b52344bbfa36fd189b687c8e39bc41a84bd03ac71b0ea53c093aead0550c01",
+      "requestHash": "8b767b0a41f6d08cf697a9461e603046b6b7d4391b275525775f5fa40d23a01d",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "f941f2d39097d5172018cd6a9f73a23a1eef42f5fd7ba12bd70161ebf308000f",
+      "requestHash": "b9f4862a7738c90bc1039ff80cc159a173ddbdba09f1194e35881821cab03897",
       "events": [
         {
           "messageStart": {

@@ -1,0 +1,57 @@
+{
+  "caseId": "selected-zone-es-mx",
+  "kind": "scenario",
+  "request": {
+    "locale": "es-MX",
+    "message": "¿Qué es esta zona?",
+    "context": {
+      "activeTool": "SELECT",
+      "selectedEdgeIds": [],
+      "selectedJunctionIds": [],
+      "selectedTransitRouteIds": [],
+      "selectedZoneIds": [
+        "zone-centro"
+      ]
+    },
+    "scenarioId": "scn-zona-rio-a",
+    "scenarioVersionId": "v000002",
+    "zoneSetRevisionId": "zones-fixture-zona-rio-v1"
+  },
+  "turns": [
+    {
+      "tool": "get_zone_set",
+      "id": "t1",
+      "input": {}
+    },
+    {
+      "text": "La zona seleccionada, zone-centro, es Zona Centro: una zona dentro del área de estudio, en el conjunto de zonas de la demanda de esta versión de escenario. Esa demanda es sintética, no viajes observados. Todavía no puedo leer cuántos viajes empiezan o terminan en una sola zona."
+    }
+  ],
+  "expect": {
+    "status": 200,
+    "uiActionRouteIds": [],
+    "citations": [
+      {
+        "type": "zoneSet",
+        "id": "zones-fixture-zona-rio-v1"
+      }
+    ],
+    "toolsCalled": [
+      "get_zone_set"
+    ],
+    "noNumbers": true,
+    "noCausalWording": true,
+    "replyContainsAny": [
+      "sintética"
+    ],
+    "replyExcludes": [
+      "línea de deseo",
+      "líneas de deseo",
+      "desire line"
+    ],
+    "toolResultContains": [
+      "Zona Centro",
+      "INTERNAL"
+    ]
+  }
+}

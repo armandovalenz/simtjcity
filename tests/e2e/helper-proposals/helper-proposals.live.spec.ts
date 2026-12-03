@@ -16,7 +16,7 @@
 //   head), _NETWORK_REVISION_ID, and _EDGE_ID (a road segment of that revision that carries vehicles)
 // Run: pnpm --filter @simtj/e2e test:helper-proposals --project live
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../src/base-test.js';
 import { parseContract, type ContractOf } from '@simtj/contracts';
 import { resolveMode } from '../src/mode/resolve-mode.js';
 

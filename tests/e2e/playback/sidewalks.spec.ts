@@ -12,7 +12,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, Route } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../src/base-test.js';
 import { makeTokens, E2E_CLIENT_ID, USER_POOL_ID } from '../src/local/default-demand-stack.js';
 import { loadLocalConfig } from '../src/local/local-stack.js';
 import { makeTls, startWebServer, WEB_DIST_TEST, type WebServer } from '../src/local/http-hosts.js';

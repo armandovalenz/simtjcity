@@ -286,6 +286,20 @@ class ScenarioReads:
         result: list[dict[str, Any]] = self._once("runs", read)
         return result
 
+    def bound_area_id(self) -> str | None:
+        """The study area of the request, else the bound scenario's, else ``None``.
+
+        A page that knows the run's scenario but not its study area (the replay, the comparison)
+        sends no ``areaId``; the Scenario document carries it. The scenario read is the memoized,
+        scope-checked ``_scenario`` (as the caller), so its ``ToolError`` propagates.
+        """
+        if self._area is not None:
+            return self._area
+        if self._scenario_id is None:
+            return None
+        area: str = self._scenario()["areaId"]
+        return area
+
     # ------------------------------------------------------------------ tool bodies
     def demand_revision_id(self) -> str:
         """The demand revision of the open scenario version (for the synthetic assumption)."""

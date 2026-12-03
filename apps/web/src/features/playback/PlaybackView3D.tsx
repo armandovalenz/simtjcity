@@ -66,6 +66,7 @@ import { ContextLostPanel, WebGLFallback } from './fallback/WebGLFallback';
 import { detectWebGL2 } from './fallback/detect-webgl';
 import { buildPlaybackLog } from './logging';
 import { useReplaySessionInternal } from './replay/ReplaySessionProvider';
+import { useOpenReplayAutoplay } from './replay/use-open-replay-autoplay';
 import { SceneLayers } from './SceneLayers';
 import { SceneModule } from './scene/SceneModule';
 import type { SignalRef } from './scene/geometry-protocol';
@@ -463,6 +464,13 @@ function PlaybackScene3D(): ReactElement {
     vm.status === 'invalid' ||
     vm.status === 'failed' ||
     vm.status === 'cancelled';
+  // "Open replay" starts playback once the chunk is decoded (7.5, 15.7); never on page load.
+  const armOpenReplayAutoplay = useOpenReplayAutoplay({
+    clock,
+    chunkReady,
+    failed: gateBlocked || session.replay === 'invalid',
+    systemReducedMotion: motion.system,
+  });
   // Only a replay is gated: LIVE has no vehicle models, only telemetry dots (26.1).
   const replayActive =
     !gateBlocked &&
@@ -831,6 +839,7 @@ function PlaybackScene3D(): ReactElement {
           variant="primary"
           className="self-start"
           onClick={() => {
+            armOpenReplayAutoplay();
             void openReplay();
           }}
         >

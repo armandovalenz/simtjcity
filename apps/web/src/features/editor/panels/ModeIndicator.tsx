@@ -36,7 +36,7 @@ export function ModeIndicator(): ReactElement | null {
       role="region"
       aria-label={t('editor.mode.versionLabel')}
       data-testid="mode-indicator"
-      className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-sm"
+      className="flex min-w-0 grow basis-[28rem] flex-wrap items-center gap-3 text-sm"
     >
       <Link className="inline-flex items-center gap-1 text-focus underline" to={{ search: '' }}>
         <Icon name="chevron-left" size={14} />

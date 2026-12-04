@@ -93,7 +93,7 @@ these steps is performed by CDK synth or by a development agent.
       `SUCCESS`. `dev` sets `sesExistingIdentity=false`: no `forkork.com` identity
       exists in `us-west-2` (read-only check) and the account is in the SES
       sandbox, so `dev` creates the domain identity with Easy DKIM and writes the
-      CNAMEs into the `forkork.com` zone (`Z0866965NX6RGEXNCQ00`). Set the
+      CNAMEs into the `forkork.com` public hosted zone. Set the
       `SES_MODE=DOMAIN_CREATE` and `SES_HOSTED_ZONE_ID` workflow variables to
       match. `demo` keeps `sesExistingIdentity=true`, which does not hold until
       an identity exists; revisit before any `demo` deploy. With

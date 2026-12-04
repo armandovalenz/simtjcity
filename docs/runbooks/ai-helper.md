@@ -30,7 +30,7 @@ agreement shows AVAILABLE. Haiku 4.5 is invocable in this account. `demo` is unc
 
 Switch back to Haiku 5.5 once the account gate is lifted:
 1. In `infrastructure/cdk/cdk.json`, restore the `dev` `helperBedrockModelArns` to the `haiku-5-5`
-   ARNs: `inference-profile/us.anthropic.claude-haiku-5-5` in account `925307898120` (us-west-2),
+   ARNs: `inference-profile/us.anthropic.claude-haiku-5-5` in account `<AWS_ACCOUNT_ID>` (us-west-2),
    and `foundation-model/anthropic.claude-haiku-5-5` in us-east-1, us-east-2 and us-west-2.
 2. Restore the expectation in the dev Helper model test in `lib/stacks/agents-stack.test.ts`.
 3. Redeploy `SimTJ-Dev-Agents` only, after human review of the `cdk diff`.

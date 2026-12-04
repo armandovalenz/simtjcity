@@ -1,7 +1,7 @@
 # First `dev` deploy — layered order
 
 Human-run procedure for the first deploy of the `dev` Environment in account
-`925307898120`, region `us-west-2` (plus `us-east-1` for `SimTJ-Dev-WebCert`).
+`<AWS_ACCOUNT_ID>`, region `us-west-2` (plus `us-east-1` for `SimTJ-Dev-WebCert`).
 Development agents do not run any step here. MVP is `dev` only; `demo` is not
 covered.
 
@@ -16,7 +16,9 @@ must be recorded at the first deploy.
   reviewers do **not** work on a private Pro repository. [verified]
 - CDK bootstrap: `us-west-2` version 29, `us-east-1` version 30 (the app needs
   8 or newer). No re-bootstrap is needed. [verified]
-- Route 53 public zone `forkork.com` = `Z0866965NX6RGEXNCQ00`. [verified]
+- Route 53 public zone `forkork.com` exists. [verified] Look up its ID with
+  `aws route53 list-hosted-zones-by-name --dns-name forkork.com --query 'HostedZones[0].Id' --output text`
+  (strip the `/hostedzone/` prefix).
 - SES identity `forkork.com` does not exist in `us-west-2`, and the SES account is
   in the sandbox (200 messages/day). [verified]
 - Bedrock inference profile `us.anthropic.claude-sonnet-4-6` (`SYSTEM_DEFINED`)
@@ -80,7 +82,7 @@ Prerequisites:
 
 ```bash
 export PATH="/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:$PATH"
-aws sts get-caller-identity          # expect account 925307898120
+aws sts get-caller-identity          # expect your dev account ID
 aws iam list-open-id-connect-providers
 ```
 
@@ -147,10 +149,10 @@ level, so both `dev-plan` and `dev` read them):
 | Name | Value |
 |---|---|
 | `AWS_REGION` | `us-west-2` |
-| `AWS_ACCOUNT_ID` | `925307898120` (12 digits; the workflow builds the full role ARN from it and fails early if it is missing) |
-| `WEB_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |
+| `AWS_ACCOUNT_ID` | the 12-digit dev account ID (the workflow builds the full role ARN from it and fails early if it is missing) |
+| `WEB_HOSTED_ZONE_ID` | the `forkork.com` public hosted zone ID (see "Verified facts" for the lookup) |
 | `SES_MODE` | `DOMAIN_CREATE` |
-| `SES_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |
+| `SES_HOSTED_ZONE_ID` | the `forkork.com` public hosted zone ID (see "Verified facts" for the lookup) |
 | `SES_REQUIRE_PRODUCTION_ACCESS` | `false` |
 | `SUMO_IMAGE_DIGEST` | set in step "Images" below, once the image is pushed |
 | `PLANNING_IMAGE_DIGEST` | same |
@@ -185,7 +187,7 @@ tag, goes into the variable. The SUMO image requires `SUMO_VERSION`, which must
 match the `eclipse-sumo` pin in `uv.lock`.
 ```bash
 REGION=us-west-2
-ACCOUNT=925307898120
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 TAG="$(git rev-parse --short HEAD)"
 REGISTRY="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
 SUMO_VERSION="$(awk '/^name = "eclipse-sumo"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; exit}' uv.lock)"

@@ -44,7 +44,7 @@ these steps is performed by CDK synth or by a development agent.
       cdk bootstrap aws://<account>/us-west-2
       cdk bootstrap aws://<account>/us-east-1
       ```
-      Status for account `925307898120` (read-only check): `us-west-2` is at
+      Status for account `<AWS_ACCOUNT_ID>` (read-only check): `us-west-2` is at
       bootstrap version 29 and `us-east-1` at 30; the app needs 8 or newer, so no
       re-bootstrap is needed.
 
@@ -55,7 +55,7 @@ these steps is performed by CDK synth or by a development agent.
       `anthropic.claude-sonnet-4-6` in `us-east-1`, `us-east-2` and `us-west-2`,
       the three regions the profile routes to (`aws bedrock get-inference-profile`).
       `dev` moved from Claude Sonnet 5.5 to Sonnet 4.6 because account
-      `925307898120` has no access to Sonnet 5.5 (IR-050).
+      `<AWS_ACCOUNT_ID>` has no access to Sonnet 5.5 (IR-050).
       A cross-region profile needs `bedrock:InvokeModel*` on the profile and on
       each routed model, so the profile ARN alone is not enough. `demo` still
       holds the placeholder. Confirm access with:

@@ -1,7 +1,7 @@
 # First `dev` deploy — layered order
 
 Human-run procedure for the first deploy of the `dev` Environment in account
-`925307898120`, region `us-west-2` (plus `us-east-1` for `SimTJ-Dev-WebCert`).
+`<AWS_ACCOUNT_ID>`, region `us-west-2` (plus `us-east-1` for `SimTJ-Dev-WebCert`).
 Development agents do not run any step here. MVP is `dev` only; `demo` is not
 covered.
 
@@ -80,7 +80,7 @@ Prerequisites:
 
 ```bash
 export PATH="/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:$PATH"
-aws sts get-caller-identity          # expect account 925307898120
+aws sts get-caller-identity          # expect your dev account ID
 aws iam list-open-id-connect-providers
 ```
 
@@ -147,7 +147,7 @@ level, so both `dev-plan` and `dev` read them):
 | Name | Value |
 |---|---|
 | `AWS_REGION` | `us-west-2` |
-| `AWS_ACCOUNT_ID` | `925307898120` (12 digits; the workflow builds the full role ARN from it and fails early if it is missing) |
+| `AWS_ACCOUNT_ID` | the 12-digit dev account ID (the workflow builds the full role ARN from it and fails early if it is missing) |
 | `WEB_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |
 | `SES_MODE` | `DOMAIN_CREATE` |
 | `SES_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |
@@ -185,7 +185,7 @@ tag, goes into the variable. The SUMO image requires `SUMO_VERSION`, which must
 match the `eclipse-sumo` pin in `uv.lock`.
 ```bash
 REGION=us-west-2
-ACCOUNT=925307898120
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 TAG="$(git rev-parse --short HEAD)"
 REGISTRY="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
 SUMO_VERSION="$(awk '/^name = "eclipse-sumo"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; exit}' uv.lock)"

@@ -53,9 +53,13 @@ import { MapFocusMenu } from './setup/MapFocusMenu';
 import { SetupPanel } from './setup/SetupPanel';
 import { TrafficSetupSummary } from './setup/TrafficSetupSummary';
 
-const EDIT_LAYOUT = 'grid items-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
-const SIDE_SCROLL = 'lg:col-start-3 lg:row-start-1 lg:max-h-[78vh] lg:overflow-y-auto';
-const MAP_CENTER = 'lg:col-start-2 lg:row-start-1';
+// Container queries (`@5xl`, 64rem) measure the editor's own width, so the side column drops under
+// the map when the Spín dock narrows `<main>` even though the viewport is still `lg`.
+const EDIT_LAYOUT =
+  'grid items-start gap-3 grid-cols-[auto_minmax(0,1fr)] @5xl:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
+const SIDE_SCROLL =
+  'col-span-2 row-start-2 @5xl:col-span-1 @5xl:col-start-3 @5xl:row-start-1 @5xl:max-h-[78vh] @5xl:overflow-y-auto';
+const MAP_CENTER = 'col-start-2 row-start-1';
 // `[&>*]:shrink-0`: in this height-limited column a card with an explicit `min-h-*` loses its
 // automatic content minimum and shrinks below its content, painting over the card below it.
 const SIDE_COLUMN = 'flex min-w-0 flex-col gap-4 [&>*]:shrink-0';
@@ -211,7 +215,7 @@ function EditorViewBody(props: EditorViewProps): ReactElement {
     const showLayers = tool === 'pointer' || tool === 'layers';
     const showTransit = tool === 'pointer' || tool === 'routes' || tool === 'stops';
     body = (
-      <div className="flex flex-col gap-3">
+      <div className="@container flex flex-col gap-3">
         <header
           className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-raised px-3 py-2"
           data-testid="editor-top-bar"
